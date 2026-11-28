@@ -509,6 +509,67 @@ class FileAndAccessTypes(Testcase):
 		self.assertEqual(2, len(_operationsOf(fileType, "read")[0].ParameterItems))
 		self.assertSetEqual(set(), package._namespace.HiddenOperations)
 
+	def test_Text_VHDL2019(self) -> None:
+		"""
+		With VHDL-2019, ``TEXT`` declares 16 file operations; their type marks reference ``FILE_OPEN_STATE``,
+		``FILE_ORIGIN_KIND`` and ``INTEGER`` of ``std.standard``; none is hidden.
+		"""
+		design =   Design("design")
+		design.LoadStdLibrary(VHDLVersion.VHDL2019)
+		design.Analyze()
+		standard = design.Libraries["std"].Packages["standard"]
+		textio =   design.Libraries["std"].Packages["textio"]
+		text =     textio.Types["text"]
+		fileSeek = _operationsOf(text, "file_seek")[0]
+
+		self.assertEqual(16, len(text.ImplicitOperations))
+		self.assertIs(standard.Types["integer"], fileSeek.ParameterItems[1].Subtype.Reference)
+		self.assertIs(standard.Types["file_origin_kind"], fileSeek.ParameterItems[2].Subtype.Reference)
+		self.assertIs(standard.Types["file_open_state"], _operationsOf(text, "file_state")[0].ReturnType.Reference)
+		self.assertIs(standard.Types["file_open_status"], _operationsOf(text, "file_open")[2].ReturnType.Reference)
+		self.assertSetEqual(set(), textio._namespace.HiddenOperations)
+
+	def test_Env_VHDL2019(self) -> None:
+		"""The access types ``DIRECTORY_ITEMS`` and ``CALL_PATH_VECTOR_PTR`` of ``std.env`` declare ``DEALLOCATE``."""
+		design = Design("design")
+		design.LoadStdLibrary(VHDLVersion.VHDL2019)
+		design.Analyze()
+		env =    design.Libraries["std"].Packages["env"]
+
+		for identifier in ("directory_items", "call_path_vector_ptr"):
+			accessType = env.Types[identifier]
+			deallocate = _operationsOf(accessType, "deallocate")[0]
+
+			self.assertIs(accessType, deallocate.ParameterItems[0].Subtype.Reference)
+			self.assertIn(deallocate, env._namespace.ImplicitOperations["deallocate"])
+
+	def test_VersionMismatch(self) -> None:
+		"""
+		A file type of a VHDL-2019 document analyzed with the VHDL-2008 library ``std``: the type marks of
+		``FILE_SEEK``, ``FILE_TRUNCATE``, ``FILE_STATE`` and ``FILE_POSITION``, which ``std.standard`` doesn't declare, are
+		reported.
+		"""
+		fileType = FileType("ft", _subtypeSymbol("integer"))
+		design =   Design("design")
+		design.LoadStdLibrary()
+		document = Document(Path("lib.vhdl"), vhdlVersion=VHDLVersion.VHDL2019)
+		document._AddDesignUnit(Package("p", declaredItems=[fileType]))
+		design.AddDocument(document, design.GetLibrary("lib"))
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		warnings = _warningsOfType(collector, UnresolvedTypeMarkWarning)
+		self.assertListEqual(
+			["file_seek", "file_truncate", "file_state", "file_position"],
+			[warning.Place.Identifier for warning in warnings]
+		)
+		self.assertEqual(
+			"Type mark 'file_origin_kind' of implicit operation 'file_seek' of type 'ft' isn't declared in package "
+			"'std.standard'.",
+			str(warnings[0])
+		)
+		self.assertIsNone(_operationsOf(fileType, "file_seek")[0].ParameterItems[2].Subtype.Reference)
+
 
 class Hidden(Testcase):
 	"""An explicitly declared homograph hides the implicit operation in the type's region (IEEE Std 1076-2008, 12.3)."""

@@ -286,15 +286,20 @@ class FullType(BaseType):
 		An implicit operation names the predefined types ``BOOLEAN``, ``INTEGER`` or ``STRING`` of ``std.standard``
 		(IEEE Std 1076-2008, 9.2), whatever a declaration of the type's region or a use clause makes visible there; the
 		``TO_STRING`` of ``REAL`` with a ``DIGITS`` parameter names the subtype ``NATURAL`` (16.3), the file operations
-		name ``BOOLEAN``, ``FILE_OPEN_KIND``, ``FILE_OPEN_STATUS``, ``STRING`` and ``NATURAL`` (5.5.2). The division of
-		two values of a physical type returns the anonymous type *universal_integer* (9.2.7), which no name denotes: its
-		type mark carries the pseudo-name, which selects one of the anonymous types of ``std.standard``
+		name ``BOOLEAN``, ``FILE_OPEN_KIND``, ``FILE_OPEN_STATUS``, ``STRING`` and ``NATURAL`` (5.5.2), with VHDL-2019
+		also ``FILE_OPEN_STATE``, ``FILE_ORIGIN_KIND`` and ``INTEGER`` (IEEE Std 1076-2019, 5.5.2). The division of two
+		values of a physical type returns the anonymous type *universal_integer* (9.2.7), which no name denotes: its type
+		mark carries the pseudo-name, which selects one of the anonymous types of ``std.standard``
 		(:attr:`Standard.AnonymousTypes <pyVHDLModel.STD.StandardPkg.Standard.AnonymousTypes>`). The type marks naming
 		this type or the subtype of a file type's values are resolved, when the operations are created. The analysis
 		resolves the others, when it indexes the implicit operations (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
-		Resolving them again changes nothing.
+		Resolving them again changes nothing. A name ``std.standard`` doesn't declare, e.g. ``FILE_ORIGIN_KIND`` of a
+		VHDL-2019 design unit analyzed with the VHDL-2008 library ``std``, stays unresolved and is reported.
 
-		:param standard: The package ``std.standard``.
+		:param standard:                       The package ``std.standard``.
+		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare a name, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
 		for operation in self.ImplicitOperations:
 			signature = operation.Signature
@@ -308,10 +313,22 @@ class FullType(BaseType):
 					if (
 						(reference := standard._types.get(normalizedIdentifier)) is None
 						and (reference := standard._subtypes.get(normalizedIdentifier)) is None
+						and (reference := standard._anonymousTypes.get(normalizedIdentifier)) is None
 					):
-						reference = standard._anonymousTypes[normalizedIdentifier]
-
-					symbol._reference = reference
+						warning = UnresolvedTypeMarkWarning(
+							f"Type mark '{symbol._name!s}' of implicit operation '{operation._identifier}' of type "
+							f"'{self._identifier}' isn't declared in package 'std.standard'.",
+							symbol=symbol,
+							place=operation,
+							namespaces=(standard._namespace, )
+						)
+						warning.add_note(
+							f"Library 'std' has VHDL version {standard._vhdlVersion}, the type's design unit "
+							f"{self._VHDLVersion()}."
+						)
+						WarningCollector.Raise(warning)
+					else:
+						symbol._reference = reference
 
 	def IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
 		"""
@@ -2471,7 +2488,9 @@ class FileType(FullType):
 
 	A file type is a named entity (:data:`Identifier`) holding values of its designated subtype
 	(:data:`DesignatedSubtype`). It declares the file operations implicitly (:data:`ImplicitOperations`): the procedures
-	``FILE_OPEN``, ``FILE_CLOSE``, ``READ``, ``WRITE`` and ``FLUSH`` and the function ``ENDFILE``.
+	``FILE_OPEN``, ``FILE_CLOSE``, ``READ``, ``WRITE`` and ``FLUSH`` and the function ``ENDFILE``. With VHDL-2019, also
+	the function ``FILE_OPEN``, the procedures ``FILE_REWIND``, ``FILE_SEEK`` and ``FILE_TRUNCATE`` and the functions
+	``FILE_STATE``, ``FILE_MODE``, ``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK``.
 
 	.. admonition:: Example
 
@@ -2526,14 +2545,21 @@ class FileType(FullType):
 		procedures ``FILE_OPEN`` without and with a ``Status`` parameter, ``FILE_CLOSE``, ``READ``, ``WRITE`` and
 		``FLUSH``, then the function ``ENDFILE``. A file type has no equality (9.2.3).
 
+		With VHDL-2019 (:meth:`_VHDLVersion`), the additions of IEEE Std 1076-2019, 5.5.2 follow the procedures
+		``FILE_OPEN``, in the order of the standard: the impure function ``FILE_OPEN`` returning the status, the
+		procedures ``FILE_REWIND``, ``FILE_SEEK`` and ``FILE_TRUNCATE``, and the functions ``FILE_STATE``, ``FILE_MODE``,
+		``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK``.
+
 		The parameter ``VALUE`` of ``READ`` and ``WRITE`` has a type mark naming the subtype of the file's values, which
 		references it. If this subtype is an unconstrained array subtype, ``READ`` has the parameter ``LENGTH`` too. With
 		an unresolved type mark of the values' subtype, ``READ`` and ``WRITE`` aren't created.
 
 		:returns: List of predefined procedures and predefined functions.
 		"""
-		from pyVHDLModel.Interface import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-		                                  ParameterFileInterfaceItem
+		from pyVHDLModel            import VHDLVersion
+		from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
+		                                   ParameterFileInterfaceItem
+		from pyVHDLModel.Subprogram import PredefinedFunction
 
 		def fileParameter() -> ParameterFileInterfaceItem:
 			"""
@@ -2568,6 +2594,55 @@ class FileType(FullType):
 				*openParameters()
 			))
 		]
+		if self._VHDLVersion() >= VHDLVersion.VHDL2019:
+			def originParameter() -> ParameterConstantInterfaceItem:
+				"""
+				Nested function creating the parameter ``Origin: FILE_ORIGIN_KIND := FILE_ORIGIN_BEGIN`` of a file operation.
+
+				:returns: The parameter.
+				"""
+				return ParameterConstantInterfaceItem(
+					("Origin",),
+					Mode.In,
+					SimpleSubtypeSymbol(SimpleName("file_origin_kind")),
+					SimpleObjectOrFunctionCallSymbol(SimpleName("file_origin_begin"))
+				)
+
+			operations.append(PredefinedFunction(
+				"file_open",
+				SimpleSubtypeSymbol(SimpleName("file_open_status")),
+				(fileParameter(), *openParameters()),
+				isPure=False,
+				parent=self
+			))
+			operations.append(self._Procedure("file_rewind", (fileParameter(),)))
+			for identifier, amount in (
+				("file_seek",     "Offset"),
+				("file_truncate", "Size")
+			):
+				operations.append(self._Procedure(identifier, (
+					fileParameter(),
+					self._Parameter(amount, SimpleSubtypeSymbol(SimpleName("integer"))),
+					originParameter()
+				)))
+
+			for identifier, returnType in (
+				("file_state", "file_open_state"),
+				("file_mode",  "file_open_kind")
+			):
+				operations.append(self._Function(identifier, SimpleSubtypeSymbol(SimpleName(returnType)), (fileParameter(),)))
+
+			operations.append(self._Function(
+				"file_position",
+				SimpleSubtypeSymbol(SimpleName("integer")),
+				(fileParameter(), originParameter())
+			))
+			for identifier, returnType in (
+				("file_size",    "integer"),
+				("file_canseek", "boolean")
+			):
+				operations.append(self._Function(identifier, SimpleSubtypeSymbol(SimpleName(returnType)), (fileParameter(),)))
+
 		operations.append(self._Procedure("file_close", (fileParameter(),)))
 
 		reference = self._designatedSubtype._reference

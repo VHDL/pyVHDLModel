@@ -991,6 +991,7 @@ class PredefinedFunction(Function, PredefinedSubprogramMixin):
 		identifier:     str,
 		returnType:     SubtypeSymbol,
 		parameterItems: Iterable[ParameterInterfaceItemMixin],
+		isPure:         bool = True,
 		*,
 		parent:         FullType
 	) -> None:
@@ -1000,9 +1001,10 @@ class PredefinedFunction(Function, PredefinedSubprogramMixin):
 		:param identifier:     The function's identifier.
 		:param returnType:     Reference to the subtype of the function's return value.
 		:param parameterItems: List of all parameters, in declaration order.
+		:param isPure:         Optional, ``True`` if the function is pure. Default: ``True``.
 		:param parent:         The type declaring this function.
 		"""
-		super().__init__(identifier, returnType, parameterItems=parameterItems, parent=parent)
+		super().__init__(identifier, returnType, isPure, parameterItems=parameterItems, parent=parent)
 
 
 @export

@@ -120,6 +120,30 @@ def _fileSignatures(
 	]
 
 
+def _fileSignatures2019(
+	name:         str,
+	readAndWrite: list[tuple[str, tuple[str, ...], None]]
+) -> list[tuple[str, tuple[str, ...], Nullable[str]]]:
+	"""The file operations of a file type (IEEE Std 1076-2019, 5.5.2), with ``READ`` and ``WRITE`` given."""
+	return [
+		("file_open",     (name, "string", "file_open_kind"),                     None),
+		("file_open",     ("file_open_status", name, "string", "file_open_kind"), None),
+		("file_open",     (name, "string", "file_open_kind"),                     "file_open_status"),
+		("file_rewind",   (name,),                                                None),
+		("file_seek",     (name, "integer", "file_origin_kind"),                  None),
+		("file_truncate", (name, "integer", "file_origin_kind"),                  None),
+		("file_state",    (name,),                                                "file_open_state"),
+		("file_mode",     (name,),                                                "file_open_kind"),
+		("file_position", (name, "file_origin_kind"),                             "integer"),
+		("file_size",     (name,),                                                "integer"),
+		("file_canseek",  (name,),                                                "boolean"),
+		("file_close",    (name,),                                                None),
+		*readAndWrite,
+		("flush",         (name,),                                                None),
+		("endfile",       (name,),                                                "boolean")
+	]
+
+
 def _declare(vhdlVersion: VHDLVersion, *declaredItems: BaseType) -> None:
 	"""Declare types in a package of a document of a VHDL version."""
 	document = Document(Path("p.vhdl"), vhdlVersion=vhdlVersion)
@@ -1025,6 +1049,69 @@ class FileOperations(Testcase):
 		fileType =          _file("ft", Subtype("bits", symbol), "bits")
 
 		self.assertEqual(("read", ("ft", "bits", "natural"), None), _signatures(fileType)[3])
+
+	def test_Document_VHDL2008(self) -> None:
+		"""A file type in a VHDL-2008 document declares the file operations of IEEE Std 1076-2008."""
+		fileType = _file("ft", IntegerType("nibble", _range()), "nibble")
+		_declare(VHDLVersion.VHDL2008, fileType)
+
+		self.assertListEqual(
+			_fileSignatures("ft", [("read", ("ft", "nibble"), None), ("write", ("ft", "nibble"), None)]),
+			_signatures(fileType)
+		)
+
+	def test_VHDL2019(self) -> None:
+		"""VHDL-2019 adds the function ``FILE_OPEN`` and the operations of the file position, size and state."""
+		fileType = _file("ft", _array("bv", Bit(), "bit"), "bv")
+		_declare(VHDLVersion.VHDL2019, fileType)
+
+		self.assertListEqual(
+			_fileSignatures2019("ft", [("read", ("ft", "bv", "natural"), None), ("write", ("ft", "bv"), None)]),
+			_signatures(fileType)
+		)
+
+	def test_FileOpen_VHDL2019(self) -> None:
+		"""The function ``FILE_OPEN`` is impure and returns ``FILE_OPEN_STATUS``."""
+		fileType = _file("ft", IntegerType("nibble", _range()), "nibble")
+		_declare(VHDLVersion.VHDL2019, fileType)
+		fileOpen = fileType.ImplicitOperations[2]
+
+		self.assertIsInstance(fileOpen, PredefinedFunction)
+		self.assertIs(fileType, fileOpen.Parent)
+		self.assertFalse(fileOpen.IsPure)
+		self.assertEqual("file_open_status", fileOpen.ReturnType.Name.Identifier)
+		self.assertIsInstance(fileOpen.ParameterItems[0], ParameterFileInterfaceItem)
+		self.assertEqual("read_mode", fileOpen.ParameterItems[2].DefaultExpression.Name.Identifier)
+
+	def test_FileSeek_VHDL2019(self) -> None:
+		"""``FILE_SEEK (file F: FT; Offset: INTEGER; Origin: FILE_ORIGIN_KIND := FILE_ORIGIN_BEGIN)``."""
+		fileType = _file("ft", IntegerType("nibble", _range()), "nibble")
+		_declare(VHDLVersion.VHDL2019, fileType)
+		fileSeek = fileType.ImplicitOperations[4]
+		offset =   fileSeek.ParameterItems[1]
+		origin =   fileSeek.ParameterItems[2]
+
+		self.assertIsInstance(fileSeek, PredefinedProcedure)
+		self.assertEqual("file_seek", fileSeek.Identifier)
+		self.assertIsInstance(offset, ParameterConstantInterfaceItem)
+		self.assertTupleEqual(("Offset",), offset.Identifiers)
+		self.assertIs(Mode.In, offset.Mode)
+		self.assertIsNone(offset.DefaultExpression)
+		self.assertIsInstance(origin, ParameterConstantInterfaceItem)
+		self.assertTupleEqual(("Origin",), origin.Identifiers)
+		self.assertIs(Mode.In, origin.Mode)
+		self.assertIsInstance(origin.DefaultExpression, SimpleObjectOrFunctionCallSymbol)
+		self.assertEqual("file_origin_begin", origin.DefaultExpression.Name.Identifier)
+
+	def test_AccessType_VHDL2019(self) -> None:
+		"""An access type declares ``DEALLOCATE`` in VHDL-2019 too (IEEE Std 1076-2019, 5.4.3)."""
+		accessType = AccessType("ptr", _subtypeSymbol("natural"))
+		_declare(VHDLVersion.VHDL2019, accessType)
+
+		self.assertListEqual(
+			[("=", ("ptr", "ptr"), "boolean"), ("/=", ("ptr", "ptr"), "boolean"), ("deallocate", ("ptr",), None)],
+			_signatures(accessType)
+		)
 
 
 class StringRepresentations(Testcase):

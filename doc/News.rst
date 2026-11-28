@@ -271,7 +271,12 @@ Version 0.45.0 (2026)
      (with ``LENGTH`` for an unconstrained array subtype), ``WRITE`` and ``FLUSH`` and the function ``ENDFILE``, e.g.
      for ``line`` and ``text`` of ``std.textio``. New class :class:`~pyVHDLModel.Subprogram.PredefinedProcedure`;
      :data:`~pyVHDLModel.Subprogram.PredefinedOperation` includes it. An explicitly declared procedure of the same
-     parameter type profile hides an implicit one (12.3); ``std.textio`` hides none.
+     parameter type profile hides an implicit one (12.3); ``std.textio`` hides none. With VHDL-2019, a file type adds
+     the impure function ``FILE_OPEN`` and ``FILE_REWIND``, ``FILE_SEEK``, ``FILE_TRUNCATE``, ``FILE_STATE``,
+     ``FILE_MODE``, ``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK`` (IEEE Std 1076-2019, 5.5.2);
+     :class:`~pyVHDLModel.Subprogram.PredefinedFunction` takes ``isPure``. A type mark of an implicit operation, which
+     ``std.standard`` doesn't declare (a VHDL-2019 document analyzed with the VHDL-2008 library ``std``), is an
+     :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 
    .. rubric:: Changes
 

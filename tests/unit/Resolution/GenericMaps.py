@@ -223,10 +223,10 @@ class GenericPackages(Testcase):
 	"""The actual of a generic package is an instance of its uninstantiated package (6.5.7.2)."""
 
 	def setUp(self) -> None:
-		self._genericPackage =  Package("gp", genericItems=[GenericTypeInterfaceItem("T")])
-		self._instance =        _instantiation("p1", "gp", _association("T", _name("integer")))
+		self._genericPackage =   Package("gp", genericItems=[GenericTypeInterfaceItem("T")])
+		self._instance =         _instantiation("p1", "gp", _association("T", _name("integer")))
 		self._interfacePackage = _interfacePackage("ip", "gp")
-		self._outerPackage =    Package("gp2", genericItems=[self._interfacePackage])
+		self._outerPackage =     Package("gp2", genericItems=[self._interfacePackage])
 
 	def test_ExpandedName(self) -> None:
 		"""``package p2 is new work.gp2 generic map (ip => work.p1);``"""

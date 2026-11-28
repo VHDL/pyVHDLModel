@@ -218,8 +218,10 @@ Version 0.45.0 (2026)
      ``resolution_limit``: the date and time API (``time_record``, ``localtime``, ``epoch``, ...), ``getenv``, the tool
      information (``vhdl_version``, ``tool_name``, ...), the directory API (``directory``, ``dir_open``,
      ``dir_separator``, ...), the call path API (``call_path_vector``, ``get_call_path``, ``file_name``, ...) and the
-     assert and PSL API (``getvhdlassertcount``, ``setvhdlassertenable``, ``clearpslstate``, ...): 82 declarations in
-     the order of the IEEE package ``std/env.vhdl``.
+     assert and PSL API (``getvhdlassertcount``, ``setvhdlassertenable``, ``clearpslstate``, ...): 81 declarations in
+     the order of the IEEE package ``std/env.vhdl``. A parameter of a type with a subelement of an access type is a
+     variable (6.5.2): ``Dir`` of ``dir_close`` with mode ``inout``, ``call_path`` of ``to_string``; the operator
+     ``"-"(DELTA, TREC)`` isn't declared.
    * With VHDL-2019, ``u_unsigned`` and ``u_signed`` of package ``ieee.numeric_std`` are aliases of
      ``unresolved_unsigned`` and ``unresolved_signed`` (subtypes in VHDL-2008).
    * Resolution indications (IEEE Std 1076-2008, 6.3): every subtype symbol takes a keyword parameter ``resolution``

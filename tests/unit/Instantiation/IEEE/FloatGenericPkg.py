@@ -32,11 +32,11 @@
 from pyTooling.Testing       import Testcase
 from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel             import Design
+from pyVHDLModel             import Design, VHDLVersion
 from pyVHDLModel.Base        import Direction, Mode
 from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.DesignUnit  import UseClause
-from pyVHDLModel.Expression  import CharacterLiteral, NegationExpression
+from pyVHDLModel.Expression  import CharacterLiteral, NegationExpression, StringLiteral
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, GenericPackageInterfaceItem
 from pyVHDLModel.Object      import Constant, DeferredConstant
 from pyVHDLModel.Subprogram  import Function, Operator, Procedure
@@ -100,6 +100,22 @@ class FloatGenericPkgs(Testcase):
 		self.assertEqual(275, len(declarations))
 		for declaration in declarations:
 			self.assertIs(floatGenericPkg, declaration.Parent)
+
+	def test_Constant(self) -> None:
+		"""``constant CopyRightNotice : STRING := "Copyright (c) 2008 IEEE. All rights reserved.";``"""
+		notice = Float_Generic_Pkg().Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright \u00a9 2008 IEEE. All rights reserved.", notice.DefaultExpression.Value)
+
+	def test_Constant_VHDL2019(self) -> None:
+		"""``constant CopyRightNotice : STRING := "Copyright IEEE P1076 WG. Licensed Apache 2.0";`` (VHDL-2019)."""
+		notice = Float_Generic_Pkg(VHDLVersion.VHDL2019).Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright IEEE P1076 WG. Licensed Apache 2.0", notice.DefaultExpression.Value)
 
 	def test_Subtypes(self) -> None:
 		"""``subtype UNRESOLVED_float32 is UNRESOLVED_float (8 downto -23);`` and ``float32`` of ``float``."""

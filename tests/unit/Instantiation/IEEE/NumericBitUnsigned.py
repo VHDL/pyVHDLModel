@@ -31,7 +31,7 @@
 from pyTooling.Testing       import Testcase
 from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel             import Design
+from pyVHDLModel             import Design, VHDLVersion
 from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.Expression  import StringLiteral
@@ -99,6 +99,14 @@ class NumericBitUnsigneds(Testcase):
 		self.assertEqual("string", notice.Subtype.Name.Identifier)
 		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
 		self.assertEqual("Copyright \u00a9 2008 IEEE. All rights reserved.", notice.DefaultExpression.Value)
+
+	def test_Constant_VHDL2019(self) -> None:
+		"""``constant CopyRightNotice : STRING := "Copyright IEEE P1076 WG. Licensed Apache 2.0";`` (VHDL-2019)."""
+		notice = Numeric_Bit_Unsigned(VHDLVersion.VHDL2019).Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright IEEE P1076 WG. Licensed Apache 2.0", notice.DefaultExpression.Value)
 
 	def test_Operands(self) -> None:
 		"""``"+" (L, R : BIT_VECTOR)`` has one interface item ``L, R``; ``(L : BIT_VECTOR; R : BIT)`` has two."""

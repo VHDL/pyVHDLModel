@@ -54,6 +54,9 @@ class Math_Real(PredefinedPackage):
 	  and ``realmin``, and the procedure ``uniform``
 	* the functions ``sqrt``, ``cbrt``, the operators ``"**"``, and the exponential and logarithm functions
 	* the trigonometric and hyperbolic functions and their inverses
+
+	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, the constant ``copyrightnotice`` holds
+	the text of the IEEE Std 1076-2019 package: ``"Copyright IEEE P1076 WG. Licensed Apache 2.0"``.
 	"""
 
 	def __init__(self, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2008) -> None:
@@ -86,10 +89,14 @@ class Math_Real(PredefinedPackage):
 			declaration = Function(identifier, self._TypeMark("real"), parameterItems=parameterItems)
 			self._DeclareSubprogram(declaration, self._functions)
 
+		if vhdlVersion is VHDLVersion.VHDL2019:
+			copyrightText = "Copyright IEEE P1076 WG. Licensed Apache 2.0"
+		else:
+			copyrightText = "Copyright \u00a9 2008 IEEE. All rights reserved."
 		copyrightNotice = Constant(
 			("copyrightnotice",),
 			self._TypeMark("string"),
-			StringLiteral("Copyright \u00a9 2008 IEEE. All rights reserved.")
+			StringLiteral(copyrightText)
 		)
 		self._constants["copyrightnotice"] = copyrightNotice
 		self.AddDeclaredItem(copyrightNotice)

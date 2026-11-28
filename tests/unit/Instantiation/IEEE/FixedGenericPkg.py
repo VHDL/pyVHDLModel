@@ -33,10 +33,10 @@ from collections             import Counter
 from pyTooling.Testing       import Testcase
 from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel             import Design
+from pyVHDLModel             import Design, VHDLVersion
 from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Declaration import Alias
-from pyVHDLModel.Expression  import CharacterLiteral, IntegerLiteral
+from pyVHDLModel.Expression  import CharacterLiteral, IntegerLiteral, StringLiteral
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem
 from pyVHDLModel.Object      import Constant
 from pyVHDLModel.Subprogram  import Function, Operator, Procedure
@@ -101,6 +101,22 @@ class FixedGenericPkgs(Testcase):
 		self.assertEqual(465, len(declarations))
 		for declaration in declarations:
 			self.assertIs(fixedGenericPkg, declaration.Parent)
+
+	def test_Constant(self) -> None:
+		"""``constant CopyRightNotice : STRING := "Copyright (c) 2008 IEEE. All rights reserved.";``"""
+		notice = Fixed_Generic_Pkg().Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright \u00a9 2008 IEEE. All rights reserved.", notice.DefaultExpression.Value)
+
+	def test_Constant_VHDL2019(self) -> None:
+		"""``constant CopyRightNotice : STRING := "Copyright IEEE P1076 WG. Licensed Apache 2.0";`` (VHDL-2019)."""
+		notice = Fixed_Generic_Pkg(VHDLVersion.VHDL2019).Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright IEEE P1076 WG. Licensed Apache 2.0", notice.DefaultExpression.Value)
 
 	def test_Overloads(self) -> None:
 		"""The number of overloads per designator."""

@@ -225,6 +225,10 @@ Version 0.45.0 (2026)
      the order of the IEEE package ``std/env.vhdl``.
    * With VHDL-2019, ``u_unsigned`` and ``u_signed`` of package ``ieee.numeric_std`` are aliases of
      ``unresolved_unsigned`` and ``unresolved_signed`` (subtypes in VHDL-2008).
+   * With VHDL-2019, the constant ``CopyRightNotice`` of packages ``ieee.math_real``, ``ieee.math_complex``,
+     ``ieee.numeric_bit_unsigned``, ``ieee.numeric_std_unsigned``, ``ieee.fixed_generic_pkg`` and
+     ``ieee.float_generic_pkg`` holds the text of the IEEE Std 1076-2019 packages,
+     ``"Copyright IEEE P1076 WG. Licensed Apache 2.0"``.
    * Resolution indications (IEEE Std 1076-2008, 6.3): every subtype symbol takes a keyword parameter ``resolution``
      (property :data:`SubtypeSymbol.Resolution <pyVHDLModel.Symbol.SubtypeSymbol.Resolution>`), a resolution function
      name (:class:`~pyVHDLModel.Symbol.ResolutionFunctionSymbol`, ``resolved std_ulogic``), an array element resolution

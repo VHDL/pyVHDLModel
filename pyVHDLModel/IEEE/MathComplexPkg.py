@@ -65,6 +65,9 @@ class Math_Complex(PredefinedPackage):
 	  ``sin``, ``cos``, ``sinh`` and ``cosh`` of ``complex`` and ``complex_polar``
 	* operators ``"+"``, ``"-"``, ``"*"`` and ``"/"`` of two complex numbers or of a complex number and a ``real``
 
+	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, the constant ``copyrightnotice`` holds
+	the text of the IEEE Std 1076-2019 package: ``"Copyright IEEE P1076 WG. Licensed Apache 2.0"``.
+
 	.. seealso::
 
 	   Matching :class:`Package Body <pyVHDLModel.IEEE.MathComplexPkg.Math_Complex_Body>` declaration.
@@ -120,10 +123,14 @@ class Math_Complex(PredefinedPackage):
 			"""
 			return ParameterConstantInterfaceItem((identifier,), Mode.In, subtype, defaultExpression)
 
+		if vhdlVersion is VHDLVersion.VHDL2019:
+			copyrightText = "Copyright IEEE P1076 WG. Licensed Apache 2.0"
+		else:
+			copyrightText = "Copyright \u00a9 2008 IEEE. All rights reserved."
 		declareConstant(Constant(
 			("copyrightnotice",),
 			self._TypeMark("string"),
-			StringLiteral("Copyright \u00a9 2008 IEEE. All rights reserved.")
+			StringLiteral(copyrightText)
 		))
 
 		self._DeclareItem(

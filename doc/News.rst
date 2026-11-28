@@ -256,6 +256,16 @@ Version 0.45.0 (2026)
      ``hwrite``, ``oread`` and ``owrite`` of ``ieee.std_logic_1164`` (VHDL-2008 and VHDL-2019; IEEE Std 1076-2019,
      16.7), e.g. ``alias READ is IEEE.std_logic_1164.READ [LINE, STD_ULOGIC];``; the analysis resolves them to the
      procedures of ``ieee.std_logic_1164``.
+   * Type conversions (IEEE Std 1076-2008, 9.3.6): *universal_integer* is a
+     :class:`~pyVHDLModel.STD.StandardPkg.UniversalInteger` (new), both universal types are marked by
+     :class:`~pyVHDLModel.STD.StandardPkg.UniversalTypeMixin` (new).
+     :meth:`~pyVHDLModel.STD.StandardPkg.UniversalTypeMixin.IsImplicitlyConvertibleTo` (new) checks the implicit
+     conversion of a universal value to a type: *universal_integer* to every other integer type, *universal_real* to
+     every other floating-point type (5.2.3.1, 5.2.5.1).
+     :meth:`FullType.IsCloselyRelatedTo() <pyVHDLModel.Type.FullType.IsCloselyRelatedTo>` (new) checks if a type
+     conversion converts between two types: a type and itself, two abstract numeric types, two array types of the same
+     dimensionality with closely related element types and, with VHDL-2019, two record types with matching elements of
+     closely related types (IEEE Std 1076-2019, 9.3.6).
 
    .. rubric:: Changes
 

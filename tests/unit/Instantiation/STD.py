@@ -33,8 +33,8 @@ from pyTooling.Testing       import Testcase
 from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel             import Design, VHDLVersion
-from pyVHDLModel.Base        import Direction, Mode
-from pyVHDLModel.Expression  import IntegerLiteral, StringLiteral, ConcatenationExpression
+from pyVHDLModel.Base        import Direction, Mode, SimpleRange
+from pyVHDLModel.Expression  import IntegerLiteral, FloatingPointLiteral, StringLiteral, ConcatenationExpression
 from pyVHDLModel.Symbol      import ConstrainedScalarSubtypeSymbol, SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Object      import File, DeferredConstant
 from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
@@ -43,7 +43,10 @@ from pyVHDLModel.Declaration import Alias, Attribute
 from pyVHDLModel.Subprogram  import Procedure, Function, Operator, PredefinedFunction
 from pyVHDLModel.Type        import EnumeratedType, IntegerType, RealType, PhysicalType, ArrayType, AccessType, \
                                     FileType, Subtype, RecordType, ScalarType
-from pyVHDLModel.STD         import Standard, TextIO, Env, Boolean, Bit, Real, Time, BitVector, UniversalReal
+from pyVHDLModel.STD         import Standard, TextIO, Env, Boolean, Bit, Real, Time, BitVector, UniversalTypeMixin, \
+                                    UniversalInteger, UniversalReal
+
+from tests.unit              import _subtypeSymbol
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -269,10 +272,12 @@ class UniversalTypes(Testcase):
 		universalReal =    standard.AnonymousTypes["universal_real"]
 
 		self.assertListEqual(["universal_integer", "universal_real"], list(standard.AnonymousTypes))
+		self.assertIsInstance(universalInteger, UniversalInteger)
 		self.assertIsInstance(universalInteger, IntegerType)
 		self.assertIsInstance(universalReal, UniversalReal)
 		self.assertIsInstance(universalReal, RealType)
 		for anonymousType in standard.AnonymousTypes.values():
+			self.assertIsInstance(anonymousType, UniversalTypeMixin)
 			self.assertIs(standard, anonymousType.Parent)
 			self.assertNotIn(anonymousType, standard.DeclaredItems)
 			self.assertNotIn(anonymousType.NormalizedIdentifier, standard.Types)
@@ -375,6 +380,79 @@ class UniversalTypes(Testcase):
 
 		division = standard.Types["time"].ImplicitOperations[-2]
 		self.assertIs(universalInteger, division.ReturnType.Reference)
+
+	def test_UniversalTypeMixin(self) -> None:
+		"""The declared numeric types of ``std.standard`` aren't universal types."""
+		types = Standard().Types
+
+		self.assertNotIsInstance(types["integer"], UniversalTypeMixin)
+		self.assertNotIsInstance(types["real"], UniversalTypeMixin)
+
+	def test_UniversalInteger_ImplicitConversion(self) -> None:
+		"""*universal_integer* converts to every integer type and subtype, except itself (5.2.3.1, 9.3.6)."""
+		standard =         Standard()
+		universalInteger = standard.AnonymousTypes["universal_integer"]
+		nibble =           IntegerType("nibble", SimpleRange(IntegerLiteral(0), IntegerLiteral(15), Direction.To))
+
+		self.assertTrue(universalInteger.IsImplicitlyConvertibleTo(standard.Types["integer"]))
+		self.assertTrue(universalInteger.IsImplicitlyConvertibleTo(standard.Subtypes["natural"]))
+		self.assertTrue(universalInteger.IsImplicitlyConvertibleTo(nibble))
+		self.assertFalse(universalInteger.IsImplicitlyConvertibleTo(universalInteger))
+		self.assertFalse(universalInteger.IsImplicitlyConvertibleTo(Standard().AnonymousTypes["universal_integer"]))
+
+	def test_UniversalInteger_ImplicitConversion_OtherTypeClass(self) -> None:
+		"""*universal_integer* converts neither to a floating-point type nor to a physical or enumerated type."""
+		standard =         Standard()
+		universalInteger = standard.AnonymousTypes["universal_integer"]
+
+		self.assertFalse(universalInteger.IsImplicitlyConvertibleTo(standard.AnonymousTypes["universal_real"]))
+		self.assertFalse(universalInteger.IsImplicitlyConvertibleTo(standard.Types["real"]))
+		self.assertFalse(universalInteger.IsImplicitlyConvertibleTo(standard.Types["time"]))
+		self.assertFalse(universalInteger.IsImplicitlyConvertibleTo(standard.Types["bit"]))
+		self.assertFalse(universalInteger.IsImplicitlyConvertibleTo(standard.Types["integer_vector"]))
+
+	def test_UniversalReal_ImplicitConversion(self) -> None:
+		"""*universal_real* converts to every floating-point type, except itself (5.2.5.1, 9.3.6)."""
+		standard =      Standard()
+		universalReal = standard.AnonymousTypes["universal_real"]
+		rng =           SimpleRange(FloatingPointLiteral(0.0), FloatingPointLiteral(1.0), Direction.To)
+		fraction =      RealType("fraction", rng)
+
+		self.assertTrue(universalReal.IsImplicitlyConvertibleTo(standard.Types["real"]))
+		self.assertTrue(universalReal.IsImplicitlyConvertibleTo(fraction))
+		self.assertFalse(universalReal.IsImplicitlyConvertibleTo(universalReal))
+		self.assertFalse(universalReal.IsImplicitlyConvertibleTo(Standard().AnonymousTypes["universal_real"]))
+
+	def test_UniversalReal_ImplicitConversion_OtherTypeClass(self) -> None:
+		"""*universal_real* converts neither to an integer type nor to a physical type."""
+		standard =      Standard()
+		universalReal = standard.AnonymousTypes["universal_real"]
+
+		self.assertFalse(universalReal.IsImplicitlyConvertibleTo(standard.AnonymousTypes["universal_integer"]))
+		self.assertFalse(universalReal.IsImplicitlyConvertibleTo(standard.Types["integer"]))
+		self.assertFalse(universalReal.IsImplicitlyConvertibleTo(standard.Subtypes["natural"]))
+		self.assertFalse(universalReal.IsImplicitlyConvertibleTo(standard.Types["time"]))
+
+	def test_ImplicitConversion_UnresolvedSubtype(self) -> None:
+		"""A subtype, whose type mark isn't resolved, has no base type: no conversion."""
+		subtype = Subtype("s", _subtypeSymbol("unknown"))
+
+		for anonymousType in Standard().AnonymousTypes.values():
+			self.assertFalse(anonymousType.IsImplicitlyConvertibleTo(subtype))
+
+	def test_ImplicitConversion_Parameters(self) -> None:
+		"""The target type is checked: ``None`` and a value, which isn't a type, are rejected."""
+		for anonymousType in Standard().AnonymousTypes.values():
+			with self.assertRaises(ValueError) as context:
+				anonymousType.IsImplicitlyConvertibleTo(None)
+
+			self.assertEqual("Parameter 'targetType' is None.", str(context.exception))
+
+			with self.assertRaises(TypeError) as context:
+				anonymousType.IsImplicitlyConvertibleTo(1)
+
+			self.assertEqual("Parameter 'targetType' is not of type 'BaseType'.", str(context.exception))
+			self.assertListEqual(["Got type 'int'."], context.exception.__notes__)
 
 
 class RangeRecords(Testcase):

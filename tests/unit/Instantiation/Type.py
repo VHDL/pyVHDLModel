@@ -971,3 +971,155 @@ class StringRepresentations(Testcase):
 			[("=", ("rec", "rec"), "boolean"), ("/=", ("rec", "rec"), "boolean")],
 			_signatures(recordType)
 		)
+
+
+class CloselyRelatedTypes(Testcase):
+	"""Closely related types, between which a type conversion converts (IEEE Std 1076-2008, 9.3.6)."""
+
+	def setUp(self) -> None:
+		self._nibble =   IntegerType("nibble", _range())
+		self._byte =     IntegerType("byte", _range(0, 255))
+		self._fraction = RealType("fraction", _range(0, 1))
+		self._gain =     RealType("gain", _range(0, 10))
+		self._state =    EnumeratedType("state", [EnumerationLiteral("idle"), EnumerationLiteral("run")])
+		self._distance = PhysicalType("distance", _range(0, 1000), PhysicalUnit("mm"), [])
+
+	def test_Itself(self) -> None:
+		"""A type is closely related to itself, also an enumerated, physical, access, file or protected type."""
+		accessType =    AccessType("ptr", _subtypeSymbol("natural"))
+		fileType =      FileType("ft", _subtypeSymbol("natural"))
+		protectedType = ProtectedType("pt")
+
+		self.assertTrue(self._state.IsCloselyRelatedTo(self._state, VHDLVersion.VHDL2008))
+		self.assertTrue(self._distance.IsCloselyRelatedTo(self._distance, VHDLVersion.VHDL2008))
+		self.assertTrue(accessType.IsCloselyRelatedTo(accessType, VHDLVersion.VHDL2008))
+		self.assertTrue(fileType.IsCloselyRelatedTo(fileType, VHDLVersion.VHDL2008))
+		self.assertTrue(protectedType.IsCloselyRelatedTo(protectedType, VHDLVersion.VHDL2008))
+
+	def test_AbstractNumeric(self) -> None:
+		"""Any two integer or floating-point types are closely related, in both directions."""
+		self.assertTrue(self._nibble.IsCloselyRelatedTo(self._nibble, VHDLVersion.VHDL2008))
+		self.assertTrue(self._nibble.IsCloselyRelatedTo(self._byte, VHDLVersion.VHDL2008))
+		self.assertTrue(self._nibble.IsCloselyRelatedTo(self._fraction, VHDLVersion.VHDL2008))
+		self.assertTrue(self._fraction.IsCloselyRelatedTo(self._nibble, VHDLVersion.VHDL2008))
+		self.assertTrue(self._fraction.IsCloselyRelatedTo(self._gain, VHDLVersion.VHDL2008))
+
+	def test_AbstractNumeric_Universal(self) -> None:
+		"""The universal types are abstract numeric types too."""
+		anonymousTypes =   Standard().AnonymousTypes
+		universalInteger = anonymousTypes["universal_integer"]
+		universalReal =    anonymousTypes["universal_real"]
+
+		self.assertTrue(universalInteger.IsCloselyRelatedTo(universalReal, VHDLVersion.VHDL2008))
+		self.assertTrue(universalReal.IsCloselyRelatedTo(self._nibble, VHDLVersion.VHDL2008))
+		self.assertTrue(self._fraction.IsCloselyRelatedTo(universalInteger, VHDLVersion.VHDL2008))
+
+	def test_OtherTypeClasses(self) -> None:
+		"""A physical or enumerated type is closely related to no other type, not to an integer type either."""
+		otherDistance = PhysicalType("length", _range(0, 1000), PhysicalUnit("um"), [])
+		otherState =    EnumeratedType("mode", [EnumerationLiteral("idle"), EnumerationLiteral("run")])
+
+		self.assertFalse(self._distance.IsCloselyRelatedTo(otherDistance, VHDLVersion.VHDL2008))
+		self.assertFalse(self._distance.IsCloselyRelatedTo(self._nibble, VHDLVersion.VHDL2008))
+		self.assertFalse(self._nibble.IsCloselyRelatedTo(self._distance, VHDLVersion.VHDL2008))
+		self.assertFalse(self._state.IsCloselyRelatedTo(otherState, VHDLVersion.VHDL2008))
+		self.assertFalse(self._fraction.IsCloselyRelatedTo(self._state, VHDLVersion.VHDL2008))
+
+	def test_Subtype(self) -> None:
+		"""A subtype stands for its base type; a subtype, whose type mark isn't resolved, relates to no type."""
+		resolved =           Subtype("small", _subtypeSymbol("nibble"))
+		resolved._baseType = self._nibble
+		unresolved =         Subtype("s", _subtypeSymbol("unknown"))
+
+		self.assertTrue(self._fraction.IsCloselyRelatedTo(resolved, VHDLVersion.VHDL2008))
+		self.assertFalse(self._distance.IsCloselyRelatedTo(resolved, VHDLVersion.VHDL2008))
+		self.assertFalse(self._nibble.IsCloselyRelatedTo(unresolved, VHDLVersion.VHDL2008))
+
+	def test_ArrayType(self) -> None:
+		"""Two array types of the same dimensionality with closely related element types are closely related."""
+		nibbles =   _array("nibbles", self._nibble, "nibble")
+		fractions = _array("fractions", self._fraction, "fraction")
+		matrix =    _array("matrix", self._fraction, "fraction", dimensions=2)
+		states =    _array("states", self._state, "state")
+
+		self.assertTrue(nibbles.IsCloselyRelatedTo(nibbles, VHDLVersion.VHDL2008))
+		self.assertTrue(nibbles.IsCloselyRelatedTo(fractions, VHDLVersion.VHDL2008))
+		self.assertTrue(fractions.IsCloselyRelatedTo(nibbles, VHDLVersion.VHDL2008))
+		self.assertFalse(nibbles.IsCloselyRelatedTo(matrix, VHDLVersion.VHDL2008))
+		self.assertFalse(nibbles.IsCloselyRelatedTo(states, VHDLVersion.VHDL2008))
+		self.assertFalse(nibbles.IsCloselyRelatedTo(self._nibble, VHDLVersion.VHDL2008))
+
+	def test_ArrayType_Nested(self) -> None:
+		"""Arrays of arrays are closely related, if the innermost element types are."""
+		rows =         _array("rows", _array("nibbles", self._nibble, "nibble"), "nibbles")
+		fractionRows = _array("fraction_rows", _array("fractions", self._fraction, "fraction"), "fractions")
+
+		self.assertTrue(rows.IsCloselyRelatedTo(fractionRows, VHDLVersion.VHDL2008))
+
+	def test_ArrayType_Unresolved(self) -> None:
+		"""An element type mark, which isn't resolved, relates to no type; the array type itself stays related."""
+		unresolved = _array("v", None)
+		nibbles =    _array("nibbles", self._nibble, "nibble")
+		subtype =    _array("w", Subtype("s", _subtypeSymbol("unknown")), "s")
+
+		self.assertTrue(unresolved.IsCloselyRelatedTo(unresolved, VHDLVersion.VHDL2008))
+		self.assertFalse(unresolved.IsCloselyRelatedTo(nibbles, VHDLVersion.VHDL2008))
+		self.assertFalse(nibbles.IsCloselyRelatedTo(unresolved, VHDLVersion.VHDL2008))
+		self.assertFalse(nibbles.IsCloselyRelatedTo(subtype, VHDLVersion.VHDL2008))
+
+	def test_RecordType_VHDL2008(self) -> None:
+		"""Up to VHDL-2008, a record type is closely related only to itself."""
+		record =      RecordType("rec", [_element("a", self._nibble)])
+		otherRecord = RecordType("other", [_element("a", self._nibble)])
+
+		self.assertTrue(record.IsCloselyRelatedTo(record, VHDLVersion.VHDL2008))
+		self.assertFalse(record.IsCloselyRelatedTo(otherRecord, VHDLVersion.VHDL2008))
+
+	def test_RecordType_VHDL2019(self) -> None:
+		"""Since VHDL-2019, the elements match by identifier, in any order, and have closely related types."""
+		record =      RecordType("rec", [_element("a", self._nibble), _element("b", self._fraction)])
+		otherRecord = RecordType("other", [_element("b", self._byte), _element("a", self._gain)])
+
+		self.assertTrue(record.IsCloselyRelatedTo(otherRecord, VHDLVersion.VHDL2019))
+		self.assertTrue(otherRecord.IsCloselyRelatedTo(record, VHDLVersion.VHDL2019))
+
+	def test_RecordType_VHDL2019_NotMatching(self) -> None:
+		"""A missing or additional element, an element type not closely related or not resolved: not closely related."""
+		record =     RecordType("rec", [_element("a", self._nibble), _element("b", self._fraction)])
+		missing =    RecordType("missing", [_element("a", self._nibble)])
+		additional = RecordType("additional", [_element(identifier, self._nibble) for identifier in ("a", "b", "c")])
+		state =      RecordType("state", [_element("a", self._nibble), _element("b", self._state)])
+		unresolved = RecordType("unresolved", [
+			_element("a", self._nibble),
+			RecordTypeElement(("b", ), _subtypeSymbol("unknown"))
+		])
+
+		self.assertFalse(record.IsCloselyRelatedTo(missing, VHDLVersion.VHDL2019))
+		self.assertFalse(record.IsCloselyRelatedTo(additional, VHDLVersion.VHDL2019))
+		self.assertFalse(record.IsCloselyRelatedTo(state, VHDLVersion.VHDL2019))
+		self.assertFalse(record.IsCloselyRelatedTo(unresolved, VHDLVersion.VHDL2019))
+		self.assertFalse(unresolved.IsCloselyRelatedTo(record, VHDLVersion.VHDL2019))
+
+	def test_Parameters(self) -> None:
+		"""Both parameters are checked: ``None`` and a value of another type are rejected."""
+		with self.assertRaises(ValueError) as context:
+			self._nibble.IsCloselyRelatedTo(None, VHDLVersion.VHDL2008)
+
+		self.assertEqual("Parameter 'otherType' is None.", str(context.exception))
+
+		with self.assertRaises(TypeError) as context:
+			self._nibble.IsCloselyRelatedTo(1, VHDLVersion.VHDL2008)
+
+		self.assertEqual("Parameter 'otherType' is not of type 'BaseType'.", str(context.exception))
+		self.assertListEqual(["Got type 'int'."], context.exception.__notes__)
+
+		with self.assertRaises(ValueError) as context:
+			self._nibble.IsCloselyRelatedTo(self._byte, None)
+
+		self.assertEqual("Parameter 'vhdlVersion' is None.", str(context.exception))
+
+		with self.assertRaises(TypeError) as context:
+			self._nibble.IsCloselyRelatedTo(self._byte, 2008)
+
+		self.assertEqual("Parameter 'vhdlVersion' is not of type 'VHDLVersion'.", str(context.exception))
+		self.assertListEqual(["Got type 'int'."], context.exception.__notes__)

@@ -33,8 +33,9 @@
 
 from typing                  import Generator, Optional as Nullable
 
+from pyTooling.Common        import getFullyQualifiedName
 from pyTooling.Decorators    import export, readonly
-from pyTooling.MetaClasses   import ExtendedType
+from pyTooling.MetaClasses   import ExtendedType, abstractmethod
 
 from pyVHDLModel             import VHDLVersion
 from pyVHDLModel.Base        import ModelEntity, SimpleRange, Direction, Mode
@@ -42,8 +43,8 @@ from pyVHDLModel.Name        import SimpleName
 from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol
 from pyVHDLModel.Expression  import EnumerationLiteral, CharacterEnumerationLiteral, IntegerLiteral, \
                                     FloatingPointLiteral, PhysicalIntegerLiteral
-from pyVHDLModel.Type        import FullType, EnumeratedType, IntegerType, RealType, PhysicalType, PhysicalUnit, \
-                                    ArrayType, Subtype, LogicalOperatorsMixin, MatchingOperatorsMixin
+from pyVHDLModel.Type        import BaseType, FullType, EnumeratedType, IntegerType, RealType, PhysicalType, \
+                                    PhysicalUnit, ArrayType, Subtype, LogicalOperatorsMixin, MatchingOperatorsMixin
 from pyVHDLModel.Interface   import ParameterSimpleSignalInterfaceItem
 from pyVHDLModel.Declaration import Attribute
 from pyVHDLModel.Subprogram  import Function, PredefinedFunction, PredefinedOperation
@@ -273,14 +274,89 @@ class BitVector(ArrayType):
 
 
 @export
-class UniversalReal(RealType):
+class UniversalTypeMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A mixin-class for the anonymous types *universal_integer* and *universal_real* of package ``std.standard``.
+
+	A numeric literal is of a universal type (IEEE Std 1076-2008, 9.3.2), so are some predefined attributes (16.2) and
+	the division of two values of one physical type (9.2.7). An operation of a universal type yields a universal
+	expression (9.5). A value of a universal type converts implicitly to another type of its type class
+	(:meth:`IsImplicitlyConvertibleTo`), if it is a convertible universal operand (9.3.6): a numeric literal, an
+	attribute or the division of two values of one physical type, but not the result of an operation of a universal
+	type. The conversion is applied, if the innermost complete context determines a unique numeric target type and has
+	no legal interpretation without the conversion.
+
+	.. seealso::
+
+	   * :class:`Type universal_integer <pyVHDLModel.STD.StandardPkg.UniversalInteger>`
+	   * :class:`Type universal_real <pyVHDLModel.STD.StandardPkg.UniversalReal>`
+	"""
+
+	@abstractmethod
+	def IsImplicitlyConvertibleTo(self, targetType: BaseType) -> bool:
+		"""
+		Check if a value of this universal type converts implicitly to a type (IEEE Std 1076-2008, 9.3.6).
+
+		:param targetType: The type or subtype a context expects. A subtype stands for its base type.
+		:returns:          ``True``, if a value converts implicitly to the type.
+		"""
+
+
+@export
+class UniversalInteger(IntegerType, UniversalTypeMixin):
+	"""
+	Represents the anonymous type *universal_integer* of package ``std.standard``: 64 bits, like GHDL's.
+
+	It declares the operations of an integer type. Its values convert implicitly to every other integer type
+	(IEEE Std 1076-2008, 5.2.3.1, 9.3.6).
+	"""
+
+	def __init__(self, *, parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes the type *universal_integer*.
+
+		Its range is ``-2**63 to 2**63 - 1``.
+
+		:param parent: Optional, the parent model entity, the package ``std.standard``. Default: ``None``, no parent.
+		"""
+		super().__init__(
+			"universal_integer",
+			SimpleRange(IntegerLiteral(-2**63), IntegerLiteral(2**63 - 1), Direction.To),
+			parent=parent
+		)
+
+	def IsImplicitlyConvertibleTo(self, targetType: BaseType) -> bool:
+		"""
+		Check if a value of *universal_integer* converts implicitly to a type (IEEE Std 1076-2008, 5.2.3.1, 9.3.6).
+
+		It converts to every integer type, except *universal_integer* itself. A subtype stands for its base type; a
+		subtype, whose type mark isn't resolved, has none.
+
+		:param targetType:  The type or subtype a context expects.
+		:returns:           ``True``, if the base type of the target is an integer type other than *universal_integer*.
+		:raises ValueError: If parameter 'targetType' is None.
+		:raises TypeError:  If parameter 'targetType' is not of type :class:`~pyVHDLModel.Type.BaseType`.
+		"""
+		if targetType is None:
+			raise ValueError("Parameter 'targetType' is None.")
+		elif not isinstance(targetType, BaseType):
+			ex = TypeError("Parameter 'targetType' is not of type 'BaseType'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(targetType)}'.")
+			raise ex
+
+		baseType = targetType.BaseType
+		return isinstance(baseType, IntegerType) and not isinstance(baseType, UniversalInteger)
+
+
+@export
+class UniversalReal(RealType, UniversalTypeMixin):
 	"""
 	Represents the anonymous type *universal_real* of package ``std.standard``: an IEEE 754 double.
 
 	Besides the operations of a floating-point type, it declares the multiplying operators with an operand of the
 	anonymous type *universal_integer*: ``"*"`` of *universal_real* and *universal_integer*, ``"*"`` of
 	*universal_integer* and *universal_real*, ``"/"`` of *universal_real* and *universal_integer* (IEEE Std 1076-2008,
-	9.2.7).
+	9.2.7). Its values convert implicitly to every other floating-point type (5.2.5.1, 9.3.6).
 	"""
 
 	def __init__(self, *, parent: Nullable[ModelEntity] = None) -> None:
@@ -319,6 +395,28 @@ class UniversalReal(RealType):
 
 		return operations
 
+	def IsImplicitlyConvertibleTo(self, targetType: BaseType) -> bool:
+		"""
+		Check if a value of *universal_real* converts implicitly to a type (IEEE Std 1076-2008, 5.2.5.1, 9.3.6).
+
+		It converts to every floating-point type, except *universal_real* itself. A subtype stands for its base type; a
+		subtype, whose type mark isn't resolved, has none.
+
+		:param targetType:  The type or subtype a context expects.
+		:returns:           ``True``, if the base type of the target is a floating-point type other than *universal_real*.
+		:raises ValueError: If parameter 'targetType' is None.
+		:raises TypeError:  If parameter 'targetType' is not of type :class:`~pyVHDLModel.Type.BaseType`.
+		"""
+		if targetType is None:
+			raise ValueError("Parameter 'targetType' is None.")
+		elif not isinstance(targetType, BaseType):
+			ex = TypeError("Parameter 'targetType' is not of type 'BaseType'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(targetType)}'.")
+			raise ex
+
+		baseType = targetType.BaseType
+		return isinstance(baseType, RealType) and not isinstance(baseType, UniversalReal)
+
 
 @export
 class Standard(PredefinedPackage):
@@ -349,9 +447,9 @@ class Standard(PredefinedPackage):
 	``to_hstring`` (:class:`BitVector`). The implementation-defined ranges are GHDL's: ``integer`` has 32 bits, ``real``
 	is an IEEE 754 double, ``time`` counts femtoseconds in 64 bits.
 
-	The anonymous types *universal_integer* (64 bits, like GHDL's) and *universal_real* (:class:`UniversalReal`) aren't
-	declarations: no name denotes them (:attr:`AnonymousTypes`). Their predefined operations are declarations of the
-	package, which a use clause makes visible (:meth:`IterateDeclarations`).
+	The anonymous types *universal_integer* (:class:`UniversalInteger`) and *universal_real* (:class:`UniversalReal`)
+	aren't declarations: no name denotes them (:attr:`AnonymousTypes`). Their predefined operations are declarations of
+	the package, which a use clause makes visible (:meth:`IterateDeclarations`).
 
 	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, each array type, whose element type has a
 	string representation, declares ``to_string``, e.g. ``string`` and ``integer_vector`` (IEEE Std 1076-2019, 5.3.2.4).
@@ -374,13 +472,8 @@ class Standard(PredefinedPackage):
 		"""
 		super().__init__(vhdlVersion)
 
-		universalInteger = IntegerType(
-			"universal_integer",
-			SimpleRange(IntegerLiteral(-2**63), IntegerLiteral(2**63 - 1), Direction.To),
-			parent=self
-		)
 		self._anonymousTypes = {
-			"universal_integer": universalInteger,
+			"universal_integer": UniversalInteger(parent=self),
 			"universal_real":    UniversalReal(parent=self)
 		}
 

@@ -45,7 +45,7 @@ from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Subprogram import Operator
 from pyVHDLModel.Symbol     import LibraryReferenceSymbol
-from pyVHDLModel.Type       import IntegerType, ScalarType, Subtype
+from pyVHDLModel.Type       import IntegerType, ArrayType, ScalarType, Subtype
 
 from tests.unit             import _subtypeSymbol, _warningsOfType
 from tests.unit.Visibility  import _constant, _design, _distance, _enumeration, _use
@@ -282,6 +282,29 @@ class Universal(Testcase):
 
 		self.assertIs(operations, universalInteger.ImplicitOperations)
 		self.assertIn(operations[9], self._standard._namespace.ImplicitOperations["+"])
+
+	def test_ImplicitConversion(self) -> None:
+		"""After the analysis, *universal_integer* converts to a subtype of a user-defined integer type (9.3.6)."""
+		integerType =    _integerType("nibble")
+		subtype =        Subtype("small", _subtypeSymbol("nibble"))
+		design =         _design(Package("p", declaredItems=[integerType, subtype]))
+		anonymousTypes = design.Libraries["std"].Packages["standard"].AnonymousTypes
+
+		self.assertIs(integerType, subtype.BaseType)
+		self.assertTrue(anonymousTypes["universal_integer"].IsImplicitlyConvertibleTo(subtype))
+		self.assertFalse(anonymousTypes["universal_real"].IsImplicitlyConvertibleTo(subtype))
+
+	def test_CloselyRelated(self) -> None:
+		"""After the analysis, an array of a user-defined integer type is closely related to ``integer_vector`` (9.3.6)."""
+		integerType = _integerType("nibble")
+		arrayType =   ArrayType("nibbles", [_subtypeSymbol("natural")], _subtypeSymbol("nibble"))
+		design =      _design(Package("p", declaredItems=[integerType, arrayType]))
+		types =       design.Libraries["std"].Packages["standard"].Types
+
+		self.assertTrue(arrayType.IsCloselyRelatedTo(types["integer_vector"], VHDLVersion.VHDL2008))
+		self.assertTrue(types["real_vector"].IsCloselyRelatedTo(arrayType, VHDLVersion.VHDL2008))
+		self.assertFalse(arrayType.IsCloselyRelatedTo(types["time_vector"], VHDLVersion.VHDL2008))
+		self.assertFalse(types["bit_vector"].IsCloselyRelatedTo(types["boolean_vector"], VHDLVersion.VHDL2008))
 
 
 class PredefinedTypeMarks(Testcase):

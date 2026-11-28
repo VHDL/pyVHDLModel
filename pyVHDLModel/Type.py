@@ -305,6 +305,56 @@ class FullType(BaseType):
 
 					symbol._reference = reference
 
+	def IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this type is closely related to another type, so a type conversion converts between them.
+
+		A type is closely related to itself (IEEE Std 1076-2008, 9.3.6). Other types are closely related only as follows:
+		any two abstract numeric types (integer and floating-point types, incl. the universal types); two array types of
+		the same dimensionality, whose element types are closely related; since VHDL-2019, two record types, whose
+		elements match by identifier and have closely related types (IEEE Std 1076-2019, 9.3.6). Earlier VHDL versions
+		follow the rules of VHDL-2008. A subtype stands for its base type; a type mark, which isn't resolved, relates to no
+		type.
+
+		:param otherType:   The other type or subtype.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the types are closely related.
+		:raises ValueError: If parameter 'otherType' is None.
+		:raises TypeError:  If parameter 'otherType' is not of type :class:`BaseType`.
+		:raises ValueError: If parameter 'vhdlVersion' is None.
+		:raises TypeError:  If parameter 'vhdlVersion' is not of type :class:`~pyVHDLModel.VHDLVersion`.
+		"""
+		from pyVHDLModel import VHDLVersion
+
+		if otherType is None:
+			raise ValueError("Parameter 'otherType' is None.")
+		elif not isinstance(otherType, BaseType):
+			ex = TypeError("Parameter 'otherType' is not of type 'BaseType'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(otherType)}'.")
+			raise ex
+
+		if vhdlVersion is None:
+			raise ValueError("Parameter 'vhdlVersion' is None.")
+		elif not isinstance(vhdlVersion, VHDLVersion):
+			ex = TypeError("Parameter 'vhdlVersion' is not of type 'VHDLVersion'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(vhdlVersion)}'.")
+			raise ex
+
+		baseType = otherType.BaseType
+		return baseType is not None and self._IsCloselyRelatedTo(baseType, vhdlVersion)
+
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this type is closely related to another base type: only to itself (IEEE Std 1076-2008, 9.3.6).
+
+		Derived classes add the rules of their type class.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the other type is this type.
+		"""
+		return otherType is self
+
 	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
 		"""
 		Create the operations this type declares implicitly: the equality operators ``"="`` and ``"/="``
@@ -1049,6 +1099,18 @@ class IntegerType(RangedScalarType, NumericTypeMixin, DiscreteTypeMixin):
 
 		return operations
 
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this integer type is closely related to another base type (IEEE Std 1076-2008, 9.3.6).
+
+		It is closely related to every abstract numeric type: to an integer or floating-point type.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the other type is an integer or floating-point type.
+		"""
+		return isinstance(otherType, (IntegerType, RealType))
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this integer type and its range with a visitor.
@@ -1120,6 +1182,18 @@ class RealType(RangedScalarType, NumericTypeMixin):
 		))
 
 		return operations
+
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this floating-point type is closely related to another base type (IEEE Std 1076-2008, 9.3.6).
+
+		It is closely related to every abstract numeric type: to an integer or floating-point type.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the other type is an integer or floating-point type.
+		"""
+		return isinstance(otherType, (IntegerType, RealType))
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1678,6 +1752,36 @@ class ArrayType(CompositeType):
 			isinstance(literal, CharacterEnumerationLiteral) for literal in element._literals
 		)
 
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this array type is closely related to another base type (IEEE Std 1076-2008, 9.3.6).
+
+		It is closely related to itself and to an array type of the same dimensionality, whose element type is closely
+		related to its element type. The index types don't take part. An element type mark, which isn't resolved, relates
+		to no type.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the types are closely related.
+		"""
+		if otherType is self:
+			return True
+		elif not isinstance(otherType, ArrayType) or len(otherType._dimensions) != len(self._dimensions):
+			return False
+
+		reference =      self._elementType._reference
+		otherReference = otherType._elementType._reference
+		if not isinstance(reference, BaseType) or not isinstance(otherReference, BaseType):
+			return False
+
+		element =      reference.BaseType
+		otherElement = otherReference.BaseType
+		return (
+			isinstance(element, FullType)
+			and otherElement is not None
+			and element._IsCloselyRelatedTo(otherElement, vhdlVersion)
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this array type, its index ranges and its element subtype with a visitor.
@@ -2002,6 +2106,45 @@ class RecordType(CompositeType):
 
 			elementType = reference.BaseType
 			if not isinstance(elementType, FullType) or not elementType._HasStringRepresentation(vhdlVersion):
+				return False
+
+		return True
+
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this record type is closely related to another base type (IEEE Std 1076-2019, 9.3.6).
+
+		It is closely related to itself, and since VHDL-2019 to a record type, whose elements match its elements by
+		identifier and have closely related types. An element type mark, which isn't resolved, relates to no type.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the types are closely related.
+		"""
+		from pyVHDLModel import VHDLVersion
+
+		if otherType is self:
+			return True
+		elif vhdlVersion < VHDLVersion.VHDL2019 or not isinstance(otherType, RecordType):
+			return False
+
+		otherElements = otherType._elementsByIdentifier
+		if otherElements.keys() != self._elementsByIdentifier.keys():
+			return False
+
+		for identifier, element in self._elementsByIdentifier.items():
+			reference =      element._subtype._reference
+			otherReference = otherElements[identifier]._subtype._reference
+			if not isinstance(reference, BaseType) or not isinstance(otherReference, BaseType):
+				return False
+
+			elementType =      reference.BaseType
+			otherElementType = otherReference.BaseType
+			if (
+				not isinstance(elementType, FullType)
+				or otherElementType is None
+				or not elementType._IsCloselyRelatedTo(otherElementType, vhdlVersion)
+			):
 				return False
 
 		return True

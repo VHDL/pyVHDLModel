@@ -41,7 +41,7 @@ from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Symbol     import SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Expression import EnumerationLiteral, IntegerLiteral, StringLiteral, ConcatenationExpression
 from pyVHDLModel.Type       import EnumeratedType, ArrayType, AccessType, RecordType, RecordTypeElement
-from pyVHDLModel.Object     import DeferredConstant
+from pyVHDLModel.Object     import Constant, DeferredConstant
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
 from pyVHDLModel.Subprogram import Procedure, Function, Operator
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
@@ -376,7 +376,27 @@ class Env_Body(PredefinedPackageBody):
 	"""
 	Predefined package body of package ``std.env``.
 
+	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, it declares the full constant of the deferred
+	constant ``dir_separator``, with the value ``"/"``; IEEE Std 1076-2019, 16.5.5 leaves the value to the
+	implementation.
+
 	.. seealso::
 
 	   Matching :class:`Package <pyVHDLModel.STD.EnvPkg.Env>` declaration.
 	"""
+
+	def __init__(self, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2008) -> None:
+		"""
+		Initializes the ``env`` package body.
+
+		:param vhdlVersion: Optional, the VHDL version of the declarations. Default: ``VHDLVersion.VHDL2008``.
+		:raises ValueError: If parameter 'vhdlVersion' is None.
+		:raises TypeError:  If parameter 'vhdlVersion' is not of type :class:`~pyVHDLModel.VHDLVersion`.
+		:raises ValueError: If parameter 'vhdlVersion' is not a supported VHDL version (VHDL-2008, VHDL-2019).
+		"""
+		super().__init__(vhdlVersion)
+
+		if vhdlVersion is VHDLVersion.VHDL2019:
+			dirSeparator = Constant(("dir_separator", ), self._TypeMark("string"), StringLiteral("/"))
+			self._constants[dirSeparator._normalizedIdentifiers[0]] = dirSeparator
+			self.AddDeclaredItem(dirSeparator)

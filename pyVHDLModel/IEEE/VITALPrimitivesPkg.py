@@ -41,7 +41,7 @@ from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Symbol     import SimpleObjectOrFunctionCallSymbol, ConstrainedScalarSubtypeSymbol
 from pyVHDLModel.Expression import CharacterLiteral
 from pyVHDLModel.Type       import ArrayType, Subtype
-from pyVHDLModel.Object     import DeferredConstant
+from pyVHDLModel.Object     import Constant, DeferredConstant
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterSimpleSignalInterfaceItem, \
                                    ParameterVariableInterfaceItem
 from pyVHDLModel.Subprogram import Function, Procedure
@@ -385,6 +385,13 @@ class VITAL_Primitives(PredefinedPackage):
 class VITAL_Primitives_Body(PredefinedPackageBody):
 	"""
 	Predefined package body of package ``ieee.VITAL_Primitives``.
+
+	It declares the full constants of the deferred constants ``VitalDefDelay01`` and ``VitalDefDelay01Z``, with the
+	values ``VitalZeroDelay01`` and ``VitalZeroDelay01Z`` of package ``ieee.VITAL_Timing``.
+
+	.. seealso::
+
+	   Matching :class:`Package <pyVHDLModel.IEEE.VITALPrimitivesPkg.VITAL_Primitives>` declaration.
 	"""
 
 	def __init__(self, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2008) -> None:
@@ -400,3 +407,12 @@ class VITAL_Primitives_Body(PredefinedPackageBody):
 
 		self._AddLibraryClause(("STD", ))
 		self._AddPackageClause(("STD.TEXTIO.all", ))
+
+		for suffix in ("01", "01Z"):
+			defaultDelay = Constant(
+				(f"VitalDefDelay{suffix}", ),
+				self._TypeMark(f"VitalDelayType{suffix}"),
+				SimpleObjectOrFunctionCallSymbol(SimpleName(f"VitalZeroDelay{suffix}"))
+			)
+			self._constants[defaultDelay._normalizedIdentifiers[0]] = defaultDelay
+			self.AddDeclaredItem(defaultDelay)

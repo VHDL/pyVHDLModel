@@ -32,15 +32,15 @@
 from pyTooling.Testing       import Testcase
 from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel             import Design, IEEEFlavor
+from pyVHDLModel             import Design, IEEEFlavor, VHDLVersion
 from pyVHDLModel.Base        import Direction, Mode
 from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, ParameterSimpleSignalInterfaceItem, \
                                     ParameterVariableInterfaceItem
-from pyVHDLModel.Object      import DeferredConstant
+from pyVHDLModel.Object      import Constant, DeferredConstant
 from pyVHDLModel.Subprogram  import Function, Procedure
-from pyVHDLModel.Symbol      import ConstrainedScalarSubtypeSymbol
+from pyVHDLModel.Symbol      import ConstrainedScalarSubtypeSymbol, SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Type        import ArrayType, Subtype
-from pyVHDLModel.IEEE        import VITAL_Primitives
+from pyVHDLModel.IEEE        import VITAL_Primitives, VITAL_Primitives_Body
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -176,3 +176,44 @@ class VITALPrimitives(Testcase):
 			vitalTiming.Types["vitaltablesymboltype"],
 			vitalPrimitives.Subtypes["vitaltruthsymboltype"].Type.Reference
 		)
+
+
+class VITALPrimitivesBody(Testcase):
+	"""Package body of ``ieee.VITAL_Primitives`` (IEEE Std 1076.4-2000)."""
+
+	def test_DefaultDelays(self) -> None:
+		"""``CONSTANT VitalDefDelay01 : VitalDelayType01 := VitalZeroDelay01;`` and ``VitalDefDelay01Z``."""
+		vitalPrimitivesBody = VITAL_Primitives_Body()
+		constants =           vitalPrimitivesBody.Constants
+
+		self.assertListEqual(list(constants.values()), vitalPrimitivesBody.DeclaredItems)
+		self.assertListEqual(["vitaldefdelay01", "vitaldefdelay01z"], list(constants))
+		for suffix, constant in zip(("01", "01Z"), constants.values()):
+			self.assertIsInstance(constant, Constant)
+			self.assertIs(vitalPrimitivesBody, constant.Parent)
+			self.assertEqual(f"VitalDelayType{suffix}", constant.Subtype.Name.Identifier)
+			self.assertIsInstance(constant.DefaultExpression, SimpleObjectOrFunctionCallSymbol)
+			self.assertEqual(f"VitalZeroDelay{suffix}", constant.DefaultExpression.Name.Identifier)
+
+	def test_Analyze(self) -> None:
+		"""The full constants complete the deferred constants without a warning; their type marks resolve."""
+		for vhdlVersion in (VHDLVersion.VHDL2008, VHDLVersion.VHDL2019):
+			with self.subTest(vhdlVersion=vhdlVersion):
+				design = Design("design")
+				design.LoadStdLibrary(vhdlVersion)
+				design.LoadIEEELibrary(flavor=IEEEFlavor.IEEE | IEEEFlavor.WithVITAL, vhdlVersion=vhdlVersion)
+				with WarningCollector() as collector:
+					design.Analyze()
+
+				self.assertListEqual([], list(collector.Warnings))
+				ieee =                design.Libraries["ieee"]
+				vitalTiming =         ieee.Packages["vital_timing"]
+				vitalPrimitives =     ieee.Packages["vital_primitives"]
+				vitalPrimitivesBody = ieee.PackageBodies["vital_primitives"]
+				self.assertIs(vitalPrimitivesBody, vitalPrimitives.PackageBody)
+				for suffix in ("01", "01z"):
+					self.assertIsInstance(vitalPrimitives.DeferredConstants[f"vitaldefdelay{suffix}"], DeferredConstant)
+					self.assertIs(
+						vitalTiming.Types[f"vitaldelaytype{suffix}"],
+						vitalPrimitivesBody.Constants[f"vitaldefdelay{suffix}"].Subtype.Reference
+					)

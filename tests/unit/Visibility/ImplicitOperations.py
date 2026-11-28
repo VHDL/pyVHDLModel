@@ -41,11 +41,11 @@ from pyVHDLModel.Base       import Direction, Mode, SimpleRange
 from pyVHDLModel.DesignUnit import DesignUnit, Entity, LibraryClause, Package
 from pyVHDLModel.Exception  import LibraryNotFoundError, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression import IntegerLiteral
-from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
+from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
 from pyVHDLModel.Name       import SimpleName
-from pyVHDLModel.Subprogram import Operator
+from pyVHDLModel.Subprogram import Function, Operator, Procedure, PredefinedProcedure
 from pyVHDLModel.Symbol     import LibraryReferenceSymbol
-from pyVHDLModel.Type       import IntegerType, ArrayType, ScalarType, Subtype
+from pyVHDLModel.Type       import IntegerType, ArrayType, ScalarType, Subtype, AccessType, FileType
 
 from tests.unit             import _subtypeSymbol, _warningsOfType
 from tests.unit.Visibility  import _constant, _design, _distance, _enumeration, _use
@@ -355,12 +355,13 @@ class PredefinedTypeMarks(Testcase):
 						for item in operation.ParameterItems:
 							self.assertIsNotNone(item.Subtype.Reference, f"{package.Identifier}.{operation}")
 
-						self.assertIsNotNone(operation.ReturnType.Reference, f"{package.Identifier}.{operation}")
+						if isinstance(operation, Function):
+							self.assertIsNotNone(operation.ReturnType.Reference, f"{package.Identifier}.{operation}")
 
 	def test_Standard_VITAL(self) -> None:
 		"""
 		The analysis of ``std``, ``ieee`` and the VITAL packages raises no warning and resolves every type mark of the
-		implicit operations; no operation of ``std.standard`` is hidden.
+		implicit operations, also those of the procedures; no operation of ``std.standard`` and ``std.textio`` is hidden.
 		"""
 		design = Design("design")
 		design.LoadStdLibrary()
@@ -377,14 +378,16 @@ class PredefinedTypeMarks(Testcase):
 						for item in operation.ParameterItems:
 							self.assertIsNotNone(item.Subtype.Reference, f"{package.Identifier}.{operation}")
 
-						self.assertIsNotNone(operation.ReturnType.Reference, f"{package.Identifier}.{operation}")
+						if isinstance(operation, Function):
+							self.assertIsNotNone(operation.ReturnType.Reference, f"{package.Identifier}.{operation}")
 
-		self.assertSetEqual(set(), design.Libraries["std"].Packages["standard"]._namespace.HiddenOperations)
+		for identifier in ("standard", "textio"):
+			self.assertSetEqual(set(), design.Libraries["std"].Packages[identifier]._namespace.HiddenOperations)
 
 	def test_Standard_VITAL_VHDL2019(self) -> None:
 		"""
-		The same with VHDL-2019: no warning, every type mark resolved; no operation of ``std.standard`` and ``std.env`` is
-		hidden, ``ieee.numeric_std`` hides 20 as with VHDL-2008.
+		The same with VHDL-2019: no warning, every type mark resolved; no operation of ``std.standard``, ``std.textio`` and
+		``std.env`` is hidden, ``ieee.numeric_std`` hides 20 as with VHDL-2008.
 		"""
 		design = Design("design")
 		design.LoadStdLibrary(VHDLVersion.VHDL2019)
@@ -401,9 +404,10 @@ class PredefinedTypeMarks(Testcase):
 						for item in operation.ParameterItems:
 							self.assertIsNotNone(item.Subtype.Reference, f"{package.Identifier}.{operation}")
 
-						self.assertIsNotNone(operation.ReturnType.Reference, f"{package.Identifier}.{operation}")
+						if isinstance(operation, Function):
+							self.assertIsNotNone(operation.ReturnType.Reference, f"{package.Identifier}.{operation}")
 
-		for identifier in ("standard", "env"):
+		for identifier in ("standard", "textio", "env"):
 			self.assertSetEqual(set(), design.Libraries["std"].Packages[identifier]._namespace.HiddenOperations)
 
 		self.assertEqual(20, len(design.Libraries["ieee"].Packages["numeric_std"]._namespace.HiddenOperations))
@@ -426,6 +430,145 @@ class PredefinedTypeMarks(Testcase):
 
 		self.assertEqual("Library 'std' not found in design.", str(context.exception))
 		self.assertListEqual(["Call 'LoadStdLibrary()' before analyzing a design."], context.exception.__notes__)
+
+
+class FileAndAccessTypes(Testcase):
+	"""
+	The implicit procedures of access types (``DEALLOCATE``, IEEE Std 1076-2008, 5.4.3) and the file operations of file
+	types (5.5.2): ``LINE`` and ``TEXT`` of ``std.textio`` and user-defined types.
+	"""
+
+	def setUp(self) -> None:
+		self._entity =   Entity("e", [_use("std.textio.all")])
+		self._design =   _design(self._entity)
+		self._standard = self._design.Libraries["std"].Packages["standard"]
+		self._textio =   self._design.Libraries["std"].Packages["textio"]
+
+	def test_Text(self) -> None:
+		"""``TEXT`` declares the file operations; ``READ`` of ``STRING`` has ``LENGTH``; none is hidden (12.3)."""
+		text =      self._textio.Types["text"]
+		namespace = self._textio._namespace
+
+		self.assertListEqual(
+			["file_open", "file_open", "file_close", "read", "write", "flush", "endfile"],
+			[operation.Identifier for operation in text.ImplicitOperations]
+		)
+		for operation in text.ImplicitOperations:
+			self.assertIn(operation, namespace.ImplicitOperations[operation.NormalizedDesignator])
+
+		self.assertEqual(3, len(_operationsOf(text, "read")[0].ParameterItems))
+		self.assertSetEqual(set(), namespace.HiddenOperations)
+
+	def test_Text_TypeMarks(self) -> None:
+		"""The type marks of the file operations reference the types and the subtype ``NATURAL`` of ``std.standard``."""
+		text =     self._textio.Types["text"]
+		fileOpen = _operationsOf(text, "file_open")[1]
+		read =     _operationsOf(text, "read")[0]
+
+		self.assertIs(self._standard.Types["file_open_status"], fileOpen.ParameterItems[0].Subtype.Reference)
+		self.assertIs(text, fileOpen.ParameterItems[1].Subtype.Reference)
+		self.assertIs(self._standard.Types["string"], fileOpen.ParameterItems[2].Subtype.Reference)
+		self.assertIs(self._standard.Types["file_open_kind"], fileOpen.ParameterItems[3].Subtype.Reference)
+		self.assertIs(self._standard.Types["string"], read.ParameterItems[1].Subtype.Reference)
+		self.assertIs(self._standard.Subtypes["natural"], read.ParameterItems[2].Subtype.Reference)
+		self.assertIs(self._standard.Types["boolean"], _operationsOf(text, "endfile")[0].ReturnType.Reference)
+
+	def test_Line(self) -> None:
+		"""``LINE`` declares ``DEALLOCATE``."""
+		line =       self._textio.Types["line"]
+		deallocate = _operationsOf(line, "deallocate")[0]
+
+		self.assertIsInstance(deallocate, PredefinedProcedure)
+		self.assertIs(line, deallocate.ParameterItems[0].Subtype.Reference)
+		self.assertIn(deallocate, self._textio._namespace.ImplicitOperations["deallocate"])
+
+	def test_UseAll(self) -> None:
+		"""``use std.textio.all;`` imports them; ``READ`` finds the implicit one of ``TEXT`` and the explicit ones."""
+		text =         self._textio.Types["text"]
+		readDeclared = self._entity._namespace.Lookup("read").Declarations
+
+		for operation in (*text.ImplicitOperations, *self._textio.Types["line"].ImplicitOperations):
+			self.assertIn(operation, self._entity._namespace.Lookup(operation.NormalizedDesignator).Declarations)
+
+		for procedure in self._textio.Procedures["read"]:
+			self.assertIn(procedure, readDeclared)
+
+	def test_UserDefined(self) -> None:
+		"""A user-defined access and file type: their operations are indexed and imported by a use clause."""
+		accessType = AccessType("ptr", _subtypeSymbol("integer"))
+		fileType =   FileType("ft", _subtypeSymbol("integer"))
+		package =    Package("p", declaredItems=[accessType, fileType])
+		entity =     Entity("e", [_use("work.p.all")])
+		_design(package, entity)
+
+		self.assertIn(_operationsOf(accessType, "deallocate")[0], entity._namespace.Lookup("deallocate").Declarations)
+		for operation in fileType.ImplicitOperations:
+			self.assertIn(operation, package._namespace.ImplicitOperations[operation.NormalizedDesignator])
+			self.assertIn(operation, entity._namespace.Lookup(operation.NormalizedDesignator).Declarations)
+
+		self.assertEqual(2, len(_operationsOf(fileType, "read")[0].ParameterItems))
+		self.assertSetEqual(set(), package._namespace.HiddenOperations)
+
+	def test_Text_VHDL2019(self) -> None:
+		"""
+		With VHDL-2019, ``TEXT`` declares 16 file operations; their type marks reference ``FILE_OPEN_STATE``,
+		``FILE_ORIGIN_KIND`` and ``INTEGER`` of ``std.standard``; none is hidden.
+		"""
+		design =   Design("design")
+		design.LoadStdLibrary(VHDLVersion.VHDL2019)
+		design.Analyze()
+		standard = design.Libraries["std"].Packages["standard"]
+		textio =   design.Libraries["std"].Packages["textio"]
+		text =     textio.Types["text"]
+		fileSeek = _operationsOf(text, "file_seek")[0]
+
+		self.assertEqual(16, len(text.ImplicitOperations))
+		self.assertIs(standard.Types["integer"], fileSeek.ParameterItems[1].Subtype.Reference)
+		self.assertIs(standard.Types["file_origin_kind"], fileSeek.ParameterItems[2].Subtype.Reference)
+		self.assertIs(standard.Types["file_open_state"], _operationsOf(text, "file_state")[0].ReturnType.Reference)
+		self.assertIs(standard.Types["file_open_status"], _operationsOf(text, "file_open")[2].ReturnType.Reference)
+		self.assertSetEqual(set(), textio._namespace.HiddenOperations)
+
+	def test_Env_VHDL2019(self) -> None:
+		"""The access types ``DIRECTORY_ITEMS`` and ``CALL_PATH_VECTOR_PTR`` of ``std.env`` declare ``DEALLOCATE``."""
+		design = Design("design")
+		design.LoadStdLibrary(VHDLVersion.VHDL2019)
+		design.Analyze()
+		env =    design.Libraries["std"].Packages["env"]
+
+		for identifier in ("directory_items", "call_path_vector_ptr"):
+			accessType = env.Types[identifier]
+			deallocate = _operationsOf(accessType, "deallocate")[0]
+
+			self.assertIs(accessType, deallocate.ParameterItems[0].Subtype.Reference)
+			self.assertIn(deallocate, env._namespace.ImplicitOperations["deallocate"])
+
+	def test_VersionMismatch(self) -> None:
+		"""
+		A file type of a VHDL-2019 document analyzed with the VHDL-2008 library ``std``: the type marks of
+		``FILE_SEEK``, ``FILE_TRUNCATE``, ``FILE_STATE`` and ``FILE_POSITION``, which ``std.standard`` doesn't declare, are
+		reported.
+		"""
+		fileType = FileType("ft", _subtypeSymbol("integer"))
+		design =   Design("design")
+		design.LoadStdLibrary()
+		document = Document(Path("lib.vhdl"), vhdlVersion=VHDLVersion.VHDL2019)
+		document._AddDesignUnit(Package("p", declaredItems=[fileType]))
+		design.AddDocument(document, design.GetLibrary("lib"))
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		warnings = _warningsOfType(collector, UnresolvedTypeMarkWarning)
+		self.assertListEqual(
+			["file_seek", "file_truncate", "file_state", "file_position"],
+			[warning.Place.Identifier for warning in warnings]
+		)
+		self.assertEqual(
+			"Type mark 'file_origin_kind' of implicit operation 'file_seek' of type 'ft' isn't declared in package "
+			"'std.standard'.",
+			str(warnings[0])
+		)
+		self.assertIsNone(_operationsOf(fileType, "file_seek")[0].ParameterItems[2].Subtype.Reference)
 
 
 class Hidden(Testcase):
@@ -494,6 +637,30 @@ class Hidden(Testcase):
 		design.Analyze()
 
 		self.assertSetEqual(set(_operationsOf(self._type, "=")), self._package._namespace.HiddenOperations)
+
+	def test_Procedure(self) -> None:
+		"""An explicit ``procedure deallocate (P: inout ptr)`` hides the implicit ``DEALLOCATE`` of ``ptr``."""
+		accessType = AccessType("ptr", _subtypeSymbol("integer"))
+		parameter =  ParameterVariableInterfaceItem(("P", ), Mode.InOut, _subtypeSymbol("ptr"))
+		deallocate = Procedure("deallocate", parameterItems=[parameter])
+		package =    Package("p", declaredItems=[accessType, deallocate])
+		_design(package)
+		implicit =   _operationsOf(accessType, "deallocate")[0]
+
+		self.assertSetEqual({implicit}, package._namespace.HiddenOperations)
+		self.assertIn(deallocate, package._namespace.Lookup("deallocate").Declarations)
+		self.assertNotIn(implicit, package._namespace.Lookup("deallocate").Declarations)
+
+	def test_Procedure_Function(self) -> None:
+		"""An explicit function ``deallocate`` of the same parameter type profile is no homograph of the procedure."""
+		accessType = AccessType("ptr", _subtypeSymbol("integer"))
+		parameter =  ParameterConstantInterfaceItem(("P", ), Mode.In, _subtypeSymbol("ptr"))
+		deallocate = Function("deallocate", _subtypeSymbol("boolean"), parameterItems=[parameter])
+		package =    Package("p", declaredItems=[accessType, deallocate])
+		_design(package)
+
+		self.assertSetEqual(set(), package._namespace.HiddenOperations)
+		self.assertIn(_operationsOf(accessType, "deallocate")[0], package._namespace.Lookup("deallocate").Declarations)
 
 	def test_NumericStd(self) -> None:
 		"""``ieee.numeric_std`` declares ``"="`` of ``unresolved_unsigned``: the implicit one isn't imported."""

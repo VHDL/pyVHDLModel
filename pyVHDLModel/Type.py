@@ -50,7 +50,7 @@ from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, MultipleNamedE
 from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Name       import Name, SimpleName
 from pyVHDLModel.Symbol     import Symbol, SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
-                                   ResolutionFunctionSymbol
+                                   ResolutionFunctionSymbol, SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Expression import EnumerationLiteral, CharacterEnumerationLiteral, PhysicalIntegerLiteral
 from pyVHDLModel.Regions    import DeclarativeRegionMixin, ProtectedTypeDeclarationRegionMixin, \
                                    SequentialDeclarationRegionMixin, WithoutStatementsMixin
@@ -58,8 +58,9 @@ from pyVHDLModel.Regions    import DeclarativeRegionMixin, ProtectedTypeDeclarat
 if TYPE_CHECKING:
 	from pyVHDLModel            import VHDLVersion
 	from pyVHDLModel.DesignUnit import DesignUnit, Package
-	from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
-	from pyVHDLModel.Subprogram import Function, PredefinedOperator, PredefinedFunction, PredefinedOperation
+	from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterInterfaceItemMixin
+	from pyVHDLModel.Subprogram import Function, PredefinedOperator, PredefinedFunction, PredefinedProcedure, \
+	                                   PredefinedOperation
 	from pyVHDLModel.Visitor    import Visitor
 
 
@@ -250,13 +251,13 @@ class FullType(BaseType):
 	def ImplicitOperations(self) -> tuple[PredefinedOperation, ...]:
 		"""
 		Read-only property to access the operations this type declares implicitly (:attr:`_implicitOperations`): its
-		predefined operators and predefined functions (IEEE Std 1076-2008, 5).
+		predefined operators, functions and procedures (IEEE Std 1076-2008, 5).
 
 		They are created on the first access and kept, until the analysis is reset (:meth:`ResetReferences`). The
 		analysis indexes them in the namespace of the type's region after the type marks are resolved
 		(:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
 
-		:returns: Tuple of predefined operators and predefined functions.
+		:returns: Tuple of predefined operators, functions and procedures.
 		"""
 		if self._implicitOperations is None:
 			self._implicitOperations = tuple(self._CreateImplicitOperations())
@@ -284,26 +285,50 @@ class FullType(BaseType):
 
 		An implicit operation names the predefined types ``BOOLEAN``, ``INTEGER`` or ``STRING`` of ``std.standard``
 		(IEEE Std 1076-2008, 9.2), whatever a declaration of the type's region or a use clause makes visible there; the
-		``TO_STRING`` of ``REAL`` with a ``DIGITS`` parameter names the subtype ``NATURAL`` (16.3). The division of two
+		``TO_STRING`` of ``REAL`` with a ``DIGITS`` parameter names the subtype ``NATURAL`` (16.3), the file operations
+		name ``BOOLEAN``, ``FILE_OPEN_KIND``, ``FILE_OPEN_STATUS``, ``STRING`` and ``NATURAL`` (5.5.2), with VHDL-2019
+		also ``FILE_OPEN_STATE``, ``FILE_ORIGIN_KIND`` and ``INTEGER`` (IEEE Std 1076-2019, 5.5.2). The division of two
 		values of a physical type returns the anonymous type *universal_integer* (9.2.7), which no name denotes: its type
 		mark carries the pseudo-name, which selects one of the anonymous types of ``std.standard``
 		(:attr:`Standard.AnonymousTypes <pyVHDLModel.STD.StandardPkg.Standard.AnonymousTypes>`). The type marks naming
-		this type are resolved, when the operations are created. The analysis resolves them, when it indexes the implicit
-		operations (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`). Resolving them again changes nothing.
+		this type or the subtype of a file type's values are resolved, when the operations are created. The analysis
+		resolves the others, when it indexes the implicit operations (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
+		Resolving them again changes nothing. A name ``std.standard`` doesn't declare, e.g. ``FILE_ORIGIN_KIND`` of a
+		VHDL-2019 design unit analyzed with the VHDL-2008 library ``std``, stays unresolved and is reported.
 
-		:param standard: The package ``std.standard``.
+		:param standard:                       The package ``std.standard``.
+		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare a name, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
 		for operation in self.ImplicitOperations:
-			for symbol in (*(item._subtype for item in operation._parameterItems), operation._returnType):
+			signature = operation.Signature
+			typeMarks = signature._parameterTypes
+			if signature._returnType is not None:
+				typeMarks = (*typeMarks, signature._returnType)
+
+			for symbol in typeMarks:
 				if symbol._reference is None:
 					normalizedIdentifier = symbol._name._normalizedIdentifier
 					if (
 						(reference := standard._types.get(normalizedIdentifier)) is None
 						and (reference := standard._subtypes.get(normalizedIdentifier)) is None
+						and (reference := standard._anonymousTypes.get(normalizedIdentifier)) is None
 					):
-						reference = standard._anonymousTypes[normalizedIdentifier]
-
-					symbol._reference = reference
+						warning = UnresolvedTypeMarkWarning(
+							f"Type mark '{symbol._name!s}' of implicit operation '{operation._identifier}' of type "
+							f"'{self._identifier}' isn't declared in package 'std.standard'.",
+							symbol=symbol,
+							place=operation,
+							namespaces=(standard._namespace, )
+						)
+						warning.add_note(
+							f"Library 'std' has VHDL version {standard._vhdlVersion}, the type's design unit "
+							f"{self._VHDLVersion()}."
+						)
+						WarningCollector.Raise(warning)
+					else:
+						symbol._reference = reference
 
 	def IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
 		"""
@@ -463,6 +488,18 @@ class FullType(BaseType):
 		from pyVHDLModel.Subprogram import PredefinedFunction
 
 		return PredefinedFunction(identifier, returnType, parameterItems, parent=self)
+
+	def _Procedure(self, identifier: str, parameterItems: Iterable[ParameterInterfaceItemMixin]) -> PredefinedProcedure:
+		"""
+		Create an implicit procedure of this type.
+
+		:param identifier:     The procedure's identifier.
+		:param parameterItems: The parameters, in declaration order.
+		:returns:              The predefined procedure.
+		"""
+		from pyVHDLModel.Subprogram import PredefinedProcedure
+
+		return PredefinedProcedure(identifier, parameterItems, parent=self)
 
 	def _BinaryOperator(self, operatorSymbol: str, returnType: SubtypeSymbol) -> PredefinedOperator:
 		"""
@@ -2356,7 +2393,8 @@ class AccessType(FullType):
 	Represents an access type definition.
 
 	An access type is a named entity (:data:`Identifier`) pointing at values of its designated subtype
-	(:data:`DesignatedSubtype`).
+	(:data:`DesignatedSubtype`). It declares the equality operators and the procedure ``DEALLOCATE`` implicitly
+	(:data:`ImplicitOperations`).
 
 	.. admonition:: Example
 
@@ -2405,6 +2443,22 @@ class AccessType(FullType):
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
 
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this access type declares implicitly: the equality operators, then the procedure
+		``DEALLOCATE (P: inout <type>)`` (IEEE Std 1076-2008, 5.4.3).
+
+		:returns: List of predefined operators and predefined procedures.
+		"""
+		from pyVHDLModel.Interface import ParameterVariableInterfaceItem
+
+		operations = super()._CreateImplicitOperations()
+		operations.append(
+			self._Procedure("deallocate", (ParameterVariableInterfaceItem(("P",), Mode.InOut, self._TypeMark()),))
+		)
+
+		return operations
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this access type and its designated subtype with a visitor.
@@ -2433,7 +2487,10 @@ class FileType(FullType):
 	Represents a file type definition.
 
 	A file type is a named entity (:data:`Identifier`) holding values of its designated subtype
-	(:data:`DesignatedSubtype`).
+	(:data:`DesignatedSubtype`). It declares the file operations implicitly (:data:`ImplicitOperations`): the procedures
+	``FILE_OPEN``, ``FILE_CLOSE``, ``READ``, ``WRITE`` and ``FLUSH`` and the function ``ENDFILE``. With VHDL-2019, also
+	the function ``FILE_OPEN``, the procedures ``FILE_REWIND``, ``FILE_SEEK`` and ``FILE_TRUNCATE`` and the functions
+	``FILE_STATE``, ``FILE_MODE``, ``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK``.
 
 	.. admonition:: Example
 
@@ -2484,13 +2541,142 @@ class FileType(FullType):
 
 	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
 		"""
-		Create the operations this file type declares implicitly: none represented yet. A file type has no equality
-		(IEEE Std 1076-2008, 9.2.3); its file operations ``FILE_OPEN``, ``FILE_CLOSE``, ``READ``, ``WRITE``, ``FLUSH`` and
-		``ENDFILE`` (5.5.2) aren't represented.
+		Create the operations this file type declares implicitly, the file operations (IEEE Std 1076-2008, 5.5.2): the
+		procedures ``FILE_OPEN`` without and with a ``Status`` parameter, ``FILE_CLOSE``, ``READ``, ``WRITE`` and
+		``FLUSH``, then the function ``ENDFILE``. A file type has no equality (9.2.3).
 
-		:returns: An empty list.
+		With VHDL-2019 (:meth:`_VHDLVersion`), the additions of IEEE Std 1076-2019, 5.5.2 follow the procedures
+		``FILE_OPEN``, in the order of the standard: the impure function ``FILE_OPEN`` returning the status, the
+		procedures ``FILE_REWIND``, ``FILE_SEEK`` and ``FILE_TRUNCATE``, and the functions ``FILE_STATE``, ``FILE_MODE``,
+		``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK``.
+
+		The parameter ``VALUE`` of ``READ`` and ``WRITE`` has a type mark naming the subtype of the file's values, which
+		references it. If this subtype is an unconstrained array subtype, ``READ`` has the parameter ``LENGTH`` too. With
+		an unresolved type mark of the values' subtype, ``READ`` and ``WRITE`` aren't created.
+
+		:returns: List of predefined procedures and predefined functions.
 		"""
-		return []
+		from pyVHDLModel            import VHDLVersion
+		from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
+		                                   ParameterFileInterfaceItem
+		from pyVHDLModel.Subprogram import PredefinedFunction
+
+		def fileParameter() -> ParameterFileInterfaceItem:
+			"""
+			Nested function creating the parameter ``file F: <type>`` of a file operation.
+
+			:returns: The parameter.
+			"""
+			return ParameterFileInterfaceItem(("F",), self._TypeMark())
+
+		def openParameters() -> tuple[ParameterConstantInterfaceItem, ParameterConstantInterfaceItem]:
+			"""
+			Nested function creating the parameters ``External_Name: in STRING`` and
+			``Open_Kind: in FILE_OPEN_KIND := READ_MODE`` of ``FILE_OPEN``.
+
+			:returns: The two parameters.
+			"""
+			return (
+				self._Parameter("External_Name", SimpleSubtypeSymbol(SimpleName("string"))),
+				ParameterConstantInterfaceItem(
+					("Open_Kind",),
+					Mode.In,
+					SimpleSubtypeSymbol(SimpleName("file_open_kind")),
+					SimpleObjectOrFunctionCallSymbol(SimpleName("read_mode"))
+				)
+			)
+
+		operations = [
+			self._Procedure("file_open", (fileParameter(), *openParameters())),
+			self._Procedure("file_open", (
+				ParameterVariableInterfaceItem(("Status",), Mode.Out, SimpleSubtypeSymbol(SimpleName("file_open_status"))),
+				fileParameter(),
+				*openParameters()
+			))
+		]
+		if self._VHDLVersion() >= VHDLVersion.VHDL2019:
+			def originParameter() -> ParameterConstantInterfaceItem:
+				"""
+				Nested function creating the parameter ``Origin: FILE_ORIGIN_KIND := FILE_ORIGIN_BEGIN`` of a file operation.
+
+				:returns: The parameter.
+				"""
+				return ParameterConstantInterfaceItem(
+					("Origin",),
+					Mode.In,
+					SimpleSubtypeSymbol(SimpleName("file_origin_kind")),
+					SimpleObjectOrFunctionCallSymbol(SimpleName("file_origin_begin"))
+				)
+
+			operations.append(PredefinedFunction(
+				"file_open",
+				SimpleSubtypeSymbol(SimpleName("file_open_status")),
+				(fileParameter(), *openParameters()),
+				isPure=False,
+				parent=self
+			))
+			operations.append(self._Procedure("file_rewind", (fileParameter(),)))
+			for identifier, amount in (
+				("file_seek",     "Offset"),
+				("file_truncate", "Size")
+			):
+				operations.append(self._Procedure(identifier, (
+					fileParameter(),
+					self._Parameter(amount, SimpleSubtypeSymbol(SimpleName("integer"))),
+					originParameter()
+				)))
+
+			for identifier, returnType in (
+				("file_state", "file_open_state"),
+				("file_mode",  "file_open_kind")
+			):
+				operations.append(self._Function(identifier, SimpleSubtypeSymbol(SimpleName(returnType)), (fileParameter(),)))
+
+			operations.append(self._Function(
+				"file_position",
+				SimpleSubtypeSymbol(SimpleName("integer")),
+				(fileParameter(), originParameter())
+			))
+			for identifier, returnType in (
+				("file_size",    "integer"),
+				("file_canseek", "boolean")
+			):
+				operations.append(self._Function(identifier, SimpleSubtypeSymbol(SimpleName(returnType)), (fileParameter(),)))
+
+		operations.append(self._Procedure("file_close", (fileParameter(),)))
+
+		reference = self._designatedSubtype._reference
+		if isinstance(reference, BaseType):
+			def valueTypeMark() -> SimpleSubtypeSymbol:
+				"""
+				Nested function creating a type mark naming the subtype of the file's values, which it references.
+
+				:returns: The type mark.
+				"""
+				symbol =            SimpleSubtypeSymbol(SimpleName(reference._identifier))
+				symbol._reference = reference
+
+				return symbol
+
+			subtype = reference
+			while isinstance(subtype, Subtype) and isinstance(subtype._type, SimpleSubtypeSymbol):
+				subtype = subtype._type._reference
+
+			readParameters = [fileParameter(), ParameterVariableInterfaceItem(("VALUE",), Mode.Out, valueTypeMark())]
+			if isinstance(subtype, ArrayType) and any(
+				isinstance(dimension, SimpleSubtypeSymbol) for dimension in subtype._dimensions
+			):
+				readParameters.append(
+					ParameterVariableInterfaceItem(("LENGTH",), Mode.Out, SimpleSubtypeSymbol(SimpleName("natural")))
+				)
+
+			operations.append(self._Procedure("read", readParameters))
+			operations.append(self._Procedure("write", (fileParameter(), self._Parameter("VALUE", valueTypeMark()))))
+
+		operations.append(self._Procedure("flush", (fileParameter(),)))
+		operations.append(self._Function("endfile", SimpleSubtypeSymbol(SimpleName("boolean")), (fileParameter(),)))
+
+		return operations
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

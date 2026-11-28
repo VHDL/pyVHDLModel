@@ -81,6 +81,9 @@ class Float_Generic_Pkg(PredefinedPackage):
 	each followed by their aliases (``to_stdlogicvector``, ``bread``, ``to_bstring``, ``from_hex_string``, ...); each
 	alias of a subprogram selects an overload by a signature, e.g. ``alias BREAD is READ [LINE, UNRESOLVED_float];``.
 
+	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, the constant ``CopyRightNotice`` holds
+	the text of the IEEE Std 1076-2019 package: ``"Copyright IEEE P1076 WG. Licensed Apache 2.0"``.
+
 	.. seealso::
 
 	   Matching :class:`Package Body <pyVHDLModel.IEEE.FloatGenericPkg.Float_Generic_Pkg_Body>` declaration.
@@ -233,10 +236,14 @@ class Float_Generic_Pkg(PredefinedPackage):
 		))
 
 		# Constant, use clause, types, subtypes and aliases, deferred constant
+		if vhdlVersion is VHDLVersion.VHDL2019:
+			copyrightText = "Copyright IEEE P1076 WG. Licensed Apache 2.0"
+		else:
+			copyrightText = "Copyright \u00a9 2008 IEEE. All rights reserved."
 		notice = Constant(
 			("copyrightnotice", ),
 			self._TypeMark("string"),
-			StringLiteral("Copyright \u00a9 2008 IEEE. All rights reserved.")
+			StringLiteral(copyrightText)
 		)
 		self._constants[notice._normalizedIdentifiers[0]] = notice
 		self.AddDeclaredItem(notice)

@@ -113,6 +113,14 @@ class NumericStds(Testcase):
 		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
 		self.assertEqual("Copyright \u00a9 2008 IEEE. All rights reserved.", notice.DefaultExpression.Value)
 
+	def test_Constant_VHDL2019(self) -> None:
+		"""VHDL-2019 keeps the text of VHDL-2008 (IEEE Std 1076-2019 package source)."""
+		notice = Numeric_Std(VHDLVersion.VHDL2019).Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright \u00a9 2008 IEEE. All rights reserved.", notice.DefaultExpression.Value)
+
 	def test_Types(self) -> None:
 		"""``type UNRESOLVED_UNSIGNED is array (NATURAL range <>) of STD_ULOGIC;``, also ``UNRESOLVED_SIGNED``."""
 		numericStd = Numeric_Std()

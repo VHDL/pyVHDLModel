@@ -154,3 +154,29 @@ class VHDLVersions(Testcase):
 
 		self.assertEqual(0, len(design.Libraries))
 		self.assertEqual(0, len(design.Documents))
+
+	def test_Latest(self) -> None:
+		"""``VHDLVersion.Latest`` is no alias of VHDL-2019: libraries, packages, package bodies and loaders reject it."""
+		for library in (Std, Ieee):
+			with self.assertRaises(ValueError) as context:
+				library(VHDLVersion.Latest)
+
+			self.assertEqual("Parameter 'vhdlVersion' is not a supported VHDL version.", str(context.exception))
+			self.assertEqual(
+				[f"Got value '{VHDLVersion.Latest}'.", "Supported VHDL versions: VHDL2008, VHDL2019"],
+				context.exception.__notes__
+			)
+
+		for package in (Numeric_Std, Standard_Body):
+			with self.assertRaises(ValueError):
+				package(VHDLVersion.Latest)
+
+		design = Design("design")
+		with self.assertRaises(ValueError):
+			design.LoadStdLibrary(VHDLVersion.Latest)
+
+		with self.assertRaises(ValueError):
+			design.LoadIEEELibrary(VHDLVersion.Latest)
+
+		self.assertEqual(0, len(design.Libraries))
+		self.assertEqual(0, len(design.Documents))

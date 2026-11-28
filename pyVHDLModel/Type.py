@@ -755,7 +755,7 @@ class ScalarType(FullType):
 		Read-only property to access the range record of this scalar type (:attr:`_rangeRecord`), since VHDL-2019.
 
 		The declaration of a scalar type defines an implicit record type, the range record, with the elements ``Left``
-		and ``Right`` of this type and ``Direction`` of type ``RANGE_DIRECTION`` (IEEE Std 1076-2019, 5.3.3.2). Its
+		and ``Right`` of this type and ``Direction`` of type ``DIRECTION`` (IEEE Std 1076-2019, 5.3.3.2). Its
 		parent is this type, its identifier the pseudo-name of the listing of package ``STANDARD``
 		(``INTEGER_range_record``, 16.3). It isn't a declared item and no name denotes it: a type mark reaches it by the
 		attribute ``'RECORD`` of a range (``T'RANGE'RECORD``, 16.2.6).
@@ -773,7 +773,7 @@ class ScalarType(FullType):
 				(
 					RecordTypeElement(("Left", ), self._TypeMark()),
 					RecordTypeElement(("Right", ), self._TypeMark()),
-					RecordTypeElement(("Direction", ), SimpleSubtypeSymbol(SimpleName("range_direction")))
+					RecordTypeElement(("Direction", ), SimpleSubtypeSymbol(SimpleName("direction")))
 				),
 				parent=self
 			)
@@ -800,11 +800,11 @@ class ScalarType(FullType):
 		Resolve the type marks of the implicit operations and of the range record naming a type of ``std.standard``.
 
 		After the implicit operations (:meth:`FullType.ResolveImplicitOperationTypeMarks`), the element ``Direction`` of
-		the range record (:data:`RangeRecord`) references the type ``RANGE_DIRECTION`` of ``std.standard``, then the
+		the range record (:data:`RangeRecord`) references the type ``DIRECTION`` of ``std.standard``, then the
 		type marks of the record's implicit operations are resolved.
 
 		:param standard:                       The package ``std.standard``.
-		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare ``RANGE_DIRECTION`` (VHDL-2008), and no
+		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare ``DIRECTION`` (VHDL-2008), and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
@@ -815,9 +815,9 @@ class ScalarType(FullType):
 
 		direction = rangeRecord._elements[2]._subtype
 		if direction._reference is None:
-			if (rangeDirection := standard._types.get("range_direction")) is None:
+			if (rangeDirection := standard._types.get("direction")) is None:
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
-					f"Type mark 'range_direction' of range record '{rangeRecord._identifier}' isn't declared in 'std.standard'.",
+					f"Type mark 'direction' of range record '{rangeRecord._identifier}' isn't declared in 'std.standard'.",
 					symbol=direction,
 					place=rangeRecord,
 					namespaces=(standard._namespace, )

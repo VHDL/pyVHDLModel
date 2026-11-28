@@ -31,7 +31,7 @@
 from pyTooling.Testing       import Testcase
 from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel             import Design
+from pyVHDLModel             import Design, VHDLVersion
 from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.Expression  import IntegerLiteral, StringLiteral
@@ -104,6 +104,14 @@ class NumericBits(Testcase):
 	def test_Constant(self) -> None:
 		"""``constant CopyRightNotice : STRING := "Copyright (c) 2008 IEEE. All rights reserved.";``"""
 		notice = Numeric_Bit().Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright \u00a9 2008 IEEE. All rights reserved.", notice.DefaultExpression.Value)
+
+	def test_Constant_VHDL2019(self) -> None:
+		"""VHDL-2019 keeps the text of VHDL-2008 (IEEE Std 1076-2019 package source)."""
+		notice = Numeric_Bit(VHDLVersion.VHDL2019).Constants["copyrightnotice"]
 
 		self.assertEqual("string", notice.Subtype.Name.Identifier)
 		self.assertIsInstance(notice.DefaultExpression, StringLiteral)

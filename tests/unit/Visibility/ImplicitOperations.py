@@ -679,7 +679,7 @@ class Hidden(Testcase):
 class RangeRecords(Testcase):
 	"""
 	The range record a scalar type declaration defines since VHDL-2019 (IEEE Std 1076-2019, 5.3.3.2): its element
-	``Direction`` references ``std.standard.RANGE_DIRECTION``; no name denotes it.
+	``Direction`` references ``std.standard.DIRECTION``; no name denotes it.
 	"""
 
 	def setUp(self) -> None:
@@ -703,7 +703,7 @@ class RangeRecords(Testcase):
 		for element in rangeRecord.Elements[:2]:
 			self.assertIs(self._type, element.Subtype.Reference)
 
-		self.assertIs(standard.Types["range_direction"], rangeRecord.Elements[2].Subtype.Reference)
+		self.assertIs(standard.Types["direction"], rangeRecord.Elements[2].Subtype.Reference)
 		self.assertListEqual(
 			["=", "/=", "to_string"],
 			[operation.Identifier for operation in rangeRecord.ImplicitOperations]
@@ -761,7 +761,7 @@ class RangeRecords(Testcase):
 		warnings = _warningsOfType(collector, UnresolvedTypeMarkWarning)
 		self.assertEqual(1, len(warnings))
 		self.assertEqual(
-			"Type mark 'range_direction' of range record 'I_range_record' isn't declared in 'std.standard'.",
+			"Type mark 'direction' of range record 'I_range_record' isn't declared in 'std.standard'.",
 			str(warnings[0])
 		)
 		self.assertIs(self._type.RangeRecord.Elements[2].Subtype, warnings[0].Symbol)

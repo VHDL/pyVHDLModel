@@ -108,6 +108,24 @@ class Standards(Testcase):
 			self.assertEqual(left, subtype.Range.LeftBound.Value)
 			self.assertEqual(2**31 - 1, subtype.Range.RightBound.Value)
 
+	def test_Ranges_VHDL2019(self) -> None:
+		"""VHDL-2019: ``integer`` has 64 bits (IEEE Std 1076-2019, 5.2.3.2); ``natural`` and ``positive`` follow."""
+		standard = Standard(VHDLVersion.VHDL2019)
+		integer =  standard.Types["integer"]
+
+		self.assertEqual(-2**63, integer.Range.LeftBound.Value)
+		self.assertEqual(2**63 - 1, integer.Range.RightBound.Value)
+		self.assertIs(Direction.To, integer.Range.Direction)
+		for identifier, left in (
+			("natural",  0),
+			("positive", 1)
+		):
+			subtype = standard.Subtypes[identifier]
+			self.assertIs(integer, subtype.BaseType)
+			self.assertEqual(left, subtype.Range.LeftBound.Value)
+			self.assertEqual(2**63 - 1, subtype.Range.RightBound.Value)
+			self.assertIs(Direction.To, subtype.Range.Direction)
+
 	def test_DelayLength(self) -> None:
 		"""``subtype DELAY_LENGTH is TIME range 0 fs to TIME'HIGH;``"""
 		delayLength = Standard().Subtypes["delay_length"]
@@ -155,12 +173,12 @@ class Standards(Testcase):
 			self.assertListEqual(literals, [literal.NormalizedDesignator for literal in enumeration.Literals])
 
 	def test_Declarations_VHDL2019(self) -> None:
-		"""VHDL-2019 adds ``range_direction`` before ``boolean``, ``file_open_state`` and ``file_origin_kind``."""
+		"""VHDL-2019 adds ``direction`` before ``boolean``, ``file_open_state`` and ``file_origin_kind``."""
 		standard = Standard(VHDLVersion.VHDL2019)
 
 		self.assertListEqual(
 			[
-				"range_direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "delay_length",
+				"direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "delay_length",
 				"now", "natural", "positive", "string", "boolean_vector", "bit_vector", "to_bstring", "to_binary_string",
 				"to_octal_string", "to_hex_string", "integer_vector", "real_vector", "time_vector", "file_open_kind",
 				"file_open_status", "file_open_state", "file_origin_kind", "foreign"
@@ -174,14 +192,38 @@ class Standards(Testcase):
 		"""The new enumerations of VHDL-2019 and the literal ``read_write_mode`` of ``file_open_kind``."""
 		standard = Standard(VHDLVersion.VHDL2019)
 		for identifier, literals in (
-			("range_direction",  ["ascending", "descending"]),
-			("file_open_kind",   ["read_mode", "read_write_mode", "write_mode", "append_mode"]),
+			("direction",        ["ascending", "descending"]),
+			("file_open_kind",   ["read_mode", "write_mode", "append_mode", "read_write_mode"]),
 			("file_open_state",  ["state_open", "state_closed"]),
 			("file_origin_kind", ["file_origin_begin", "file_origin_current", "file_origin_end"])
 		):
 			enumeration = standard.Types[identifier]
 			self.assertIsInstance(enumeration, EnumeratedType)
 			self.assertListEqual(literals, [literal.NormalizedDesignator for literal in enumeration.Literals])
+
+	def test_FileOpenKind(self) -> None:
+		"""``'POS`` of the literals of ``file_open_kind``: ``read_mode`` 0, ``write_mode`` 1, ``append_mode`` 2."""
+		literals = Standard().Types["file_open_kind"].Literals
+
+		self.assertEqual(3, len(literals))
+		for position, designator in enumerate(("read_mode", "write_mode", "append_mode")):
+			self.assertEqual(designator, literals[position].NormalizedDesignator)
+
+	def test_FileOpenKind_VHDL2019(self) -> None:
+		"""VHDL-2019 appends ``read_write_mode`` (IEEE Std 1076-2019, 16.3); the positions of the others are kept."""
+		literals = Standard(VHDLVersion.VHDL2019).Types["file_open_kind"].Literals
+
+		self.assertEqual(4, len(literals))
+		for position, designator in enumerate(("read_mode", "write_mode", "append_mode", "read_write_mode")):
+			self.assertEqual(designator, literals[position].NormalizedDesignator)
+
+	def test_Direction_VHDL2019(self) -> None:
+		"""The type is named ``direction`` as in the IEEE package source, not ``range_direction`` as in the LRM."""
+		types = Standard(VHDLVersion.VHDL2019).Types
+
+		self.assertIsInstance(types["direction"], EnumeratedType)
+		self.assertNotIn("range_direction", types)
+		self.assertNotIn("direction", Standard().Types)
 
 	def test_Foreign(self) -> None:
 		"""``attribute FOREIGN : STRING;``"""
@@ -475,7 +517,7 @@ class RangeRecords(Testcase):
 
 		self.assertListEqual(
 			[
-				"range_direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "file_open_kind",
+				"direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "file_open_kind",
 				"file_open_status", "file_open_state", "file_origin_kind"
 			],
 			[scalarType.Identifier for scalarType in scalarTypes]
@@ -500,7 +542,7 @@ class RangeRecords(Testcase):
 				self.assertEqual(scalarType.Identifier, element.Subtype.Name.Identifier)
 				self.assertIs(scalarType, element.Subtype.Reference)
 
-			self.assertEqual("range_direction", rangeRecord.Elements[2].Subtype.Name.Identifier)
+			self.assertEqual("direction", rangeRecord.Elements[2].Subtype.Name.Identifier)
 
 	def test_AnonymousTypes_VHDL2019(self) -> None:
 		"""*universal_integer* and *universal_real* define their range records too."""
@@ -513,7 +555,7 @@ class RangeRecords(Testcase):
 			self.assertIs(anonymousType, rangeRecord.Elements[0].Subtype.Reference)
 
 	def test_Analyze_VHDL2019(self) -> None:
-		"""The analysis resolves ``Direction`` to ``range_direction`` and the type marks of the records' operations."""
+		"""The analysis resolves ``Direction`` to ``direction`` and the type marks of the records' operations."""
 		design = Design("design")
 		design.LoadStdLibrary(VHDLVersion.VHDL2019)
 		with WarningCollector() as collector:
@@ -521,7 +563,7 @@ class RangeRecords(Testcase):
 
 		self.assertListEqual([], list(collector.Warnings))
 		standard =       design.Libraries["std"].Packages["standard"]
-		rangeDirection = standard.Types["range_direction"]
+		rangeDirection = standard.Types["direction"]
 		scalarTypes =    [fullType for fullType in standard.Types.values() if isinstance(fullType, ScalarType)]
 		for scalarType in (*scalarTypes, *standard.AnonymousTypes.values()):
 			rangeRecord = scalarType.RangeRecord

@@ -437,15 +437,17 @@ class Standard(PredefinedPackage):
 	* attribute ``foreign``
 
 	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, it declares the additions of IEEE Std
-	1076-2019, 16.3: the type ``range_direction`` before ``boolean``, the literal ``read_write_mode`` of
-	``file_open_kind`` and the types ``file_open_state`` and ``file_origin_kind`` after ``file_open_status``. Each scalar
-	type, *universal_integer* and *universal_real* too, defines its range record
-	(:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`, 5.3.3.2), e.g. ``boolean_range_record``: no name denotes it.
+	1076-2019, 16.3: the type ``direction`` (named as in the IEEE package source; ``range_direction`` in the LRM) before
+	``boolean``, the literal ``read_write_mode`` after ``append_mode`` of ``file_open_kind`` and the types
+	``file_open_state`` and ``file_origin_kind`` after ``file_open_status``. Each scalar type, *universal_integer* and
+	*universal_real* too, defines its range record (:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`, 5.3.3.2), e.g.
+	``boolean_range_record``: no name denotes it.
 
 	The types declare their predefined operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`), ``real`` and
 	``time`` also the overloads of ``to_string`` (:class:`Real`, :class:`Time`), ``bit_vector`` also ``to_ostring`` and
 	``to_hstring`` (:class:`BitVector`). The implementation-defined ranges are GHDL's: ``integer`` has 32 bits, ``real``
-	is an IEEE 754 double, ``time`` counts femtoseconds in 64 bits.
+	is an IEEE 754 double, ``time`` counts femtoseconds in 64 bits. With VHDL-2019, ``integer`` has 64 bits, the range
+	IEEE Std 1076-2019, 5.2.3.2 requires; ``natural`` and ``positive`` follow.
 
 	The anonymous types *universal_integer* (:class:`UniversalInteger`) and *universal_real* (:class:`UniversalReal`)
 	aren't declarations: no name denotes them (:attr:`AnonymousTypes`). Their predefined operations are declarations of
@@ -478,9 +480,9 @@ class Standard(PredefinedPackage):
 		}
 
 		if vhdlVersion is VHDLVersion.VHDL2019:
-			directions =     "ascending", "descending"
-			rangeDirection = EnumeratedType("range_direction", [EnumerationLiteral(direction) for direction in directions])
-			self._DeclareItem(rangeDirection, self._types)
+			literals =  "ascending", "descending"
+			direction = EnumeratedType("direction", [EnumerationLiteral(literal) for literal in literals])
+			self._DeclareItem(direction, self._types)
 
 		self._DeclareItem(Boolean(), self._types)
 		self._DeclareItem(Bit(), self._types)
@@ -504,7 +506,12 @@ class Standard(PredefinedPackage):
 		levels = "note", "warning", "error", "failure"
 		self._DeclareItem(EnumeratedType("severity_level", [EnumerationLiteral(level) for level in levels]), self._types)
 
-		integer = IntegerType("integer", SimpleRange(IntegerLiteral(-2**31), IntegerLiteral(2**31 - 1), Direction.To))
+		if vhdlVersion is VHDLVersion.VHDL2019:
+			integerHigh = 2**63 - 1
+		else:
+			integerHigh = 2**31 - 1
+		integerRange = SimpleRange(IntegerLiteral(-integerHigh - 1), IntegerLiteral(integerHigh), Direction.To)
+		integer =      IntegerType("integer", integerRange)
 		self._DeclareItem(integer, self._types)
 
 		self._DeclareItem(Real(), self._types)
@@ -529,7 +536,7 @@ class Standard(PredefinedPackage):
 			("natural",  0),
 			("positive", 1)
 		):
-			subtypeRange =      SimpleRange(IntegerLiteral(low), IntegerLiteral(2**31 - 1), Direction.To)
+			subtypeRange =      SimpleRange(IntegerLiteral(low), IntegerLiteral(integerHigh), Direction.To)
 			subtype =           Subtype(identifier, ConstrainedScalarSubtypeSymbol(SimpleName("integer"), subtypeRange))
 			subtype._baseType = integer
 			self._DeclareItem(subtype, self._subtypes)
@@ -553,7 +560,7 @@ class Standard(PredefinedPackage):
 			self._DeclareItem(ArrayType(identifier, (self._TypeMark("natural"),), self._TypeMark(element)), self._types)
 
 		if vhdlVersion is VHDLVersion.VHDL2019:
-			kinds = "read_mode", "read_write_mode", "write_mode", "append_mode"
+			kinds = "read_mode", "write_mode", "append_mode", "read_write_mode"
 		else:
 			kinds = "read_mode", "write_mode", "append_mode"
 		self._DeclareItem(EnumeratedType("file_open_kind", [EnumerationLiteral(kind) for kind in kinds]), self._types)

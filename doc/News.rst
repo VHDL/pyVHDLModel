@@ -210,9 +210,12 @@ Version 0.45.0 (2026)
      record type, whose element types have one, declare ``to_string`` (IEEE Std 1076-2019, 5.3.2.4, 5.3.3.3), e.g.
      ``string`` and ``integer_vector``; the VHDL version is the predefined package's or the document's.
    * The predefined libraries and packages accept :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`.
-     Package ``std.standard`` then declares the additions of IEEE Std 1076-2019, 16.3: the type ``range_direction``
-     before ``boolean``, the literal ``read_write_mode`` of ``file_open_kind`` and the types ``file_open_state`` and
-     ``file_origin_kind``.
+     Package ``std.standard`` then declares the additions of IEEE Std 1076-2019, 16.3: the type ``direction`` (as
+     named by the IEEE package source; ``range_direction`` in the LRM) before ``boolean``, the literal
+     ``read_write_mode`` after ``append_mode`` of ``file_open_kind`` (the order of the LRM; the IEEE package source
+     inserts it after ``read_mode``) and the types ``file_open_state`` and ``file_origin_kind``. Its type ``integer``
+     has 64 bits, the range IEEE Std 1076-2019, 5.2.3.2 requires; ``natural`` and ``positive`` follow. With VHDL-2008,
+     ``integer`` keeps GHDL's 32 bits.
    * With VHDL-2019, package ``std.textio`` declares the type ``line_vector`` (IEEE Std 1076-2019, 16.4).
    * With VHDL-2019, package ``std.env`` declares the additions of IEEE Std 1076-2019, 16.5 after
      ``resolution_limit``: the date and time API (``time_record``, ``localtime``, ``epoch``, ...), ``getenv``, the tool
@@ -224,6 +227,10 @@ Version 0.45.0 (2026)
      of ``to_string``; the operator ``"-"(DELTA, TREC)`` isn't declared.
    * With VHDL-2019, ``u_unsigned`` and ``u_signed`` of package ``ieee.numeric_std`` are aliases of
      ``unresolved_unsigned`` and ``unresolved_signed`` (subtypes in VHDL-2008).
+   * With VHDL-2019, the constant ``CopyRightNotice`` of packages ``ieee.math_real``, ``ieee.math_complex``,
+     ``ieee.numeric_bit_unsigned``, ``ieee.numeric_std_unsigned``, ``ieee.fixed_generic_pkg`` and
+     ``ieee.float_generic_pkg`` holds the text of the IEEE Std 1076-2019 packages,
+     ``"Copyright IEEE P1076 WG. Licensed Apache 2.0"``.
    * Resolution indications (IEEE Std 1076-2008, 6.3): every subtype symbol takes a keyword parameter ``resolution``
      (property :data:`SubtypeSymbol.Resolution <pyVHDLModel.Symbol.SubtypeSymbol.Resolution>`), a resolution function
      name (:class:`~pyVHDLModel.Symbol.ResolutionFunctionSymbol`, ``resolved std_ulogic``), an array element resolution
@@ -250,8 +257,8 @@ Version 0.45.0 (2026)
    * With VHDL-2019, every scalar type defines its range record (IEEE Std 1076-2019, 5.3.3.2,
      :data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`, new): a
      :class:`~pyVHDLModel.Type.RecordType` ``<type>_range_record`` with the elements ``Left``, ``Right`` and
-     ``Direction : RANGE_DIRECTION``, also *universal_integer* and *universal_real* of ``std.standard``. No name denotes
-     it; the analysis resolves ``Direction`` to ``std.standard.RANGE_DIRECTION``. A type mark ``T'range'record`` or
+     ``Direction : DIRECTION``, also *universal_integer* and *universal_real* of ``std.standard``. No name denotes
+     it; the analysis resolves ``Direction`` to ``std.standard.DIRECTION``. A type mark ``T'range'record`` or
      ``s'reverse_range'record`` denotes the range record of the scalar type (16.2.6, new member
      :data:`PredefinedAttribute.Record <pyVHDLModel.Name.PredefinedAttribute.Record>`).
    * Package ``ieee.std_logic_textio`` declares its 12 aliases of the procedures ``read``, ``write``, ``hread``,

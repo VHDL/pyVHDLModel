@@ -31,6 +31,7 @@
 """Tests for pyVHDLModel.IEEE.MathRealPkg."""
 from pyTooling.Testing      import Testcase
 
+from pyVHDLModel            import VHDLVersion
 from pyVHDLModel.Base       import Mode
 from pyVHDLModel.Expression import FloatingPointLiteral, StringLiteral
 from pyVHDLModel.Object     import Constant
@@ -64,6 +65,14 @@ class MathReals(Testcase):
 		for constant in constants:
 			self.assertIs(mathReal, constant.Parent)
 			self.assertIs(constant, mathReal.Constants[constant.Identifiers[0]])
+
+	def test_CopyRightNotice_VHDL2019(self) -> None:
+		"""``constant CopyRightNotice : STRING := "Copyright IEEE P1076 WG. Licensed Apache 2.0";`` (VHDL-2019)."""
+		notice = Math_Real(VHDLVersion.VHDL2019).Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright IEEE P1076 WG. Licensed Apache 2.0", notice.DefaultExpression.Value)
 
 	def test_ConstantValues(self) -> None:
 		"""The mathematical constants are ``real`` literals; ``copyrightnotice`` is a ``string``."""

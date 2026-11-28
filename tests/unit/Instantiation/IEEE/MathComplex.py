@@ -31,6 +31,7 @@
 """Tests for pyVHDLModel.IEEE.MathComplexPkg."""
 from pyTooling.Testing               import Testcase
 
+from pyVHDLModel                     import VHDLVersion
 from pyVHDLModel.Base                import Direction, Mode
 from pyVHDLModel.Expression          import FloatingPointLiteral, StringLiteral, NegationExpression, \
                                             QualifiedExpression, Aggregate, SimpleAggregateElement
@@ -128,6 +129,14 @@ class MathComplexs(Testcase):
 		self.assertEqual("string", constant.Subtype.Name.Identifier)
 		self.assertIsInstance(constant.DefaultExpression, StringLiteral)
 		self.assertEqual("Copyright \u00a9 2008 IEEE. All rights reserved.", constant.DefaultExpression.Value)
+
+	def test_CopyRightNotice_VHDL2019(self) -> None:
+		"""``constant CopyRightNotice : STRING := "Copyright IEEE P1076 WG. Licensed Apache 2.0";`` (VHDL-2019)."""
+		notice = Math_Complex(VHDLVersion.VHDL2019).Constants["copyrightnotice"]
+
+		self.assertEqual("string", notice.Subtype.Name.Identifier)
+		self.assertIsInstance(notice.DefaultExpression, StringLiteral)
+		self.assertEqual("Copyright IEEE P1076 WG. Licensed Apache 2.0", notice.DefaultExpression.Value)
 
 	def test_Constants(self) -> None:
 		"""``constant MATH_CBASE_1 : COMPLEX := COMPLEX'(1.0, 0.0);``, ``MATH_CBASE_J`` and ``MATH_CZERO``."""

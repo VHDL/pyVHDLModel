@@ -245,6 +245,11 @@ Version 0.45.0 (2026)
      ``std_logic_vector``, for ``unsigned`` and ``signed`` of ``ieee.numeric_std``, ``ufixed`` and ``sfixed`` of
      ``ieee.fixed_generic_pkg`` and ``float`` of ``ieee.float_generic_pkg``. The analysis resolves them to the function
      ``resolved`` of ``ieee.std_logic_1164``.
+   * With VHDL-2019, every scalar type defines its range record (IEEE Std 1076-2019, 5.3.3.2,
+     :data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`, new): a
+     :class:`~pyVHDLModel.Type.RecordType` ``<type>_range_record`` with the elements ``Left``, ``Right`` and
+     ``Direction : RANGE_DIRECTION``, also *universal_integer* and *universal_real* of ``std.standard``. No name denotes
+     it; the analysis resolves ``Direction`` to ``std.standard.RANGE_DIRECTION``.
 
    .. rubric:: Changes
 

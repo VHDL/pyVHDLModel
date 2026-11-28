@@ -47,7 +47,7 @@ from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
                                    Range, ReservedWord, Mode
-from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning
+from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Name       import Name, SimpleName
 from pyVHDLModel.Symbol     import Symbol, SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
                                    ResolutionFunctionSymbol
@@ -634,11 +634,112 @@ class ScalarType(FullType):
 	"""
 	Represents a base-class for all scalar types: enumerated, integer, real and physical types.
 
+	Since VHDL-2019, the declaration of a scalar type defines its range record (:data:`RangeRecord`).
+
 	.. seealso::
 
 	   * :class:`Ranged scalar type <pyVHDLModel.Type.RangedScalarType>`
 	   * :class:`Enumerated type <pyVHDLModel.Type.EnumeratedType>`
 	"""
+
+	_rangeRecord: Nullable[RecordType]  #: The range record, ``None`` until created.
+
+	def __init__(
+		self,
+		identifier:    str,
+		documentation: Nullable[str] =         None,
+		parent:        Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a scalar type.
+
+		:param identifier:    The identifier of a model entity.
+		:param documentation: Optional, the documentation comment associated with this declaration.
+		                      Default: ``None``, no documentation.
+		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		"""
+		super().__init__(identifier, documentation, parent)
+
+		self._rangeRecord = None
+
+	@readonly
+	def RangeRecord(self) -> Nullable[RecordType]:
+		"""
+		Read-only property to access the range record of this scalar type (:attr:`_rangeRecord`), since VHDL-2019.
+
+		The declaration of a scalar type defines an implicit record type, the range record, with the elements ``Left``
+		and ``Right`` of this type and ``Direction`` of type ``RANGE_DIRECTION`` (IEEE Std 1076-2019, 5.3.3.2). Its
+		parent is this type, its identifier the pseudo-name of the listing of package ``STANDARD``
+		(``INTEGER_range_record``, 16.3). It isn't a declared item and no name denotes it: a type mark reaches it by the
+		attribute ``'RECORD`` of a range (``T'RANGE'RECORD``, 16.2.6).
+
+		It is created on the first access and kept, until the analysis is reset (:meth:`ResetReferences`). The analysis
+		resolves the type mark of ``Direction`` (:meth:`ResolveImplicitOperationTypeMarks`).
+
+		:returns: The range record, or ``None`` before VHDL-2019 (the VHDL version of the declaring design unit).
+		"""
+		from pyVHDLModel import VHDLVersion
+
+		if self._rangeRecord is None and self._VHDLVersion() >= VHDLVersion.VHDL2019:
+			self._rangeRecord = RecordType(
+				f"{self._identifier}_range_record",
+				(
+					RecordTypeElement(("Left", ), self._TypeMark()),
+					RecordTypeElement(("Right", ), self._TypeMark()),
+					RecordTypeElement(("Direction", ), SimpleSubtypeSymbol(SimpleName("range_direction")))
+				),
+				parent=self
+			)
+
+		return self._rangeRecord
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this type's type marks, its implicit operations and its range record.
+
+		The implicit operations and the range record (:data:`RangeRecord`) are created again on the next access. A type of
+		a predefined library (:attr:`~pyVHDLModel.Library.IsPredefined`) keeps them.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		if not designUnit._parent.IsPredefined:
+			self._rangeRecord = None
+
+	def ResolveImplicitOperationTypeMarks(self, standard: Package) -> None:
+		"""
+		Resolve the type marks of the implicit operations and of the range record naming a type of ``std.standard``.
+
+		After the implicit operations (:meth:`FullType.ResolveImplicitOperationTypeMarks`), the element ``Direction`` of
+		the range record (:data:`RangeRecord`) references the type ``RANGE_DIRECTION`` of ``std.standard``, then the
+		type marks of the record's implicit operations are resolved.
+
+		:param standard:                       The package ``std.standard``.
+		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare ``RANGE_DIRECTION`` (VHDL-2008), and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		super().ResolveImplicitOperationTypeMarks(standard)
+
+		if (rangeRecord := self.RangeRecord) is None:
+			return
+
+		direction = rangeRecord._elements[2]._subtype
+		if direction._reference is None:
+			if (rangeDirection := standard._types.get("range_direction")) is None:
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Type mark 'range_direction' of range record '{rangeRecord._identifier}' isn't declared in 'std.standard'.",
+					symbol=direction,
+					place=rangeRecord,
+					namespaces=(standard._namespace, )
+				))
+				return
+
+			direction._reference = rangeDirection
+
+		rangeRecord.ResolveImplicitOperationTypeMarks(standard)
 
 	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
 		"""

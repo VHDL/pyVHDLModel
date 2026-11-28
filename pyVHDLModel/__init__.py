@@ -3287,7 +3287,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		2. Iterate the design units in the order of :meth:`ResolveTypeMarks` and their declarative regions: resolve the
 		   type marks of the implicit operations of each full type declared in a region, which name a type of
 		   ``std.standard`` (:meth:`~pyVHDLModel.Type.FullType.ResolveImplicitOperationTypeMarks`), and add the operations
-		   to the region's namespace (:meth:`~pyVHDLModel.Namespace.Namespace.AddImplicitOperations`).
+		   to the region's namespace (:meth:`~pyVHDLModel.Namespace.Namespace.AddImplicitOperations`). A scalar type
+		   resolves the type marks of its range record too (:data:`~pyVHDLModel.Type.ScalarType.RangeRecord`).
 		3. Iterate them again: import the implicit operations of the full types imported into each region's namespace by
 		   a use clause (:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`).
 
@@ -3296,8 +3297,12 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   :meth:`ResetAnalysis`
 		     Reset everything an analysis derived, including the implicit operations in the namespaces.
 
-		:raises LibraryNotFoundError: If the design has no library ``std``. |br|
-		                              Call :meth:`LoadStdLibrary` before.
+		:raises LibraryNotFoundError:          If the design has no library ``std``. |br|
+		                                       Call :meth:`LoadStdLibrary` before.
+		:raises UnhandledCriticalWarningError: If a range record names ``RANGE_DIRECTION``, which ``std.standard`` of
+		                                       VHDL-2008 doesn't declare, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
 		if (std := self._libraries.get("std")) is None:
 			ex = LibraryNotFoundError("Library 'std' not found in design.", libraryName="std")

@@ -31,10 +31,12 @@
 """
 Implicit operations in namespaces: indexed by the analysis after the type marks are resolved, imported by use clauses.
 """
+from pathlib                import Path
+
 from pyTooling.Testing      import Testcase
 from pyTooling.Warning      import WarningCollector
 
-from pyVHDLModel            import Design, VHDLVersion
+from pyVHDLModel            import Design, Document, VHDLVersion
 from pyVHDLModel.Base       import Direction, Mode, SimpleRange
 from pyVHDLModel.DesignUnit import DesignUnit, Entity, LibraryClause, Package
 from pyVHDLModel.Exception  import LibraryNotFoundError, UnresolvedTypeMarkWarning
@@ -43,10 +45,10 @@ from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Subprogram import Operator
 from pyVHDLModel.Symbol     import LibraryReferenceSymbol
-from pyVHDLModel.Type       import IntegerType, Subtype
+from pyVHDLModel.Type       import IntegerType, ScalarType, Subtype
 
 from tests.unit             import _subtypeSymbol, _warningsOfType
-from tests.unit.Visibility  import _constant, _design, _distance, _use
+from tests.unit.Visibility  import _constant, _design, _distance, _enumeration, _use
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -482,3 +484,116 @@ class Hidden(Testcase):
 		self.assertEqual(1, len(implicit))
 		self.assertIn(implicit[0], numericStd._namespace.HiddenOperations)
 		self.assertNotIn(implicit[0], entity._namespace.Lookup("=").Declarations)
+
+
+class RangeRecords(Testcase):
+	"""
+	The range record a scalar type declaration defines since VHDL-2019 (IEEE Std 1076-2019, 5.3.3.2): its element
+	``Direction`` references ``std.standard.RANGE_DIRECTION``; no name denotes it.
+	"""
+
+	def setUp(self) -> None:
+		self._type =    _integerType("I")
+		self._package = Package("p", declaredItems=[self._type])
+
+	def test_VHDL2008(self) -> None:
+		"""A type of a VHDL-2008 document has no range record."""
+		_design(self._package)
+
+		self.assertIsNone(self._type.RangeRecord)
+
+	def test_Declared(self) -> None:
+		"""``type I is range 0 to 9;`` defines ``I_range_record``: ``Left`` and ``Right`` of ``I``, ``Direction``."""
+		design =      _design(self._package, vhdlVersion=VHDLVersion.VHDL2019)
+		standard =    design.Libraries["std"].Packages["standard"]
+		rangeRecord = self._type.RangeRecord
+
+		self.assertEqual("I_range_record", rangeRecord.Identifier)
+		self.assertIs(self._type, rangeRecord.Parent)
+		for element in rangeRecord.Elements[:2]:
+			self.assertIs(self._type, element.Subtype.Reference)
+
+		self.assertIs(standard.Types["range_direction"], rangeRecord.Elements[2].Subtype.Reference)
+		self.assertListEqual(
+			["=", "/=", "to_string"],
+			[operation.Identifier for operation in rangeRecord.ImplicitOperations]
+		)
+		for operation in rangeRecord.ImplicitOperations:
+			self.assertIsNotNone(operation.ReturnType.Reference, str(operation))
+
+	def test_TypeKinds(self) -> None:
+		"""An enumerated and a physical type define their range records too, a subtype doesn't."""
+		enumeration = _enumeration("E", "a", "b")
+		distance =    _distance()
+		subtype =     Subtype("S", _subtypeSymbol("integer"))
+		_design(Package("p", declaredItems=[enumeration, distance, subtype]), vhdlVersion=VHDLVersion.VHDL2019)
+
+		self.assertIs(enumeration, enumeration.RangeRecord.Elements[0].Subtype.Reference)
+		self.assertIs(distance, distance.RangeRecord.Elements[0].Subtype.Reference)
+		self.assertNotHasAttr(subtype, "RangeRecord")
+
+	def test_NotVisibleByName(self) -> None:
+		"""Neither the package nor ``std.standard`` finds a declaration of ``I_range_record``, ``integer_range_record``."""
+		design =   _design(self._package, vhdlVersion=VHDLVersion.VHDL2019)
+		standard = design.Libraries["std"].Packages["standard"]
+
+		self.assertIsNotNone(self._type.RangeRecord)
+		self.assertTupleEqual((), self._package._namespace.Lookup("i_range_record").Declarations)
+		self.assertTupleEqual((), standard._namespace.Lookup("integer_range_record").Declarations)
+
+	def test_Reset(self) -> None:
+		"""Resetting the analysis forgets the range record of a user type; ``std.standard`` keeps its range records."""
+		design =      _design(self._package, vhdlVersion=VHDLVersion.VHDL2019)
+		integer =     design.Libraries["std"].Packages["standard"].Types["integer"]
+		rangeRecord = self._type.RangeRecord
+		standard =    integer.RangeRecord
+
+		design.ResetAnalysis()
+
+		self.assertIsNone(self._type._rangeRecord)
+
+		design.Analyze()
+
+		self.assertIsNot(rangeRecord, self._type.RangeRecord)
+		self.assertIsNotNone(self._type.RangeRecord.Elements[2].Subtype.Reference)
+		self.assertIs(standard, integer.RangeRecord)
+
+	def test_StandardVHDL2008(self) -> None:
+		"""A VHDL-2019 document with ``std.standard`` of VHDL-2008: ``Direction`` isn't resolved, which is reported."""
+		design =   Design("design")
+		design.LoadStdLibrary()
+		document = Document(Path("lib.vhdl"), vhdlVersion=VHDLVersion.VHDL2019)
+		document._AddDesignUnit(self._package)
+		design.AddDocument(document, design.GetLibrary("lib"))
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		warnings = _warningsOfType(collector, UnresolvedTypeMarkWarning)
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Type mark 'range_direction' of range record 'I_range_record' isn't declared in 'std.standard'.",
+			str(warnings[0])
+		)
+		self.assertIs(self._type.RangeRecord.Elements[2].Subtype, warnings[0].Symbol)
+		self.assertIsNone(warnings[0].Symbol.Reference)
+
+	def test_Standard_VITAL_VHDL2019(self) -> None:
+		"""The 35 scalar types of ``std`` and ``ieee`` with VITAL have range records with resolved type marks."""
+		design = Design("design")
+		design.LoadStdLibrary(VHDLVersion.VHDL2019)
+		design.LoadIEEELibrary(VHDLVersion.VHDL2019)
+		design.LoadVITALPackages()
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertListEqual([], list(collector.Warnings))
+		count = 0
+		for library in design.Libraries.values():
+			for package in library.Packages.values():
+				for fullType in package.Types.values():
+					if isinstance(fullType, ScalarType):
+						count += 1
+						for element in fullType.RangeRecord.Elements:
+							self.assertIsNotNone(element.Subtype.Reference, f"{package.Identifier}.{fullType.Identifier}")
+
+		self.assertEqual(35, count)

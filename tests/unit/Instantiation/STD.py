@@ -36,15 +36,15 @@ from pyVHDLModel             import Design, VHDLVersion
 from pyVHDLModel.Base        import Direction, Mode, SimpleRange
 from pyVHDLModel.Expression  import IntegerLiteral, FloatingPointLiteral, StringLiteral, ConcatenationExpression
 from pyVHDLModel.Symbol      import ConstrainedScalarSubtypeSymbol, SimpleObjectOrFunctionCallSymbol
-from pyVHDLModel.Object      import File, DeferredConstant
+from pyVHDLModel.Object      import File, Constant, DeferredConstant
 from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                     ParameterFileInterfaceItem, ParameterSimpleSignalInterfaceItem
 from pyVHDLModel.Declaration import Alias, Attribute
 from pyVHDLModel.Subprogram  import Procedure, Function, Operator, PredefinedFunction
 from pyVHDLModel.Type        import EnumeratedType, IntegerType, RealType, PhysicalType, ArrayType, AccessType, \
                                     FileType, Subtype, RecordType, ScalarType
-from pyVHDLModel.STD         import Standard, TextIO, Env, Boolean, Bit, Real, Time, BitVector, UniversalTypeMixin, \
-                                    UniversalInteger, UniversalReal
+from pyVHDLModel.STD         import Standard, TextIO, Env, Env_Body, Boolean, Bit, Real, Time, BitVector, \
+                                    UniversalTypeMixin, UniversalInteger, UniversalReal
 
 from tests.unit              import _subtypeSymbol
 
@@ -1308,3 +1308,37 @@ class Envs(Testcase):
 		valid = env.Procedures["setvhdlassertformat"][1].ParameterItems[2]
 		self.assertIsInstance(valid, ParameterVariableInterfaceItem)
 		self.assertIs(Mode.Out, valid.Mode)
+
+
+class EnvBodies(Testcase):
+	"""Package body of ``std.env``."""
+
+	def test_Declarations(self) -> None:
+		"""VHDL-2008 declares no deferred constant, so the package body declares nothing."""
+		self.assertListEqual([], Env_Body().DeclaredItems)
+
+	def test_DirSeparator_VHDL2019(self) -> None:
+		"""``constant DIR_SEPARATOR : STRING := "/";``, completing the deferred constant."""
+		envBody =  Env_Body(VHDLVersion.VHDL2019)
+		constant = envBody.Constants["dir_separator"]
+
+		self.assertListEqual([constant], envBody.DeclaredItems)
+		self.assertIsInstance(constant, Constant)
+		self.assertIs(envBody, constant.Parent)
+		self.assertEqual("string", constant.Subtype.Name.Identifier)
+		self.assertIsInstance(constant.DefaultExpression, StringLiteral)
+		self.assertEqual("/", constant.DefaultExpression.Value)
+
+	def test_Analyze_VHDL2019(self) -> None:
+		"""The full constant completes the deferred constant without a warning; its type mark resolves."""
+		design = Design("design")
+		std =    design.LoadStdLibrary(VHDLVersion.VHDL2019)
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertListEqual([], list(collector.Warnings))
+		self.assertIsInstance(std.Packages["env"].DeferredConstants["dir_separator"], DeferredConstant)
+		self.assertIs(
+			std.Packages["standard"].Types["string"],
+			std.PackageBodies["env"].Constants["dir_separator"].Subtype.Reference
+		)

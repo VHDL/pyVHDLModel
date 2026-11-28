@@ -667,4 +667,29 @@ class Float_Generic_Pkg(PredefinedPackage):
 class Float_Generic_Pkg_Body(PredefinedPackageBody):
 	"""
 	Predefined package body of package ``ieee.float_generic_pkg``.
+
+	It declares the full constant of the deferred constant ``fphdlsynth_or_real``, with the value ``true``.
+
+	.. seealso::
+
+	   Matching :class:`Package <pyVHDLModel.IEEE.FloatGenericPkg.Float_Generic_Pkg>` declaration.
 	"""
+
+	def __init__(self, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2008) -> None:
+		"""
+		Initializes the ``float_generic_pkg`` package body.
+
+		:param vhdlVersion: Optional, the VHDL version of the declarations. Default: ``VHDLVersion.VHDL2008``.
+		:raises ValueError: If parameter 'vhdlVersion' is None.
+		:raises TypeError:  If parameter 'vhdlVersion' is not of type :class:`~pyVHDLModel.VHDLVersion`.
+		:raises ValueError: If parameter 'vhdlVersion' is not a supported VHDL version (VHDL-2008, VHDL-2019).
+		"""
+		super().__init__(vhdlVersion)
+
+		synthesisFlag = Constant(
+			("fphdlsynth_or_real", ),
+			self._TypeMark("boolean"),
+			SimpleObjectOrFunctionCallSymbol(SimpleName("true"))
+		)
+		self._constants[synthesisFlag._normalizedIdentifiers[0]] = synthesisFlag
+		self.AddDeclaredItem(synthesisFlag)

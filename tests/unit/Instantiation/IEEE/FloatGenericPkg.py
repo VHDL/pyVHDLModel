@@ -40,9 +40,10 @@ from pyVHDLModel.Expression  import CharacterLiteral, NegationExpression, String
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, GenericPackageInterfaceItem
 from pyVHDLModel.Object      import Constant, DeferredConstant
 from pyVHDLModel.Subprogram  import Function, Operator, Procedure
-from pyVHDLModel.Symbol      import ConstrainedArraySubtypeSymbol, ArrayElementResolution
+from pyVHDLModel.Symbol      import ConstrainedArraySubtypeSymbol, ArrayElementResolution, \
+                                    SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Type        import ArrayType, EnumeratedType, Subtype
-from pyVHDLModel.IEEE        import Float_Generic_Pkg
+from pyVHDLModel.IEEE        import Float_Generic_Pkg, Float_Generic_Pkg_Body
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -404,3 +405,37 @@ class FloatGenericPkgs(Testcase):
 
 		self.assertIs(package.Functions["to_string"][0], aliases[16].Name.Reference)
 		self.assertIs(package.Procedures["read"][1], aliases[4].Name.Reference)
+
+
+class FloatGenericPkgBody(Testcase):
+	"""Package body of ``ieee.float_generic_pkg`` (IEEE Std 1076-2008, 16.11)."""
+
+	def test_DeferredConstant(self) -> None:
+		"""``constant fphdlsynth_or_real : BOOLEAN := true;``, completing the deferred constant."""
+		floatGenericPkgBody = Float_Generic_Pkg_Body()
+		constant =            floatGenericPkgBody.Constants["fphdlsynth_or_real"]
+
+		self.assertListEqual([constant], floatGenericPkgBody.DeclaredItems)
+		self.assertIsInstance(constant, Constant)
+		self.assertIs(floatGenericPkgBody, constant.Parent)
+		self.assertEqual("boolean", constant.Subtype.Name.Identifier)
+		self.assertIsInstance(constant.DefaultExpression, SimpleObjectOrFunctionCallSymbol)
+		self.assertEqual("true", constant.DefaultExpression.Name.Identifier)
+
+	def test_Analyze(self) -> None:
+		"""The full constant completes the deferred constant without a warning; its type mark resolves."""
+		for vhdlVersion in (VHDLVersion.VHDL2008, VHDLVersion.VHDL2019):
+			with self.subTest(vhdlVersion=vhdlVersion):
+				design = Design("design")
+				std =    design.LoadStdLibrary(vhdlVersion)
+				ieee =   design.LoadIEEELibrary(vhdlVersion=vhdlVersion)
+				with WarningCollector() as collector:
+					design.Analyze()
+
+				self.assertListEqual([], list(collector.Warnings))
+				floatGenericPkg = ieee.Packages["float_generic_pkg"]
+				self.assertIsInstance(floatGenericPkg.DeferredConstants["fphdlsynth_or_real"], DeferredConstant)
+				self.assertIs(
+					std.Packages["standard"].Types["boolean"],
+					ieee.PackageBodies["float_generic_pkg"].Constants["fphdlsynth_or_real"].Subtype.Reference
+				)

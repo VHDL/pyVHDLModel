@@ -231,6 +231,16 @@ class PredefinedPackageMixin(
 		useClause = UseClause(symbols)
 		self.AddContextItem(useClause)
 
+	@staticmethod
+	def _TypeMark(identifier: str) -> SimpleSubtypeSymbol:
+		"""
+		Create a type mark naming a type or subtype by its simple name.
+
+		:param identifier: The identifier of the type or subtype.
+		:returns:          The type mark.
+		"""
+		return SimpleSubtypeSymbol(SimpleName(identifier))
+
 
 @export
 @abstractclass
@@ -302,16 +312,6 @@ class PredefinedPackage(Package, PredefinedPackageMixin):
 			Symbol(SimpleName(name), PossibleReference.PackageMember | PossibleReference.EnumLiteral),
 			signature=SubprogramSignature(parameterTypes, returnType)
 		))
-
-	@staticmethod
-	def _TypeMark(identifier: str) -> SimpleSubtypeSymbol:
-		"""
-		Create a type mark naming a type or subtype by its simple name.
-
-		:param identifier: The identifier of the type or subtype.
-		:returns:          The type mark.
-		"""
-		return SimpleSubtypeSymbol(SimpleName(identifier))
 
 	@staticmethod
 	def _ElementResolvedTypeMark(identifier: str) -> SimpleSubtypeSymbol:

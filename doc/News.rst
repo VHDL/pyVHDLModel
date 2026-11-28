@@ -299,6 +299,10 @@ Version 0.45.0 (2026)
      generic of a generic package's uninstantiated package its actual in the actual package instantiation. A generic map
      aspect, which doesn't fit the generics, is a :exc:`~pyVHDLModel.Exception.GenericMapWarning` (new). The actuals of
      generic subprograms aren't resolved yet (:exc:`~pyVHDLModel.Exception.NotImplementedWarning`).
+   * The predefined package bodies declare the full constants of their packages' deferred constants:
+     ``VitalDefDelay01`` and ``VitalDefDelay01Z`` of ``ieee.VITAL_Primitives`` (``VitalZeroDelay01``,
+     ``VitalZeroDelay01Z``), ``fphdlsynth_or_real`` of ``ieee.float_generic_pkg`` (``true``) and, with VHDL-2019,
+     ``dir_separator`` of ``std.env`` (``"/"``).
 
    .. rubric:: Changes
 

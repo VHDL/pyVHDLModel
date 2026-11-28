@@ -351,7 +351,7 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 	_IMPLICIT_OPERATIONS: ClassVar[frozenset[str]] = frozenset((
 		"to_string", "to_bstring", "to_binary_string", "to_ostring", "to_octal_string", "to_hstring", "to_hex_string",
 		"minimum", "maximum", "deallocate", "file_open", "file_close", "read", "write", "endfile", "flush"
-	))  #: Normalized identifiers of implicitly declared operations (IEEE Std 1076-2008, 5), which aren't represented.
+	))  #: Normalized identifiers of implicitly declared operations (IEEE Std 1076-2008, 5), indexed after the type marks.
 
 	_name:      Symbol                         #: Reference to the name being aliased.
 	_subtype:   Nullable[SubtypeSymbol]        #: Reference to the alias' subtype, or ``None`` if none was given.

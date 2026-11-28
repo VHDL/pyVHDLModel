@@ -581,20 +581,20 @@ class Namespace(Generic[K, O]):
 		The analysis adds them after the type marks are resolved (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`):
 		the operations of an array type depend on its element type. Adding them again changes nothing.
 
-		An implicit operation, whose homograph - a function of the same designator and the same parameter and result type
+		An implicit operation, whose homograph - a subprogram of the same designator and the same parameter and result type
 		profile (:meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile`) - is declared explicitly in the
 		type's region, is hidden by it (IEEE Std 1076-2008, 12.3): it's kept apart (:data:`HiddenOperations`), neither
 		found in this namespace nor imported by a use clause (:meth:`ImportImplicitOperations`).
 
 		:param fullType: The full type declaring the operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
 		"""
-		from pyVHDLModel.Subprogram import Function
+		from pyVHDLModel.Subprogram import Subprogram
 
 		region = fullType._parent
 		for operation in fullType.ImplicitOperations:
 			normalizedDesignator = operation.NormalizedDesignator
 			if normalizedDesignator in self._elements and any(
-				isinstance(declaration, Function) and declaration.Signature.HasSameTypeProfile(operation.Signature)
+				isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature)
 				for declaration in region._DeclarationsNamed({normalizedDesignator})
 			):
 				self._hiddenOperations.add(operation)
@@ -679,7 +679,7 @@ class Namespace(Generic[K, O]):
 
 		The analysis indexes them (:meth:`AddImplicitOperations`), after the type marks are resolved.
 
-		:returns: Dictionary of lists of predefined operators and functions, indexed by normalized designator
+		:returns: Dictionary of lists of predefined operators, functions and procedures, indexed by normalized designator
 		          (:attr:`~pyVHDLModel.Subprogram.Subprogram.NormalizedDesignator`).
 		"""
 		return self._implicitOperations
@@ -692,7 +692,7 @@ class Namespace(Generic[K, O]):
 
 		The analysis collects them (:meth:`AddImplicitOperations`).
 
-		:returns: Set of predefined operators and functions.
+		:returns: Set of predefined operators, functions and procedures.
 		"""
 		return self._hiddenOperations
 

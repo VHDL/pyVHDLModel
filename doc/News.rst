@@ -266,6 +266,12 @@ Version 0.45.0 (2026)
      conversion converts between two types: a type and itself, two abstract numeric types, two array types of the same
      dimensionality with closely related element types and, with VHDL-2019, two record types with matching elements of
      closely related types (IEEE Std 1076-2019, 9.3.6).
+   * An access type declares the procedure ``DEALLOCATE (P: inout AT)`` (IEEE Std 1076-2008, 5.4.3), a file type the
+     file operations of 5.5.2: the procedures ``FILE_OPEN`` (with and without ``Status``), ``FILE_CLOSE``, ``READ``
+     (with ``LENGTH`` for an unconstrained array subtype), ``WRITE`` and ``FLUSH`` and the function ``ENDFILE``, e.g.
+     for ``line`` and ``text`` of ``std.textio``. New class :class:`~pyVHDLModel.Subprogram.PredefinedProcedure`;
+     :data:`~pyVHDLModel.Subprogram.PredefinedOperation` includes it. An explicitly declared procedure of the same
+     parameter type profile hides an implicit one (12.3); ``std.textio`` hides none.
 
    .. rubric:: Changes
 

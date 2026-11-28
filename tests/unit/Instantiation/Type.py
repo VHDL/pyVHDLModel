@@ -35,15 +35,19 @@ from typing                 import Optional as Nullable
 from pyTooling.Testing      import Testcase
 
 from pyVHDLModel            import Document, VHDLVersion
-from pyVHDLModel.Base       import Direction, RangeFromName, SimpleRange
+from pyVHDLModel.Base       import Direction, Mode, RangeFromName, SimpleRange
 from pyVHDLModel.DesignUnit import Package
 from pyVHDLModel.Name       import SimpleName, AttributeName
 from pyVHDLModel.Symbol     import RangeAttributeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
-                                   ResolutionFunctionSymbol, ArrayElementResolution
+                                   ResolutionFunctionSymbol, ArrayElementResolution, ConstrainedArraySubtypeSymbol, \
+                                   SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Expression import IntegerLiteral, EnumerationLiteral, CharacterEnumerationLiteral, \
                                    PhysicalIntegerLiteral
 from pyVHDLModel.Object     import Variable
-from pyVHDLModel.Subprogram import Procedure, Function, Operator, PredefinedOperator, PredefinedFunction
+from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
+                                   ParameterFileInterfaceItem
+from pyVHDLModel.Subprogram import Procedure, Function, Operator, PredefinedOperator, PredefinedFunction, \
+                                   PredefinedProcedure
 from pyVHDLModel.Type       import BaseType, Subtype, RangedScalarType, EnumeratedType, IntegerType, RealType, \
                                    PhysicalType, PhysicalUnit, ArrayType, RecordTypeElement, RecordType, \
                                    ProtectedType, ProtectedTypeBody, AccessType, FileType
@@ -62,13 +66,16 @@ def _range(left: int = 0, right: int = 15, direction: Direction = Direction.To) 
 	return SimpleRange(IntegerLiteral(left), IntegerLiteral(right), direction)
 
 
-def _signatures(fullType) -> list[tuple[str, tuple[str, ...], str]]:
-	"""The implicit operations of a type as (designator, parameter type marks, return type mark) tuples."""
+def _signatures(fullType) -> list[tuple[str, tuple[str, ...], Nullable[str]]]:
+	"""
+	The implicit operations of a type as (designator, parameter type marks, return type mark) tuples; the return type
+	mark of a procedure is ``None``.
+	"""
 	return [
 		(
 			operation.Identifier,
 			tuple(item.Subtype.Name.Identifier for item in operation.ParameterItems),
-			operation.ReturnType.Name.Identifier
+			operation.ReturnType.Name.Identifier if isinstance(operation, Function) else None
 		)
 		for operation in fullType.ImplicitOperations
 	]
@@ -88,6 +95,29 @@ def _element(identifier: str, elementType: BaseType) -> RecordTypeElement:
 	symbol._reference = elementType
 
 	return RecordTypeElement((identifier, ), symbol)
+
+
+def _file(identifier: str, values: Nullable[BaseType], valuesName: str) -> FileType:
+	"""A file type; the type mark of its values references ``values``, as after resolution."""
+	symbol =            _subtypeSymbol(valuesName)
+	symbol._reference = values
+
+	return FileType(identifier, symbol)
+
+
+def _fileSignatures(
+	name:         str,
+	readAndWrite: list[tuple[str, tuple[str, ...], None]]
+) -> list[tuple[str, tuple[str, ...], Nullable[str]]]:
+	"""The file operations of a file type (IEEE Std 1076-2008, 5.5.2), with ``READ`` and ``WRITE`` given."""
+	return [
+		("file_open",  (name, "string", "file_open_kind"),                     None),
+		("file_open",  ("file_open_status", name, "string", "file_open_kind"), None),
+		("file_close", (name,),                                                None),
+		*readAndWrite,
+		("flush",      (name,),                                                None),
+		("endfile",    (name,),                                                "boolean")
+	]
 
 
 def _declare(vhdlVersion: VHDLVersion, *declaredItems: BaseType) -> None:
@@ -817,16 +847,42 @@ class ImplicitOperations(Testcase):
 		)
 
 	def test_AccessType(self) -> None:
+		"""The equality operators and ``DEALLOCATE`` (IEEE Std 1076-2008, 5.4.3)."""
 		accessType = AccessType("ptr", _subtypeSymbol("natural"))
 
 		self.assertListEqual(
-			[("=", ("ptr", "ptr"), "boolean"), ("/=", ("ptr", "ptr"), "boolean")],
+			[("=", ("ptr", "ptr"), "boolean"), ("/=", ("ptr", "ptr"), "boolean"), ("deallocate", ("ptr",), None)],
 			_signatures(accessType)
 		)
 
+	def test_Deallocate(self) -> None:
+		"""``procedure DEALLOCATE (P: inout AT)``: a predefined procedure with a variable parameter."""
+		accessType = AccessType("ptr", _subtypeSymbol("natural"))
+		deallocate = accessType.ImplicitOperations[2]
+		parameter =  deallocate.ParameterItems[0]
+
+		self.assertIsInstance(deallocate, PredefinedProcedure)
+		self.assertIs(accessType, deallocate.Parent)
+		self.assertIsInstance(parameter, ParameterVariableInterfaceItem)
+		self.assertTupleEqual(("P",), parameter.Identifiers)
+		self.assertIs(Mode.InOut, parameter.Mode)
+		self.assertIs(accessType, parameter.Subtype.Reference)
+		self.assertIsNone(parameter.DefaultExpression)
+		self.assertListEqual([], deallocate.DeclaredItems)
+		self.assertListEqual([], deallocate.Statements)
+
 	def test_FileType(self) -> None:
-		"""A file type has no equality."""
-		self.assertTupleEqual((), FileType("text", _subtypeSymbol("character")).ImplicitOperations)
+		"""A file type of a scalar type: the file operations, no equality."""
+		fileType = _file("ft", IntegerType("nibble", _range()), "nibble")
+
+		self.assertListEqual(
+			_fileSignatures("ft", [("read", ("ft", "nibble"), None), ("write", ("ft", "nibble"), None)]),
+			_signatures(fileType)
+		)
+
+	def test_FileType_Unresolved(self) -> None:
+		"""An unresolved type mark of the values: no ``READ`` and ``WRITE``."""
+		self.assertListEqual(_fileSignatures("ft", []), _signatures(_file("ft", None, "e")))
 
 	def test_ProtectedType(self) -> None:
 		"""A protected type has no equality."""
@@ -868,6 +924,107 @@ class ImplicitOperations(Testcase):
 		integerType = IntegerType("nibble", _range())
 
 		self.assertIs(integerType.ImplicitOperations, integerType.ImplicitOperations)
+
+
+class FileOperations(Testcase):
+	"""The file operations of a file type (IEEE Std 1076-2008, 5.5.2): parameters and the ``READ`` of arrays."""
+
+	def test_FileOpen(self) -> None:
+		"""``FILE_OPEN`` with ``Status``: its parameters' classes, modes, type marks and default value."""
+		fileType = _file("ft", IntegerType("nibble", _range()), "nibble")
+		fileOpen = fileType.ImplicitOperations[1]
+		status, file, externalName, openKind = fileOpen.ParameterItems
+
+		self.assertIsInstance(fileOpen, PredefinedProcedure)
+		self.assertIs(fileType, fileOpen.Parent)
+		self.assertIsInstance(status, ParameterVariableInterfaceItem)
+		self.assertTupleEqual(("Status",), status.Identifiers)
+		self.assertIs(Mode.Out, status.Mode)
+		self.assertEqual("file_open_status", status.Subtype.Name.Identifier)
+		self.assertIsInstance(file, ParameterFileInterfaceItem)
+		self.assertTupleEqual(("F",), file.Identifiers)
+		self.assertIs(fileType, file.Subtype.Reference)
+		self.assertIsInstance(externalName, ParameterConstantInterfaceItem)
+		self.assertTupleEqual(("External_Name",), externalName.Identifiers)
+		self.assertIs(Mode.In, externalName.Mode)
+		self.assertIsNone(externalName.DefaultExpression)
+		self.assertIsInstance(openKind, ParameterConstantInterfaceItem)
+		self.assertTupleEqual(("Open_Kind",), openKind.Identifiers)
+		self.assertIs(Mode.In, openKind.Mode)
+		self.assertIsInstance(openKind.DefaultExpression, SimpleObjectOrFunctionCallSymbol)
+		self.assertEqual("read_mode", openKind.DefaultExpression.Name.Identifier)
+
+	def test_ReadWrite(self) -> None:
+		"""``READ`` has a variable ``VALUE`` of mode ``out``, ``WRITE`` a constant of mode ``in``; both reference it."""
+		nibble =   IntegerType("nibble", _range())
+		fileType = _file("ft", nibble, "nibble")
+		read =     fileType.ImplicitOperations[3]
+		write =    fileType.ImplicitOperations[4]
+
+		self.assertIsInstance(read, PredefinedProcedure)
+		self.assertIsInstance(read.ParameterItems[1], ParameterVariableInterfaceItem)
+		self.assertTupleEqual(("VALUE",), read.ParameterItems[1].Identifiers)
+		self.assertIs(Mode.Out, read.ParameterItems[1].Mode)
+		self.assertIs(nibble, read.ParameterItems[1].Subtype.Reference)
+		self.assertIsInstance(write, PredefinedProcedure)
+		self.assertIsInstance(write.ParameterItems[1], ParameterConstantInterfaceItem)
+		self.assertTupleEqual(("VALUE",), write.ParameterItems[1].Identifiers)
+		self.assertIs(Mode.In, write.ParameterItems[1].Mode)
+		self.assertIs(nibble, write.ParameterItems[1].Subtype.Reference)
+
+	def test_EndFile(self) -> None:
+		"""``ENDFILE`` is a pure predefined function returning ``BOOLEAN``."""
+		fileType = _file("ft", IntegerType("nibble", _range()), "nibble")
+		endFile =  fileType.ImplicitOperations[-1]
+
+		self.assertIsInstance(endFile, PredefinedFunction)
+		self.assertIs(fileType, endFile.Parent)
+		self.assertTrue(endFile.IsPure)
+		self.assertEqual("boolean", endFile.ReturnType.Name.Identifier)
+		self.assertIsInstance(endFile.ParameterItems[0], ParameterFileInterfaceItem)
+
+	def test_UnconstrainedArray(self) -> None:
+		"""An unconstrained array type: ``READ`` returns the length in ``LENGTH : out NATURAL``."""
+		fileType = _file("ft", _array("bv", Bit(), "bit"), "bv")
+		read =     fileType.ImplicitOperations[3]
+
+		self.assertListEqual(
+			_fileSignatures("ft", [("read", ("ft", "bv", "natural"), None), ("write", ("ft", "bv"), None)]),
+			_signatures(fileType)
+		)
+		self.assertIsInstance(read.ParameterItems[2], ParameterVariableInterfaceItem)
+		self.assertTupleEqual(("LENGTH",), read.ParameterItems[2].Identifiers)
+		self.assertIs(Mode.Out, read.ParameterItems[2].Mode)
+
+	def test_ConstrainedArray(self) -> None:
+		"""A constrained array type: ``READ`` without ``LENGTH``."""
+		elementSymbol =            _subtypeSymbol("bit")
+		elementSymbol._reference = Bit()
+		fileType =                 _file("ft", ArrayType("byte", [_range(0, 7)], elementSymbol), "byte")
+
+		self.assertListEqual(
+			_fileSignatures("ft", [("read", ("ft", "byte"), None), ("write", ("ft", "byte"), None)]),
+			_signatures(fileType)
+		)
+
+	def test_ConstrainedSubtype(self) -> None:
+		"""A subtype constraining an unconstrained array type: ``READ`` without ``LENGTH``."""
+		symbol =            ConstrainedArraySubtypeSymbol(SimpleName("bv"), [_range(0, 7)])
+		symbol._reference = _array("bv", Bit(), "bit")
+		fileType =          _file("ft", Subtype("byte", symbol), "byte")
+
+		self.assertListEqual(
+			_fileSignatures("ft", [("read", ("ft", "byte"), None), ("write", ("ft", "byte"), None)]),
+			_signatures(fileType)
+		)
+
+	def test_UnconstrainedSubtype(self) -> None:
+		"""A subtype of an unconstrained array type without constraint: ``READ`` with ``LENGTH``."""
+		symbol =            _subtypeSymbol("bv")
+		symbol._reference = _array("bv", Bit(), "bit")
+		fileType =          _file("ft", Subtype("bits", symbol), "bits")
+
+		self.assertEqual(("read", ("ft", "bits", "natural"), None), _signatures(fileType)[3])
 
 
 class StringRepresentations(Testcase):

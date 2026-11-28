@@ -917,6 +917,7 @@ class PredefinedSubprogramMixin(metaclass=ExtendedType, mixin=True):
 
 	   * :class:`Predefined operator <pyVHDLModel.Subprogram.PredefinedOperator>`
 	   * :class:`Predefined function <pyVHDLModel.Subprogram.PredefinedFunction>`
+	   * :class:`Predefined procedure <pyVHDLModel.Subprogram.PredefinedProcedure>`
 	   * :attr:`Implicit operations of a full type <pyVHDLModel.Type.FullType.ImplicitOperations>`
 	"""
 
@@ -940,6 +941,7 @@ class PredefinedOperator(Operator, PredefinedSubprogramMixin):
 
 	   * :class:`Operator <pyVHDLModel.Subprogram.Operator>`
 	   * :class:`Predefined function <pyVHDLModel.Subprogram.PredefinedFunction>`
+	   * :class:`Predefined procedure <pyVHDLModel.Subprogram.PredefinedProcedure>`
 	"""
 
 	def __init__(
@@ -981,6 +983,7 @@ class PredefinedFunction(Function, PredefinedSubprogramMixin):
 
 	   * :class:`Function <pyVHDLModel.Subprogram.Function>`
 	   * :class:`Predefined operator <pyVHDLModel.Subprogram.PredefinedOperator>`
+	   * :class:`Predefined procedure <pyVHDLModel.Subprogram.PredefinedProcedure>`
 	"""
 
 	def __init__(
@@ -1002,8 +1005,47 @@ class PredefinedFunction(Function, PredefinedSubprogramMixin):
 		super().__init__(identifier, returnType, parameterItems=parameterItems, parent=parent)
 
 
-PredefinedOperation = Union[PredefinedOperator, PredefinedFunction]
-"""An operation a type declaration declares implicitly: a predefined operator or a predefined function."""
+@export
+class PredefinedProcedure(Procedure, PredefinedSubprogramMixin):
+	"""
+	Represents a procedure a type declaration declares implicitly (IEEE Std 1076-2008, 5).
+
+	For example, an access type declares ``DEALLOCATE`` and a file type ``FILE_OPEN``.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      type ptr is access integer;
+	      -- implicitly declares, among others:
+	      --   procedure DEALLOCATE (P: inout ptr);
+
+	.. seealso::
+
+	   * :class:`Procedure <pyVHDLModel.Subprogram.Procedure>`
+	   * :class:`Predefined operator <pyVHDLModel.Subprogram.PredefinedOperator>`
+	   * :class:`Predefined function <pyVHDLModel.Subprogram.PredefinedFunction>`
+	"""
+
+	def __init__(
+		self,
+		identifier:     str,
+		parameterItems: Iterable[ParameterInterfaceItemMixin],
+		*,
+		parent:         FullType
+	) -> None:
+		"""
+		Initializes a predefined procedure of a type.
+
+		:param identifier:     The procedure's identifier.
+		:param parameterItems: List of all parameters, in declaration order.
+		:param parent:         The type declaring this procedure.
+		"""
+		super().__init__(identifier, parameterItems=parameterItems, parent=parent)
+
+
+PredefinedOperation = Union[PredefinedOperator, PredefinedFunction, PredefinedProcedure]
+"""An operation a type declaration declares implicitly: a predefined operator, function or procedure."""
 
 
 @export

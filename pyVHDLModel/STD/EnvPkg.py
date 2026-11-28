@@ -65,11 +65,12 @@ class Env(PredefinedPackage):
 	  subprograms like ``dir_open`` and ``dir_createdir``, the deferred constant ``dir_separator``
 	* call path: types ``call_path_element``, ``call_path_vector`` and ``call_path_vector_ptr``, functions
 	  ``to_string``, ``get_call_path``, ``file_name``, ``file_path`` and ``file_line``
-	* assertions and PSL: subprograms like ``isvhdlassertfailed``, ``setvhdlassertenable`` and ``clearpslstate``
+	* assertions and PSL: subprograms like ``IsVhdlAssertFailed``, ``SetVhdlAssertEnable`` and ``ClearPslState``
 
-	The declarations follow the package ``std/env.vhdl`` of the IEEE Std 1076-2019 packages, also where the
-	standard is known to be wrong, e.g. the constant parameter ``Dir`` of ``dir_close`` of a type containing an
-	access type.
+	The declarations follow the package ``std/env.vhdl`` of the IEEE Std 1076-2019 packages, except where it
+	contradicts the standard: a parameter of a type with a subelement of an access type is a variable (IEEE Std
+	1076-2019, 6.5.2), e.g. ``Dir`` of ``dir_close`` (mode ``inout``, it deallocates the directory) and ``call_path``
+	of ``to_string``, and the operator ``"-"(DELTA, TREC)`` isn't declared.
 
 	.. seealso::
 
@@ -191,16 +192,16 @@ class Env(PredefinedPackage):
 				self._InParameter(("TREC", ), self._TypeMark("time_record")),
 			))
 
-		for operatorSymbol in ("+", "-"):
-			for left, leftType, right, rightType in (
-				("TREC",  "time_record", "DELTA", "real"),
-				("DELTA", "real",        "TREC",  "time_record")
-			):
-				operator = Operator(operatorSymbol, self._TypeMark("time_record"), parameterItems=(
-					self._InParameter((left, ), self._TypeMark(leftType)),
-					self._InParameter((right, ), self._TypeMark(rightType))
-				))
-				self._DeclareSubprogram(operator, self._functions)
+		for operatorSymbol, left, leftType, right, rightType in (
+			("+", "TREC",  "time_record", "DELTA", "real"),
+			("+", "DELTA", "real",        "TREC",  "time_record"),
+			("-", "TREC",  "time_record", "DELTA", "real")
+		):
+			operator = Operator(operatorSymbol, self._TypeMark("time_record"), parameterItems=(
+				self._InParameter((left, ), self._TypeMark(leftType)),
+				self._InParameter((right, ), self._TypeMark(rightType))
+			))
+			self._DeclareSubprogram(operator, self._functions)
 
 		difference = Operator("-", self._TypeMark("real"), parameterItems=(
 			self._InParameter(("TR1", "TR2"), self._TypeMark("time_record")),
@@ -252,7 +253,7 @@ class Env(PredefinedPackage):
 			self._OutParameter(("Dir", ), self._TypeMark("directory")),
 			self._InParameter(("Path", ), self._TypeMark("string"))
 		), isPure=False)
-		procedure("dir_close", (self._InParameter(("Dir", ), self._TypeMark("directory")), ))
+		procedure("dir_close", (ParameterVariableInterfaceItem(("Dir", ), Mode.InOut, self._TypeMark("directory")), ))
 		for identifier in ("dir_itemexists", "dir_itemisdir", "dir_itemisfile"):
 			function(identifier, self._TypeMark("boolean"), (
 				self._InParameter(("Path", ), self._TypeMark("string")),
@@ -308,7 +309,7 @@ class Env(PredefinedPackage):
 			self._types
 		)
 		function("to_string", self._TypeMark("string"), (
-			self._InParameter(("call_path", ), self._TypeMark("call_path_element")),
+			ParameterVariableInterfaceItem(("call_path", ), Mode.In, self._TypeMark("call_path_element")),
 		), isPure=False)
 		for typeDefinition in (
 			ArrayType("call_path_vector", (self._TypeMark("natural"), ), self._TypeMark("call_path_element")),
@@ -317,7 +318,7 @@ class Env(PredefinedPackage):
 			self._DeclareItem(typeDefinition, self._types)
 			separator = ConcatenationExpression(StringLiteral(""), literal("lf"))
 			function("to_string", self._TypeMark("string"), (
-				self._InParameter(("call_path", ), self._TypeMark(typeDefinition._identifier)),
+				ParameterVariableInterfaceItem(("call_path", ), Mode.In, self._TypeMark(typeDefinition._identifier)),
 				self._InParameter(("Separator", ), self._TypeMark("string"), separator)
 			), isPure=False)
 
@@ -331,44 +332,44 @@ class Env(PredefinedPackage):
 				function(identifier, self._TypeMark(returnType), isPure=False)
 
 		# Assertions and PSL
-		for identifier, returnType in (("isvhdlassertfailed", "boolean"), ("getvhdlassertcount", "natural")):
+		for identifier, returnType in (("IsVhdlAssertFailed", "boolean"), ("GetVhdlAssertCount", "natural")):
 			function(identifier, self._TypeMark(returnType), isPure=False)
 			function(identifier, self._TypeMark(returnType), (
 				self._InParameter(("Level", ), self._TypeMark("severity_level")),
 			), isPure=False)
 
-		procedure("clearvhdlassert")
-		procedure("setvhdlassertenable", (self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true")), ))
-		procedure("setvhdlassertenable", (
+		procedure("ClearVhdlAssert")
+		procedure("SetVhdlAssertEnable", (self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true")), ))
+		procedure("SetVhdlAssertEnable", (
 			self._InParameter(("Level", ), self._TypeMark("severity_level"), literal("note")),
 			self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true"))
 		))
-		function("getvhdlassertenable", self._TypeMark("boolean"), (
+		function("GetVhdlAssertEnable", self._TypeMark("boolean"), (
 			self._InParameter(("Level", ), self._TypeMark("severity_level"), literal("note")),
 		), isPure=False)
-		procedure("setvhdlassertformat", (
+		procedure("SetVhdlAssertFormat", (
 			self._InParameter(("Level", ), self._TypeMark("severity_level")),
 			self._InParameter(("Format", ), self._TypeMark("string"))
 		))
-		procedure("setvhdlassertformat", (
+		procedure("SetVhdlAssertFormat", (
 			self._InParameter(("Level", ), self._TypeMark("severity_level")),
 			self._InParameter(("Format", ), self._TypeMark("string")),
 			self._OutParameter(("Valid", ), self._TypeMark("boolean"))
 		))
-		function("getvhdlassertformat", self._TypeMark("string"), (
+		function("GetVhdlAssertFormat", self._TypeMark("string"), (
 			self._InParameter(("Level", ), self._TypeMark("severity_level")),
 		), isPure=False)
-		procedure("setvhdlreadseverity", (
+		procedure("SetVhdlReadSeverity", (
 			self._InParameter(("Level", ), self._TypeMark("severity_level"), literal("failure")),
 		))
-		function("getvhdlreadseverity", self._TypeMark("severity_level"), isPure=False)
+		function("GetVhdlReadSeverity", self._TypeMark("severity_level"), isPure=False)
 
-		function("pslassertfailed", self._TypeMark("boolean"), isPure=False)
-		function("psliscovered", self._TypeMark("boolean"), isPure=False)
-		procedure("setpslcoverassert", (self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true")), ))
-		function("getpslcoverassert", self._TypeMark("boolean"), isPure=False)
-		function("pslisassertcovered", self._TypeMark("boolean"), isPure=False)
-		procedure("clearpslstate")
+		function("PslAssertFailed", self._TypeMark("boolean"), isPure=False)
+		function("PslIsCovered", self._TypeMark("boolean"), isPure=False)
+		procedure("SetPslCoverAssert", (self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true")), ))
+		function("GetPslCoverAssert", self._TypeMark("boolean"), isPure=False)
+		function("PslIsAssertCovered", self._TypeMark("boolean"), isPure=False)
+		procedure("ClearPslState")
 
 
 @export

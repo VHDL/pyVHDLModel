@@ -989,14 +989,14 @@ class Envs(Testcase):
 		self.assertListEqual([], resolutionLimit.ParameterItems)
 
 	def test_Declarations_VHDL2019(self) -> None:
-		"""VHDL-2019 adds 82 declarations after ``resolution_limit``, each with the package as parent."""
+		"""VHDL-2019 adds 81 declarations after ``resolution_limit``, each with the package as parent."""
 		env = Env(VHDLVersion.VHDL2019)
 
 		self.assertListEqual(
 			[
 				"stop", "stop", "finish", "finish", "resolution_limit",
 				"dayofweek", "time_record", "localtime", "gmtime", "epoch", "localtime", "gmtime", "epoch", "localtime",
-				"gmtime", "+", "+", "-", "-", "-", "time_to_seconds", "seconds_to_time", "to_string",
+				"gmtime", "+", "+", "-", "-", "time_to_seconds", "seconds_to_time", "to_string",
 				"getenv", "getenv", "vhdl_version", "tool_type", "tool_vendor", "tool_name", "tool_edition", "tool_version",
 				"directory_items", "directory", "dir_open_status", "dir_create_status", "dir_delete_status",
 				"file_delete_status", "dir_open", "dir_open", "dir_close", "dir_itemexists", "dir_itemisdir", "dir_itemisfile",
@@ -1004,11 +1004,11 @@ class Envs(Testcase):
 				"dir_deletedir", "dir_deletedir", "dir_deletedir", "dir_deletefile", "dir_deletefile", "dir_separator",
 				"call_path_element", "to_string", "call_path_vector", "to_string", "call_path_vector_ptr", "to_string",
 				"get_call_path", "file_name", "file_name", "file_path", "file_path", "file_line", "file_line",
-				"isvhdlassertfailed", "isvhdlassertfailed", "getvhdlassertcount", "getvhdlassertcount", "clearvhdlassert",
-				"setvhdlassertenable", "setvhdlassertenable", "getvhdlassertenable", "setvhdlassertformat",
-				"setvhdlassertformat", "getvhdlassertformat", "setvhdlreadseverity", "getvhdlreadseverity",
-				"pslassertfailed", "psliscovered", "setpslcoverassert", "getpslcoverassert", "pslisassertcovered",
-				"clearpslstate"
+				"IsVhdlAssertFailed", "IsVhdlAssertFailed", "GetVhdlAssertCount", "GetVhdlAssertCount", "ClearVhdlAssert",
+				"SetVhdlAssertEnable", "SetVhdlAssertEnable", "GetVhdlAssertEnable", "SetVhdlAssertFormat",
+				"SetVhdlAssertFormat", "GetVhdlAssertFormat", "SetVhdlReadSeverity", "GetVhdlReadSeverity",
+				"PslAssertFailed", "PslIsCovered", "SetPslCoverAssert", "GetPslCoverAssert", "PslIsAssertCovered",
+				"ClearPslState"
 			],
 			[
 				declaration.Identifiers[0] if isinstance(declaration, DeferredConstant) else declaration.Identifier
@@ -1062,9 +1062,26 @@ class Envs(Testcase):
 		for operator in (*env.Functions["+"], *env.Functions["-"]):
 			self.assertIsInstance(operator, Operator)
 
-		difference = env.Functions["-"][2]
+		difference = env.Functions["-"][1]
 		self.assertTupleEqual(("TR1", "TR2"), difference.ParameterItems[0].Identifiers)
 		self.assertEqual("real", difference.ReturnType.Name.Identifier)
+
+	def test_Subtraction_VHDL2019(self) -> None:
+		"""``"-"(TREC, DELTA)`` and ``"-"(TR1, TR2)``; the meaningless ``"-"(DELTA, TREC)`` isn't declared."""
+		subtractions = Env(VHDLVersion.VHDL2019).Functions["-"]
+
+		self.assertListEqual(
+			[(("TREC", ), ("DELTA", )), (("TR1", "TR2"), )],
+			[tuple(item.Identifiers for item in subtraction.ParameterItems) for subtraction in subtractions]
+		)
+		self.assertListEqual(
+			[("time_record", "real"), ("time_record", )],
+			[tuple(item.Subtype.Name.Identifier for item in subtraction.ParameterItems) for subtraction in subtractions]
+		)
+		self.assertListEqual(
+			["time_record", "real"],
+			[subtraction.ReturnType.Name.Identifier for subtraction in subtractions]
+		)
 
 	def test_ToString_VHDL2019(self) -> None:
 		"""``FRAC_DIGITS: INTEGER range 0 to 6 := 0``; ``Separator : STRING := "" & LF`` of the call path functions."""
@@ -1110,6 +1127,66 @@ class Envs(Testcase):
 		self.assertEqual("false", env.Functions["dir_createdir"][0].ParameterItems[1].DefaultExpression.Name.Identifier)
 		self.assertIsInstance(env.DeferredConstants["dir_separator"], DeferredConstant)
 
+	def test_DirClose_VHDL2019(self) -> None:
+		"""``procedure DIR_CLOSE(variable Dir : inout DIRECTORY);`` - it deallocates the directory (16.5.5)."""
+		directory, = Env(VHDLVersion.VHDL2019).Procedures["dir_close"][0].ParameterItems
+
+		self.assertIsInstance(directory, ParameterVariableInterfaceItem)
+		self.assertIs(Mode.InOut, directory.Mode)
+		self.assertTupleEqual(("Dir", ), directory.Identifiers)
+		self.assertEqual("directory", directory.Subtype.Name.Identifier)
+
+	def test_CallPathToString_VHDL2019(self) -> None:
+		"""``impure function TO_STRING (variable call_path : in CALL_PATH_ELEMENT) return STRING;`` and its overloads."""
+		toStrings = Env(VHDLVersion.VHDL2019).Functions["to_string"][1:]
+
+		for function in toStrings:
+			callPath = function.ParameterItems[0]
+			self.assertIsInstance(callPath, ParameterVariableInterfaceItem)
+			self.assertIs(Mode.In, callPath.Mode)
+			self.assertTupleEqual(("call_path", ), callPath.Identifiers)
+			self.assertIsNone(callPath.DefaultExpression)
+
+		for function in toStrings[1:]:
+			separator = function.ParameterItems[1]
+			self.assertIsInstance(separator, ParameterConstantInterfaceItem)
+			self.assertIs(Mode.In, separator.Mode)
+
+	def test_AccessParameters_VHDL2019(self) -> None:
+		"""No constant parameter has a type with a subelement of an access type (IEEE Std 1076-2019, 6.5.2)."""
+		env = Env(VHDLVersion.VHDL2019)
+		accessTypes = (
+			"line", "directory", "directory_items", "call_path_element", "call_path_vector", "call_path_vector_ptr"
+		)
+
+		for declaration in env.DeclaredItems:
+			if isinstance(declaration, (Procedure, Function)):
+				for item in declaration.ParameterItems:
+					if item.Subtype.Name.Identifier in accessTypes:
+						self.assertIsInstance(item, ParameterVariableInterfaceItem, declaration.Identifier)
+
+	def test_Analyze_VHDL2019(self) -> None:
+		"""With ``ieee`` and VITAL, ``std`` analyzes without a warning; each parameter's type mark is resolved."""
+		design = Design("design")
+		design.LoadStdLibrary(VHDLVersion.VHDL2019)
+		design.LoadIEEELibrary(VHDLVersion.VHDL2019)
+		design.LoadVITALPackages()
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertListEqual([], list(collector.Warnings))
+
+		env = design.Libraries["std"].Packages["env"]
+		self.assertIs(env.Types["directory"], env.Procedures["dir_close"][0].ParameterItems[0].Subtype.Reference)
+		for declaration in env.DeclaredItems:
+			if isinstance(declaration, (Procedure, Function)):
+				for item in declaration.ParameterItems:
+					self.assertIsNotNone(item.Subtype.Reference, declaration.Identifier)
+
+		for function in env.Functions["to_string"][1:]:
+			callPath = function.ParameterItems[0].Subtype
+			self.assertIs(env.Types[callPath.Name.Identifier], callPath.Reference)
+
 	def test_StatusTypes_VHDL2019(self) -> None:
 		"""The four status types share literals like ``STATUS_OK``."""
 		env = Env(VHDLVersion.VHDL2019)
@@ -1141,7 +1218,7 @@ class Envs(Testcase):
 		)
 		self.assertDictEqual(
 			{
-				"resolution_limit": 1, "localtime": 3, "gmtime": 3, "epoch": 2, "+": 2, "-": 3, "time_to_seconds": 1,
+				"resolution_limit": 1, "localtime": 3, "gmtime": 3, "epoch": 2, "+": 2, "-": 2, "time_to_seconds": 1,
 				"seconds_to_time": 1, "to_string": 4, "getenv": 2, "vhdl_version": 1, "tool_type": 1, "tool_vendor": 1,
 				"tool_name": 1, "tool_edition": 1, "tool_version": 1, "dir_open": 1, "dir_itemexists": 1, "dir_itemisdir": 1,
 				"dir_itemisfile": 1, "dir_workingdir": 2, "dir_createdir": 1, "dir_deletedir": 1, "dir_deletefile": 1,
@@ -1151,6 +1228,26 @@ class Envs(Testcase):
 			},
 			{identifier: len(overloads) for identifier, overloads in env.Functions.items()}
 		)
+
+	def test_Identifiers_VHDL2019(self) -> None:
+		"""The assert and PSL subprograms are spelled as in IEEE Std 1076-2019, 16.5.2, e.g. ``IsVhdlAssertFailed``."""
+		env = Env(VHDLVersion.VHDL2019)
+
+		for identifier in (
+			"ClearVhdlAssert", "SetVhdlAssertEnable", "SetVhdlAssertFormat", "SetVhdlReadSeverity", "SetPslCoverAssert",
+			"ClearPslState"
+		):
+			for procedure in env.Procedures[identifier.lower()]:
+				self.assertEqual(identifier, procedure.Identifier)
+				self.assertEqual(identifier.lower(), procedure.NormalizedIdentifier)
+
+		for identifier in (
+			"IsVhdlAssertFailed", "GetVhdlAssertCount", "GetVhdlAssertEnable", "GetVhdlAssertFormat", "GetVhdlReadSeverity",
+			"PslAssertFailed", "PslIsCovered", "GetPslCoverAssert", "PslIsAssertCovered"
+		):
+			for function in env.Functions[identifier.lower()]:
+				self.assertEqual(identifier, function.Identifier)
+				self.assertEqual(identifier.lower(), function.NormalizedIdentifier)
 
 	def test_AssertDefaults_VHDL2019(self) -> None:
 		"""``Enable : boolean := TRUE``, ``Level : SEVERITY_LEVEL := NOTE`` and ``:= FAILURE`` of the read severity."""

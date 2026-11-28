@@ -348,7 +348,8 @@ class Standard(PredefinedPackage):
 	The types declare their predefined operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`), ``real`` and
 	``time`` also the overloads of ``to_string`` (:class:`Real`, :class:`Time`), ``bit_vector`` also ``to_ostring`` and
 	``to_hstring`` (:class:`BitVector`). The implementation-defined ranges are GHDL's: ``integer`` has 32 bits, ``real``
-	is an IEEE 754 double, ``time`` counts femtoseconds in 64 bits.
+	is an IEEE 754 double, ``time`` counts femtoseconds in 64 bits. With VHDL-2019, ``integer`` has 64 bits, the range
+	IEEE Std 1076-2019, 5.2.3.2 requires; ``natural`` and ``positive`` follow.
 
 	The anonymous types *universal_integer* (64 bits, like GHDL's) and *universal_real* (:class:`UniversalReal`) aren't
 	declarations: no name denotes them (:attr:`AnonymousTypes`). Their predefined operations are declarations of the
@@ -412,7 +413,12 @@ class Standard(PredefinedPackage):
 		levels = "note", "warning", "error", "failure"
 		self._DeclareItem(EnumeratedType("severity_level", [EnumerationLiteral(level) for level in levels]), self._types)
 
-		integer = IntegerType("integer", SimpleRange(IntegerLiteral(-2**31), IntegerLiteral(2**31 - 1), Direction.To))
+		if vhdlVersion is VHDLVersion.VHDL2019:
+			integerHigh = 2**63 - 1
+		else:
+			integerHigh = 2**31 - 1
+		integerRange = SimpleRange(IntegerLiteral(-integerHigh - 1), IntegerLiteral(integerHigh), Direction.To)
+		integer =      IntegerType("integer", integerRange)
 		self._DeclareItem(integer, self._types)
 
 		self._DeclareItem(Real(), self._types)
@@ -437,7 +443,7 @@ class Standard(PredefinedPackage):
 			("natural",  0),
 			("positive", 1)
 		):
-			subtypeRange =      SimpleRange(IntegerLiteral(low), IntegerLiteral(2**31 - 1), Direction.To)
+			subtypeRange =      SimpleRange(IntegerLiteral(low), IntegerLiteral(integerHigh), Direction.To)
 			subtype =           Subtype(identifier, ConstrainedScalarSubtypeSymbol(SimpleName("integer"), subtypeRange))
 			subtype._baseType = integer
 			self._DeclareItem(subtype, self._subtypes)

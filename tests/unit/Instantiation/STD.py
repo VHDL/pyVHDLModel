@@ -105,6 +105,24 @@ class Standards(Testcase):
 			self.assertEqual(left, subtype.Range.LeftBound.Value)
 			self.assertEqual(2**31 - 1, subtype.Range.RightBound.Value)
 
+	def test_Ranges_VHDL2019(self) -> None:
+		"""VHDL-2019: ``integer`` has 64 bits (IEEE Std 1076-2019, 5.2.3.2); ``natural`` and ``positive`` follow."""
+		standard = Standard(VHDLVersion.VHDL2019)
+		integer =  standard.Types["integer"]
+
+		self.assertEqual(-2**63, integer.Range.LeftBound.Value)
+		self.assertEqual(2**63 - 1, integer.Range.RightBound.Value)
+		self.assertIs(Direction.To, integer.Range.Direction)
+		for identifier, left in (
+			("natural",  0),
+			("positive", 1)
+		):
+			subtype = standard.Subtypes[identifier]
+			self.assertIs(integer, subtype.BaseType)
+			self.assertEqual(left, subtype.Range.LeftBound.Value)
+			self.assertEqual(2**63 - 1, subtype.Range.RightBound.Value)
+			self.assertIs(Direction.To, subtype.Range.Direction)
+
 	def test_DelayLength(self) -> None:
 		"""``subtype DELAY_LENGTH is TIME range 0 fs to TIME'HIGH;``"""
 		delayLength = Standard().Subtypes["delay_length"]

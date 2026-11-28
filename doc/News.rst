@@ -372,6 +372,11 @@ Version 0.45.0 (2026)
      lookup doesn't find it, a use clause doesn't import it (:attr:`~pyVHDLModel.Namespace.Namespace.HiddenOperations`,
      new). New :meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile` compares the base types of two
      signatures (4.5.1).
+   * Breaking change: the constraint mixins of :mod:`pyVHDLModel.Symbol` carry the suffix ``Mixin`` like every other
+     mixin: :class:`~pyVHDLModel.Symbol.ConstraintMixin`, :class:`~pyVHDLModel.Symbol.ScalarConstraintMixin`,
+     :class:`~pyVHDLModel.Symbol.ArrayConstraintMixin` and :class:`~pyVHDLModel.Symbol.RecordConstraintMixin` (were
+     ``Constraint``, ``ScalarConstraint``, ``ArrayConstraint`` and ``RecordConstraint``). The property ``Constraint`` of
+     the scalar constraint keeps its name.
 
    .. rubric:: Bug Fixes
 
@@ -405,12 +410,12 @@ Version 0.44.0 (2026)
 
    .. rubric:: Changes
 
-   * Breaking change: :data:`RecordConstraint.Constraints <pyVHDLModel.Symbol.RecordConstraint.Constraints>` and the
-     ``constraints`` parameter of :class:`~pyVHDLModel.Symbol.ConstrainedRecordSubtypeSymbol` map each record element to
-     its element constraint (was a range); ``None`` isn't accepted. The index constraint events of a record element are
-     raised for its :class:`~pyVHDLModel.Symbol.ArrayElementConstraint` (was the constrained record subtype symbol); the
-     record constraint events take the constrained record subtype symbol or the record element constraint (parameter
-     ``element``, was ``symbol``).
+   * Breaking change: :data:`RecordConstraint.Constraints <pyVHDLModel.Symbol.RecordConstraintMixin.Constraints>` and
+     the ``constraints`` parameter of :class:`~pyVHDLModel.Symbol.ConstrainedRecordSubtypeSymbol` map each record
+     element to its element constraint (was a range); ``None`` isn't accepted. The index constraint events of a record
+     element are raised for its :class:`~pyVHDLModel.Symbol.ArrayElementConstraint` (was the constrained record subtype
+     symbol); the record constraint events take the constrained record subtype symbol or the record element constraint
+     (parameter ``element``, was ``symbol``).
 
 
 Version 0.43.0 (2026)

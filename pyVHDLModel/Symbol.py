@@ -2063,21 +2063,21 @@ class SimpleSubtypeSymbol(SubtypeSymbol):
 
 
 @export
-class Constraint(metaclass=ExtendedType, mixin=True):
+class ConstraintMixin(metaclass=ExtendedType, mixin=True):
 	"""
 	A mixin-class for symbols and element constraints carrying a constraint.
 
 	.. seealso::
 
-	   * :class:`Scalar constraint <pyVHDLModel.Symbol.ScalarConstraint>`
-	   * :class:`Array constraint <pyVHDLModel.Symbol.ArrayConstraint>`
-	   * :class:`Record constraint <pyVHDLModel.Symbol.RecordConstraint>`
+	   * :class:`Scalar constraint <pyVHDLModel.Symbol.ScalarConstraintMixin>`
+	   * :class:`Array constraint <pyVHDLModel.Symbol.ArrayConstraintMixin>`
+	   * :class:`Record constraint <pyVHDLModel.Symbol.RecordConstraintMixin>`
 	"""
 	pass
 
 
 @export
-class ScalarConstraint(Constraint, mixin=True):
+class ScalarConstraintMixin(ConstraintMixin, mixin=True):
 	"""
 	A mixin-class for a scalar constraint: a range.
 
@@ -2109,7 +2109,7 @@ class ScalarConstraint(Constraint, mixin=True):
 
 
 @export
-class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraint):
+class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraintMixin):
 	"""
 	Represents a reference to a scalar subtype narrowed by a range.
 
@@ -2152,7 +2152,7 @@ class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraint):
 		:raises TypeError: If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
 		"""
 		super().__init__(name, parent=parent, resolution=resolution)
-		ScalarConstraint.__init__(self, constraint)
+		ScalarConstraintMixin.__init__(self, constraint)
 
 	def Copy(self) -> Self:
 		"""
@@ -2184,7 +2184,7 @@ class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraint):
 
 
 @export
-class ArrayConstraint(Constraint, mixin=True):
+class ArrayConstraintMixin(ConstraintMixin, mixin=True):
 	"""
 	A mixin-class for an array constraint: one range per dimension.
 
@@ -2234,7 +2234,7 @@ class ArrayConstraint(Constraint, mixin=True):
 
 
 @export
-class ArrayElementConstraint(ModelEntity, ArrayConstraint):
+class ArrayElementConstraint(ModelEntity, ArrayConstraintMixin):
 	"""
 	Represents the constraint of an array element in a record constraint: one range per dimension.
 
@@ -2264,7 +2264,7 @@ class ArrayElementConstraint(ModelEntity, ArrayConstraint):
 		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		"""
 		super().__init__(parent)
-		ArrayConstraint.__init__(self, constraints)
+		ArrayConstraintMixin.__init__(self, constraints)
 
 	def Copy(self) -> Self:
 		"""
@@ -2298,7 +2298,7 @@ class ArrayElementConstraint(ModelEntity, ArrayConstraint):
 
 
 @export
-class RecordConstraint(Constraint, mixin=True):
+class RecordConstraintMixin(ConstraintMixin, mixin=True):
 	"""
 	A mixin-class for a record constraint: one element constraint per constrained record element.
 
@@ -2354,7 +2354,7 @@ class RecordConstraint(Constraint, mixin=True):
 
 
 @export
-class RecordElementConstraint(ModelEntity, RecordConstraint):
+class RecordElementConstraint(ModelEntity, RecordConstraintMixin):
 	"""
 	Represents the constraint of a record element in a record constraint: a nested record constraint.
 
@@ -2388,7 +2388,7 @@ class RecordElementConstraint(ModelEntity, RecordConstraint):
 		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		"""
 		super().__init__(parent)
-		RecordConstraint.__init__(self, constraints)
+		RecordConstraintMixin.__init__(self, constraints)
 
 	def Copy(self) -> Self:
 		"""
@@ -2447,7 +2447,7 @@ class ConstrainedCompositeSubtypeSymbol(SubtypeSymbol):
 
 
 @export
-class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayConstraint):
+class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayConstraintMixin):
 	"""
 	Represents a reference to an array subtype narrowed by index ranges.
 
@@ -2480,7 +2480,7 @@ class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayCons
 		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
 		"""
 		super().__init__(name, parent=parent, resolution=resolution)
-		ArrayConstraint.__init__(self, constraints)
+		ArrayConstraintMixin.__init__(self, constraints)
 
 	def Copy(self) -> Self:
 		"""
@@ -2511,7 +2511,7 @@ class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayCons
 
 
 @export
-class ConstrainedRecordSubtypeSymbol(ConstrainedCompositeSubtypeSymbol, RecordConstraint):
+class ConstrainedRecordSubtypeSymbol(ConstrainedCompositeSubtypeSymbol, RecordConstraintMixin):
 	"""
 	Represents a reference to a record subtype with constrained elements.
 
@@ -2546,7 +2546,7 @@ class ConstrainedRecordSubtypeSymbol(ConstrainedCompositeSubtypeSymbol, RecordCo
 		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
 		"""
 		super().__init__(name, parent=parent, resolution=resolution)
-		RecordConstraint.__init__(self, constraints)
+		RecordConstraintMixin.__init__(self, constraints)
 
 	def Copy(self) -> Self:
 		"""

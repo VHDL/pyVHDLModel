@@ -339,10 +339,11 @@ class Standard(PredefinedPackage):
 	* attribute ``foreign``
 
 	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, it declares the additions of IEEE Std
-	1076-2019, 16.3: the type ``range_direction`` before ``boolean``, the literal ``read_write_mode`` of
-	``file_open_kind`` and the types ``file_open_state`` and ``file_origin_kind`` after ``file_open_status``. Each scalar
-	type, *universal_integer* and *universal_real* too, defines its range record
-	(:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`, 5.3.3.2), e.g. ``boolean_range_record``: no name denotes it.
+	1076-2019, 16.3: the type ``direction`` (named as in the IEEE package source; ``range_direction`` in the LRM) before
+	``boolean``, the literal ``read_write_mode`` of ``file_open_kind`` and the types ``file_open_state`` and
+	``file_origin_kind`` after ``file_open_status``. Each scalar type, *universal_integer* and *universal_real* too,
+	defines its range record (:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`, 5.3.3.2), e.g. ``boolean_range_record``:
+	no name denotes it.
 
 	The types declare their predefined operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`), ``real`` and
 	``time`` also the overloads of ``to_string`` (:class:`Real`, :class:`Time`), ``bit_vector`` also ``to_ostring`` and
@@ -385,9 +386,9 @@ class Standard(PredefinedPackage):
 		}
 
 		if vhdlVersion is VHDLVersion.VHDL2019:
-			directions =     "ascending", "descending"
-			rangeDirection = EnumeratedType("range_direction", [EnumerationLiteral(direction) for direction in directions])
-			self._DeclareItem(rangeDirection, self._types)
+			literals =  "ascending", "descending"
+			direction = EnumeratedType("direction", [EnumerationLiteral(literal) for literal in literals])
+			self._DeclareItem(direction, self._types)
 
 		self._DeclareItem(Boolean(), self._types)
 		self._DeclareItem(Bit(), self._types)

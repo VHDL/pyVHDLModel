@@ -210,9 +210,9 @@ Version 0.45.0 (2026)
      record type, whose element types have one, declare ``to_string`` (IEEE Std 1076-2019, 5.3.2.4, 5.3.3.3), e.g.
      ``string`` and ``integer_vector``; the VHDL version is the predefined package's or the document's.
    * The predefined libraries and packages accept :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`.
-     Package ``std.standard`` then declares the additions of IEEE Std 1076-2019, 16.3: the type ``range_direction``
-     before ``boolean``, the literal ``read_write_mode`` of ``file_open_kind`` and the types ``file_open_state`` and
-     ``file_origin_kind``.
+     Package ``std.standard`` then declares the additions of IEEE Std 1076-2019, 16.3: the type ``direction`` (as
+     named by the IEEE package source; ``range_direction`` in the LRM) before ``boolean``, the literal
+     ``read_write_mode`` of ``file_open_kind`` and the types ``file_open_state`` and ``file_origin_kind``.
    * With VHDL-2019, package ``std.textio`` declares the type ``line_vector`` (IEEE Std 1076-2019, 16.4).
    * With VHDL-2019, package ``std.env`` declares the additions of IEEE Std 1076-2019, 16.5 after
      ``resolution_limit``: the date and time API (``time_record``, ``localtime``, ``epoch``, ...), ``getenv``, the tool

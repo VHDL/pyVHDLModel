@@ -152,12 +152,12 @@ class Standards(Testcase):
 			self.assertListEqual(literals, [literal.NormalizedDesignator for literal in enumeration.Literals])
 
 	def test_Declarations_VHDL2019(self) -> None:
-		"""VHDL-2019 adds ``range_direction`` before ``boolean``, ``file_open_state`` and ``file_origin_kind``."""
+		"""VHDL-2019 adds ``direction`` before ``boolean``, ``file_open_state`` and ``file_origin_kind``."""
 		standard = Standard(VHDLVersion.VHDL2019)
 
 		self.assertListEqual(
 			[
-				"range_direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "delay_length",
+				"direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "delay_length",
 				"now", "natural", "positive", "string", "boolean_vector", "bit_vector", "to_bstring", "to_binary_string",
 				"to_octal_string", "to_hex_string", "integer_vector", "real_vector", "time_vector", "file_open_kind",
 				"file_open_status", "file_open_state", "file_origin_kind", "foreign"
@@ -171,7 +171,7 @@ class Standards(Testcase):
 		"""The new enumerations of VHDL-2019 and the literal ``read_write_mode`` of ``file_open_kind``."""
 		standard = Standard(VHDLVersion.VHDL2019)
 		for identifier, literals in (
-			("range_direction",  ["ascending", "descending"]),
+			("direction",        ["ascending", "descending"]),
 			("file_open_kind",   ["read_mode", "read_write_mode", "write_mode", "append_mode"]),
 			("file_open_state",  ["state_open", "state_closed"]),
 			("file_origin_kind", ["file_origin_begin", "file_origin_current", "file_origin_end"])
@@ -179,6 +179,14 @@ class Standards(Testcase):
 			enumeration = standard.Types[identifier]
 			self.assertIsInstance(enumeration, EnumeratedType)
 			self.assertListEqual(literals, [literal.NormalizedDesignator for literal in enumeration.Literals])
+
+	def test_Direction_VHDL2019(self) -> None:
+		"""The type is named ``direction`` as in the IEEE package source, not ``range_direction`` as in the LRM."""
+		types = Standard(VHDLVersion.VHDL2019).Types
+
+		self.assertIsInstance(types["direction"], EnumeratedType)
+		self.assertNotIn("range_direction", types)
+		self.assertNotIn("direction", Standard().Types)
 
 	def test_Foreign(self) -> None:
 		"""``attribute FOREIGN : STRING;``"""

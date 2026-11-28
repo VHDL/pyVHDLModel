@@ -42,20 +42,32 @@ This module contains the predefined package ``ieee.std_logic_textio`` and its Sy
 ``IEEE``.
 """
 
-from typing                 import Iterable
+from typing                  import Iterable
 
-from pyTooling.Decorators   import export
+from pyTooling.Decorators    import export
 
-from pyVHDLModel            import VHDLVersion
-from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram import Procedure
-from pyVHDLModel.Predefined import PredefinedPackage
+from pyVHDLModel             import VHDLVersion
+from pyVHDLModel.Name        import SelectedName, SimpleName
+from pyVHDLModel.Symbol      import PossibleReference, Symbol
+from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
+from pyVHDLModel.Declaration import Alias
+from pyVHDLModel.Subprogram  import Procedure, SubprogramSignature
+from pyVHDLModel.Predefined  import PredefinedPackage
 
 
 @export
 class Std_Logic_TextIO(PredefinedPackage):
 	"""
-	Predefined package ``ieee.std_logic_textio``.
+	Predefined package ``ieee.std_logic_textio`` (IEEE Std 1076-2008, 16.7).
+
+	It has the use clauses ``use STD.TEXTIO.all;`` and ``use IEEE.std_logic_1164.all;``. With VHDL-2008, it declares
+	nothing: the procedures of the non-standard implementations are declared in ``ieee.std_logic_1164`` (16.7 c).
+
+	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, it declares 12 aliases of procedures of
+	``ieee.std_logic_1164`` (IEEE Std 1076-2019, 16.7 c), in the order of the IEEE package source
+	``ieee/std_logic_textio.vhdl``: ``read`` and ``write`` of ``std_ulogic`` and ``std_ulogic_vector``, then ``hread``,
+	``hwrite``, ``oread`` and ``owrite`` of ``std_ulogic_vector``. Each alias selects an overload by a signature, e.g.
+	``alias READ is IEEE.std_logic_1164.READ [LINE, STD_ULOGIC, BOOLEAN];``.
 	"""
 
 	def __init__(self, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2008) -> None:
@@ -72,6 +84,35 @@ class Std_Logic_TextIO(PredefinedPackage):
 		self._AddPackageClause(("STD.TEXTIO.all", ))
 		self._AddLibraryClause(("IEEE", ))
 		self._AddPackageClause(("IEEE.std_logic_1164.all", ))
+
+		if vhdlVersion is VHDLVersion.VHDL2019:
+			def alias(identifier: str, typeNames: Iterable[str]) -> None:
+				"""
+				Nested function declaring an alias of the procedure ``ieee.std_logic_1164.<identifier>``.
+
+				:param identifier: The identifier of the alias and of the aliased procedure, e.g. ``read``.
+				:param typeNames:  The names of the signature's types after ``LINE``.
+				"""
+				self.AddDeclaredItem(Alias(
+					identifier,
+					Symbol(
+						SelectedName(identifier, SelectedName("std_logic_1164", SimpleName("ieee"))),
+						PossibleReference.PackageMember | PossibleReference.EnumLiteral
+					),
+					signature=SubprogramSignature([self._TypeMark(typeName) for typeName in ("line", *typeNames)])
+				))
+
+			for typeName in ("std_ulogic", "std_ulogic_vector"):
+				alias("read", (typeName, ))
+				alias("read", (typeName, "boolean"))
+
+			for typeName in ("std_ulogic", "std_ulogic_vector"):
+				alias("write", (typeName, "side", "width"))
+
+			for readIdentifier, writeIdentifier in (("hread", "hwrite"), ("oread", "owrite")):
+				alias(readIdentifier, ("std_ulogic_vector", ))
+				alias(readIdentifier, ("std_ulogic_vector", "boolean"))
+				alias(writeIdentifier, ("std_ulogic_vector", "side", "width"))
 
 
 @export

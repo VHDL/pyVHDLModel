@@ -439,7 +439,7 @@ class RangeRecords(Testcase):
 
 		self.assertListEqual(
 			[
-				"range_direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "file_open_kind",
+				"direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "file_open_kind",
 				"file_open_status", "file_open_state", "file_origin_kind"
 			],
 			[scalarType.Identifier for scalarType in scalarTypes]
@@ -464,7 +464,7 @@ class RangeRecords(Testcase):
 				self.assertEqual(scalarType.Identifier, element.Subtype.Name.Identifier)
 				self.assertIs(scalarType, element.Subtype.Reference)
 
-			self.assertEqual("range_direction", rangeRecord.Elements[2].Subtype.Name.Identifier)
+			self.assertEqual("direction", rangeRecord.Elements[2].Subtype.Name.Identifier)
 
 	def test_AnonymousTypes_VHDL2019(self) -> None:
 		"""*universal_integer* and *universal_real* define their range records too."""
@@ -477,7 +477,7 @@ class RangeRecords(Testcase):
 			self.assertIs(anonymousType, rangeRecord.Elements[0].Subtype.Reference)
 
 	def test_Analyze_VHDL2019(self) -> None:
-		"""The analysis resolves ``Direction`` to ``range_direction`` and the type marks of the records' operations."""
+		"""The analysis resolves ``Direction`` to ``direction`` and the type marks of the records' operations."""
 		design = Design("design")
 		design.LoadStdLibrary(VHDLVersion.VHDL2019)
 		with WarningCollector() as collector:
@@ -485,7 +485,7 @@ class RangeRecords(Testcase):
 
 		self.assertListEqual([], list(collector.Warnings))
 		standard =       design.Libraries["std"].Packages["standard"]
-		rangeDirection = standard.Types["range_direction"]
+		rangeDirection = standard.Types["direction"]
 		scalarTypes =    [fullType for fullType in standard.Types.values() if isinstance(fullType, ScalarType)]
 		for scalarType in (*scalarTypes, *standard.AnonymousTypes.values()):
 			rangeRecord = scalarType.RangeRecord

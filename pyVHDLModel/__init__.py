@@ -3299,7 +3299,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises LibraryNotFoundError:          If the design has no library ``std``. |br|
 		                                       Call :meth:`LoadStdLibrary` before.
-		:raises UnhandledCriticalWarningError: If a range record names ``RANGE_DIRECTION``, which ``std.standard`` of
+		:raises UnhandledCriticalWarningError: If a range record names ``DIRECTION``, which ``std.standard`` of
 		                                       VHDL-2008 doesn't declare, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.

@@ -283,6 +283,17 @@ class Universal(Testcase):
 		self.assertIs(operations, universalInteger.ImplicitOperations)
 		self.assertIn(operations[9], self._standard._namespace.ImplicitOperations["+"])
 
+	def test_ImplicitConversion(self) -> None:
+		"""After the analysis, *universal_integer* converts to a subtype of a user-defined integer type (9.3.6)."""
+		integerType =    _integerType("nibble")
+		subtype =        Subtype("small", _subtypeSymbol("nibble"))
+		design =         _design(Package("p", declaredItems=[integerType, subtype]))
+		anonymousTypes = design.Libraries["std"].Packages["standard"].AnonymousTypes
+
+		self.assertIs(integerType, subtype.BaseType)
+		self.assertTrue(anonymousTypes["universal_integer"].IsImplicitlyConvertibleTo(subtype))
+		self.assertFalse(anonymousTypes["universal_real"].IsImplicitlyConvertibleTo(subtype))
+
 
 class PredefinedTypeMarks(Testcase):
 	"""

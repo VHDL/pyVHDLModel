@@ -127,11 +127,12 @@ resolved type mark references its type or subtype (:attr:`Symbol.Reference <pyVH
 Type Attributes
 ---------------
 
-A type mark can be an attribute name denoting a type: ``x'subtype``, ``A'element``, or ``T'base`` as the prefix of
-another attribute. Such a name is a chain of names: the attribute name's prefix is a selected name, whose prefix is a
-simple name. Each name resolves its prefix first (:meth:`Name.Denote <pyVHDLModel.Name.Name.Denote>`, a method called
-on the name instance) and applies itself to the declaration the prefix references. Only the type mark's symbol keeps a
-reference; the references of the parts aren't stored.
+A type mark can be an attribute name denoting a type: ``x'subtype``, ``A'element``, ``T'range'record`` (VHDL-2019), or
+``T'base`` as the prefix of another attribute. Such a name is a chain of names: the attribute name's prefix is a
+selected name, whose prefix is a simple name. Each name resolves its prefix first
+(:meth:`Name.Denote <pyVHDLModel.Name.Name.Denote>`, a method called on the name instance) and applies itself to the
+declaration the prefix references. Only the type mark's symbol keeps a reference; the references of the parts aren't
+stored.
 
 .. code-block:: vhdl
 

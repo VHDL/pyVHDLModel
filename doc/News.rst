@@ -249,7 +249,9 @@ Version 0.45.0 (2026)
      :data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`, new): a
      :class:`~pyVHDLModel.Type.RecordType` ``<type>_range_record`` with the elements ``Left``, ``Right`` and
      ``Direction : RANGE_DIRECTION``, also *universal_integer* and *universal_real* of ``std.standard``. No name denotes
-     it; the analysis resolves ``Direction`` to ``std.standard.RANGE_DIRECTION``.
+     it; the analysis resolves ``Direction`` to ``std.standard.RANGE_DIRECTION``. A type mark ``T'range'record`` or
+     ``s'reverse_range'record`` denotes the range record of the scalar type (16.2.6, new member
+     :data:`PredefinedAttribute.Record <pyVHDLModel.Name.PredefinedAttribute.Record>`).
 
    .. rubric:: Changes
 

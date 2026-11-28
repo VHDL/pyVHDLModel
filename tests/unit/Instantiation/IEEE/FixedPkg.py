@@ -111,3 +111,43 @@ class FixedPkgs(Testcase):
 		fixedGenericPkg = design.Libraries["ieee"].Packages["fixed_generic_pkg"]
 		self.assertIs(fixedGenericPkg.Subtypes["ufixed"], constant.Subtype.Reference)
 		self.assertIn(fixedGenericPkg.Functions["to_ufixed"][0], package._namespace.Lookup("to_ufixed").Declarations)
+
+	def test_Actuals(self) -> None:
+		"""The analysis associates the four generics of ``fixed_generic_pkg`` with the actuals of the generic map."""
+		design = Design("design")
+		design.LoadStdLibrary()
+		design.LoadIEEELibrary()
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertListEqual([], list(collector.Warnings))
+		ieee =            design.Libraries["ieee"]
+		fixedPkg =        ieee.Packages["fixed_pkg"]
+		fixedGenericPkg = ieee.Packages["fixed_generic_pkg"]
+		self.assertListEqual(
+			["fixed_round_style", "fixed_overflow_style", "fixed_guard_bits", "no_warning"],
+			list(fixedPkg.Actuals)
+		)
+		for association in fixedPkg.GenericAssociationItems:
+			self.assertIs(association.Actual, fixedPkg.Actuals[association.Formal.NormalizedIdentifier])
+
+		for genericItem in fixedGenericPkg.GenericItems:
+			self.assertIs(fixedPkg.Actuals[genericItem.NormalizedIdentifiers[0]], fixedPkg.Substitute(genericItem))
+
+		self.assertIs(fixedPkg, fixedPkg.Substitute(fixedGenericPkg))
+
+	def test_TypeMarks(self) -> None:
+		"""``fixed_generic_pkg`` has no generic type: its type marks denote in ``fixed_pkg``, what they denote in it."""
+		design = Design("design")
+		design.LoadStdLibrary()
+		design.LoadIEEELibrary()
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertListEqual([], list(collector.Warnings))
+		ieee =     design.Libraries["ieee"]
+		fixedPkg = ieee.Packages["fixed_pkg"]
+		toUFixed = ieee.Packages["fixed_generic_pkg"].Functions["to_ufixed"][0]
+		self.assertIs(toUFixed.ReturnType.Reference, fixedPkg.Substitute(toUFixed.ReturnType.Reference))
+		for parameter in toUFixed.ParameterItems:
+			self.assertIs(parameter.Subtype.Reference, fixedPkg.Substitute(parameter.Subtype.Reference))

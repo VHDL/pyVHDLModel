@@ -277,6 +277,19 @@ Version 0.45.0 (2026)
      :class:`~pyVHDLModel.Subprogram.PredefinedFunction` takes ``isPure``. A type mark of an implicit operation, which
      ``std.standard`` doesn't declare (a VHDL-2019 document analyzed with the VHDL-2008 library ``std``), is an
      :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+   * Generic maps of package instantiations (IEEE Std 1076-2008, 4.9, 6.5.6.2, 6.5.7.2): the analysis associates the
+     generics of the uninstantiated package with the generic associations, positional or named, when it resolves the
+     type marks (:meth:`PackageInstantiation.ResolveReferences
+     <pyVHDLModel.Instantiation.PackageInstantiation.ResolveReferences>`). New
+     :attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>` keeps the actual of
+     each generic: the associated expression or the default expression of a generic constant, the type a generic type's
+     actual denotes, the package instantiation a generic package's actual denotes (e.g. ``ieee.fixed_pkg`` for
+     ``fixed_pkg`` of ``ieee.float_pkg``); the symbol of a type or package actual references it. New
+     :meth:`PackageInstantiation.Substitute <pyVHDLModel.Instantiation.PackageInstantiation.Substitute>` returns what an
+     entity referenced by a declaration of the uninstantiated package denotes in the instance: a generic its actual, a
+     generic of a generic package's uninstantiated package its actual in the actual package instantiation. A generic map
+     aspect, which doesn't fit the generics, is a :exc:`~pyVHDLModel.Exception.GenericMapWarning` (new). The actuals of
+     generic subprograms aren't resolved yet (:exc:`~pyVHDLModel.Exception.NotImplementedWarning`).
 
    .. rubric:: Changes
 

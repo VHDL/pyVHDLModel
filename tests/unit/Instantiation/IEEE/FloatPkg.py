@@ -118,3 +118,26 @@ class FloatPkgs(Testcase):
 		floatGenericPkg = design.Libraries["ieee"].Packages["float_generic_pkg"]
 		self.assertIs(floatGenericPkg.Subtypes["float32"], constant.Subtype.Reference)
 		self.assertIn(floatGenericPkg.Functions["to_float"][0], package._namespace.Lookup("to_float").Declarations)
+
+	def test_Actuals(self) -> None:
+		"""The generic package ``fixed_pkg`` of ``float_generic_pkg`` is ``ieee.fixed_pkg`` in ``float_pkg``."""
+		for vhdlVersion in (VHDLVersion.VHDL2008, VHDLVersion.VHDL2019):
+			with self.subTest(vhdlVersion=vhdlVersion):
+				design = Design("design")
+				design.LoadStdLibrary(vhdlVersion=vhdlVersion)
+				design.LoadIEEELibrary(vhdlVersion=vhdlVersion)
+				design.LoadVITALPackages()
+				with WarningCollector() as collector:
+					design.Analyze()
+
+				self.assertListEqual([], list(collector.Warnings))
+				ieee =             design.Libraries["ieee"]
+				floatPkg =         ieee.Packages["float_pkg"]
+				fixedPkg =         ieee.Packages["fixed_pkg"]
+				interfacePackage = ieee.Packages["float_generic_pkg"].GenericItems[-1]
+				fixedRoundStyle =  ieee.Packages["fixed_generic_pkg"].GenericItems[0]
+				self.assertIs(fixedPkg, floatPkg.Actuals["fixed_pkg"])
+				self.assertIs(fixedPkg, floatPkg.GenericAssociationItems[-1].Actual.Reference)
+				self.assertIs(fixedPkg, floatPkg.Substitute(interfacePackage))
+				self.assertIs(fixedPkg.Actuals["fixed_round_style"], floatPkg.Substitute(fixedRoundStyle))
+				self.assertEqual(8, len(floatPkg.Actuals))

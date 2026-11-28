@@ -1482,6 +1482,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element of a record resolution
 		                                       can't be resolved, and no :class:`~pyTooling.Warning.WarningCollector`
 		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
+		                                       of its uninstantiated package, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
 		"""
 		self.ResetAnalysis()
 		self.AnalyzeDependencies()
@@ -1509,7 +1513,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   creates them again on the next access.
 		4. Unlink architectures from entities and package bodies from packages: an entity's architectures, a package's
 		   body, the symbols referencing the entity or package, and the link to the parent namespace.
-		5. Unlink package instantiations from their generic package: the symbol and the components copied from it.
+		5. Unlink package instantiations from their generic package: the symbol, the components copied from it, the actuals
+		   of the generics and the references of the actuals' symbols.
 		6. Unbind all components: their entity and blackbox state.
 		7. Clear the symbols of entity and component instantiations.
 		"""
@@ -1576,6 +1581,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				package._packageBody = None
 
 			if isinstance(package, PackageInstantiation):
+				package.ResetReferences(package, package)
 				package._packageReference._reference = None
 				package._components.clear()
 
@@ -3156,7 +3162,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		.. rubric:: Algorithm
 
-		1. Resolve the type marks of all declarations. |br|
+		1. Resolve the type marks of all declarations and the generic maps of the package instantiations. |br|
 		   |rarr| :meth:`ResolveTypeMarks`
 		2. Create the implicit operations of all full types and index them in the namespaces. |br|
 		   |rarr| :meth:`IndexImplicitOperations`
@@ -3186,6 +3192,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element of a record resolution
 		                                       can't be resolved, and no :class:`~pyTooling.Warning.WarningCollector`
 		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
+		                                       of its uninstantiated package, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
 		"""
 		self.ResolveTypeMarks()
 		self.IndexImplicitOperations()
@@ -3208,7 +3218,12 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		1. Iterate the design units of the predefined libraries (:attr:`Library.IsPredefined`), then the design units of all
 		   documents in compile order (the compile-order graph, :meth:`ComputeCompileOrder`), so a package is resolved
 		   before its users.
-		2. Iterate the declarative regions of each design unit, the outermost first
+		2. Resolve the references of each design unit itself (:meth:`~pyVHDLModel.Base.ModelEntity.ResolveReferences`):
+		   a package instantiation associates the generics of its uninstantiated package with their actuals
+		   (:meth:`PackageInstantiation.ResolveReferences
+		   <pyVHDLModel.Instantiation.PackageInstantiation.ResolveReferences>`), before the design units using it resolve
+		   their type marks.
+		3. Iterate the declarative regions of each design unit, the outermost first
 		   (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.IterateDeclarationRegions`):
 
 		   1. Index the declared items of a region not indexed yet, e.g. a process or a subprogram.
@@ -3241,8 +3256,13 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
+		                                       of its uninstantiated package, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
 		"""
 		for designUnit in self._DesignUnitsInAnalysisOrder():
+			designUnit.ResolveReferences(designUnit, designUnit)
 			for region in designUnit.IterateDeclarationRegions():
 				if not region._areDeclaredItemsIndexed:
 					region.IndexDeclaredItems()

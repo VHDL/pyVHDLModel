@@ -52,7 +52,7 @@ from pyVHDLModel.Symbol import PossibleReference, Symbol, LibraryReferenceSymbol
                                ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
                                ArrayElementConstraint, RecordElementConstraint, SimpleObjectOrFunctionCallSymbol, \
                                IndexedObjectOrFunctionCallSymbol, AggregateSymbol, LoopSymbol, \
-                               ResolutionIndicationMixin, ResolutionFunctionSymbol, ArrayElementResolution, \
+                               ResolutionIndication, ResolutionFunctionSymbol, ArrayElementResolution, \
                                RecordResolution, RecordElementResolution
 
 from tests.unit         import _Element
@@ -517,7 +517,7 @@ class ResolutionFunctionSymbols(Testcase):
 		symbol = ResolutionFunctionSymbol(name)
 
 		self.assertIsInstance(symbol, Symbol)
-		self.assertIsInstance(symbol, ResolutionIndicationMixin)
+		self.assertIsInstance(symbol, ResolutionIndication)
 		self.assertIs(PossibleReference.Function, symbol._possibleReferences)
 		self.assertIs(name, symbol.Name)
 		self.assertIs(symbol, name.Parent)
@@ -548,7 +548,7 @@ class ArrayElementResolutions(Testcase):
 		function =   ResolutionFunctionSymbol(SimpleName("resolved"))
 		resolution = ArrayElementResolution(function)
 
-		self.assertIsInstance(resolution, ResolutionIndicationMixin)
+		self.assertIsInstance(resolution, ResolutionIndication)
 		self.assertIsNone(resolution.Parent)
 		self.assertIs(function, resolution.Resolution)
 		self.assertIs(resolution, function.Parent)
@@ -579,7 +579,7 @@ class ArrayElementResolutions(Testcase):
 		with self.assertRaises(TypeError) as context:
 			ArrayElementResolution(SimpleName("resolved"))
 
-		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.", str(context.exception))
+		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndication'.", str(context.exception))
 		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
 
 
@@ -597,7 +597,7 @@ class RecordResolutions(Testcase):
 		)
 		resolution = RecordResolution([a, b])
 
-		self.assertIsInstance(resolution, ResolutionIndicationMixin)
+		self.assertIsInstance(resolution, ResolutionIndication)
 		self.assertIsNone(resolution.Parent)
 		self.assertListEqual([a, b], resolution.Elements)
 		self.assertIs(resolution, a.Parent)
@@ -692,7 +692,7 @@ class RecordElementResolutions(Testcase):
 		with self.assertRaises(TypeError) as context:
 			RecordElementResolution(RecordElementSymbol(SimpleName("a")), SimpleName("resolved"))
 
-		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.", str(context.exception))
+		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndication'.", str(context.exception))
 		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
 
 
@@ -750,7 +750,7 @@ class SubtypeSymbolResolutions(Testcase):
 		with self.assertRaises(TypeError) as context:
 			SimpleSubtypeSymbol(SimpleName("std_ulogic"), resolution=SimpleName("resolved"))
 
-		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.", str(context.exception))
+		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndication'.", str(context.exception))
 		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
 
 	def test_ConstrainedScalarSubtypeSymbol_Type(self) -> None:
@@ -759,19 +759,19 @@ class SubtypeSymbolResolutions(Testcase):
 		with self.assertRaises(TypeError) as context:
 			ConstrainedScalarSubtypeSymbol(SimpleName("std_ulogic"), constraint, resolution=SimpleName("resolved"))
 
-		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.", str(context.exception))
+		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndication'.", str(context.exception))
 		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
 
 	def test_ConstrainedArraySubtypeSymbol_Type(self) -> None:
 		with self.assertRaises(TypeError) as context:
 			ConstrainedArraySubtypeSymbol(SimpleName("std_ulogic_vector"), [], resolution=SimpleName("resolved"))
 
-		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.", str(context.exception))
+		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndication'.", str(context.exception))
 		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
 
 	def test_ConstrainedRecordSubtypeSymbol_Type(self) -> None:
 		with self.assertRaises(TypeError) as context:
 			ConstrainedRecordSubtypeSymbol(SimpleName("pair_t"), {}, resolution=SimpleName("resolved"))
 
-		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.", str(context.exception))
+		self.assertEqual("Parameter 'resolution' is not of type 'ResolutionIndication'.", str(context.exception))
 		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)

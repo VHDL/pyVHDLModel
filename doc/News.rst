@@ -227,7 +227,7 @@ Version 0.45.0 (2026)
      name (:class:`~pyVHDLModel.Symbol.ResolutionFunctionSymbol`, ``resolved std_ulogic``), an array element resolution
      (:class:`~pyVHDLModel.Symbol.ArrayElementResolution`, ``(resolved) std_ulogic_vector``) or a record resolution
      (:class:`~pyVHDLModel.Symbol.RecordResolution` of :class:`~pyVHDLModel.Symbol.RecordElementResolution`,
-     ``(a resolved, b (resolved)) pair_t``), marked by :class:`~pyVHDLModel.Symbol.ResolutionIndicationMixin`. They
+     ``(a resolved, b (resolved)) pair_t``), marked by :class:`~pyVHDLModel.Symbol.ResolutionIndication`. They
      can be copied, walked by a visitor (events ``VisitResolutionIndication``, ``VisitArrayElementResolution``,
      ``VisitRecordResolution``, ``VisitRecordElementResolution``) and written by the VHDL writer.
      :data:`Subtype.ResolutionFunction <pyVHDLModel.Type.Subtype.ResolutionFunction>` returns the function the

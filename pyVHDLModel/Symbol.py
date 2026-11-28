@@ -1274,7 +1274,7 @@ class RangeAttributeSymbol(Symbol):
 
 
 @export
-class ResolutionIndicationMixin(
+class ResolutionIndication(
 	metaclass=ExtendedType,
 	mixin=True,
 	expects=("_parent", "Copy", "ResolveFunctions", "ResetFunctions")
@@ -1305,7 +1305,7 @@ class ResolutionIndicationMixin(
 
 
 @export
-class ResolutionFunctionSymbol(Symbol, ResolutionIndicationMixin):
+class ResolutionFunctionSymbol(Symbol, ResolutionIndication):
 	"""
 	Represents a resolution indication by the name of a resolution function.
 
@@ -1424,7 +1424,7 @@ class ResolutionFunctionSymbol(Symbol, ResolutionIndicationMixin):
 
 
 @export
-class ArrayElementResolution(ModelEntity, ResolutionIndicationMixin):
+class ArrayElementResolution(ModelEntity, ResolutionIndication):
 	"""
 	Represents an array element resolution: the resolution indication of an array's elements, in parentheses.
 
@@ -1440,23 +1440,23 @@ class ArrayElementResolution(ModelEntity, ResolutionIndicationMixin):
 	      --                           ^^^^^^^^                        <- Resolution
 	"""
 
-	_resolution: ResolutionIndicationMixin  #: The resolution indication of the array's elements.
+	_resolution: ResolutionIndication  #: The resolution indication of the array's elements.
 
-	def __init__(self, resolution: ResolutionIndicationMixin, *, parent: Nullable[ModelEntity] = None) -> None:
+	def __init__(self, resolution: ResolutionIndication, *, parent: Nullable[ModelEntity] = None) -> None:
 		"""
 		Initializes an array element resolution.
 
 		:param resolution:  The resolution indication of the array's elements.
 		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError: If parameter 'resolution' is None.
-		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
+		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndication`.
 		"""
 		super().__init__(parent)
 
 		if resolution is None:
 			raise ValueError("Parameter 'resolution' is None.")
-		elif not isinstance(resolution, ResolutionIndicationMixin):
-			ex = TypeError("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.")
+		elif not isinstance(resolution, ResolutionIndication):
+			ex = TypeError("Parameter 'resolution' is not of type 'ResolutionIndication'.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(resolution)}'.")
 			raise ex
 
@@ -1464,7 +1464,7 @@ class ArrayElementResolution(ModelEntity, ResolutionIndicationMixin):
 		resolution.Parent = self
 
 	@readonly
-	def Resolution(self) -> ResolutionIndicationMixin:
+	def Resolution(self) -> ResolutionIndication:
 		"""
 		Read-only property to access the resolution indication of the array's elements (:attr:`_resolution`).
 
@@ -1551,7 +1551,7 @@ class ArrayElementResolution(ModelEntity, ResolutionIndicationMixin):
 
 
 @export
-class RecordResolution(ModelEntity, ResolutionIndicationMixin):
+class RecordResolution(ModelEntity, ResolutionIndication):
 	"""
 	Represents a record resolution: the resolution indications of record elements, in parentheses.
 
@@ -1715,13 +1715,13 @@ class RecordElementResolution(ModelEntity):
 	   * :class:`Record resolution <pyVHDLModel.Symbol.RecordResolution>`
 	"""
 
-	_element:    RecordElementSymbol        #: The record element.
-	_resolution: ResolutionIndicationMixin  #: The resolution indication of the record element.
+	_element:    RecordElementSymbol   #: The record element.
+	_resolution: ResolutionIndication  #: The resolution indication of the record element.
 
 	def __init__(
 		self,
 		element:    RecordElementSymbol,
-		resolution: ResolutionIndicationMixin,
+		resolution: ResolutionIndication,
 		*,
 		parent:     Nullable[ModelEntity] = None
 	) -> None:
@@ -1734,7 +1734,7 @@ class RecordElementResolution(ModelEntity):
 		:raises ValueError: If parameter 'element' is None.
 		:raises TypeError:  If parameter 'element' is not of type :class:`RecordElementSymbol`.
 		:raises ValueError: If parameter 'resolution' is None.
-		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
+		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndication`.
 		"""
 		super().__init__(parent)
 
@@ -1747,8 +1747,8 @@ class RecordElementResolution(ModelEntity):
 
 		if resolution is None:
 			raise ValueError("Parameter 'resolution' is None.")
-		elif not isinstance(resolution, ResolutionIndicationMixin):
-			ex = TypeError("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.")
+		elif not isinstance(resolution, ResolutionIndication):
+			ex = TypeError("Parameter 'resolution' is not of type 'ResolutionIndication'.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(resolution)}'.")
 			raise ex
 
@@ -1767,7 +1767,7 @@ class RecordElementResolution(ModelEntity):
 		return self._element
 
 	@readonly
-	def Resolution(self) -> ResolutionIndicationMixin:
+	def Resolution(self) -> ResolutionIndication:
 		"""
 		Read-only property to access the resolution indication of the record element (:attr:`_resolution`).
 
@@ -1886,16 +1886,16 @@ class SubtypeSymbol(Symbol):
 	   * :class:`Simple subtype symbol <pyVHDLModel.Symbol.SimpleSubtypeSymbol>`
 	   * :class:`Constrained scalar subtype symbol <pyVHDLModel.Symbol.ConstrainedScalarSubtypeSymbol>`
 	   * :class:`Constrained composite subtype symbol <pyVHDLModel.Symbol.ConstrainedCompositeSubtypeSymbol>`
-	   * :class:`Resolution indication <pyVHDLModel.Symbol.ResolutionIndicationMixin>`
+	   * :class:`Resolution indication <pyVHDLModel.Symbol.ResolutionIndication>`
 	"""
-	_resolution: Nullable[ResolutionIndicationMixin]  #: The resolution indication, or ``None`` if there is none.
+	_resolution: Nullable[ResolutionIndication]  #: The resolution indication, or ``None`` if there is none.
 
 	def __init__(
 		self,
 		name:       Name,
 		*,
-		parent:     Nullable[ModelEntity] =               None,
-		resolution: Nullable[ResolutionIndicationMixin] = None
+		parent:     Nullable[ModelEntity] =          None,
+		resolution: Nullable[ResolutionIndication] = None
 	) -> None:
 		"""
 		Initializes a subtype symbol.
@@ -1903,12 +1903,12 @@ class SubtypeSymbol(Symbol):
 		:param name:       The name to reference the language entity.
 		:param parent:     Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param resolution: Optional, the resolution indication. Default: ``None``, no resolution indication.
-		:raises TypeError: If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
+		:raises TypeError: If parameter 'resolution' is not of type :class:`ResolutionIndication`.
 		"""
 		super().__init__(name, PossibleReference.Type | PossibleReference.Subtype, parent=parent)
 
-		if resolution is not None and not isinstance(resolution, ResolutionIndicationMixin):
-			ex = TypeError("Parameter 'resolution' is not of type 'ResolutionIndicationMixin'.")
+		if resolution is not None and not isinstance(resolution, ResolutionIndication):
+			ex = TypeError("Parameter 'resolution' is not of type 'ResolutionIndication'.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(resolution)}'.")
 			raise ex
 
@@ -1917,7 +1917,7 @@ class SubtypeSymbol(Symbol):
 			resolution.Parent = self
 
 	@readonly
-	def Resolution(self) -> Nullable[ResolutionIndicationMixin]:
+	def Resolution(self) -> Nullable[ResolutionIndication]:
 		"""
 		Read-only property to access the resolution indication (:attr:`_resolution`).
 
@@ -1997,7 +1997,7 @@ class SubtypeSymbol(Symbol):
 		copy._reference = self._reference
 		return copy
 
-	def _CopyResolution(self) -> Nullable[ResolutionIndicationMixin]:
+	def _CopyResolution(self) -> Nullable[ResolutionIndication]:
 		"""
 		Create a copy of the resolution indication for a copy of this subtype symbol.
 
@@ -2139,8 +2139,8 @@ class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraint):
 		name:       Name,
 		constraint: Range,
 		*,
-		parent:     Nullable[ModelEntity] =               None,
-		resolution: Nullable[ResolutionIndicationMixin] = None
+		parent:     Nullable[ModelEntity] =          None,
+		resolution: Nullable[ResolutionIndication] = None
 	) -> None:
 		"""
 		Initializes a reference to a scalar subtype narrowed by a range.
@@ -2149,7 +2149,7 @@ class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraint):
 		:param constraint: The range constraining the scalar subtype.
 		:param parent:     Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param resolution: Optional, the resolution indication. Default: ``None``, no resolution indication.
-		:raises TypeError: If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
+		:raises TypeError: If parameter 'resolution' is not of type :class:`ResolutionIndication`.
 		"""
 		super().__init__(name, parent=parent, resolution=resolution)
 		ScalarConstraint.__init__(self, constraint)
@@ -2467,8 +2467,8 @@ class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayCons
 		name:        Name,
 		constraints: Iterable,
 		*,
-		parent:      Nullable[ModelEntity] =               None,
-		resolution:  Nullable[ResolutionIndicationMixin] = None
+		parent:      Nullable[ModelEntity] =          None,
+		resolution:  Nullable[ResolutionIndication] = None
 	) -> None:
 		"""
 		Initializes a reference to an array subtype narrowed by index ranges.
@@ -2477,7 +2477,7 @@ class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayCons
 		:param constraints: List of all index ranges, one per dimension.
 		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param resolution:  Optional, the resolution indication. Default: ``None``, no resolution indication.
-		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
+		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndication`.
 		"""
 		super().__init__(name, parent=parent, resolution=resolution)
 		ArrayConstraint.__init__(self, constraints)
@@ -2533,8 +2533,8 @@ class ConstrainedRecordSubtypeSymbol(ConstrainedCompositeSubtypeSymbol, RecordCo
 		name:        Name,
 		constraints: Mapping[RecordElementSymbol, ArrayElementConstraint | RecordElementConstraint],
 		*,
-		parent:      Nullable[ModelEntity] =               None,
-		resolution:  Nullable[ResolutionIndicationMixin] = None
+		parent:      Nullable[ModelEntity] =          None,
+		resolution:  Nullable[ResolutionIndication] = None
 	) -> None:
 		"""
 		Initializes a reference to a record subtype with constrained elements.
@@ -2543,7 +2543,7 @@ class ConstrainedRecordSubtypeSymbol(ConstrainedCompositeSubtypeSymbol, RecordCo
 		:param constraints: Dictionary of the element constraint per constrained record element.
 		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param resolution:  Optional, the resolution indication. Default: ``None``, no resolution indication.
-		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
+		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndication`.
 		"""
 		super().__init__(name, parent=parent, resolution=resolution)
 		RecordConstraint.__init__(self, constraints)

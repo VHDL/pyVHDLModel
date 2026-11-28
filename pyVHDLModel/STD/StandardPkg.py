@@ -340,10 +340,10 @@ class Standard(PredefinedPackage):
 
 	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, it declares the additions of IEEE Std
 	1076-2019, 16.3: the type ``direction`` (named as in the IEEE package source; ``range_direction`` in the LRM) before
-	``boolean``, the literal ``read_write_mode`` of ``file_open_kind`` and the types ``file_open_state`` and
-	``file_origin_kind`` after ``file_open_status``. Each scalar type, *universal_integer* and *universal_real* too,
-	defines its range record (:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`, 5.3.3.2), e.g. ``boolean_range_record``:
-	no name denotes it.
+	``boolean``, the literal ``read_write_mode`` after ``append_mode`` of ``file_open_kind`` and the types
+	``file_open_state`` and ``file_origin_kind`` after ``file_open_status``. Each scalar type, *universal_integer* and
+	*universal_real* too, defines its range record (:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`, 5.3.3.2), e.g.
+	``boolean_range_record``: no name denotes it.
 
 	The types declare their predefined operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`), ``real`` and
 	``time`` also the overloads of ``to_string`` (:class:`Real`, :class:`Time`), ``bit_vector`` also ``to_ostring`` and
@@ -461,7 +461,7 @@ class Standard(PredefinedPackage):
 			self._DeclareItem(ArrayType(identifier, (self._TypeMark("natural"),), self._TypeMark(element)), self._types)
 
 		if vhdlVersion is VHDLVersion.VHDL2019:
-			kinds = "read_mode", "read_write_mode", "write_mode", "append_mode"
+			kinds = "read_mode", "write_mode", "append_mode", "read_write_mode"
 		else:
 			kinds = "read_mode", "write_mode", "append_mode"
 		self._DeclareItem(EnumeratedType("file_open_kind", [EnumerationLiteral(kind) for kind in kinds]), self._types)

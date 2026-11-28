@@ -172,13 +172,29 @@ class Standards(Testcase):
 		standard = Standard(VHDLVersion.VHDL2019)
 		for identifier, literals in (
 			("direction",        ["ascending", "descending"]),
-			("file_open_kind",   ["read_mode", "read_write_mode", "write_mode", "append_mode"]),
+			("file_open_kind",   ["read_mode", "write_mode", "append_mode", "read_write_mode"]),
 			("file_open_state",  ["state_open", "state_closed"]),
 			("file_origin_kind", ["file_origin_begin", "file_origin_current", "file_origin_end"])
 		):
 			enumeration = standard.Types[identifier]
 			self.assertIsInstance(enumeration, EnumeratedType)
 			self.assertListEqual(literals, [literal.NormalizedDesignator for literal in enumeration.Literals])
+
+	def test_FileOpenKind(self) -> None:
+		"""``'POS`` of the literals of ``file_open_kind``: ``read_mode`` 0, ``write_mode`` 1, ``append_mode`` 2."""
+		literals = Standard().Types["file_open_kind"].Literals
+
+		self.assertEqual(3, len(literals))
+		for position, designator in enumerate(("read_mode", "write_mode", "append_mode")):
+			self.assertEqual(designator, literals[position].NormalizedDesignator)
+
+	def test_FileOpenKind_VHDL2019(self) -> None:
+		"""VHDL-2019 appends ``read_write_mode`` (IEEE Std 1076-2019, 16.3); the positions of the others are kept."""
+		literals = Standard(VHDLVersion.VHDL2019).Types["file_open_kind"].Literals
+
+		self.assertEqual(4, len(literals))
+		for position, designator in enumerate(("read_mode", "write_mode", "append_mode", "read_write_mode")):
+			self.assertEqual(designator, literals[position].NormalizedDesignator)
 
 	def test_Direction_VHDL2019(self) -> None:
 		"""The type is named ``direction`` as in the IEEE package source, not ``range_direction`` as in the LRM."""

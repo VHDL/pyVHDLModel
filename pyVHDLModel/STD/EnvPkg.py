@@ -65,7 +65,7 @@ class Env(PredefinedPackage):
 	  subprograms like ``dir_open`` and ``dir_createdir``, the deferred constant ``dir_separator``
 	* call path: types ``call_path_element``, ``call_path_vector`` and ``call_path_vector_ptr``, functions
 	  ``to_string``, ``get_call_path``, ``file_name``, ``file_path`` and ``file_line``
-	* assertions and PSL: subprograms like ``isvhdlassertfailed``, ``setvhdlassertenable`` and ``clearpslstate``
+	* assertions and PSL: subprograms like ``IsVhdlAssertFailed``, ``SetVhdlAssertEnable`` and ``ClearPslState``
 
 	The declarations follow the package ``std/env.vhdl`` of the IEEE Std 1076-2019 packages, except where it
 	contradicts the standard: a parameter of a type with a subelement of an access type is a variable (IEEE Std
@@ -332,44 +332,44 @@ class Env(PredefinedPackage):
 				function(identifier, self._TypeMark(returnType), isPure=False)
 
 		# Assertions and PSL
-		for identifier, returnType in (("isvhdlassertfailed", "boolean"), ("getvhdlassertcount", "natural")):
+		for identifier, returnType in (("IsVhdlAssertFailed", "boolean"), ("GetVhdlAssertCount", "natural")):
 			function(identifier, self._TypeMark(returnType), isPure=False)
 			function(identifier, self._TypeMark(returnType), (
 				self._InParameter(("Level", ), self._TypeMark("severity_level")),
 			), isPure=False)
 
-		procedure("clearvhdlassert")
-		procedure("setvhdlassertenable", (self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true")), ))
-		procedure("setvhdlassertenable", (
+		procedure("ClearVhdlAssert")
+		procedure("SetVhdlAssertEnable", (self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true")), ))
+		procedure("SetVhdlAssertEnable", (
 			self._InParameter(("Level", ), self._TypeMark("severity_level"), literal("note")),
 			self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true"))
 		))
-		function("getvhdlassertenable", self._TypeMark("boolean"), (
+		function("GetVhdlAssertEnable", self._TypeMark("boolean"), (
 			self._InParameter(("Level", ), self._TypeMark("severity_level"), literal("note")),
 		), isPure=False)
-		procedure("setvhdlassertformat", (
+		procedure("SetVhdlAssertFormat", (
 			self._InParameter(("Level", ), self._TypeMark("severity_level")),
 			self._InParameter(("Format", ), self._TypeMark("string"))
 		))
-		procedure("setvhdlassertformat", (
+		procedure("SetVhdlAssertFormat", (
 			self._InParameter(("Level", ), self._TypeMark("severity_level")),
 			self._InParameter(("Format", ), self._TypeMark("string")),
 			self._OutParameter(("Valid", ), self._TypeMark("boolean"))
 		))
-		function("getvhdlassertformat", self._TypeMark("string"), (
+		function("GetVhdlAssertFormat", self._TypeMark("string"), (
 			self._InParameter(("Level", ), self._TypeMark("severity_level")),
 		), isPure=False)
-		procedure("setvhdlreadseverity", (
+		procedure("SetVhdlReadSeverity", (
 			self._InParameter(("Level", ), self._TypeMark("severity_level"), literal("failure")),
 		))
-		function("getvhdlreadseverity", self._TypeMark("severity_level"), isPure=False)
+		function("GetVhdlReadSeverity", self._TypeMark("severity_level"), isPure=False)
 
-		function("pslassertfailed", self._TypeMark("boolean"), isPure=False)
-		function("psliscovered", self._TypeMark("boolean"), isPure=False)
-		procedure("setpslcoverassert", (self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true")), ))
-		function("getpslcoverassert", self._TypeMark("boolean"), isPure=False)
-		function("pslisassertcovered", self._TypeMark("boolean"), isPure=False)
-		procedure("clearpslstate")
+		function("PslAssertFailed", self._TypeMark("boolean"), isPure=False)
+		function("PslIsCovered", self._TypeMark("boolean"), isPure=False)
+		procedure("SetPslCoverAssert", (self._InParameter(("Enable", ), self._TypeMark("boolean"), literal("true")), ))
+		function("GetPslCoverAssert", self._TypeMark("boolean"), isPure=False)
+		function("PslIsAssertCovered", self._TypeMark("boolean"), isPure=False)
+		procedure("ClearPslState")
 
 
 @export

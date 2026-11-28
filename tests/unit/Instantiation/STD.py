@@ -842,11 +842,11 @@ class Envs(Testcase):
 				"dir_deletedir", "dir_deletedir", "dir_deletedir", "dir_deletefile", "dir_deletefile", "dir_separator",
 				"call_path_element", "to_string", "call_path_vector", "to_string", "call_path_vector_ptr", "to_string",
 				"get_call_path", "file_name", "file_name", "file_path", "file_path", "file_line", "file_line",
-				"isvhdlassertfailed", "isvhdlassertfailed", "getvhdlassertcount", "getvhdlassertcount", "clearvhdlassert",
-				"setvhdlassertenable", "setvhdlassertenable", "getvhdlassertenable", "setvhdlassertformat",
-				"setvhdlassertformat", "getvhdlassertformat", "setvhdlreadseverity", "getvhdlreadseverity",
-				"pslassertfailed", "psliscovered", "setpslcoverassert", "getpslcoverassert", "pslisassertcovered",
-				"clearpslstate"
+				"IsVhdlAssertFailed", "IsVhdlAssertFailed", "GetVhdlAssertCount", "GetVhdlAssertCount", "ClearVhdlAssert",
+				"SetVhdlAssertEnable", "SetVhdlAssertEnable", "GetVhdlAssertEnable", "SetVhdlAssertFormat",
+				"SetVhdlAssertFormat", "GetVhdlAssertFormat", "SetVhdlReadSeverity", "GetVhdlReadSeverity",
+				"PslAssertFailed", "PslIsCovered", "SetPslCoverAssert", "GetPslCoverAssert", "PslIsAssertCovered",
+				"ClearPslState"
 			],
 			[
 				declaration.Identifiers[0] if isinstance(declaration, DeferredConstant) else declaration.Identifier
@@ -1066,6 +1066,26 @@ class Envs(Testcase):
 			},
 			{identifier: len(overloads) for identifier, overloads in env.Functions.items()}
 		)
+
+	def test_Identifiers_VHDL2019(self) -> None:
+		"""The assert and PSL subprograms are spelled as in IEEE Std 1076-2019, 16.5.2, e.g. ``IsVhdlAssertFailed``."""
+		env = Env(VHDLVersion.VHDL2019)
+
+		for identifier in (
+			"ClearVhdlAssert", "SetVhdlAssertEnable", "SetVhdlAssertFormat", "SetVhdlReadSeverity", "SetPslCoverAssert",
+			"ClearPslState"
+		):
+			for procedure in env.Procedures[identifier.lower()]:
+				self.assertEqual(identifier, procedure.Identifier)
+				self.assertEqual(identifier.lower(), procedure.NormalizedIdentifier)
+
+		for identifier in (
+			"IsVhdlAssertFailed", "GetVhdlAssertCount", "GetVhdlAssertEnable", "GetVhdlAssertFormat", "GetVhdlReadSeverity",
+			"PslAssertFailed", "PslIsCovered", "GetPslCoverAssert", "PslIsAssertCovered"
+		):
+			for function in env.Functions[identifier.lower()]:
+				self.assertEqual(identifier, function.Identifier)
+				self.assertEqual(identifier.lower(), function.NormalizedIdentifier)
 
 	def test_AssertDefaults_VHDL2019(self) -> None:
 		"""``Enable : boolean := TRUE``, ``Level : SEVERITY_LEVEL := NOTE`` and ``:= FAILURE`` of the read severity."""

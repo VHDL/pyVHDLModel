@@ -29,10 +29,12 @@
 # ==================================================================================================================== #
 #
 """
-Type attributes (IEEE Std 1076-2008, 16.2): ``x'subtype``, ``A'element`` and ``T'base`` as type marks.
+Type attributes (IEEE Std 1076-2008, 16.2): ``x'subtype``, ``A'element`` and ``T'base`` as type marks, and
+``T'range'record`` (IEEE Std 1076-2019, 16.2.6).
 """
 from pyTooling.Testing       import Testcase
 
+from pyVHDLModel             import VHDLVersion
 from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Concurrent  import ProcessStatement
 from pyVHDLModel.Declaration import Alias
@@ -171,6 +173,72 @@ class TypeAttributes(Testcase):
 
 		self.assertEqual(1, len(warnings))
 		self.assertEqual("Attribute name 's'range' doesn't denote a type.", str(warnings[0]))
+
+
+class RangeRecords(Testcase):
+	"""``R'record``: the range record of the type of the range ``R`` (IEEE Std 1076-2019, 16.2.6)."""
+
+	def setUp(self) -> None:
+		self._type =  _enumeration("T", "a", "b")
+		self._array = ArrayType("AT", [_subtypeSymbol("natural")], _subtypeSymbol("T"))
+
+	def _resolve(self, *declaredItems, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2019) -> list:
+		"""Resolve an architecture with ``T``, ``AT`` and the declared items."""
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, *declaredItems])
+		return _resolve(_design(Entity("e"), architecture, analyze=False, vhdlVersion=vhdlVersion))
+
+	def test_Type(self) -> None:
+		"""``subtype R is T'range'record;``."""
+		subtype = Subtype("R", _attribute("T", "range", "record"))
+
+		self.assertListEqual([], self._resolve(subtype))
+		self.assertIs(self._type.RangeRecord, subtype.Type.Reference)
+		self.assertIs(self._type.RangeRecord, subtype.BaseType)
+
+	def test_Subtype(self) -> None:
+		"""``subtype ST is T; signal r : ST'reverse_range'record;``: the range record of the base type."""
+		subtype = Subtype("ST", _subtypeSymbol("T"))
+		signal =  Signal(("r", ), _attribute("ST", "reverse_range", "record"))
+
+		self.assertListEqual([], self._resolve(subtype, signal))
+		self.assertIs(self._type.RangeRecord, signal.Subtype.Reference)
+
+	def test_Object(self) -> None:
+		"""``signal s : integer; signal r : s'range'record;``."""
+		signal = _signal("s", "integer")
+		other =  Signal(("r", ), _attribute("s", "range", "record"))
+
+		self.assertListEqual([], self._resolve(signal, other))
+		self.assertEqual("integer", signal.Subtype.Reference.Identifier)
+		self.assertIs(signal.Subtype.Reference.RangeRecord, other.Subtype.Reference)
+
+	def test_NotARange(self) -> None:
+		"""``T'record`` is illegal: the prefix isn't a range."""
+		signal =   Signal(("r", ), _attribute("T", "record"))
+		warnings = self._resolve(signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Prefix 'T' of type mark 'T'record' isn't a range attribute.", str(warnings[0]))
+		self.assertIsNone(signal.Subtype.Reference)
+
+	def test_NotAScalar(self) -> None:
+		"""``AT'range'record``: the prefix of the range is an array type."""
+		signal =   Signal(("r", ), _attribute("AT", "range", "record"))
+		warnings = self._resolve(signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Prefix 'AT' of type mark 'AT'range'record' isn't of a scalar type.", str(warnings[0]))
+
+	def test_VHDL2008(self) -> None:
+		"""``T'range'record`` in a VHDL-2008 document: ``T`` has no range record."""
+		signal =   Signal(("r", ), _attribute("T", "range", "record"))
+		warnings = self._resolve(signal, vhdlVersion=VHDLVersion.VHDL2008)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Scalar type 'T' of type mark 'T'range'record' has no range record (VHDL-2019).",
+			str(warnings[0])
+		)
 
 
 class InterfaceLists(Testcase):

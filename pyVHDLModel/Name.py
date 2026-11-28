@@ -92,6 +92,7 @@ class PredefinedAttribute(StringEnum):
 	Pred =              "pred"                #: Attribute since VHDL-87.
 	Quiet =             "quiet"               #: Attribute since VHDL-87.
 	Range =             "range"               #: Attribute since VHDL-87.
+	Record =            "record"              #: Attribute since VHDL-2019.
 	Reflect =           "reflect"             #: Attribute since VHDL-2019.
 	ReverseRange =      "reverse_range"       #: Attribute since VHDL-87.
 	Right =             "right"               #: Attribute since VHDL-87.
@@ -731,6 +732,9 @@ class AttributeName(Name):
 		* ``'element``: the element subtype of the array type or subtype, or of the array object, its prefix denotes.
 		* ``'base``: the base type of the type or subtype its prefix denotes; only allowed as the prefix of another
 		  attribute.
+		* ``'record``: the range record (:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`) of the base type of the range
+		  its prefix denotes, ``'range`` or ``'reverse_range`` of a scalar type or subtype, or of an object of a scalar
+		  subtype (IEEE Std 1076-2019, 16.2.6).
 
 		An object is an object declaration, a record element or an object alias (an alias with a subtype indication); a type
 		is a type or subtype declaration. The constraint of a subtype indication isn't represented: ``s'subtype`` of
@@ -751,6 +755,10 @@ class AttributeName(Name):
 		                                       base type isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the prefix of ``'record`` isn't ``'range`` or ``'reverse_range`` of a
+		                                       scalar type or of an object of a scalar subtype, or the scalar type has no
+		                                       range record, and no :class:`~pyTooling.Warning.WarningCollector` collects
+		                                       the :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the attribute denotes no type, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
@@ -758,12 +766,53 @@ class AttributeName(Name):
 		from pyVHDLModel.Declaration import Alias
 		from pyVHDLModel.Exception   import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Object      import Obj
-		from pyVHDLModel.Type        import ArrayType, BaseType, RecordTypeElement
-
-		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
-			return None
+		from pyVHDLModel.Type        import ArrayType, BaseType, RecordTypeElement, ScalarType
 
 		attribute = self._predefinedAttribute
+		if attribute is PredefinedAttribute.Record:
+			rangeName = self._prefix
+			if not isinstance(rangeName, AttributeName) or rangeName._predefinedAttribute not in (
+				PredefinedAttribute.Range,
+				PredefinedAttribute.ReverseRange
+			):
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Prefix '{rangeName!s}' of type mark '{symbol._name!s}' isn't a range attribute.",
+					symbol=symbol,
+					place=place,
+					namespaces=(region._namespace, )
+				))
+				return None
+			elif (prefix := rangeName._prefix.Denote(region, place, symbol)) is None:
+				return None
+
+			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
+				prefixType = prefix._subtype._reference
+			elif isinstance(prefix, BaseType):
+				prefixType = prefix
+			else:
+				prefixType = None
+
+			if prefixType is None or not isinstance(scalarType := prefixType.BaseType, ScalarType):
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Prefix '{rangeName._prefix!s}' of type mark '{symbol._name!s}' isn't of a scalar type.",
+					symbol=symbol,
+					place=place,
+					namespaces=(region._namespace, )
+				))
+			elif (rangeRecord := scalarType.RangeRecord) is None:
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Scalar type '{scalarType._identifier}' of type mark '{symbol._name!s}' has no range record (VHDL-2019).",
+					symbol=symbol,
+					place=place,
+					namespaces=(region._namespace, )
+				))
+			else:
+				return rangeRecord
+
+			return None
+		elif (prefix := self._prefix.Denote(region, place, symbol)) is None:
+			return None
+
 		if attribute is PredefinedAttribute.Subtype:
 			if not isinstance(prefix, (Obj, RecordTypeElement, Alias)):
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(

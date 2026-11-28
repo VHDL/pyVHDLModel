@@ -38,7 +38,7 @@ The expected results follow GHDL's verdicts (``ghdl -a --std=08``) for the same 
 from pathlib                import Path
 from typing                 import Iterable
 
-from pyVHDLModel            import Design, Document
+from pyVHDLModel            import Design, Document, VHDLVersion
 from pyVHDLModel.Base       import Direction, Mode, SimpleRange
 from pyVHDLModel.DesignUnit import DesignUnit, UseClause
 from pyVHDLModel.Expression import CharacterEnumerationLiteral, EnumerationLiteral, IntegerLiteral, \
@@ -82,19 +82,21 @@ def _use(*selectedNames: str) -> UseClause:
 def _design(
 	*designUnits: DesignUnit,
 	libraries:    Iterable[tuple[str, Iterable[DesignUnit]]] = (),
-	analyze:      bool = True
+	analyze:      bool = True,
+	vhdlVersion:  VHDLVersion = VHDLVersion.VHDL2008
 ) -> Design:
 	"""
 	An analyzed design: the design units in library ``lib``, preceded by the design units of further libraries.
 
 	The predefined libraries ``std`` and ``ieee`` are loaded. With ``analyze=False``, the caller analyzes the design,
-	e.g. in a :class:`~pyTooling.Warning.WarningCollector` collecting the critical warnings of unresolved names.
+	e.g. in a :class:`~pyTooling.Warning.WarningCollector` collecting the critical warnings of unresolved names. The
+	predefined libraries and the documents follow ``vhdlVersion``.
 	"""
 	design = Design("design")
-	design.LoadStdLibrary()
-	design.LoadIEEELibrary()
+	design.LoadStdLibrary(vhdlVersion)
+	design.LoadIEEELibrary(vhdlVersion)
 	for libraryName, units in (*libraries, ("lib", designUnits)):
-		document = Document(Path(f"{libraryName}.vhdl"))
+		document = Document(Path(f"{libraryName}.vhdl"), vhdlVersion=vhdlVersion)
 		for designUnit in units:
 			document._AddDesignUnit(designUnit)
 

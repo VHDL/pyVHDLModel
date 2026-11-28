@@ -42,7 +42,7 @@ from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, ParameterVar
 from pyVHDLModel.Declaration import Alias, Attribute
 from pyVHDLModel.Subprogram  import Procedure, Function, Operator, PredefinedFunction
 from pyVHDLModel.Type        import EnumeratedType, IntegerType, RealType, PhysicalType, ArrayType, AccessType, \
-                                    FileType, Subtype, RecordType
+                                    FileType, Subtype, RecordType, ScalarType
 from pyVHDLModel.STD         import Standard, TextIO, Env, Boolean, Bit, Real, Time, BitVector, UniversalReal
 
 
@@ -375,6 +375,90 @@ class UniversalTypes(Testcase):
 
 		division = standard.Types["time"].ImplicitOperations[-2]
 		self.assertIs(universalInteger, division.ReturnType.Reference)
+
+
+class RangeRecords(Testcase):
+	"""The range records of the scalar types of ``std.standard`` (IEEE Std 1076-2019, 5.3.3.2, 16.3)."""
+
+	def test_VHDL2008(self) -> None:
+		"""VHDL-2008 has no range records."""
+		standard = Standard()
+		for fullType in standard.Types.values():
+			if isinstance(fullType, ScalarType):
+				self.assertIsNone(fullType.RangeRecord, fullType.Identifier)
+
+		for anonymousType in standard.AnonymousTypes.values():
+			self.assertIsNone(anonymousType.RangeRecord, anonymousType.Identifier)
+
+	def test_VHDL2019(self) -> None:
+		"""Each scalar type defines a record type ``<type>_range_record`` with ``Left``, ``Right`` and ``Direction``."""
+		standard =    Standard(VHDLVersion.VHDL2019)
+		scalarTypes = [fullType for fullType in standard.Types.values() if isinstance(fullType, ScalarType)]
+
+		self.assertListEqual(
+			[
+				"range_direction", "boolean", "bit", "character", "severity_level", "integer", "real", "time", "file_open_kind",
+				"file_open_status", "file_open_state", "file_origin_kind"
+			],
+			[scalarType.Identifier for scalarType in scalarTypes]
+		)
+		for scalarType in scalarTypes:
+			rangeRecord = scalarType.RangeRecord
+
+			self.assertIsInstance(rangeRecord, RecordType)
+			self.assertEqual(f"{scalarType.Identifier}_range_record", rangeRecord.Identifier)
+			self.assertIs(scalarType, rangeRecord.Parent)
+			self.assertIs(rangeRecord, scalarType.RangeRecord)
+			self.assertNotIn(rangeRecord, standard.DeclaredItems)
+			self.assertNotIn(rangeRecord.NormalizedIdentifier, standard.Types)
+			self.assertListEqual(
+				[("Left", ), ("Right", ), ("Direction", )],
+				[element.Identifiers for element in rangeRecord.Elements]
+			)
+			for element in rangeRecord.Elements:
+				self.assertIs(rangeRecord, element.Parent)
+
+			for element in rangeRecord.Elements[:2]:
+				self.assertEqual(scalarType.Identifier, element.Subtype.Name.Identifier)
+				self.assertIs(scalarType, element.Subtype.Reference)
+
+			self.assertEqual("range_direction", rangeRecord.Elements[2].Subtype.Name.Identifier)
+
+	def test_AnonymousTypes_VHDL2019(self) -> None:
+		"""*universal_integer* and *universal_real* define their range records too."""
+		standard = Standard(VHDLVersion.VHDL2019)
+		for identifier, anonymousType in standard.AnonymousTypes.items():
+			rangeRecord = anonymousType.RangeRecord
+
+			self.assertEqual(f"{identifier}_range_record", rangeRecord.Identifier)
+			self.assertIs(anonymousType, rangeRecord.Parent)
+			self.assertIs(anonymousType, rangeRecord.Elements[0].Subtype.Reference)
+
+	def test_Analyze_VHDL2019(self) -> None:
+		"""The analysis resolves ``Direction`` to ``range_direction`` and the type marks of the records' operations."""
+		design = Design("design")
+		design.LoadStdLibrary(VHDLVersion.VHDL2019)
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertListEqual([], list(collector.Warnings))
+		standard =       design.Libraries["std"].Packages["standard"]
+		rangeDirection = standard.Types["range_direction"]
+		scalarTypes =    [fullType for fullType in standard.Types.values() if isinstance(fullType, ScalarType)]
+		for scalarType in (*scalarTypes, *standard.AnonymousTypes.values()):
+			rangeRecord = scalarType.RangeRecord
+			name =        rangeRecord.Identifier
+
+			self.assertIs(rangeDirection, rangeRecord.Elements[2].Subtype.Reference)
+			self.assertListEqual(
+				[("=", (name, name), "boolean"), ("/=", (name, name), "boolean"), ("to_string", (name, ), "string")],
+				_signatures(rangeRecord, 0)
+			)
+			for operation in rangeRecord.ImplicitOperations:
+				for item in operation.ParameterItems:
+					self.assertIs(rangeRecord, item.Subtype.Reference)
+
+				self.assertIsNotNone(operation.ReturnType.Reference, str(operation))
 
 
 class Booleans(Testcase):

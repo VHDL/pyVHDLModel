@@ -38,17 +38,25 @@ from __future__              import annotations
 
 from typing                  import TYPE_CHECKING, Generator, Iterable, Optional as Nullable
 
+from pyTooling.Common        import getFullyQualifiedName
 from pyTooling.Decorators    import export, readonly
 from pyTooling.MetaClasses   import ExtendedType
+from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError
-from pyVHDLModel.Base        import ModelEntity
-from pyVHDLModel.DesignUnit  import Package, ContextUnion
+from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError, GenericMapWarning, NotImplementedWarning, \
+                                    UnresolvedNameWarning
+from pyVHDLModel.Base        import ModelEntity, identifiersOf, normalizedIdentifiersOf
+from pyVHDLModel.Name        import OpenName, SimpleName
+from pyVHDLModel.DesignUnit  import DesignUnit, Package, ContextUnion
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
+from pyVHDLModel.Interface   import GenericInterfaceItemMixin, GenericSubprogramInterfaceItemMixin, \
+                                    GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+                                    GenericPackageInterfaceItem, SingleGenericConstantDeclaration
 from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram
-from pyVHDLModel.Symbol      import PackageReferenceSymbol, SubprogramReferenceSymbol, SubtypeSymbol
+from pyVHDLModel.Symbol      import Symbol, PackageReferenceSymbol, SubprogramReferenceSymbol, SubtypeSymbol
 
 if TYPE_CHECKING:
+	from pyVHDLModel.Regions   import DeclarativeRegionMixin
 	from pyVHDLModel.Visitor   import Visitor
 
 
@@ -310,6 +318,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 	      --               ^^                         <- PackageReference
 	"""
 	_packageReference: PackageReferenceSymbol  #: Reference to the instantiated generic package.
+	_actuals:          dict[str, ModelEntity]  #: Actuals of the generics, indexed by the normalized formal identifier.
 
 	def __init__(
 		self,
@@ -337,8 +346,9 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		GenericEntityInstantiationMixin.__init__(self)
 		GenericMapAspectMixin.__init__(self, genericAssociationItems)
 
-		self._packageReference = genericPackage
+		self._packageReference =        genericPackage
 		self._packageReference.Parent = self
+		self._actuals =                 {}
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -361,6 +371,19 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		:returns: The package reference.
 		"""
 		return self._packageReference
+
+	@readonly
+	def Actuals(self) -> dict[str, ModelEntity]:
+		"""
+		Read-only property to access the actuals of the generics of the uninstantiated package (:attr:`_actuals`).
+
+		The analysis associates them (:meth:`ResolveReferences`): a generic constant has the associated expression or its
+		default expression, a generic type the type or subtype its actual denotes, a generic package the package
+		instantiation its actual denotes. A generic without actual has no entry.
+
+		:returns: Dictionary of actuals, indexed by the normalized identifier of the formal generic.
+		"""
+		return self._actuals
 
 	def IterateDeclarations(self) -> Generator[ModelEntity, None, None]:
 		"""
@@ -403,3 +426,304 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 			self._components[componentName] = component
 
 		# FIXME: handle other package members
+
+	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Resolve the generic map aspect: associate each generic of the uninstantiated package with its actual.
+
+		The associations follow IEEE Std 1076-2008, 6.5.7.2, the defaults 6.5.6.2. A package instantiation, which isn't
+		linked to its generic package (:meth:`~pyVHDLModel.Library.LinkPackageInstances`), has no actuals.
+
+		.. rubric:: Algorithm
+
+		1. Clear the actuals (:attr:`Actuals`).
+		2. Associate the generic associations with the generics of the uninstantiated package: a positional association
+		   with the generic at its position (each identifier of a generic constant is a position), a named association with
+		   the generic its formal names.
+		3. Iterate the generics in declaration order and record the actual of each:
+
+		   * Generic constant: the associated expression; if the generic isn't associated or the actual is ``open``, its
+		     default expression.
+		   * Generic type: the type or subtype the associated subtype indication denotes. It's resolved as a type mark at
+		     the association (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveTypeMark`): the actual's symbol
+		     references the type.
+		   * Generic package: the package instantiation the associated name denotes (``lib.pkg`` or a visible package), an
+		     instance of the uninstantiated package of the generic package. The actual's symbol references it.
+		   * Generic subprogram: not resolved yet, reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+
+		The analysis calls it, when it resolves the type marks of the design unit
+		(:meth:`~pyVHDLModel.Design.ResolveTypeMarks`). An example is in :ref:`analyze/genericmap`.
+
+		:param designUnit:                     The design unit containing this package instantiation.
+		:param region:                         The declarative region declaring this package instantiation.
+		:raises UnhandledCriticalWarningError: If a formal isn't a generic of the uninstantiated package, is associated
+		                                       twice, there are more positional associations than generics, an actual
+		                                       doesn't fit the kind of its generic, or a generic without default has no
+		                                       actual, and no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		:raises UnhandledCriticalWarningError: If the actual of a generic type can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the actual of a generic package isn't a visible package, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		"""
+		self._actuals.clear()
+		if (genericPackage := self._packageReference._reference) is None:
+			return
+
+		formals =     {}
+		identifiers = {}
+		for genericItem in genericPackage._genericItems:
+			for identifier, normalizedIdentifier in zip(identifiersOf(genericItem), normalizedIdentifiersOf(genericItem)):
+				formals[normalizedIdentifier] =     genericItem
+				identifiers[normalizedIdentifier] = identifier
+
+		positions =           tuple(formals)
+		associations =        {}
+		partiallyAssociated = set()
+		for position, association in enumerate(self._genericAssociationItems):
+			if (formal := association._formal) is None:
+				if position >= len(positions):
+					WarningCollector.Raise(GenericMapWarning(
+						f"Package instantiation '{self._identifier}' has more positional associations than package "
+						f"'{genericPackage._identifier}' has generics.",
+						instantiation=self,
+						association=association
+					))
+					continue
+
+				normalizedIdentifier = positions[position]
+			else:
+				name = formal._name if isinstance(formal, Symbol) else formal
+				if not isinstance(name, SimpleName):
+					WarningCollector.Raise(NotImplementedWarning(
+						f"Formal '{name!s}' of package instantiation '{self._identifier}' names a member of a generic: member "
+						"associations aren't resolved yet.",
+						item=association
+					))
+					while name._prefix is not None:
+						name = name._prefix
+
+					partiallyAssociated.add(name._normalizedIdentifier)
+					continue
+
+				normalizedIdentifier = name._normalizedIdentifier
+				if normalizedIdentifier not in formals:
+					WarningCollector.Raise(GenericMapWarning(
+						f"Package '{genericPackage._identifier}' has no generic '{name._identifier}' for package instantiation "
+						f"'{self._identifier}'.",
+						instantiation=self,
+						association=association
+					))
+					continue
+
+			if normalizedIdentifier in associations:
+				WarningCollector.Raise(GenericMapWarning(
+					f"Generic '{identifiers[normalizedIdentifier]}' of package instantiation '{self._identifier}' is "
+					"associated twice.",
+					instantiation=self,
+					formal=formals[normalizedIdentifier],
+					association=association
+				))
+				continue
+
+			associations[normalizedIdentifier] = association
+
+		for genericItem in genericPackage._genericItems:
+			if isinstance(genericItem, GenericConstantInterfaceItem):
+				for identifier, normalizedIdentifier in zip(genericItem._identifiers, genericItem._normalizedIdentifiers):
+					association = associations.get(normalizedIdentifier)
+					if normalizedIdentifier in partiallyAssociated:
+						continue
+					elif association is not None and not isinstance(association._actual, OpenName):
+						self._actuals[normalizedIdentifier] = association._actual
+					elif genericItem._defaultExpression is not None:
+						self._actuals[normalizedIdentifier] = genericItem._defaultExpression
+					else:
+						WarningCollector.Raise(GenericMapWarning(
+							f"Generic constant '{identifier}' of package instantiation '{self._identifier}' has no actual and no "
+							"default value.",
+							instantiation=self,
+							formal=genericItem
+						))
+
+				continue
+			elif isinstance(genericItem, GenericSubprogramInterfaceItemMixin):
+				WarningCollector.Raise(NotImplementedWarning(
+					f"Actual of generic subprogram '{genericItem._identifier}' of package instantiation '{self._identifier}' "
+					"isn't resolved yet.",
+					item=genericItem
+				))
+				continue
+
+			normalizedIdentifier = genericItem._normalizedIdentifier
+			association =          associations.get(normalizedIdentifier)
+			if normalizedIdentifier in partiallyAssociated:
+				continue
+			elif association is None or isinstance(association._actual, OpenName):
+				WarningCollector.Raise(GenericMapWarning(
+					f"Generic '{genericItem._identifier}' of package instantiation '{self._identifier}' has no actual.",
+					instantiation=self,
+					formal=genericItem,
+					association=association
+				))
+				continue
+			elif not isinstance(actual := association._actual, Symbol) or actual._name is None:
+				WarningCollector.Raise(GenericMapWarning(
+					f"Actual '{actual!s}' of generic '{genericItem._identifier}' of package instantiation '{self._identifier}' "
+					"isn't a name.",
+					instantiation=self,
+					formal=genericItem,
+					association=association
+				))
+				continue
+
+			if isinstance(genericItem, GenericTypeInterfaceItem):
+				self.ResolveTypeMark(association, actual)
+				if actual._reference is not None:
+					self._actuals[normalizedIdentifier] = actual._reference
+
+			elif isinstance(genericItem, GenericPackageInterfaceItem):
+				name =    actual._name
+				package = None
+				if (prefix := name._prefix) is None:
+					for declaration in self._namespace.Lookup(name._normalizedIdentifier, association)._declarations:
+						if isinstance(declaration, Package):
+							package = declaration
+							break
+				elif prefix._prefix is None:
+					libraryIdentifier = prefix._normalizedIdentifier
+					if libraryIdentifier == "work":
+						library = self._parent
+					elif self.IsLibraryVisible(libraryIdentifier):
+						library = self._parent._parent._libraries.get(libraryIdentifier)
+					else:
+						library = None
+
+					if library is not None:
+						package = library._packages.get(name._normalizedIdentifier)
+
+				if genericItem._packageReference is None:
+					uninstantiatedPackage = None
+				else:
+					uninstantiatedPackage = genericItem._packageReference._reference
+
+				if package is None:
+					WarningCollector.Raise(UnresolvedNameWarning(
+						f"Actual '{name!s}' of generic package '{genericItem._identifier}' of package instantiation "
+						f"'{self._identifier}' isn't a visible package.",
+						symbol=actual,
+						place=association,
+						namespaces=(self._namespace, )
+					))
+				elif not isinstance(package, PackageInstantiation):
+					WarningCollector.Raise(GenericMapWarning(
+						f"Actual '{name!s}' of generic package '{genericItem._identifier}' of package instantiation "
+						f"'{self._identifier}' isn't a package instantiation.",
+						instantiation=self,
+						formal=genericItem,
+						association=association
+					))
+				elif uninstantiatedPackage is not None and package._packageReference._reference is not uninstantiatedPackage:
+					WarningCollector.Raise(GenericMapWarning(
+						f"Actual '{name!s}' of generic package '{genericItem._identifier}' of package instantiation "
+						f"'{self._identifier}' isn't an instance of package '{uninstantiatedPackage._identifier}'.",
+						instantiation=self,
+						formal=genericItem,
+						association=association
+					))
+				else:
+					actual._reference =                   package
+					self._actuals[normalizedIdentifier] = package
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references :meth:`ResolveReferences` derived: the actuals and the references of the actuals' symbols.
+
+		:param designUnit: The design unit containing this package instantiation.
+		:param region:     The declarative region declaring this package instantiation.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		self._actuals.clear()
+		for association in self._genericAssociationItems:
+			if isinstance(actual := association._actual, Symbol):
+				actual._reference = None
+
+	def Substitute(self, entity: ModelEntity) -> ModelEntity:
+		"""
+		Return the model entity a referenced entity denotes in this package instantiation.
+
+		The referenced entity is referenced by a declaration of the uninstantiated package, e.g. by a type mark. A name in
+		the generic-mapped package means what it means in the uninstantiated package (IEEE Std 1076-2008, 4.9),
+		except:
+
+		* The uninstantiated package denotes this package instantiation.
+		* A generic of the uninstantiated package denotes its actual (:attr:`Actuals`, 6.5.6.2), e.g. a generic type the
+		  actual type. A generic without actual, e.g. before the analysis, denotes itself.
+		* A generic of the uninstantiated package of a generic package denotes, what it denotes in the actual package
+		  instantiation, e.g. a generic of ``fixed_generic_pkg`` in ``float_pkg`` denotes its actual in ``fixed_pkg``.
+
+		Any other entity denotes itself, e.g. a type declared in the uninstantiated package. An example is in
+		:ref:`analyze/genericmap`.
+
+		:param entity:                              The referenced entity, e.g. the reference of a type mark
+		                                            (:attr:`Symbol.Reference <pyVHDLModel.Symbol.Symbol.Reference>`). A
+		                                            generic constant of several identifiers is given by one of its single
+		                                            declarations
+		                                            (:class:`~pyVHDLModel.Interface.SingleGenericConstantDeclaration`).
+		:returns:                                   The entity, which the referenced entity denotes in this package
+		                                            instantiation.
+		:raises ValueError:                         If parameter 'entity' is None.
+		:raises TypeError:                          If parameter 'entity' is not of type
+		                                            :class:`~pyVHDLModel.Base.ModelEntity`.
+		:raises ValueError:                         If parameter 'entity' is a generic constant of several identifiers.
+		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package. |br|
+		                                            Call :meth:`~pyVHDLModel.Design.Analyze` before.
+		"""
+		if entity is None:
+			raise ValueError("Parameter 'entity' is None.")
+		elif not isinstance(entity, ModelEntity):
+			ex = TypeError("Parameter 'entity' is not of type 'ModelEntity'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(entity)}'.")
+			raise ex
+		elif isinstance(entity, GenericConstantInterfaceItem) and len(entity._identifiers) > 1:
+			ex = ValueError("Parameter 'entity' is a generic constant of several identifiers.")
+			ex.add_note(f"Got identifiers '{', '.join(entity._identifiers)}'.")
+			ex.add_note("Use one of its single declarations.")
+			raise ex
+
+		if (genericPackage := self._packageReference._reference) is None:
+			ex = PackageInstantiationNotLinkedError(
+				f"Package instantiation '{self._identifier}' isn't linked to its generic package "
+				f"'{self._packageReference._name}'.",
+				instantiationName=self._identifier,
+				genericPackageName=str(self._packageReference._name)
+			)
+			ex.add_note("Call 'Analyze()' before.")
+			raise ex
+
+		if entity is genericPackage:
+			return self
+		elif isinstance(entity, SingleGenericConstantDeclaration):
+			owner =                entity._parent._parent
+			normalizedIdentifier = entity._normalizedIdentifier
+		elif isinstance(entity, GenericInterfaceItemMixin):
+			owner =                entity._parent
+			normalizedIdentifier = normalizedIdentifiersOf(entity)[0]
+		else:
+			return entity
+
+		if owner is genericPackage:
+			return self._actuals.get(normalizedIdentifier, entity)
+
+		for genericItem in genericPackage._genericItems:
+			if (
+				isinstance(genericItem, GenericPackageInterfaceItem)
+				and isinstance(instance := self._actuals.get(genericItem._normalizedIdentifier), PackageInstantiation)
+				and instance._packageReference._reference is owner
+			):
+				return instance.Substitute(entity)
+
+		return entity

@@ -266,3 +266,114 @@ arguments:
 A part, which can't be resolved, is reported where it fails as an
 :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
 mark 'rec.g'subtype' has no record element 'g'.``
+
+.. _analyze/genericmap:
+
+Generic Maps
+------------
+
+A package instantiation is equivalent to a generic-mapped package: the declarations of the uninstantiated package, whose
+names mean what they mean in the uninstantiated package, except that a generic denotes its actual (IEEE Std 1076-2008,
+4.9 and 6.5.6.2). The model doesn't copy the declarations: a package instantiation provides the declarations of the
+uninstantiated package (:meth:`PackageInstantiation.IterateDeclarations
+<pyVHDLModel.Instantiation.PackageInstantiation.IterateDeclarations>`) and keeps the actual of each generic
+(:attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>`).
+
+When :meth:`~pyVHDLModel.Design.ResolveTypeMarks` reaches a package instantiation, the instantiation associates the
+generics with the generic associations of its generic map aspect (:meth:`PackageInstantiation.ResolveReferences
+<pyVHDLModel.Instantiation.PackageInstantiation.ResolveReferences>`, 6.5.7.2): a generic constant keeps the associated
+expression or its default expression, a generic type the type its subtype indication denotes, and a generic package the
+package instantiation its name denotes. A type mark of a declaration of the uninstantiated package references the
+generic type; the package instantiation substitutes it by the actual (:meth:`PackageInstantiation.Substitute
+<pyVHDLModel.Instantiation.PackageInstantiation.Substitute>`).
+
+.. code-block:: vhdl
+
+   package gp is
+     generic (
+       type T;
+       constant N : natural := 8
+     );
+     function f(a : T) return T;
+   end package;
+
+   package body gp is
+     function f(a : T) return T is
+     begin
+       return a;
+     end function;
+   end package body;
+
+   package p is new work.gp generic map (T => integer);
+
+The same as pyVHDLModel instances, without the package body:
+
+.. code-block:: python
+
+   from pathlib                   import Path
+
+   from pyTooling.Warning         import WarningCollector
+
+   from pyVHDLModel               import Design, Document
+   from pyVHDLModel.Association   import GenericAssociationItem
+   from pyVHDLModel.Base          import Mode
+   from pyVHDLModel.DesignUnit    import Package
+   from pyVHDLModel.Expression    import IntegerLiteral
+   from pyVHDLModel.Instantiation import PackageInstantiation
+   from pyVHDLModel.Interface     import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+                                         ParameterConstantInterfaceItem
+   from pyVHDLModel.Name          import SelectedName, SimpleName
+   from pyVHDLModel.Subprogram    import Function
+   from pyVHDLModel.Symbol        import PackageReferenceSymbol, SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
+
+   genericPackage = Package(
+     "gp",
+     genericItems=[
+       (genericT := GenericTypeInterfaceItem("T")),
+       (genericN := GenericConstantInterfaceItem(
+         ["N"], Mode.In, SimpleSubtypeSymbol(SimpleName("natural")), (default := IntegerLiteral(8))
+       ))
+     ],
+     declaredItems=[
+       (functionF := Function(
+         "f",
+         (returnType := SimpleSubtypeSymbol(SimpleName("T"))),
+         parameterItems=[ParameterConstantInterfaceItem(["a"], Mode.In, SimpleSubtypeSymbol(SimpleName("T")))]
+       ))
+     ]
+   )
+   instantiation = PackageInstantiation(
+     "p",
+     PackageReferenceSymbol(SelectedName("gp", SimpleName("work"))),
+     genericAssociationItems=[
+       GenericAssociationItem(SimpleName("T"), (actualT := SimpleObjectOrFunctionCallSymbol(SimpleName("integer"))))
+     ]
+   )
+
+   design =   Design("design")
+   design.LoadStdLibrary()
+   document = Document(Path("p.vhdl"))
+   document.AddDesignUnit(genericPackage)
+   document.AddDesignUnit(instantiation)
+   design.AddDocument(document, design.GetLibrary("lib"))
+
+   with WarningCollector() as collector:
+     design.Analyze()
+
+   integer = design.GetLibrary("std").Packages["standard"].Types["integer"]
+   assert len(collector.Warnings) == 0
+   assert instantiation.Actuals == {"t": integer, "n": default}
+   assert actualT.Reference is integer
+   assert returnType.Reference is genericT
+   assert instantiation.Substitute(returnType.Reference) is integer
+   assert instantiation.Substitute(genericN) is default
+   assert instantiation.Substitute(functionF) is functionF
+   assert instantiation.Substitute(genericPackage) is instantiation
+
+A generic of the uninstantiated package of a generic package denotes, what it denotes in the actual package
+instantiation: ``float_generic_pkg`` declares the generic package ``fixed_pkg``, an instance of ``fixed_generic_pkg``;
+``ieee.float_pkg`` associates it with ``ieee.fixed_pkg``. In ``float_pkg``, the generic ``fixed_round_style`` of
+``fixed_generic_pkg`` denotes ``IEEE.fixed_float_types.fixed_round``, its actual in ``fixed_pkg``.
+
+A generic map aspect, which doesn't fit the generics, is reported as :exc:`~pyVHDLModel.Exception.GenericMapWarning`,
+e.g. ``Generic 'T' of package instantiation 'p' has no actual.``; the generic has no actual then.

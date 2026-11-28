@@ -50,6 +50,7 @@ from pyVHDLModel.Symbol       import Symbol
 
 if TYPE_CHECKING:  # pragma: no cover
 	from pyVHDLModel               import Document, IEEEFlavor, Library
+	from pyVHDLModel.Association   import GenericAssociationItem
 	from pyVHDLModel.Base          import ModelEntity
 	from pyVHDLModel.Concurrent    import ComponentInstantiation, EntityInstantiation
 	from pyVHDLModel.DesignUnit    import Component as _Component, Context as _Context, DesignUnit as _DesignUnit, \
@@ -133,6 +134,7 @@ class VHDLModelCriticalWarning(CriticalWarning):
 	   * :class:`Unresolved name warning <pyVHDLModel.Exception.UnresolvedNameWarning>`
 	   * :class:`Unresolved type mark warning <pyVHDLModel.Exception.UnresolvedTypeMarkWarning>`
 	   * :class:`Incomplete type warning <pyVHDLModel.Exception.IncompleteTypeWarning>`
+	   * :class:`Generic map warning <pyVHDLModel.Exception.GenericMapWarning>`
 	"""
 	pass
 
@@ -364,6 +366,76 @@ class IncompleteTypeWarning(VHDLModelCriticalWarning):
 		:returns: The incomplete type declaration.
 		"""
 		return self._incompleteType
+
+
+@export
+class GenericMapWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when the generic map aspect of a package instantiation doesn't fit the generics of its uninstantiated package.
+
+	The analysis reports it
+	(:meth:`PackageInstantiation.ResolveReferences <pyVHDLModel.Instantiation.PackageInstantiation.ResolveReferences>`),
+	e.g. for a formal, which isn't a generic of the package, a formal associated twice, more positional associations than
+	generics, an actual of the wrong kind or a generic without actual. The generic has no actual then
+	(:attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>`).
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_instantiation: _PackageInstantiation             #: The package instantiation.
+	_formal:        Nullable[ModelEntity]             #: The formal generic, or ``None``.
+	_association:   Nullable[GenericAssociationItem]  #: The generic association, or ``None``.
+
+	def __init__(
+		self,
+		message:       str,
+		/, *,
+		instantiation: _PackageInstantiation,
+		formal:        Nullable[ModelEntity] =            None,
+		association:   Nullable[GenericAssociationItem] = None
+	) -> None:
+		"""
+		Initializes the warning with the package instantiation, the formal generic and the generic association.
+
+		:param message:       The warning's message.
+		:param instantiation: The package instantiation.
+		:param formal:        Optional, the formal generic. Default: ``None``, not a generic of the package.
+		:param association:   Optional, the generic association. Default: ``None``, the generic isn't associated.
+		"""
+		super().__init__(message)
+		self._instantiation = instantiation
+		self._formal =        formal
+		self._association =   association
+
+	@readonly
+	def Instantiation(self) -> _PackageInstantiation:
+		"""
+		Read-only property to access the package instantiation (:attr:`_instantiation`).
+
+		:returns: The package instantiation.
+		"""
+		return self._instantiation
+
+	@readonly
+	def Formal(self) -> Nullable[ModelEntity]:
+		"""
+		Read-only property to access the formal generic (:attr:`_formal`).
+
+		:returns: The formal generic, or ``None`` if the formal isn't a generic of the package.
+		"""
+		return self._formal
+
+	@readonly
+	def Association(self) -> Nullable[GenericAssociationItem]:
+		"""
+		Read-only property to access the generic association (:attr:`_association`).
+
+		:returns: The generic association, or ``None`` if the generic isn't associated.
+		"""
+		return self._association
 
 
 @export

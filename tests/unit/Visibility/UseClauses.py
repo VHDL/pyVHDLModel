@@ -39,6 +39,7 @@ from pyTooling.Warning         import WarningCollector
 from pyTooling.Testing         import Testcase
 
 from pyVHDLModel               import Design, Document
+from pyVHDLModel.Association   import GenericAssociationItem
 from pyVHDLModel.Concurrent    import ConcurrentBlockStatement, EntityInstantiation, ProcessStatement
 from pyVHDLModel.DesignUnit    import Architecture, Component, Context, ContextReference, Entity, LibraryClause, \
                                       Package, PackageBody, UseClause
@@ -61,7 +62,7 @@ from pyVHDLModel.Interface     import GenericTypeInterfaceItem
 from pyVHDLModel.Name          import SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant
 from pyVHDLModel.Symbol        import ContextReferenceSymbol, EntityInstantiationSymbol, LibraryReferenceSymbol, \
-                                      PackageReferenceSymbol
+                                      PackageReferenceSymbol, SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Type          import Subtype
 
 from tests.unit                import _entitySymbol, _signal, _subtypeSymbol
@@ -78,6 +79,11 @@ if __name__ == "__main__":  # pragma: no cover
 def _libraryClause(identifier: str) -> LibraryClause:
 	"""A library clause of one library."""
 	return LibraryClause([LibraryReferenceSymbol(SimpleName(identifier))])
+
+
+def _genericTypeAssociation() -> GenericAssociationItem:
+	"""The generic association ``GT => integer``."""
+	return GenericAssociationItem(SimpleName("GT"), SimpleObjectOrFunctionCallSymbol(SimpleName("integer")))
 
 
 def _contextReference(library: str, identifier: str) -> ContextReference:
@@ -570,7 +576,7 @@ class ContextDeclarations(Testcase):
 		constant =       _constant("K", "integer")
 		genericPackage = Package("gp", genericItems=[GenericTypeInterfaceItem("GT")], declaredItems=[constant])
 		symbol =         PackageReferenceSymbol(SelectedName("gp", SimpleName("lib1")))
-		instantiation =  PackageInstantiation("i", symbol, [_libraryClause("lib1")])
+		instantiation =  PackageInstantiation("i", symbol, [_libraryClause("lib1")], [_genericTypeAssociation()])
 		context =        Context("c1", [_libraryClause("lib1"), _use("lib1.i.all")])
 		entity =         Entity("e", [_libraryClause("lib1"), _contextReference("lib1", "c1")])
 		_design(entity, libraries=[("lib1", [genericPackage, instantiation, context])])
@@ -886,7 +892,7 @@ class LibraryNames(Testcase):
 		"""``library lib; package i is new lib.gp generic map (...);`` in library ``lib``."""
 		genericPackage = Package("gp", genericItems=[GenericTypeInterfaceItem("GT")])
 		symbol =         PackageReferenceSymbol(SelectedName("gp", SimpleName("lib")))
-		_design(genericPackage, PackageInstantiation("i", symbol, [_libraryClause("lib")]))
+		_design(genericPackage, PackageInstantiation("i", symbol, [_libraryClause("lib")], [_genericTypeAssociation()]))
 
 		self.assertIs(genericPackage, symbol.Package)
 

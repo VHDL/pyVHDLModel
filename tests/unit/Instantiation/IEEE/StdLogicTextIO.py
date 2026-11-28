@@ -46,15 +46,16 @@ if __name__ == "__main__":  # pragma: no cover
 
 
 class StdLogicTextIOs(Testcase):
-	"""Package ``ieee.std_logic_textio``: empty in VHDL-2008, aliases of procedures of ``ieee.std_logic_1164`` in 2019."""
+	"""Package ``ieee.std_logic_textio``: aliases of procedures of ``ieee.std_logic_1164``, in VHDL-2008 and 2019."""
 
-	def test_Empty(self) -> None:
-		"""The VHDL-2008 package declares nothing."""
-		self.assertListEqual([], Std_Logic_TextIO().DeclaredItems)
+	def test_Aliases(self) -> None:
+		"""``alias READ is IEEE.std_logic_1164.READ [LINE, STD_ULOGIC];``: 12 aliases with a signature."""
+		for vhdlVersion in (VHDLVersion.VHDL2008, VHDLVersion.VHDL2019):
+			with self.subTest(vhdlVersion=vhdlVersion):
+				self._CheckAliases(Std_Logic_TextIO(vhdlVersion))
 
-	def test_Aliases_VHDL2019(self) -> None:
-		"""VHDL-2019: ``alias READ is IEEE.std_logic_1164.READ [LINE, STD_ULOGIC];``: 12 aliases with a signature."""
-		textIO =  Std_Logic_TextIO(VHDLVersion.VHDL2019)
+	def _CheckAliases(self, textIO: Std_Logic_TextIO) -> None:
+		"""Check the 12 aliases of a ``std_logic_textio`` package."""
 		aliases = textIO.DeclaredItems
 
 		self.assertListEqual(
@@ -91,15 +92,21 @@ class StdLogicTextIOs(Testcase):
 
 		self.assertDictEqual({}, textIO.Procedures)
 
-	def test_AnalyzeAliases_VHDL2019(self) -> None:
+	def test_AnalyzeAliases(self) -> None:
 		"""
-		The analysis of ``std``, ``ieee`` and the VITAL packages of VHDL-2019 raises no warning and resolves the name of
-		each alias to the procedure of ``ieee.std_logic_1164`` of the signature's type profile, e.g.
-		``READ [LINE, STD_ULOGIC]`` to the second overload of ``READ``.
+		The analysis of ``std``, ``ieee`` and the VITAL packages raises no warning and resolves the name of each alias to
+		the procedure of ``ieee.std_logic_1164`` of the signature's type profile, e.g. ``READ [LINE, STD_ULOGIC]`` to the
+		second overload of ``READ``.
 		"""
+		for vhdlVersion in (VHDLVersion.VHDL2008, VHDLVersion.VHDL2019):
+			with self.subTest(vhdlVersion=vhdlVersion):
+				self._CheckAnalyzedAliases(vhdlVersion)
+
+	def _CheckAnalyzedAliases(self, vhdlVersion: VHDLVersion) -> None:
+		"""Analyze ``std``, ``ieee`` and the VITAL packages of a VHDL version and check the resolved aliases."""
 		design = Design("design")
-		design.LoadStdLibrary(VHDLVersion.VHDL2019)
-		design.LoadIEEELibrary(VHDLVersion.VHDL2019)
+		design.LoadStdLibrary(vhdlVersion)
+		design.LoadIEEELibrary(vhdlVersion)
 		design.LoadVITALPackages()
 		with WarningCollector() as collector:
 			design.Analyze()
@@ -120,18 +127,6 @@ class StdLogicTextIOs(Testcase):
 		line, value = aliases[0].Signature.ParameterTypes
 		self.assertIs(design.Libraries["std"].Packages["textio"].Types["line"], line.Reference)
 		self.assertIs(stdLogic1164.Types["std_ulogic"], value.Reference)
-
-	def test_AnalyzeAliases_VHDL2008(self) -> None:
-		"""The VHDL-2008 package stays empty after the analysis."""
-		design = Design("design")
-		design.LoadStdLibrary()
-		design.LoadIEEELibrary()
-		with WarningCollector() as collector:
-			design.Analyze()
-
-		self.assertListEqual([], list(collector.Warnings))
-		self.assertListEqual([], design.Libraries["ieee"].Packages["std_logic_textio"].DeclaredItems)
-
 
 class StdLogicTextIOSynopsys(Testcase):
 	"""Synopsys package ``ieee.std_logic_textio``."""

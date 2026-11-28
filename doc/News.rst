@@ -252,10 +252,10 @@ Version 0.45.0 (2026)
      it; the analysis resolves ``Direction`` to ``std.standard.RANGE_DIRECTION``. A type mark ``T'range'record`` or
      ``s'reverse_range'record`` denotes the range record of the scalar type (16.2.6, new member
      :data:`PredefinedAttribute.Record <pyVHDLModel.Name.PredefinedAttribute.Record>`).
-   * With VHDL-2019, package ``ieee.std_logic_textio`` declares its 12 aliases of the procedures ``read``, ``write``,
-     ``hread``, ``hwrite``, ``oread`` and ``owrite`` of ``ieee.std_logic_1164`` (IEEE Std 1076-2019, 16.7), e.g.
-     ``alias READ is IEEE.std_logic_1164.READ [LINE, STD_ULOGIC];``; the analysis resolves them to the procedures of
-     ``ieee.std_logic_1164``. The VHDL-2008 package stays empty.
+   * Package ``ieee.std_logic_textio`` declares its 12 aliases of the procedures ``read``, ``write``, ``hread``,
+     ``hwrite``, ``oread`` and ``owrite`` of ``ieee.std_logic_1164`` (VHDL-2008 and VHDL-2019; IEEE Std 1076-2019,
+     16.7), e.g. ``alias READ is IEEE.std_logic_1164.READ [LINE, STD_ULOGIC];``; the analysis resolves them to the
+     procedures of ``ieee.std_logic_1164``.
 
    .. rubric:: Changes
 

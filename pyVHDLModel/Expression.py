@@ -3158,7 +3158,8 @@ class IndexedAggregateElement(AggregateElement):
 		"""
 		super().__init__(expression, parent)
 
-		self._index = index
+		self._index =  index
+		index.Parent = self
 
 	@readonly
 	def Index(self) -> ExpressionUnion:

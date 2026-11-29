@@ -914,6 +914,7 @@ class AggregateElements(Testcase):
 
 		self.assertIs(index, element.Index)
 		self.assertIs(expression, element.Expression)
+		self.assertIs(element, index.Parent)
 		self.assertIs(element, expression.Parent)
 		self.assertEqual("0 => 1", str(element))
 

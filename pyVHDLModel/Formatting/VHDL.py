@@ -102,7 +102,7 @@ from pyVHDLModel.Sequential    import IndexedChoice, SequentialProcedureCall, Se
                                       ElseBranch, IfStatement, SequentialCase, Case, OthersCase, CaseStatement, \
                                       LoopStatement, EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, \
                                       LoopControlStatement, NextStatement, ExitStatement
-from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, SubprogramSignature
+from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, Operator, SubprogramSignature
 from pyVHDLModel.Symbol        import SubtypeSymbol, ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                       ConstrainedRecordSubtypeSymbol, ArrayElementConstraint, \
                                       RecordElementConstraint, AggregateSymbol, ArrayElementResolution, \
@@ -1147,6 +1147,23 @@ class VHDLWriter(Visitor):
 		:returns:        The reserved words in the configured letter case, separated by spaces.
 		"""
 		return " ".join(self._Keyword(keyword) for keyword in keywords)
+
+	@staticmethod
+	def _Designator(identifier: str) -> str:
+		"""
+		Return the designator of a declaration as written in VHDL: an operator symbol is enclosed in quotation marks.
+
+		**Format:** ``parity``, ``"/"`` or ``"and"``
+
+		An identifier already enclosed in quotation marks is returned as is.
+
+		:param identifier: The identifier or operator symbol of the declaration.
+		:returns:          The identifier, or the operator symbol in quotation marks.
+		"""
+		if identifier.lower() in Operator._OPERATOR_SYMBOLS:
+			return f'"{identifier}"'
+
+		return identifier
 
 	def VisitElse(
 		self,
@@ -2459,7 +2476,7 @@ class VHDLWriter(Visitor):
 			name = None
 
 		if name is not None and self._style.EndName is OptionalItem.Add:
-			self._Write(f" {name}")
+			self._Write(f" {self._Designator(name)}")
 
 	def VisitTerminator(self, element: ModelEntity) -> None:
 		"""
@@ -2743,7 +2760,7 @@ class VHDLWriter(Visitor):
 		:param alias: The alias declaration.
 		"""
 		self._WriteIndentation()
-		self._Write(f"{self._Keyword(ReservedWord.Alias)} {alias.Identifier}")
+		self._Write(f"{self._Keyword(ReservedWord.Alias)} {self._Designator(alias.Identifier)}")
 		if alias.Subtype is not None:
 			self._Write(" : ")
 
@@ -2969,7 +2986,7 @@ class VHDLWriter(Visitor):
 		if not function.IsPure:
 			self._Write(f"{self._Keyword(ReservedWord.Impure)} ")
 
-		self._Write(f"{self._Keyword(ReservedWord.Function)} {function.Identifier}")
+		self._Write(f"{self._Keyword(ReservedWord.Function)} {self._Designator(function.Identifier)}")
 
 	def VisitGenericProcedureInterfaceItem(self, item: GenericProcedureInterfaceItem) -> None:
 		"""
@@ -3013,7 +3030,7 @@ class VHDLWriter(Visitor):
 		:param instantiation: The function instantiation.
 		"""
 		self._WriteIndentation()
-		self._Write(f"{self._Keyword(ReservedWord.Function)} {instantiation.Identifier} ")
+		self._Write(f"{self._Keyword(ReservedWord.Function)} {self._Designator(instantiation.Identifier)} ")
 		self._Write(f"{self._Keyword(ReservedWord.Is)} {self._Keyword(ReservedWord.New)} ")
 
 	def VisitProtectedType(self, protectedType: ProtectedType) -> None:
@@ -3113,12 +3130,16 @@ class VHDLWriter(Visitor):
 
 	def VisitContext(self, context: Context) -> None:
 		"""
-		Write the header of a context declaration; its context items are indented.
+		Write the header of a context declaration, separated by a blank line from the text written before it; its context
+		items are indented.
 
 		**Format:** ``context project is`` ... ``end context project;``
 
 		:param context: The context declaration.
 		"""
+		if len(self._buffer) > 0:
+			self._Write("\n")
+
 		self._WriteUnitHeader((ReservedWord.Context,), context.Identifier)
 
 	def _WriteUnitHeader(self, keywords: tuple[ReservedWord, ...], identifier: str) -> None:
@@ -3387,8 +3408,12 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``process (clk, rst)`` or ``process (all)``
 
-		:param process: The process.
+		:param process:          The process.
+		:raises VHDLWriterError: If the sensitivity list has no names.
 		"""
+		if len(process.SensitivityList) == 0:
+			raise VHDLWriterError("Sensitivity list has no names.", process)
+
 		self._Write(" (")
 
 	def DepartSensitivityList(self, process: ProcessStatement) -> None:

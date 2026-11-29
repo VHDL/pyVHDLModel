@@ -386,6 +386,10 @@ Version 0.45.0 (2026)
 
    .. rubric:: Bug Fixes
 
+   * :meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raised
+     :exc:`~pyVHDLModel.Exception.CompileOrderNotComputedError` after the analysis, if documents had no dependencies
+     between them (e.g. an unused package): it expected an edge per document. It checks that
+     :meth:`~pyVHDLModel.Design.ComputeCompileOrder` ran instead.
    * ``std.standard`` named three types wrongly: ``severityLevel`` is ``severity_level``, ``open_file_kind`` is
      ``file_open_kind`` and ``open_file_status`` is ``file_open_status``.
    * The range of ``real`` in ``std.standard`` was -5.0 to 5.0; it's the range of an IEEE 754 double now.

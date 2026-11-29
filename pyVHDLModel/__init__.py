@@ -1486,6 +1486,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                       of its uninstantiated package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
 		"""
 		self.ResetAnalysis()
 		self.AnalyzeDependencies()
@@ -1643,6 +1646,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
 		"""
 		self.CreateDependencyGraph()
 		self.CreateCompileOrderGraph()

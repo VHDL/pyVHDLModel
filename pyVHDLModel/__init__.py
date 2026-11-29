@@ -81,7 +81,7 @@ from pyVHDLModel.Exception     import VHDLModelException, NotImplementedWarning,
                                       UseClauseLibraryNotVisibleError, ContextReferenceLibraryNotVisibleError, \
                                       PackageInstantiationLibraryNotVisibleError, \
                                       EntityInstantiationLibraryNotVisibleError, LibraryClauseLibraryNotFoundError, \
-                                      PackageInstantiationLibraryNotFoundError, \
+                                      PackageInstantiationLibraryNotFoundError, DeferredConstantWarning, \
                                       EntityInstantiationLibraryNotFoundError, ComponentEntityNotFoundError, \
                                       InstantiatedEntityNotFoundError, ArchitectureEntityNotFoundError, \
                                       PackageBodyPackageNotFoundError, LibraryReferenceNotLinkedError, \
@@ -1512,7 +1512,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   operations are removed from the namespaces (:meth:`IndexImplicitOperations`); a type, which isn't predefined,
 		   creates them again on the next access.
 		4. Unlink architectures from entities and package bodies from packages: an entity's architectures, a package's
-		   body, the symbols referencing the entity or package, and the link to the parent namespace.
+		   body, the symbols referencing the entity or package, and the link to the parent namespace. Unlink deferred
+		   constants from their full declarations.
 		5. Unlink package instantiations from their generic package: the symbol, the components copied from it, the actuals
 		   of the generics and the references of the actuals' symbols.
 		6. Unbind all components: their entity and blackbox state.
@@ -1576,6 +1577,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 					instance._component._reference = None
 
 		for package in self.IterateDesignUnits(DesignUnitKind.Package):  # type: Package
+			for deferredConstant in package._deferredConstants.values():
+				deferredConstant._constantReference = None
+
 			if package._packageBody is not None:
 				package._packageBody._namespace.ParentNamespace = None
 				package._packageBody = None
@@ -1615,23 +1619,25 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   |rarr| :meth:`LinkPackageBodies`
 		8. Index all package bodies. |br|
 		   |rarr| :meth:`IndexPackageBodies`
-		9. Link all package instances. |br|
-		   |rarr| :meth:`LinkPackageInstances`
-		10. Link all contexts. |br|
+		9. Link all deferred constants to their full declarations. |br|
+		   |rarr| :meth:`LinkDeferredConstants`
+		10. Link all package instances. |br|
+		    |rarr| :meth:`LinkPackageInstances`
+		11. Link all contexts. |br|
 		    |rarr| :meth:`LinkContexts`
-		11. Link all library references. |br|
+		12. Link all library references. |br|
 		    |rarr| :meth:`LinkLibraryReferences`
-		12. Link all package references. |br|
+		13. Link all package references. |br|
 		    |rarr| :meth:`LinkPackageReferences`
-		13. Link all context references. |br|
+		14. Link all context references. |br|
 		    |rarr| :meth:`LinkContextReferences`
-		14. Link all components. |br|
+		15. Link all components. |br|
 		    |rarr| :meth:`LinkComponents`
-		15. Link all instantiations. |br|
+		16. Link all instantiations. |br|
 		    |rarr| :meth:`LinkInstantiations`
-		16. Create the hierarchy graph. |br|
+		17. Create the hierarchy graph. |br|
 		    |rarr| :meth:`CreateHierarchyGraph`
-		17. Compute the compile order. |br|
+		18. Compute the compile order. |br|
 		    |rarr| :meth:`ComputeCompileOrder`
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
@@ -1648,6 +1654,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		self.IndexArchitectures()
 		self.LinkPackageBodies()
 		self.IndexPackageBodies()
+		self.LinkDeferredConstants()
 		self.LinkPackageInstances()
 		self.LinkContexts()
 		self.LinkLibraryReferences()
@@ -3003,6 +3010,29 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		for library in self._libraries.values():
 			library.IndexPackageBodies()
 
+	def LinkDeferredConstants(self) -> None:
+		"""
+		Link the deferred constants of all packages in all libraries to their full declarations.
+
+		.. rubric:: Algorithm
+
+		1. Iterate all libraries:
+
+		   1. Iterate all packages declaring deferred constants |br|
+		      |rarr| :meth:`pyVHDLModel.Library.LinkDeferredConstants`
+
+		      * Report a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` per deferred constant, if the package has no
+		        package body.
+		      * Link the deferred constants to the constant declarations of the package body. |br|
+		        |rarr| :meth:`pyVHDLModel.DesignUnit.PackageBody.LinkDeclaredItemsToPackage`
+
+		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		"""
+		for library in self._libraries.values():
+			library.LinkDeferredConstants()
+
 	def IndexEntities(self) -> None:
 		"""
 		Index all declared items in all entities in all libraries.
@@ -3921,6 +3951,39 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 		"""
 		for packageBody in self._packageBodies.values():
 			packageBody.IndexDeclaredItems()
+
+	def LinkDeferredConstants(self) -> None:
+		"""
+		Link the deferred constants of all packages to their full declarations.
+
+		.. rubric:: Algorithm
+
+		1. Iterate all packages declaring deferred constants:
+
+		   * Report a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` per deferred constant, if the package has no
+		     package body (IEEE Std 1076-2008, 4.8).
+		   * Link the deferred constants to the constant declarations of the package body. |br|
+		     |rarr| :meth:`pyVHDLModel.DesignUnit.PackageBody.LinkDeclaredItemsToPackage`
+
+		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		"""
+		for package in self._packages.values():
+			if len(package._deferredConstants) == 0:
+				continue
+			elif (packageBody := package._packageBody) is not None:
+				packageBody.LinkDeclaredItemsToPackage()
+				continue
+
+			for deferredConstant in dict.fromkeys(package._deferredConstants.values()):
+				for identifier in deferredConstant._identifiers:
+					WarningCollector.Raise(DeferredConstantWarning(
+						f"Deferred constant '{identifier}' of package '{package._identifier}' has no full declaration: the "
+						"package has no package body.",
+						deferredConstant=deferredConstant,
+						identifier=identifier
+					))
 
 	def IndexEntities(self) -> None:
 		"""

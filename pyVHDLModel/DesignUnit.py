@@ -42,9 +42,11 @@ from pyTooling.Common          import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators      import export, readonly
 from pyTooling.MetaClasses     import ExtendedType, abstractmethod, abstractclass
 from pyTooling.Graph           import Vertex
+from pyTooling.Warning         import WarningCollector
 
 from pyVHDLModel.Common        import AllowBlackboxMixin
-from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError
+from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError, DeferredConstantWarning, \
+                                      NotImplementedWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
                                       normalizedIdentifiersOf, ReservedWord
 from pyVHDLModel.Name          import Name
@@ -1163,7 +1165,48 @@ class PackageBody(SecondaryUnit, DesignUnitWithContextMixin, ConcurrentDeclarati
 		return self._declaredItems
 
 	def LinkDeclaredItemsToPackage(self) -> None:
-		pass
+		"""
+		Link the deferred constants of the package to their full declarations in this package body.
+
+		Each identifier of a deferred constant needs a constant declaration with the same identifier in the package body
+		(IEEE Std 1076-2008, 4.8). A deferred constant, whose identifiers are completed by one constant declaration,
+		references it (:data:`DeferredConstant.ConstantReference <pyVHDLModel.Object.DeferredConstant.ConstantReference>`).
+
+		The package body must be linked to its package (:meth:`~pyVHDLModel.Design.LinkPackageBodies`) and indexed
+		(:meth:`~pyVHDLModel.Design.IndexPackageBodies`).
+
+		:raises UnhandledCriticalWarningError: If an identifier of a deferred constant has no full declaration and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		"""
+		package = self._package._reference
+
+		for deferredConstant in dict.fromkeys(package._deferredConstants.values()):
+			identifiers =   zip(deferredConstant._identifiers, deferredConstant._normalizedIdentifiers)
+			fullConstants = []
+			complete =      True
+			for identifier, normalizedIdentifier in identifiers:
+				if (constant := self._constants.get(normalizedIdentifier)) is None:
+					WarningCollector.Raise(DeferredConstantWarning(
+						f"Deferred constant '{identifier}' of package '{package._identifier}' has no full declaration in "
+						"its package body.",
+						deferredConstant=deferredConstant,
+						identifier=identifier
+					))
+					complete = False
+				elif constant not in fullConstants:
+					fullConstants.append(constant)
+
+			if not complete:
+				continue
+			elif len(fullConstants) == 1:
+				deferredConstant._constantReference = fullConstants[0]
+			else:
+				WarningCollector.Raise(NotImplementedWarning(
+					f"Deferred constant '{', '.join(deferredConstant._identifiers)}' of package '{package._identifier}' is "
+					"completed by several constant declarations; it isn't linked.",
+					item=deferredConstant
+				))
 
 	def _SharedRegions(self) -> tuple[ConcurrentDeclarationRegionMixin, ...]:
 		"""

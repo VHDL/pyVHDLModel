@@ -330,7 +330,7 @@ Version 0.45.0 (2026)
    * A package instantiation copies the generics and the declarations depending on a generic of its uninstantiated
      package (:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`,
      :data:`~pyVHDLModel.Instantiation.PackageInstantiation.Copies`) and shares the others; a copy points to its
-     original (:data:`ModelEntity.Original <pyVHDLModel.Base.ModelEntity.Original>`), its references denote what those
+     original (:data:`CopyMixin.Original <pyVHDLModel.Base.CopyMixin.Original>`), its references denote what those
      of the original denote in the instance (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance`).
      A use clause or an expanded name ``lib.p.T`` names the instance's declarations, the copies included; a type mark
      naming the copy of a generic type denotes the actual.

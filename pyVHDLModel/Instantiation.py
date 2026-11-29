@@ -425,7 +425,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 
 		The analysis copies the generics and the declared items depending on a generic (:meth:`Instantiate`); the other
 		declared items are shared with the uninstantiated package. A copy's parent is this package instantiation, its
-		original is the copied declaration (:attr:`~pyVHDLModel.Base.ModelEntity.Original`).
+		original is the copied declaration (:attr:`~pyVHDLModel.Base.CopyMixin.Original`).
 
 		:returns: Dictionary of copies, indexed by the copied declaration.
 		"""
@@ -507,7 +507,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		   item, which can't be copied yet (it has no ``Copy()``, e.g. a protected type), is shared and reported as
 		   :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
 		4. A copy's parent is this package instantiation, its original the copied declaration
-		   (:attr:`~pyVHDLModel.Base.ModelEntity.Original`).
+		   (:attr:`~pyVHDLModel.Base.CopyMixin.Original`).
 
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
 		"""

@@ -36,27 +36,31 @@ The analysis associates each generic of the uninstantiated package with its actu
 the generics referenced by the declarations of the uninstantiated package by their actuals. It copies its generics and
 the declarations depending on a generic, and shares the other declarations.
 """
+from importlib                 import import_module
+
 from pyTooling.Testing         import Testcase
 from pyTooling.Warning         import WarningCollector
 
 from pyVHDLModel.Association   import GenericAssociationItem
-from pyVHDLModel.Base          import Direction, Mode, SimpleRange
+from pyVHDLModel.Base          import CopyMixin, Direction, ModelEntity, Mode, MultipleNamedEntityMixin, \
+                                      NamedEntityMixin, SimpleRange
 from pyVHDLModel.Declaration   import Alias
 from pyVHDLModel.DesignUnit    import LibraryClause, Package
 from pyVHDLModel.Exception     import GenericMapWarning, NotImplementedWarning, PackageInstantiationNotLinkedError, \
                                       UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, SubtractionExpression
 from pyVHDLModel.Instantiation import PackageInstantiation
-from pyVHDLModel.Interface     import GenericConstantInterfaceItem, GenericFunctionInterfaceItem, \
-                                      GenericPackageInterfaceItem, GenericTypeInterfaceItem, \
-                                      ParameterConstantInterfaceItem
+from pyVHDLModel.Interface     import CompositeModeViewElement, GenericConstantInterfaceItem, \
+                                      GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
+                                      GenericTypeInterfaceItem, InterfacePackage, ParameterConstantInterfaceItem, \
+                                      SimpleModeViewElement
 from pyVHDLModel.Name          import AttributeName, OpenName, SelectedName, SimpleName
-from pyVHDLModel.Object        import Constant
-from pyVHDLModel.Subprogram    import Function, SubprogramSignature
+from pyVHDLModel.Object        import Constant, Obj
+from pyVHDLModel.Subprogram    import Function, Subprogram, SubprogramSignature
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, \
                                       SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
                                       ConstrainedArraySubtypeSymbol
-from pyVHDLModel.Type          import AccessType, AnonymousType, ArrayType, ProtectedType, RecordType, \
+from pyVHDLModel.Type          import AccessType, AnonymousType, ArrayType, BaseType, ProtectedType, RecordType, \
                                       RecordTypeElement, Subtype
 
 from tests.unit                import _subtypeSymbol
@@ -479,6 +483,42 @@ class DependentDeclarations(Testcase):
 		self.assertTupleEqual((after, ), outerPackage.FindDependentDeclarations())
 
 
+class CopyMixins(Testcase):
+	"""The declarations a package instantiation can copy point to their original (:class:`CopyMixin`), no other entity."""
+
+	def test_Hosts(self) -> None:
+		"""Objects, types and subtypes, subprograms, aliases and interface packages."""
+		for cls in (Obj, BaseType, Subprogram, Alias, InterfacePackage):
+			with self.subTest(cls.__name__):
+				self.assertTrue(issubclass(cls, CopyMixin))
+
+	def test_Copyable(self) -> None:
+		"""Every declaration class with ``Copy()`` has the mixin, except the elements of a record type or a mode view."""
+		parts = (RecordTypeElement, SimpleModeViewElement, CompositeModeViewElement)
+		for moduleName in ("Object", "Interface", "Declaration", "Type", "Subprogram", "Instantiation"):
+			module = import_module(f"pyVHDLModel.{moduleName}")
+			for cls in vars(module).values():
+				if (
+					isinstance(cls, type) and cls.__module__ == module.__name__ and issubclass(cls, ModelEntity)
+					and issubclass(cls, (NamedEntityMixin, MultipleNamedEntityMixin)) and hasattr(cls, "Copy")
+					and cls not in parts
+				):
+					with self.subTest(cls.__name__):
+						self.assertTrue(issubclass(cls, CopyMixin))
+
+	def test_NoHosts(self) -> None:
+		"""A name, a symbol, an expression or a package has no original."""
+		for entity in (SimpleName("a"), _subtypeSymbol("bit"), IntegerLiteral(1), Package("p")):
+			with self.subTest(entity.__class__.__name__):
+				self.assertNotIsInstance(entity, CopyMixin)
+				self.assertFalse(hasattr(entity, "Original"))
+
+	def test_NoCopy(self) -> None:
+		"""A declaration, which isn't a copy, has no original."""
+		self.assertIsNone(_constantGeneric(("C", )).Original)
+		self.assertIsNone(_function("f", "bit").Original)
+
+
 class Copies(Testcase):
 	"""A package instantiation owns copies of its generics and of the dependent declarations, pointing to originals."""
 
@@ -496,6 +536,7 @@ class Copies(Testcase):
 			list(copies)
 		)
 		for original, copy in copies.items():
+			self.assertIsInstance(copy, CopyMixin)
 			self.assertIsNot(original, copy)
 			self.assertIs(original.__class__, copy.__class__)
 			self.assertIs(original, copy.Original)

@@ -43,7 +43,7 @@ from pyTooling.Common         import getFullyQualifiedName
 from pyTooling.Decorators     import export, readonly
 from pyTooling.Warning        import WarningCollector
 
-from pyVHDLModel.Base         import ExpressionUnion, ModelEntity, NamedEntityMixin, DocumentedEntityMixin, \
+from pyVHDLModel.Base         import ExpressionUnion, ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin, \
                                      ReservedWord as _ReservedWord
 from pyVHDLModel.Expression   import Literal
 from pyVHDLModel.Exception    import UnresolvedNameWarning, UnresolvedTypeMarkWarning
@@ -315,7 +315,7 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 
 # TODO: move somewhere else
 @export
-class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
+class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 	"""
 	Represents an alias declaration.
 
@@ -387,6 +387,7 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+		CopyMixin.__init__(self)
 
 		from pyVHDLModel.Subprogram import SubprogramSignature
 

@@ -46,7 +46,7 @@ from pyTooling.Graph        import Vertex
 from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
-                                   Range, ReservedWord, Mode
+                                   CopyMixin, Range, ReservedWord, Mode
 from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Name       import Name, SimpleName
 from pyVHDLModel.Symbol     import Symbol, SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
@@ -67,7 +67,7 @@ if TYPE_CHECKING:
 
 @export
 @abstractclass
-class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
+class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 	"""
 	Represents the base-class of all type entities: full types, subtypes and anonymous types.
 
@@ -96,6 +96,7 @@ class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+		CopyMixin.__init__(self)
 
 		self._objectVertex = None
 

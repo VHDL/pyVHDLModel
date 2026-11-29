@@ -43,8 +43,8 @@ from pyTooling.MetaClasses import ExtendedType, abstractclass
 from pyTooling.Graph       import Vertex
 from pyTooling.Warning     import WarningCollector
 
-from pyVHDLModel.Base      import ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, ExpressionUnion, \
-                                  ReservedWord
+from pyVHDLModel.Base      import ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixin, \
+                                  ExpressionUnion, ReservedWord
 from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
 from pyVHDLModel.Name      import Name
 from pyVHDLModel.Symbol    import Symbol, SubtypeSymbol
@@ -56,7 +56,7 @@ if TYPE_CHECKING:
 
 @export
 @abstractclass
-class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin):
+class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 	"""
 	Base-class for all objects (constants, signals, variables and files) in VHDL.
 
@@ -97,6 +97,7 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin):
 		super().__init__(parent)
 		MultipleNamedEntityMixin.__init__(self, identifiers)
 		DocumentedEntityMixin.__init__(self, documentation)
+		CopyMixin.__init__(self)
 
 		self._subtype = subtype
 		subtype.Parent = self

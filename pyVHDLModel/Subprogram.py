@@ -43,7 +43,8 @@ from pyTooling.Common          import getFullyQualifiedName
 from pyTooling.Decorators      import export, readonly
 from pyTooling.MetaClasses     import ExtendedType, abstractclass
 
-from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin, identifiersOf, ReservedWord
+from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin, identifiersOf, \
+                                      ReservedWord
 from pyVHDLModel.Symbol        import SubtypeSymbol
 from pyVHDLModel.Type          import BaseType, FullType, ArrayType, ProtectedType
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, SequentialDeclarationRegionMixin, WithGenericsMixin, \
@@ -379,7 +380,8 @@ class Subprogram(
 	WithGenericsMixin,
 	WithParametersMixin,
 	SequentialDeclarationRegionMixin,
-	SequentialStatementsMixin
+	SequentialStatementsMixin,
+	CopyMixin
 ):
 	"""
 	Represents the base-class of all subprograms: procedures and functions.
@@ -436,6 +438,7 @@ class Subprogram(
 		WithGenericsMixin.__init__(self, genericItems, genericGroups)
 		WithParametersMixin.__init__(self, parameterItems, parameterGroups)
 		SequentialStatementsMixin.__init__(self, statements)
+		CopyMixin.__init__(self)
 
 		self._isPure =    isPure
 		self._signature = None

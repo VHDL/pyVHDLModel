@@ -294,8 +294,7 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 
 	_modelClasses: ClassVar[dict[type, type]] = {}  #: The pyVHDLModel class ``Copy()`` creates, indexed by class.
 
-	_parent:   ModelEntity            #: Reference to a parent entity in the logical model hierarchy.
-	_original: Nullable[ModelEntity]  #: The entity this entity is a copy of in a package instantiation, or ``None``.
+	_parent: ModelEntity  #: Reference to a parent entity in the logical model hierarchy.
 
 	def __init__(self, parent: Nullable[ModelEntity] = None) -> None:
 		"""
@@ -303,8 +302,7 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 
 		:param parent: Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		"""
-		self._parent =   parent
-		self._original = None
+		self._parent = parent
 
 	@property
 	def Parent(self) -> ModelEntity:
@@ -321,19 +319,6 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 			raise ValueError("Parameter 'parent' is None.")
 
 		self._parent = parent
-
-	@readonly
-	def Original(self) -> Nullable[ModelEntity]:
-		"""
-		Read-only property to access the original (:attr:`_original`): the declaration of an uninstantiated package, which
-		this declaration is a copy of in a package instantiation.
-
-		A package instantiation copies the generics and the declarations depending on a generic
-		(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`).
-
-		:returns: The original declaration, or ``None`` if this entity isn't a copy of a package instantiation.
-		"""
-		return self._original
 
 	def _ModelClass(self) -> type[Self]:
 		"""
@@ -464,7 +449,7 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		The type marks of the copy (:meth:`IterateTypeMarks`) correspond in order to the type marks of the original. An
 		alias, a subtype and a subprogram extend this method.
 
-		:param original: The declaration this declaration is a copy of, e.g. :attr:`Original`.
+		:param original: The declaration this declaration is a copy of, e.g. :attr:`CopyMixin.Original`.
 		:param instance: The package instantiation owning the copy.
 		"""
 		typeMarks = zip(original.IterateTypeMarks(original._parent), self.IterateTypeMarks(self._parent))
@@ -916,6 +901,42 @@ class DocumentedEntityMixin(metaclass=ExtendedType, mixin=True):
 		:returns: Associated documentation of a model entity.
 		"""
 		return self._documentation
+
+
+@export
+class CopyMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A ``CopyMixin`` is a mixin class for all declarations a package instantiation can copy: a copy points to its
+	original.
+
+	A package instantiation copies the generics and the declarations depending on a generic
+	(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`). A protected
+	variable :attr:`_original` is available to derived classes as well as a readonly property :attr:`Original` for
+	public access.
+
+	.. seealso::
+
+	   * :class:`Object <pyVHDLModel.Object.Obj>`
+	   * :class:`Subprogram <pyVHDLModel.Subprogram.Subprogram>`
+	"""
+
+	_original: Nullable[ModelEntity]  #: The declaration this declaration is a copy of, or ``None``.
+
+	def __init__(self) -> None:
+		"""
+		Initializes a declaration, which isn't a copy.
+		"""
+		self._original = None
+
+	@readonly
+	def Original(self) -> Nullable[ModelEntity]:
+		"""
+		Read-only property to access the original (:attr:`_original`): the declaration of an uninstantiated package, which
+		this declaration is a copy of in a package instantiation.
+
+		:returns: The original declaration, or ``None`` if this declaration isn't a copy of a package instantiation.
+		"""
+		return self._original
 
 
 @export

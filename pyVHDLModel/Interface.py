@@ -45,7 +45,8 @@ from pyTooling.MetaClasses   import ExtendedType, abstractclass, expects
 
 from pyVHDLModel.Symbol      import Symbol, SubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol
 from pyVHDLModel.Base        import ModelEntity, DocumentedEntityMixin, NamedEntityMixin, OptionallyNamedEntityMixin, \
-                                    MultipleNamedEntityMixin, identifiersOf, ExpressionUnion, Mode, ReservedWord
+                                    MultipleNamedEntityMixin, CopyMixin, identifiersOf, ExpressionUnion, Mode, \
+                                    ReservedWord
 from pyVHDLModel.Exception   import NotAChildError
 from pyVHDLModel.Object      import Constant, Signal, Variable, File
 from pyVHDLModel.Subprogram  import Procedure, Function
@@ -878,7 +879,13 @@ class InterfacePackageGenericMap(Enum):
 
 @export
 @abstractclass
-class InterfacePackage(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, GenericMapAspectMixin):
+class InterfacePackage(
+	ModelEntity,
+	NamedEntityMixin,
+	DocumentedEntityMixin,
+	GenericMapAspectMixin,
+	CopyMixin
+):
 	"""
 	Represents a package as a generic of a design unit.
 
@@ -937,6 +944,7 @@ class InterfacePackage(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, Gen
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
 		GenericMapAspectMixin.__init__(self, genericAssociationItems)
+		CopyMixin.__init__(self)
 
 		if genericPackage is not None and not isinstance(genericPackage, PackageReferenceSymbol):
 			ex = TypeError("Parameter 'genericPackage' is not of type 'PackageReferenceSymbol'.")

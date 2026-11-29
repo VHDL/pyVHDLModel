@@ -422,7 +422,7 @@ an item dependent too. An item may be copied, which could be shared; no item is 
 :meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>` creates the
 copies, when :meth:`~pyVHDLModel.Design.LinkPackageInstances` links the package instantiation to its uninstantiated
 package, by the ``Copy()`` method of each declaration. A copy's parent is the package instantiation, it points to its
-original (:attr:`ModelEntity.Original <pyVHDLModel.Base.ModelEntity.Original>`). The copies are kept in
+original (:attr:`CopyMixin.Original <pyVHDLModel.Base.CopyMixin.Original>`). The copies are kept in
 :attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`, indexed by the original;
 they are no declared items of the package instantiation, which a user or a parser builds, and they aren't indexed in its
 namespace, which resolves the actuals of the generic map aspect. A declaration without ``Copy()``, e.g. a protected

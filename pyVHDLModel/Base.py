@@ -365,8 +365,8 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		Iterate the declarations this declaration implies.
 
 		A full type implies its implicit operations, an enumerated type also its enumeration literals, a physical type
-		its units; they override this method. Each implied declaration provides the key it's indexed by in a namespace
-		as ``NormalizedDesignator``.
+		its units, a scalar type since VHDL-2019 its range record; they override this method. Each implied declaration
+		provides the key it's indexed by in a namespace as ``NormalizedDesignator``.
 
 		:returns: A generator to iterate the implied declarations, in declaration order: none.
 		"""

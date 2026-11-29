@@ -678,8 +678,10 @@ class Hidden(Testcase):
 
 class RangeRecords(Testcase):
 	"""
-	The range record a scalar type declaration defines since VHDL-2019 (IEEE Std 1076-2019, 5.3.3.2): its element
-	``Direction`` references ``std.standard.DIRECTION``; no name denotes it.
+	The range record a scalar type declaration defines since VHDL-2019 (IEEE Std 1076-2019, 5.3.3.2).
+
+	Its element ``Direction`` references ``std.standard.DIRECTION``. Its visibility:
+	:mod:`tests.unit.Visibility.RangeRecords`.
 	"""
 
 	def setUp(self) -> None:
@@ -722,30 +724,32 @@ class RangeRecords(Testcase):
 		self.assertIs(distance, distance.RangeRecord.Elements[0].Subtype.Reference)
 		self.assertNotHasAttr(subtype, "RangeRecord")
 
-	def test_NotVisibleByName(self) -> None:
-		"""Neither the package nor ``std.standard`` finds a declaration of ``I_range_record``, ``integer_range_record``."""
-		design =   _design(self._package, vhdlVersion=VHDLVersion.VHDL2019)
-		standard = design.Libraries["std"].Packages["standard"]
-
-		self.assertIsNotNone(self._type.RangeRecord)
-		self.assertTupleEqual((), self._package._namespace.Lookup("i_range_record").Declarations)
-		self.assertTupleEqual((), standard._namespace.Lookup("integer_range_record").Declarations)
-
 	def test_Reset(self) -> None:
-		"""Resetting the analysis forgets the range record of a user type; ``std.standard`` keeps its range records."""
+		"""
+		Resetting the analysis keeps the range record of a user type, the namespace's implicit declaration, but forgets the
+		reference of ``Direction`` and the record's operations; ``std.standard`` keeps everything.
+		"""
 		design =      _design(self._package, vhdlVersion=VHDLVersion.VHDL2019)
 		integer =     design.Libraries["std"].Packages["standard"].Types["integer"]
 		rangeRecord = self._type.RangeRecord
+		operations =  rangeRecord.ImplicitOperations
 		standard =    integer.RangeRecord
+		direction =   standard.Elements[2].Subtype.Reference
 
 		design.ResetAnalysis()
 
-		self.assertIsNone(self._type._rangeRecord)
+		self.assertIs(rangeRecord, self._type.RangeRecord)
+		self.assertIsNone(rangeRecord.Elements[2].Subtype.Reference)
+		self.assertIsNone(rangeRecord._implicitOperations)
+		self.assertIs(direction, standard.Elements[2].Subtype.Reference)
 
 		design.Analyze()
 
-		self.assertIsNot(rangeRecord, self._type.RangeRecord)
-		self.assertIsNotNone(self._type.RangeRecord.Elements[2].Subtype.Reference)
+		self.assertIs(rangeRecord, self._type.RangeRecord)
+		self.assertListEqual([rangeRecord], self._package._namespace.ImplicitDeclarations["i_range_record"])
+		self.assertIs(direction, rangeRecord.Elements[2].Subtype.Reference)
+		self.assertIsNot(operations, rangeRecord.ImplicitOperations)
+		self.assertIn(rangeRecord.ImplicitOperations[0], self._package._namespace.ImplicitOperations["="])
 		self.assertIs(standard, integer.RangeRecord)
 
 	def test_StandardVHDL2008(self) -> None:
@@ -783,7 +787,10 @@ class RangeRecords(Testcase):
 				for fullType in package.Types.values():
 					if isinstance(fullType, ScalarType):
 						count += 1
-						for element in fullType.RangeRecord.Elements:
-							self.assertIsNotNone(element.Subtype.Reference, f"{package.Identifier}.{fullType.Identifier}")
+						name =        f"{package.Identifier}.{fullType.Identifier}"
+						rangeRecord = fullType.RangeRecord
+						self.assertIn(rangeRecord, package._namespace.ImplicitDeclarations[rangeRecord.NormalizedDesignator], name)
+						for element in rangeRecord.Elements:
+							self.assertIsNotNone(element.Subtype.Reference, name)
 
 		self.assertEqual(35, count)

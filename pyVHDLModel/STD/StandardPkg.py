@@ -441,7 +441,7 @@ class Standard(PredefinedPackage):
 	``boolean``, the literal ``read_write_mode`` after ``append_mode`` of ``file_open_kind`` and the types
 	``file_open_state`` and ``file_origin_kind`` after ``file_open_status``. Each scalar type, *universal_integer* and
 	*universal_real* too, defines its range record (:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`, 5.3.3.2), e.g.
-	``boolean_range_record``: no name denotes it.
+	``boolean_range_record``: an implicit declaration following its type, visible by its name.
 
 	The types declare their predefined operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`), ``real`` and
 	``time`` also the overloads of ``to_string`` (:class:`Real`, :class:`Time`), ``bit_vector`` also ``to_ostring`` and
@@ -592,16 +592,31 @@ class Standard(PredefinedPackage):
 		"""
 		return self._anonymousTypes
 
+	def IndexDeclaredItems(self) -> None:
+		"""
+		Index the declared items, then the range records of the anonymous types (:attr:`AnonymousTypes`) as implicit
+		declarations (:meth:`~pyVHDLModel.Namespace.Namespace.AddImplicitDeclarations`), since VHDL-2019.
+
+		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		"""
+		super().IndexDeclaredItems()
+
+		for anonymousType in self._anonymousTypes.values():
+			self._namespace.AddImplicitDeclarations(anonymousType)
+
 	def IterateDeclarations(self) -> Generator[ModelEntity, None, None]:
 		"""
 		Iterate the declarations of this package a use clause can make potentially visible: those of a package, then the
-		predefined operations of the anonymous types (:attr:`AnonymousTypes`).
+		predefined operations and the range record of each anonymous type (:attr:`AnonymousTypes`).
 
 		:returns: A generator to iterate the declarations, in declaration order.
 		"""
 		yield from super().IterateDeclarations()
 		for anonymousType in self._anonymousTypes.values():
 			yield from anonymousType.ImplicitOperations
+			yield from anonymousType.IterateImplicitDeclarations()
 
 
 @export

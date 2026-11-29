@@ -651,7 +651,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 			if isinstance(actual := association._actual, Symbol):
 				actual._reference = None
 
-	def Substitute(self, entity: ModelEntity) -> ModelEntity:
+	def MapToInstance(self, entity: ModelEntity) -> ModelEntity:
 		"""
 		Return the model entity a referenced entity denotes in this package instantiation.
 
@@ -724,6 +724,6 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 				and isinstance(instance := self._actuals.get(genericItem._normalizedIdentifier), PackageInstantiation)
 				and instance._packageReference._reference is owner
 			):
-				return instance.Substitute(entity)
+				return instance.MapToInstance(entity)
 
 		return entity

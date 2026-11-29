@@ -294,10 +294,11 @@ Version 0.45.0 (2026)
      each generic: the associated expression or the default expression of a generic constant, the type a generic type's
      actual denotes, the package instantiation a generic package's actual denotes (e.g. ``ieee.fixed_pkg`` for
      ``fixed_pkg`` of ``ieee.float_pkg``); the symbol of a type or package actual references it. New
-     :meth:`PackageInstantiation.Substitute <pyVHDLModel.Instantiation.PackageInstantiation.Substitute>` returns what an
-     entity referenced by a declaration of the uninstantiated package denotes in the instance: a generic its actual, a
-     generic of a generic package's uninstantiated package its actual in the actual package instantiation. A generic map
-     aspect, which doesn't fit the generics, is a :exc:`~pyVHDLModel.Exception.GenericMapWarning` (new). The actuals of
+     :meth:`PackageInstantiation.MapToInstance <pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance>`
+     returns what an entity referenced by a declaration of the uninstantiated package denotes in the instance: a
+     generic its actual, a generic of a generic package's uninstantiated package its actual in the actual package
+     instantiation. A generic map aspect, which doesn't fit the generics, is a
+     :exc:`~pyVHDLModel.Exception.GenericMapWarning` (new). The actuals of
      generic subprograms aren't resolved yet (:exc:`~pyVHDLModel.Exception.NotImplementedWarning`).
    * The predefined package bodies declare the full constants of their packages' deferred constants:
      ``VitalDefDelay01`` and ``VitalDefDelay01Z`` of ``ieee.VITAL_Primitives`` (``VitalZeroDelay01``,

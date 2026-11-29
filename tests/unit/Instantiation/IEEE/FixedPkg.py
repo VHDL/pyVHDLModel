@@ -132,9 +132,9 @@ class FixedPkgs(Testcase):
 			self.assertIs(association.Actual, fixedPkg.Actuals[association.Formal.NormalizedIdentifier])
 
 		for genericItem in fixedGenericPkg.GenericItems:
-			self.assertIs(fixedPkg.Actuals[genericItem.NormalizedIdentifiers[0]], fixedPkg.Substitute(genericItem))
+			self.assertIs(fixedPkg.Actuals[genericItem.NormalizedIdentifiers[0]], fixedPkg.MapToInstance(genericItem))
 
-		self.assertIs(fixedPkg, fixedPkg.Substitute(fixedGenericPkg))
+		self.assertIs(fixedPkg, fixedPkg.MapToInstance(fixedGenericPkg))
 
 	def test_TypeMarks(self) -> None:
 		"""``fixed_generic_pkg`` has no generic type: its type marks denote in ``fixed_pkg``, what they denote in it."""
@@ -148,6 +148,6 @@ class FixedPkgs(Testcase):
 		ieee =     design.Libraries["ieee"]
 		fixedPkg = ieee.Packages["fixed_pkg"]
 		toUFixed = ieee.Packages["fixed_generic_pkg"].Functions["to_ufixed"][0]
-		self.assertIs(toUFixed.ReturnType.Reference, fixedPkg.Substitute(toUFixed.ReturnType.Reference))
+		self.assertIs(toUFixed.ReturnType.Reference, fixedPkg.MapToInstance(toUFixed.ReturnType.Reference))
 		for parameter in toUFixed.ParameterItems:
-			self.assertIs(parameter.Subtype.Reference, fixedPkg.Substitute(parameter.Subtype.Reference))
+			self.assertIs(parameter.Subtype.Reference, fixedPkg.MapToInstance(parameter.Subtype.Reference))

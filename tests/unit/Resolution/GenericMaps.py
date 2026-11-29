@@ -258,7 +258,7 @@ class GenericPackages(Testcase):
 		self.assertIs(design.Libraries["ieee"].Packages["fixed_pkg"], instantiation.Actuals["fixed_pkg"])
 
 
-class Substitution(Testcase):
+class InstanceMapping(Testcase):
 	"""A package instantiation substitutes the generics of its uninstantiated package by their actuals (4.9)."""
 
 	def setUp(self) -> None:
@@ -285,22 +285,22 @@ class Substitution(Testcase):
 
 		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
 		self.assertIs(self._genericType, self._function.ReturnType.Reference)
-		self.assertIs(integer, self._instance.Substitute(self._function.ReturnType.Reference))
+		self.assertIs(integer, self._instance.MapToInstance(self._function.ReturnType.Reference))
 		for parameter in self._function.ParameterItems:
-			self.assertIs(integer, self._instance.Substitute(parameter.Subtype.Reference))
+			self.assertIs(integer, self._instance.MapToInstance(parameter.Subtype.Reference))
 
 	def test_GenericConstant(self) -> None:
 		"""A generic constant of several identifiers is given by one of its single declarations."""
 		_design(self._genericPackage, self._instance)
 
-		self.assertIs(self._first, self._instance.Substitute(self._genericConstant.SingleDeclarations[0]))
+		self.assertIs(self._first, self._instance.MapToInstance(self._genericConstant.SingleDeclarations[0]))
 
 	def test_GenericConstant_SeveralIdentifiers(self) -> None:
 		"""The generic constant ``A, B`` itself is ambiguous."""
 		_design(self._genericPackage, self._instance)
 
 		with self.assertRaises(ValueError) as context:
-			self._instance.Substitute(self._genericConstant)
+			self._instance.MapToInstance(self._genericConstant)
 
 		self.assertEqual("Parameter 'entity' is a generic constant of several identifiers.", str(context.exception))
 		self.assertListEqual(
@@ -312,13 +312,13 @@ class Substitution(Testcase):
 		"""The uninstantiated package denotes the package instantiation."""
 		_design(self._genericPackage, self._instance)
 
-		self.assertIs(self._instance, self._instance.Substitute(self._genericPackage))
+		self.assertIs(self._instance, self._instance.MapToInstance(self._genericPackage))
 
 	def test_Declaration(self) -> None:
 		"""A declaration of the uninstantiated package denotes itself."""
 		_design(self._genericPackage, self._instance)
 
-		self.assertIs(self._function, self._instance.Substitute(self._function))
+		self.assertIs(self._function, self._instance.MapToInstance(self._function))
 
 	def test_GenericPackage(self) -> None:
 		"""In ``p2 is new work.gp2 generic map (ip => work.p1)``: ``ip`` denotes ``p1``, a generic of ``gp`` its actual."""
@@ -332,21 +332,21 @@ class Substitution(Testcase):
 		)
 
 		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
-		self.assertIs(self._instance, instantiation.Substitute(interfacePackage))
-		self.assertIs(integer, instantiation.Substitute(self._genericType))
-		self.assertIs(self._function, instantiation.Substitute(self._function))
+		self.assertIs(self._instance, instantiation.MapToInstance(interfacePackage))
+		self.assertIs(integer, instantiation.MapToInstance(self._genericType))
+		self.assertIs(self._function, instantiation.MapToInstance(self._function))
 
 	def test_OtherGeneric(self) -> None:
 		"""A generic of another package denotes itself."""
 		other = GenericTypeInterfaceItem("U")
 		_design(self._genericPackage, self._instance, Package("gq", genericItems=[other]))
 
-		self.assertIs(other, self._instance.Substitute(other))
+		self.assertIs(other, self._instance.MapToInstance(other))
 
 	def test_NotLinked(self) -> None:
 		"""A package instantiation, which isn't linked to its generic package, raises an exception."""
 		with self.assertRaises(PackageInstantiationNotLinkedError) as context:
-			self._instance.Substitute(self._genericType)
+			self._instance.MapToInstance(self._genericType)
 
 		self.assertEqual(
 			"Package instantiation 'p1' isn't linked to its generic package 'work.gp'.",
@@ -356,13 +356,13 @@ class Substitution(Testcase):
 
 	def test_None(self) -> None:
 		with self.assertRaises(ValueError) as context:
-			self._instance.Substitute(None)
+			self._instance.MapToInstance(None)
 
 		self.assertEqual("Parameter 'entity' is None.", str(context.exception))
 
 	def test_Type(self) -> None:
 		with self.assertRaises(TypeError) as context:
-			self._instance.Substitute("T")
+			self._instance.MapToInstance("T")
 
 		self.assertEqual("Parameter 'entity' is not of type 'ModelEntity'.", str(context.exception))
 		self.assertListEqual(["Got type 'str'."], context.exception.__notes__)

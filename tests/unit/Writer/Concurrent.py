@@ -41,7 +41,8 @@ from pyVHDLModel.Concurrent      import ProcessStatement, ConcurrentProcedureCal
                                         ConcurrentAssertStatement
 from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import IntegerLiteral, CharacterLiteral, StringLiteral, EnumerationLiteral, \
-                                        PhysicalIntegerLiteral, EqualExpression, GreaterThanExpression, OrExpression
+                                        PhysicalIntegerLiteral, EqualExpression, GreaterThanExpression, OrExpression, \
+                                        SimpleAggregateElement
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
 from pyVHDLModel.Name            import SimpleName, AllName
 from pyVHDLModel.Object          import Variable
@@ -66,7 +67,10 @@ class SignalAssignments(Testcase):
 
 	def test_Simple_AggregateTarget(self) -> None:
 		"""``(hi, lo) <= ...`` - a group of targets on the left-hand side."""
-		target =     AggregateSymbol([_signalSymbol("hi"), _signalSymbol("lo")])
+		target =     AggregateSymbol([
+			SimpleAggregateElement(_signalSymbol("hi")),
+			SimpleAggregateElement(_signalSymbol("lo"))
+		])
 		assignment = ConcurrentSimpleSignalAssignment(None, target, [WaveformElement(_object("d"))])
 
 		self.assertEqual("(hi, lo) <= d;\n", VHDLWriter().Format(assignment))

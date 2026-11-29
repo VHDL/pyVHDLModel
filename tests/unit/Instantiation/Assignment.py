@@ -29,22 +29,22 @@
 # ==================================================================================================================== #
 #
 """Tests for conditional/selected/force/release assignment statements (Concurrent.py, Sequential.py, Common.py)."""
-from pyTooling.Testing       import Testcase
+from pyTooling.Testing      import Testcase
 
-from pyVHDLModel.Name        import SimpleName
-from pyVHDLModel.Symbol      import SignalSymbol, VariableSymbol, AggregateSymbol
-from pyVHDLModel.Base        import WaveformElement
-from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral
-from pyVHDLModel.Sequential  import IndexedChoice, SequentialVariableAssignment, SequentialSimpleSignalAssignment, \
-                                    SequentialConditionalVariableAssignment, SequentialConditionalSignalAssignment, \
-                                    SequentialSelectedVariableAssignment, SequentialSelectedSignalAssignment, \
-                                    SignalForceAssignment, SignalReleaseAssignment
-from pyVHDLModel.Common      import ConditionalWaveform, ConditionalExpression, SelectedWaveform, \
-                                    OthersSelectedWaveform, SelectedExpression, OthersSelectedExpression
-from pyVHDLModel.Concurrent  import ConcurrentSimpleSignalAssignment, ConcurrentConditionalSignalAssignment, \
-                                    ConcurrentSelectedSignalAssignment
+from pyVHDLModel.Name       import SimpleName
+from pyVHDLModel.Symbol     import SignalSymbol, VariableSymbol, AggregateSymbol
+from pyVHDLModel.Base       import WaveformElement
+from pyVHDLModel.Expression import IntegerLiteral, CharacterLiteral, SimpleAggregateElement
+from pyVHDLModel.Sequential import IndexedChoice, SequentialVariableAssignment, SequentialSimpleSignalAssignment, \
+                                   SequentialConditionalVariableAssignment, SequentialConditionalSignalAssignment, \
+                                   SequentialSelectedVariableAssignment, SequentialSelectedSignalAssignment, \
+                                   SignalForceAssignment, SignalReleaseAssignment
+from pyVHDLModel.Common     import ConditionalWaveform, ConditionalExpression, SelectedWaveform, \
+                                   OthersSelectedWaveform, SelectedExpression, OthersSelectedExpression
+from pyVHDLModel.Concurrent import ConcurrentSimpleSignalAssignment, ConcurrentConditionalSignalAssignment, \
+                                   ConcurrentSelectedSignalAssignment
 
-from tests.unit              import _signalSymbol, _variableSymbol
+from tests.unit             import _signalSymbol, _variableSymbol
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -55,12 +55,12 @@ if __name__ == "__main__":  # pragma: no cover
 
 def _signals() -> AggregateSymbol:
 	"""Aggregate of two signals as assignment target: ``(a, b)``."""
-	return AggregateSymbol([_signalSymbol("a"), _signalSymbol("b")])
+	return AggregateSymbol([SimpleAggregateElement(_signalSymbol("a")), SimpleAggregateElement(_signalSymbol("b"))])
 
 
 def _variables() -> AggregateSymbol:
 	"""Aggregate of two variables as assignment target: ``(a, b)``."""
-	return AggregateSymbol([_variableSymbol("a"), _variableSymbol("b")])
+	return AggregateSymbol([SimpleAggregateElement(_variableSymbol("a")), SimpleAggregateElement(_variableSymbol("b"))])
 
 
 class ConditionalAndSelectedBuildingBlocks(Testcase):

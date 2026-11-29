@@ -1774,7 +1774,7 @@ class VHDLWriter(Visitor):
 		"""
 		Write the left parenthesis of a group of targets.
 
-		**Format:** ``(carry, sum)``
+		**Format:** ``(carry, sum)`` or ``(re => x, im => y)``
 
 		:param symbol: The group of targets.
 		"""

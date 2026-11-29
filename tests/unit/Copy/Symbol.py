@@ -38,7 +38,8 @@ from pyTooling.Testing           import Testcase
 
 from pyVHDLModel                 import Symbol as SymbolModule
 from pyVHDLModel.Base            import Direction, SimpleRange, RangeFromName
-from pyVHDLModel.Expression      import IntegerLiteral, AscendingRangeExpression, DescendingRangeExpression
+from pyVHDLModel.Expression      import IntegerLiteral, AscendingRangeExpression, DescendingRangeExpression, \
+                                        SimpleAggregateElement
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
 from pyVHDLModel.Name            import SimpleName, SelectedName, AllName, AttributeName
 from pyVHDLModel.Symbol          import PossibleReference, Symbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
@@ -371,15 +372,21 @@ class RecordElementConstraints(Testcase):
 		self.assertEqual("(field(3 downto 0))", VHDLWriter().Format(copy))
 
 	def test_Copy_AggregateSymbol(self) -> None:
-		original = AggregateSymbol([VariableSymbol(SimpleName("carry")), VariableSymbol(SimpleName("sum"))])
+		original = AggregateSymbol([
+			SimpleAggregateElement(VariableSymbol(SimpleName("carry"))),
+			SimpleAggregateElement(VariableSymbol(SimpleName("sum")))
+		])
 
 		copy = original.Copy()
 
 		self.assertIs(AggregateSymbol, type(copy))
 		self.assertEqual("(carry?, sum?)", str(copy))
-		for originalElement, copiedElement in zip(original.Targets, copy.Targets):
+		for originalElement, copiedElement in zip(original.Elements, copy.Elements):
 			self.assertIsNot(originalElement, copiedElement)
 			self.assertIs(copy, copiedElement.Parent)
+
+		for originalTarget, copiedTarget in zip(original.Targets, copy.Targets):
+			self.assertIsNot(originalTarget, copiedTarget)
 
 
 class ResolutionIndications(Testcase):

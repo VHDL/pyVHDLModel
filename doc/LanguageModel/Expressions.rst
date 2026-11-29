@@ -37,6 +37,9 @@ Enumeration Literal
 
    Write documentation.
 
+**Condensed definition of class** :class:`~pyVHDLModel.Expression.EnumerationLiteral`:
+
+.. condensed-class:: pyVHDLModel.Expression.EnumerationLiteral
 
 
 .. _vhdlmodel-integerliteral:
@@ -48,6 +51,9 @@ Integer Literal
 
    Write documentation.
 
+**Condensed definition of class** :class:`~pyVHDLModel.Expression.IntegerLiteral`:
+
+.. condensed-class:: pyVHDLModel.Expression.IntegerLiteral
 
 
 .. _vhdlmodel-realliteral:
@@ -59,6 +65,9 @@ Floating Point Literal
 
    Write documentation.
 
+**Condensed definition of class** :class:`~pyVHDLModel.Expression.FloatingPointLiteral`:
+
+.. condensed-class:: pyVHDLModel.Expression.FloatingPointLiteral
 
 
 .. _vhdlmodel-physicalliteral:
@@ -70,6 +79,9 @@ Physical Literal
 
    Write documentation.
 
+**Condensed definition of class** :class:`~pyVHDLModel.Expression.PhysicalLiteral`:
+
+.. condensed-class:: pyVHDLModel.Expression.PhysicalLiteral
 
 
 .. _vhdlmodel-expressions:

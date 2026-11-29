@@ -404,8 +404,8 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		The place of a type mark is the declaration containing it. Declarations with type marks override this method,
 		e.g. an object yields the type mark of its subtype indication, an array type its index and element subtypes.
 
-		:param region:  The declarative region declaring this declaration.
-		:returns:       A generator to iterate (region, place, type mark) tuples, in declaration order: none.
+		:param region: The declarative region declaring this declaration.
+		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order: none.
 		"""
 		yield from ()
 

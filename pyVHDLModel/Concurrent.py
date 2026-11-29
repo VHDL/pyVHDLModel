@@ -178,6 +178,13 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 				yield from statement.IterateDeclarationRegions()
 
 	def IterateInstantiations(self) -> Generator[Instantiation, None, None]:
+		"""
+		Iterate the instantiations of this construct, then the instantiations nested in its blocks and generate statements.
+
+		It iterates the lookup tables (:attr:`_instantiations`, :attr:`_hierarchy`) filled by :meth:`IndexStatements`.
+
+		:returns: A generator to iterate the instantiations.
+		"""
 		for instance in self._instantiations.values():
 			yield instance
 
@@ -1700,6 +1707,11 @@ class IfGenerateStatement(GenerateStatement):
 		return self._elseBranch
 
 	def IterateInstantiations(self) -> Generator[Instantiation, None, None]:
+		"""
+		Iterate the instantiations in the if branch, the elsif branches and the else branch, in this order.
+
+		:returns: A generator to iterate the instantiations.
+		"""
 		yield from self._ifBranch.IterateInstantiations()
 		for branch in self._elsifBranches:
 			yield from branch.IterateInstantiations()
@@ -1707,6 +1719,14 @@ class IfGenerateStatement(GenerateStatement):
 			yield from self._elseBranch.IterateInstantiations()
 
 	def IndexStatement(self) -> None:
+		"""
+		Index the statements of the if branch, the elsif branches and the else branch.
+
+		.. seealso::
+
+		   :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IndexStatements`
+		     Index the statements of a branch.
+		"""
 		self._ifBranch.IndexStatements()
 		for branch in self._elsifBranches:
 			branch.IndexStatements()
@@ -2115,10 +2135,23 @@ class CaseGenerateStatement(GenerateStatement):
 		return self._cases
 
 	def IterateInstantiations(self) -> Generator[Instantiation, None, None]:
+		"""
+		Iterate the instantiations in the alternatives of this case-generate statement, in declaration order.
+
+		:returns: A generator to iterate the instantiations.
+		"""
 		for case in self._cases:
 			yield from case.IterateInstantiations()
 
 	def IndexStatement(self) -> None:
+		"""
+		Index the statements of the alternatives of this case-generate statement.
+
+		.. seealso::
+
+		   :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IndexStatements`
+		     Index the statements of an alternative.
+		"""
 		for case in self._cases:
 			case.IndexStatements()
 
@@ -2235,12 +2268,30 @@ class ForGenerateStatement(GenerateStatement, ConcurrentDeclarationRegionMixin, 
 	# IndexDeclaredItems = ConcurrentStatements.IndexDeclaredItems
 
 	def IndexStatement(self) -> None:
+		"""
+		Index the statements of the body of this for-generate statement (:meth:`IndexStatements`).
+		"""
 		self.IndexStatements()
 
 	def IndexStatements(self) -> None:
+		"""
+		Index the instantiations, blocks and generate statements of the body of this for-generate statement, and the
+		statements nested in them.
+
+		.. seealso::
+
+		   :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IndexStatements`
+		     Index the statements of a construct.
+		"""
 		super().IndexStatements()
 
 	def IterateInstantiations(self) -> Generator[Instantiation, None, None]:
+		"""
+		Iterate the instantiations in the body of this for-generate statement, then the instantiations nested in its blocks
+		and generate statements.
+
+		:returns: A generator to iterate the instantiations.
+		"""
 		return ConcurrentStatementsMixin.IterateInstantiations(self)
 
 

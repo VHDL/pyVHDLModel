@@ -45,12 +45,13 @@ from pyTooling.Decorators    import export, notimplemented, readonly
 from pyTooling.MetaClasses   import ExtendedType, abstractclass
 from pyTooling.Warning       import WarningCollector
 if TYPE_CHECKING:
-	from pyVHDLModel.DesignUnit import DesignUnit
-	from pyVHDLModel.Interface import SingleDeclarationMixin
-	from pyVHDLModel.Name      import Name
-	from pyVHDLModel.Regions   import DeclarativeRegionMixin
-	from pyVHDLModel.Symbol    import Symbol, SubtypeSymbol
-	from pyVHDLModel.Visitor   import Visitor
+	from pyVHDLModel.DesignUnit    import DesignUnit
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Interface     import SingleDeclarationMixin
+	from pyVHDLModel.Name          import Name
+	from pyVHDLModel.Regions       import DeclarativeRegionMixin
+	from pyVHDLModel.Symbol        import Symbol, SubtypeSymbol
+	from pyVHDLModel.Visitor       import Visitor
 
 
 __all__ = ["ExpressionUnion"]
@@ -61,9 +62,14 @@ ExpressionUnion = Union[
 	'QualifiedExpression',
 	'FunctionCall',
 	'TypeConversion',
-	# ConstantOrSymbol,     TODO: ObjectSymbol
 	'Literal',
+	'Symbol',
 ]
+"""
+An expression in the model: an operation, a qualified expression, a function call, a type conversion, a literal, or a
+name in an expression, which is a symbol (e.g. :class:`~pyVHDLModel.Symbol.SimpleObjectOrFunctionCallSymbol` for
+``read_mode``, :class:`~pyVHDLModel.Symbol.IndexedObjectOrFunctionCallSymbol` for ``TIME'HIGH``).
+"""
 
 
 @export
@@ -286,7 +292,9 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 	available and a readonly property :attr:`Parent`.
 	"""
 
-	_parent: ModelEntity      #: Reference to a parent entity in the logical model hierarchy.
+	_modelClasses: ClassVar[dict[type, type]] = {}  #: The pyVHDLModel class ``Copy()`` creates, indexed by class.
+
+	_parent: ModelEntity  #: Reference to a parent entity in the logical model hierarchy.
 
 	def __init__(self, parent: Nullable[ModelEntity] = None) -> None:
 		"""
@@ -311,6 +319,25 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 			raise ValueError("Parameter 'parent' is None.")
 
 		self._parent = parent
+
+	def _ModelClass(self) -> type[Self]:
+		"""
+		Return the pyVHDLModel class, from which ``Copy()`` creates a copy of this entity.
+
+		It is the nearest class in the method resolution order, which a module of pyVHDLModel declares. A derived class of
+		another package, e.g. of ``pyGHDL.dom``, is skipped: its copy is an object of the pyVHDLModel class.
+
+		:returns: The pyVHDLModel class.
+		"""
+		cls = self.__class__
+		if (modelClass := ModelEntity._modelClasses.get(cls)) is None:
+			for modelClass in cls.__mro__:
+				if modelClass.__module__.partition(".")[0] == "pyVHDLModel":
+					break
+
+			ModelEntity._modelClasses[cls] = modelClass
+
+		return modelClass
 
 	def GetAncestor(self, type: Type) -> ModelEntity:
 		"""
@@ -355,13 +382,15 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		"""
 		return False
 
-	def IterateImplicitDeclarations(self) -> Generator[tuple[str, ModelEntity], None, None]:
+	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
 		"""
 		Iterate the declarations this declaration implies.
 
-		An enumerated type implies its enumeration literals, a physical type its units; they override this method.
+		A full type implies its implicit operations, an enumerated type also its enumeration literals, a physical type
+		its units, a scalar type since VHDL-2019 its range record; they override this method. Each implied declaration
+		provides the key it's indexed by in a namespace as ``NormalizedDesignator``.
 
-		:returns: A generator to iterate (normalized designator, declaration) pairs, in declaration order: none.
+		:returns: A generator to iterate the implied declarations, in declaration order: none.
 		"""
 		yield from ()
 
@@ -399,7 +428,9 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
-		Reset the references :meth:`ResolveReferences` derived: the references of this declaration's type marks.
+		Reset the references :meth:`ResolveReferences` derived: the references of this declaration's type marks, the kinds
+		of their attribute names (:meth:`Name.ResetKinds <pyVHDLModel.Name.Name.ResetKinds>`), and the references of their
+		resolution indications (:meth:`~pyVHDLModel.Design.ResolveResolutionFunctions`).
 
 		A use clause, an alias and a subtype extend this method.
 
@@ -408,6 +439,27 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		"""
 		for _, _, typeMark in self.IterateTypeMarks(region):
 			typeMark._reference = None
+			typeMark._name.ResetKinds()
+			typeMark.ResetResolutionFunctions()
+
+	def MapReferences(self, original: ModelEntity, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy of a declaration to what the references of its original denote in a package
+		instantiation (:meth:`PackageInstantiation.MapToInstance
+		<pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance>`).
+
+		The type marks of the copy (:meth:`IterateTypeMarks`) correspond in order to the type marks of the original. An
+		alias, a subtype and a subprogram extend this method.
+
+		:param original: The declaration this declaration is a copy of, e.g. :attr:`CopyMixin.Original`.
+		:param instance: The package instantiation owning the copy.
+		"""
+		typeMarks = zip(original.IterateTypeMarks(original._parent), self.IterateTypeMarks(self._parent))
+		for (_, _, originalTypeMark), (_, _, typeMark) in typeMarks:
+			if (reference := originalTypeMark._reference) is None:
+				typeMark._reference = None
+			else:
+				typeMark._reference = instance.MapToInstance(reference)
 
 	def DenoteBy(
 		self,
@@ -854,6 +906,42 @@ class DocumentedEntityMixin(metaclass=ExtendedType, mixin=True):
 
 
 @export
+class CopyMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A ``CopyMixin`` is a mixin class for all declarations a package instantiation can copy: a copy points to its
+	original.
+
+	A package instantiation copies the generics and the declarations depending on a generic
+	(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`). A protected
+	variable :attr:`_original` is available to derived classes as well as a readonly property :attr:`Original` for
+	public access.
+
+	.. seealso::
+
+	   * :class:`Object <pyVHDLModel.Object.Obj>`
+	   * :class:`Subprogram <pyVHDLModel.Subprogram.Subprogram>`
+	"""
+
+	_original: Nullable[ModelEntity]  #: The declaration this declaration is a copy of, or ``None``.
+
+	def __init__(self) -> None:
+		"""
+		Initializes a declaration, which isn't a copy.
+		"""
+		self._original = None
+
+	@readonly
+	def Original(self) -> Nullable[ModelEntity]:
+		"""
+		Read-only property to access the original (:attr:`_original`): the declaration of an uninstantiated package, which
+		this declaration is a copy of in a package instantiation.
+
+		:returns: The original declaration, or ``None`` if this declaration isn't a copy of a package instantiation.
+		"""
+		return self._original
+
+
+@export
 class ConditionalMixin(metaclass=ExtendedType, mixin=True):
 	"""
 	A ``ConditionalMixin`` is a mixin-class for all statements with a condition.
@@ -1225,7 +1313,7 @@ class SimpleRange(Range):
 
 		:returns: The new simple range.
 		"""
-		return self.__class__(self._leftBound.Copy(), self._rightBound.Copy(), self._direction)
+		return self._ModelClass()(self._leftBound.Copy(), self._rightBound.Copy(), self._direction)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1302,7 +1390,7 @@ class RangeFromName(Range):
 
 		:returns: The new range denoted by a name.
 		"""
-		return self.__class__(self._symbol.Copy())
+		return self._ModelClass()(self._symbol.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

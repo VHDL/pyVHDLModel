@@ -29,17 +29,22 @@
 # ==================================================================================================================== #
 #
 """
-Type attributes (IEEE Std 1076-2008, 16.2): ``x'subtype``, ``A'element`` and ``T'base`` as type marks.
+Type attributes (IEEE Std 1076-2008, 16.2): ``x'subtype``, ``A'element`` and ``T'base`` as type marks, and
+``T'range'record`` (IEEE Std 1076-2019, 16.2.6).
+
+``A'range(N)'record`` and ``A'index(N)`` (IEEE Std 1076-2019, 16.2.3) select a dimension of an array.
 """
 from pyTooling.Testing       import Testcase
 
-from pyVHDLModel.Base        import Mode
+from pyVHDLModel             import Design, VHDLVersion
+from pyVHDLModel.Base        import ExpressionUnion, Mode
 from pyVHDLModel.Concurrent  import ProcessStatement
 from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.DesignUnit  import Architecture, Entity, Package
-from pyVHDLModel.Expression  import IntegerLiteral
+from pyVHDLModel.Expression  import AdditionExpression, AscendingRangeExpression, IntegerLiteral
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
-from pyVHDLModel.Name        import AttributeName, ParenthesisName, SelectedName, SimpleName, AllName, IndexedName
+from pyVHDLModel.Name        import AttributeName, ParenthesisName, SelectedName, SimpleName, AllName, IndexedName, \
+                                    AttributeKind
 from pyVHDLModel.Object      import Signal, Variable
 from pyVHDLModel.Symbol      import SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
 from pyVHDLModel.Type        import AccessType, ArrayType, RecordType, RecordTypeElement, Subtype
@@ -62,6 +67,16 @@ def _attribute(prefix: str, *attributes: str) -> SimpleSubtypeSymbol:
 		name = AttributeName(attribute, name)
 
 	return SimpleSubtypeSymbol(name)
+
+
+def _rangeRecord(prefix: str, attribute: str, parameter: ExpressionUnion) -> SimpleSubtypeSymbol:
+	"""A type mark ``A'range(N)'record`` by a range attribute with a parameter."""
+	return SimpleSubtypeSymbol(AttributeName("record", AttributeName(attribute, SimpleName(prefix), parameter=parameter)))
+
+
+def _index(prefix: str, parameter: ExpressionUnion) -> SimpleSubtypeSymbol:
+	"""A type mark ``A'index(N)``."""
+	return SimpleSubtypeSymbol(AttributeName("index", SimpleName(prefix), parameter=parameter))
 
 
 class TypeAttributes(Testcase):
@@ -171,6 +186,319 @@ class TypeAttributes(Testcase):
 
 		self.assertEqual(1, len(warnings))
 		self.assertEqual("Attribute name 's'range' doesn't denote a type.", str(warnings[0]))
+
+
+class RangeRecords(Testcase):
+	"""``R'record``: the range record of the type of the range ``R`` (IEEE Std 1076-2019, 16.2.6)."""
+
+	def setUp(self) -> None:
+		self._type =  _enumeration("T", "a", "b")
+		self._array = ArrayType("AT", [_subtypeSymbol("natural")], _subtypeSymbol("T"))
+
+	def _resolve(self, *declaredItems, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2019) -> list:
+		"""Resolve an architecture with ``T``, ``AT`` and the declared items."""
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, *declaredItems])
+		return _resolve(_design(Entity("e"), architecture, analyze=False, vhdlVersion=vhdlVersion))
+
+	def test_Type(self) -> None:
+		"""``subtype R is T'range'record;``."""
+		subtype = Subtype("R", _attribute("T", "range", "record"))
+
+		self.assertListEqual([], self._resolve(subtype))
+		self.assertIs(self._type.RangeRecord, subtype.Type.Reference)
+		self.assertIs(self._type.RangeRecord, subtype.BaseType)
+
+	def test_Subtype(self) -> None:
+		"""``subtype ST is T; signal r : ST'reverse_range'record;``: the range record of the base type."""
+		subtype = Subtype("ST", _subtypeSymbol("T"))
+		signal =  Signal(("r", ), _attribute("ST", "reverse_range", "record"))
+
+		self.assertListEqual([], self._resolve(subtype, signal))
+		self.assertIs(self._type.RangeRecord, signal.Subtype.Reference)
+
+	def test_Object(self) -> None:
+		"""``signal s : integer; signal r : s'range'record;``."""
+		signal = _signal("s", "integer")
+		other =  Signal(("r", ), _attribute("s", "range", "record"))
+
+		self.assertListEqual([], self._resolve(signal, other))
+		self.assertEqual("integer", signal.Subtype.Reference.Identifier)
+		self.assertIs(signal.Subtype.Reference.RangeRecord, other.Subtype.Reference)
+
+	def test_NotARange(self) -> None:
+		"""``T'record`` is illegal: the prefix isn't a range."""
+		signal =   Signal(("r", ), _attribute("T", "record"))
+		warnings = self._resolve(signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Prefix 'T' of type mark 'T'record' isn't a range attribute.", str(warnings[0]))
+		self.assertIsNone(signal.Subtype.Reference)
+
+	def test_NotAScalar(self) -> None:
+		"""``Rec'range'record``: the prefix of the range is a record type."""
+		record =   RecordType("Rec", [RecordTypeElement(("x", ), _subtypeSymbol("bit"))])
+		signal =   Signal(("r", ), _attribute("Rec", "range", "record"))
+		warnings = self._resolve(record, signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Prefix 'Rec' of type mark 'Rec'range'record' isn't of a scalar or an array type.",
+			str(warnings[0])
+		)
+
+	def test_Scalar_Parameter(self) -> None:
+		"""``T'range(1)'record`` is illegal: the range of a scalar type has no parameter."""
+		signal =   Signal(("r", ), _rangeRecord("T", "range", IntegerLiteral(1)))
+		warnings = self._resolve(signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Prefix 'T' of type mark 'T'range(1)'record' isn't an array, which a parameter requires.",
+			str(warnings[0])
+		)
+		self.assertIsNone(signal.Subtype.Reference)
+
+	def test_VHDL2008(self) -> None:
+		"""``T'range'record`` in a VHDL-2008 document: ``T`` has no range record."""
+		signal =   Signal(("r", ), _attribute("T", "range", "record"))
+		warnings = self._resolve(signal, vhdlVersion=VHDLVersion.VHDL2008)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Scalar type 'T' of type mark 'T'range'record' has no range record (VHDL-2019).",
+			str(warnings[0])
+		)
+
+
+class ArrayRangeRecords(Testcase):
+	"""``A'range(N)'record``: the range record of the base type of the index subtype ``N`` of an array."""
+
+	def setUp(self) -> None:
+		self._type =  _enumeration("T", "a", "b")
+		self._array = ArrayType("AT2", [_subtypeSymbol("natural"), _subtypeSymbol("T")], _subtypeSymbol("bit"))
+
+	def _resolve(self, *declaredItems) -> tuple[Design, list]:
+		"""Resolve an architecture with ``T``, ``AT2`` and the declared items in a VHDL-2019 document."""
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, *declaredItems])
+		design =       _design(Entity("e"), architecture, analyze=False, vhdlVersion=VHDLVersion.VHDL2019)
+		return design, _resolve(design)
+
+	def test_Default(self) -> None:
+		"""``AT2'range'record``: the first dimension, ``natural``, a subtype of ``integer``."""
+		subtype = Subtype("R", _attribute("AT2", "range", "record"))
+		design, warnings = self._resolve(subtype)
+
+		self.assertListEqual([], warnings)
+		integer = design.GetPackage("std", "standard").Types["integer"]
+		self.assertIs(integer.RangeRecord, subtype.Type.Reference)
+
+	def test_Dimension(self) -> None:
+		"""``AT2'range(2)'record``: the second dimension, ``T``."""
+		subtype = Subtype("R", _rangeRecord("AT2", "range", IntegerLiteral(2)))
+		_, warnings = self._resolve(subtype)
+
+		self.assertListEqual([], warnings)
+		self.assertIs(self._type.RangeRecord, subtype.Type.Reference)
+
+	def test_Object(self) -> None:
+		"""``signal s : AT2; signal r : s'reverse_range(2)'record;``."""
+		signal = _signal("s", "AT2")
+		other =  Signal(("r", ), _rangeRecord("s", "reverse_range", IntegerLiteral(2)))
+		_, warnings = self._resolve(signal, other)
+
+		self.assertListEqual([], warnings)
+		self.assertIs(self._type.RangeRecord, other.Subtype.Reference)
+
+	def test_NotALiteral(self) -> None:
+		"""``AT2'range(N)'record``: the dimension isn't an integer literal."""
+		constant = _constant("N", "natural")
+		signal =   Signal(("r", ), _rangeRecord("AT2", "range", SimpleObjectOrFunctionCallSymbol(SimpleName("N"))))
+		_, warnings = self._resolve(constant, signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Parameter 'N?' of 'AT2'range(N?)' in type mark 'AT2'range(N?)'record' isn't an integer literal.",
+			str(warnings[0])
+		)
+		self.assertIsNone(signal.Subtype.Reference)
+
+	def test_OutOfRange(self) -> None:
+		"""``AT2'range(3)'record``: ``AT2`` has two dimensions."""
+		signal = Signal(("r", ), _rangeRecord("AT2", "range", IntegerLiteral(3)))
+		_, warnings = self._resolve(signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Parameter '3' of 'AT2'range(3)' in type mark 'AT2'range(3)'record' is out of range 1..2 of array type 'AT2'.",
+			str(warnings[0])
+		)
+
+
+class Indices(Testcase):
+	"""``A'index(N)``: the index subtype ``N`` of an array (IEEE Std 1076-2019, 16.2.3)."""
+
+	def setUp(self) -> None:
+		self._type =  _enumeration("T", "a", "b")
+		self._array = ArrayType("AT2", [_subtypeSymbol("natural"), _subtypeSymbol("T")], _subtypeSymbol("bit"))
+
+	def _resolve(self, *declaredItems) -> tuple[Design, list]:
+		"""Resolve an architecture with ``T``, ``AT2`` and the declared items in a VHDL-2019 document."""
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, *declaredItems])
+		design =       _design(Entity("e"), architecture, analyze=False, vhdlVersion=VHDLVersion.VHDL2019)
+		return design, _resolve(design)
+
+	def test_Type(self) -> None:
+		"""``subtype I is AT2'index(2);``."""
+		subtype = Subtype("I", _index("AT2", IntegerLiteral(2)))
+		_, warnings = self._resolve(subtype)
+
+		self.assertListEqual([], warnings)
+		self.assertIs(self._type, subtype.Type.Reference)
+
+	def test_Default(self) -> None:
+		"""``subtype I is AT2'index;``: the first dimension."""
+		subtype = Subtype("I", _attribute("AT2", "index"))
+		design, warnings = self._resolve(subtype)
+
+		self.assertListEqual([], warnings)
+		natural = design.GetPackage("std", "standard").Subtypes["natural"]
+		self.assertIs(natural, subtype.Type.Reference)
+
+	def test_Object(self) -> None:
+		"""``signal s : AT2; signal i : s'index(2);``."""
+		signal = _signal("s", "AT2")
+		other =  Signal(("i", ), _index("s", IntegerLiteral(2)))
+		_, warnings = self._resolve(signal, other)
+
+		self.assertListEqual([], warnings)
+		self.assertIs(self._type, other.Subtype.Reference)
+
+	def test_NotAnArray(self) -> None:
+		"""``T'index`` is illegal: ``T`` isn't an array type."""
+		signal = Signal(("i", ), _attribute("T", "index"))
+		_, warnings = self._resolve(signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Prefix 'T' of type mark 'T'index' isn't an array.", str(warnings[0]))
+
+	def test_NotALiteral(self) -> None:
+		"""``AT2'index(1 + 1)``: the dimension isn't an integer literal."""
+		signal = Signal(("i", ), _index("AT2", AdditionExpression(IntegerLiteral(1), IntegerLiteral(1))))
+		_, warnings = self._resolve(signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Parameter '1 + 1' of 'AT2'index(1 + 1)' in type mark 'AT2'index(1 + 1)' isn't an integer literal.",
+			str(warnings[0])
+		)
+
+	def test_OutOfRange(self) -> None:
+		"""``AT2'index(0)``: dimensions count from 1."""
+		signal = Signal(("i", ), _index("AT2", IntegerLiteral(0)))
+		_, warnings = self._resolve(signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Parameter '0' of 'AT2'index(0)' in type mark 'AT2'index(0)' is out of range 1..2 of array type 'AT2'.",
+			str(warnings[0])
+		)
+
+	def test_IndexRange(self) -> None:
+		"""``type CA is array (0 to 7) of bit;``: the index range isn't a type mark."""
+		indexRange = AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(7))
+		array =      ArrayType("CA", [indexRange], _subtypeSymbol("bit"))
+		signal =     Signal(("i", ), _attribute("CA", "index"))
+		_, warnings = self._resolve(array, signal)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Index range 1 of array type 'CA' of type mark 'CA'index' isn't a type mark.", str(warnings[0]))
+
+
+class Kinds(Testcase):
+	"""The kind of an attribute name of a type mark (:attr:`~pyVHDLModel.Name.AttributeName.Kind`)."""
+
+	def setUp(self) -> None:
+		self._type =  _enumeration("T", "a", "b")
+		self._array = ArrayType("AT", [_subtypeSymbol("natural")], _subtypeSymbol("T"))
+
+	def _resolve(self, *declaredItems, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2019) -> tuple[Design, list]:
+		"""Resolve an architecture with ``T``, ``AT`` and the declared items."""
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, *declaredItems])
+		design =       _design(Entity("e"), architecture, analyze=False, vhdlVersion=vhdlVersion)
+		return design, _resolve(design)
+
+	def test_Subtype(self) -> None:
+		"""``signal s2 : s'subtype;``."""
+		signal = _signal("s", "AT")
+		other =  Signal(("s2", ), _attribute("s", "subtype"))
+		name =   other.Subtype.Name
+
+		self.assertIsNone(name.Kind)
+		self.assertListEqual([], self._resolve(signal, other)[1])
+		self.assertIs(AttributeKind.Subtype, name.Kind)
+
+	def test_Element(self) -> None:
+		"""``subtype ET is AT'element;``."""
+		subtype = Subtype("ET", _attribute("AT", "element"))
+		self._resolve(subtype)
+
+		self.assertIs(AttributeKind.Subtype, subtype.Type.Name.Kind)
+
+	def test_Index(self) -> None:
+		"""``subtype I is AT'index(1);``."""
+		subtype = Subtype("I", _index("AT", IntegerLiteral(1)))
+		self._resolve(subtype)
+
+		self.assertIs(AttributeKind.Subtype, subtype.Type.Name.Kind)
+
+	def test_Base(self) -> None:
+		"""``subtype S is ST'base'element;``."""
+		subtype = Subtype("ST", _subtypeSymbol("AT"))
+		element = Subtype("S", _attribute("ST", "base", "element"))
+		self._resolve(subtype, element)
+
+		self.assertIs(AttributeKind.Subtype, element.Type.Name.Kind)
+		self.assertIs(AttributeKind.Type, element.Type.Name.Prefix.Kind)
+
+	def test_RangeRecord(self) -> None:
+		"""``subtype R is T'range'record;``."""
+		subtype = Subtype("R", _attribute("T", "range", "record"))
+		self._resolve(subtype)
+
+		self.assertIs(AttributeKind.Type, subtype.Type.Name.Kind)
+		self.assertIs(AttributeKind.Range, subtype.Type.Name.Prefix.Kind)
+
+	def test_RangeRecord_VHDL2008(self) -> None:
+		"""``T'range'record`` in a VHDL-2008 document: ``T'range`` is a range, but ``T`` has no range record."""
+		subtype = Subtype("R", _attribute("T", "range", "record"))
+		self._resolve(subtype, vhdlVersion=VHDLVersion.VHDL2008)
+
+		self.assertIsNone(subtype.Type.Name.Kind)
+		self.assertIs(AttributeKind.Range, subtype.Type.Name.Prefix.Kind)
+
+	def test_NotResolved(self) -> None:
+		"""``T'subtype`` is illegal, ``s'range`` doesn't denote a type: no kind."""
+		signal = _signal("s", "AT")
+		first =  Signal(("s1", ), _attribute("T", "subtype"))
+		second = Signal(("s2", ), _attribute("s", "range"))
+		self._resolve(signal, first, second)
+
+		self.assertIsNone(first.Subtype.Name.Kind)
+		self.assertIsNone(second.Subtype.Name.Kind)
+
+	def test_ResetAnalysis(self) -> None:
+		"""``subtype R is T'range'record;``: no kinds after a reset, the same kinds after the next analysis."""
+		subtype = Subtype("R", _attribute("T", "range", "record"))
+		design, _ = self._resolve(subtype)
+
+		design.ResetAnalysis()
+
+		self.assertIsNone(subtype.Type.Name.Kind)
+		self.assertIsNone(subtype.Type.Name.Prefix.Kind)
+
+		self.assertListEqual([], _resolve(design))
+		self.assertIs(AttributeKind.Type, subtype.Type.Name.Kind)
+		self.assertIs(AttributeKind.Range, subtype.Type.Name.Prefix.Kind)
 
 
 class InterfaceLists(Testcase):

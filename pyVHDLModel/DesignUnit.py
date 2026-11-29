@@ -42,9 +42,11 @@ from pyTooling.Common          import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators      import export, readonly
 from pyTooling.MetaClasses     import ExtendedType, abstractmethod, abstractclass
 from pyTooling.Graph           import Vertex
+from pyTooling.Warning         import WarningCollector
 
 from pyVHDLModel.Common        import AllowBlackboxMixin
-from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError
+from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError, DeferredConstantWarning, \
+                                      NotImplementedWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
                                       normalizedIdentifiersOf, ReservedWord
 from pyVHDLModel.Name          import Name
@@ -52,14 +54,17 @@ from pyVHDLModel.Namespace     import Namespace
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, ConcurrentDeclarationRegionMixin, WithGenericsMixin, \
                                       WithPortsMixin, WithoutStatementsMixin
 from pyVHDLModel.Symbol        import Symbol, PackageSymbol, EntitySymbol, LibraryReferenceSymbol
-from pyVHDLModel.Interface     import GenericInterfaceItemMixin, PortInterfaceItemMixin, GenericGroup, PortGroup
+from pyVHDLModel.Interface     import GenericInterfaceItemMixin, PortInterfaceItemMixin, GenericGroup, PortGroup, \
+                                      GenericPackageInterfaceItem
 from pyVHDLModel.Object        import DeferredConstant
-from pyVHDLModel.Type          import AnonymousType, Subtype
+from pyVHDLModel.Type          import AnonymousType, Subtype, RecordType
 from pyVHDLModel.Concurrent    import ConcurrentStatement, ConcurrentStatementsMixin
 from pyVHDLModel.Configuration import BlockConfiguration
+from pyVHDLModel.Visitor       import Visitor
 
 if TYPE_CHECKING:
-	from pyVHDLModel.Visitor     import Visitor
+	from pyVHDLModel.Expression  import BinaryExpression, UnaryExpression
+	from pyVHDLModel.Name        import SelectedName, SimpleName
 
 
 @export
@@ -803,6 +808,92 @@ class Context(PrimaryUnit):
 
 
 @export
+class DesignatorCollector(Visitor):
+	"""
+	A visitor collecting the designators a model element names: the identifiers of its names and the operator symbols
+	of its operations.
+
+	The names aren't resolved: an identifier is collected, whatever it denotes, e.g. ``x`` of a record element name
+	``r.x`` too. An operator symbol is collected without quotation marks, e.g. ``+`` of ``a + b`` or of ``"+"(a, b)``.
+	"""
+
+	_designators: set[str]  #: The normalized designators collected so far.
+
+	def __init__(self) -> None:
+		"""
+		Initializes a designator collector without designators.
+		"""
+		self._designators = set()
+
+	@readonly
+	def Designators(self) -> set[str]:
+		"""
+		Read-only property to access the collected designators (:attr:`_designators`).
+
+		:returns: Set of normalized designators.
+		"""
+		return self._designators
+
+	def VisitSimpleName(self, name: SimpleName) -> None:
+		"""
+		Collect the identifier of a simple name.
+
+		:param name: The simple name.
+		"""
+		identifier = name._normalizedIdentifier
+		self._designators.add(identifier[1:-1] if name.IsOperatorSymbol else identifier)
+
+	def VisitSelectedName(self, name: SelectedName) -> None:
+		"""
+		Collect the suffix of a selected name.
+
+		:param name: The selected name.
+		"""
+		identifier = name._normalizedIdentifier
+		self._designators.add(identifier[1:-1] if name.IsOperatorSymbol else identifier)
+
+	def VisitOperator(self, expression: BinaryExpression) -> None:
+		"""
+		Collect the operator symbol of a binary expression.
+
+		:param expression: The binary expression.
+		"""
+		self._designators.add(expression._FORMAT[1].strip().lower())
+
+	def VisitUnaryExpression(self, expression: UnaryExpression) -> None:
+		"""
+		Collect the operator symbol of a unary expression with a reserved word as operator.
+
+		:param expression: The unary expression.
+		"""
+		self._designators.add(expression._FORMAT[0].strip().lower())
+
+	def VisitNegationExpression(self, expression: UnaryExpression) -> None:
+		"""
+		Collect the operator symbol ``-`` of a negation.
+
+		:param expression: The negation.
+		"""
+		self._designators.add("-")
+
+	def VisitIdentityExpression(self, expression: UnaryExpression) -> None:
+		"""
+		Collect the operator symbol ``+`` of an identity.
+
+		:param expression: The identity.
+		"""
+		self._designators.add("+")
+
+	def VisitConditionExpression(self, expression: UnaryExpression) -> None:
+		"""
+		Collect the operator symbol ``??`` of a condition operator expression.
+
+		:param expression: The condition operator expression.
+		"""
+		self._designators.add("??")
+
+
+@export
 class Package(
 	PrimaryUnit,
 	DesignUnitWithContextMixin,
@@ -813,6 +904,10 @@ class Package(
 ):
 	"""
 	Represents a package declaration.
+
+	A package declared in a declarative region, e.g. in an architecture, is a local package: its namespace is connected to
+	the namespace of the enclosing region, so its declarations see the declarations visible there (IEEE Std 1076-2008,
+	12.1). A package of a library has no enclosing region.
 
 	.. admonition:: Example
 
@@ -877,6 +972,11 @@ class Package(
 		self._deferredConstants = {}
 		self._components = {}
 
+	@ModelEntity.Parent.setter
+	def Parent(self, parent: ModelEntity) -> None:
+		ModelEntity.Parent.fset(self, parent)
+		self._ConnectParentNamespace(parent)
+
 	@readonly
 	def PackageBody(self) -> Nullable[PackageBody]:
 		"""
@@ -913,52 +1013,196 @@ class Package(
 		"""
 		return self._components
 
-	def IterateDeclarations(self) -> Generator[tuple[str, ModelEntity], None, None]:
+	def IterateDeclarations(self) -> Generator[ModelEntity, None, None]:
 		"""
 		Iterate the declarations of this package a use clause can make potentially visible.
 
-		A declared item contributes its normalized identifiers; an enumerated type its enumeration literals too, a physical
-		type its units. An incomplete type is completed by its full type declaration, so it's skipped.
+		These are the declared items; an incomplete type is completed by its full type declaration, so it's skipped. Each
+		declaration is visible by its normalized identifiers (:func:`~pyVHDLModel.Base.normalizedIdentifiersOf`) and brings
+		the declarations it implies along (:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. the
+		enumeration literals of a type (:meth:`~pyVHDLModel.Namespace.Namespace.AddImports`).
 
-		:returns: A generator to iterate (normalized designator, declaration) pairs, in declaration order.
+		:returns: A generator to iterate the declarations, in declaration order.
 		"""
 		for item in self._declaredItems:
 			if isinstance(item, AnonymousType):
 				continue
 			elif isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				for normalizedIdentifier in normalizedIdentifiersOf(item):
-					yield normalizedIdentifier, item
+				yield item
 
-				yield from item.IterateImplicitDeclarations()
-
-	def IterateMemberDeclarations(self, memberIdentifier: str) -> Generator[tuple[str, ModelEntity], None, None]:
+	def IterateMemberDeclarations(self, memberIdentifier: str) -> Generator[ModelEntity, None, None]:
 		"""
 		Iterate the declarations of this package a use clause naming one package member makes potentially visible.
 
-		These are the declarations of the package with the member's identifier, e.g. all overloads of a subprogram. A type
-		brings its enumeration literals or physical units along (IEEE Std 1076-2008, 12.4), a subtype those of its base
-		type: the known base type, else the type its type marks lead to, followed by simple names in the package.
+		These are the declarations of the package with the member's identifier, e.g. all overloads of a subprogram, and the
+		declarations they imply with the member's designator
+		(:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. an enumeration literal or a range record
+		(IEEE Std 1076-2019, 12.4). Each is visible by the member's identifier and brings the declarations of
+		:meth:`IterateMemberImplicitDeclarations` along.
 
 		:param memberIdentifier: The normalized (lower case) identifier of the package member.
-		:returns:                A generator to iterate (normalized designator, declaration) pairs, in declaration order.
+		:returns:                A generator to iterate the declarations, in declaration order.
 		"""
-		for normalizedIdentifier, declaration in self.IterateDeclarations():
-			if normalizedIdentifier == memberIdentifier:
-				yield normalizedIdentifier, declaration
+		for declaration in self.IterateDeclarations():
+			if memberIdentifier in normalizedIdentifiersOf(declaration):
+				yield declaration
 
-				# A subtype's base type: known for a predefined subtype, else follow the type marks by simple names.
-				baseType = declaration
-				while isinstance(baseType, Subtype):
-					if baseType._baseType is not None:
-						baseType = baseType._baseType
-					elif (typeMark := baseType._type._name)._prefix is None:
-						result =   baseType._parent._namespace.Lookup(typeMark._normalizedIdentifier, baseType)
-						baseType = result._declarations[0] if len(result._declarations) == 1 else None
-					else:
-						baseType = None
+			for implicitDeclaration in declaration.IterateImplicitDeclarations():
+				if implicitDeclaration.NormalizedDesignator == memberIdentifier:
+					yield implicitDeclaration
 
-				if baseType is not None:
-					yield from baseType.IterateImplicitDeclarations()
+	def IterateMemberImplicitDeclarations(self, member: ModelEntity) -> Generator[ModelEntity, None, None]:
+		"""
+		Iterate the declarations a use clause naming a package member makes potentially visible along with the member.
+
+		A type brings its enumeration literals or physical units along (IEEE Std 1076-2008, 12.4), a subtype those of its
+		base type: the known base type, else the type its type marks lead to, followed by simple names in the package. The
+		range record of a scalar type isn't brought along (IEEE Std 1076-2019, 12.4), but its implicit operations are
+		(:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`).
+
+		:param member: A declaration of this package (:meth:`IterateMemberDeclarations`).
+		:returns:      A generator to iterate the implied declarations, in declaration order.
+		"""
+		# A subtype's base type: known for a predefined subtype, else follow the type marks by simple names.
+		baseType = member
+		while isinstance(baseType, Subtype):
+			if baseType._baseType is not None:
+				baseType = baseType._baseType
+			elif (typeMark := baseType._type._name)._prefix is None:
+				result =   baseType._parent._namespace.Lookup(typeMark._normalizedIdentifier, baseType)
+				baseType = result._declarations[0] if len(result._declarations) == 1 else None
+			else:
+				baseType = None
+
+		if baseType is not None:
+			for declaration in baseType.IterateImplicitDeclarations():
+				if not isinstance(declaration, RecordType):
+					yield declaration
+
+	def FindMemberDeclarations(self, normalizedIdentifier: str) -> tuple[ModelEntity, ...]:
+		"""
+		Return the declarations of this package an expanded name ``pkg.item`` denotes.
+
+		These are the declarations of the package's own declarative region
+		(:meth:`~pyVHDLModel.Namespace.Namespace.FindDeclarations`), e.g. all overloads of a subprogram, the enumeration
+		literals and physical units of its types and their implicit operations.
+
+		:param normalizedIdentifier: The normalized (lower case) identifier or designator of the suffix ``item``.
+		:returns:                    Tuple of declarations in declaration order, enumeration literals and physical units
+		                             last.
+		"""
+		return self._namespace.FindDeclarations(normalizedIdentifier)
+
+	def FindDependentDeclarations(self) -> tuple[ModelEntity, ...]:
+		"""
+		Return the declared items of this generic package, which depend on a generic.
+
+		A package instantiation copies them and shares the others with the uninstantiated package
+		(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`). The names
+		aren't resolved yet, so the rule works on the designators an item names (:class:`DesignatorCollector`), in its
+		type marks, subtype indications, default expressions, signatures and constraints alike. A designator is dependent,
+		if it's the identifier of a generic, or of a dependent declared item. An algorithm and an example are in
+		:ref:`analyze/genericcopies`.
+
+		.. rubric:: Algorithm
+
+		1. Collect the identifiers of the generics as dependent designators.
+		2. Iterate the declared items in declaration order, until no item is added: an item naming a dependent designator
+		   is dependent, its identifiers become dependent designators. A later declaration naming an earlier one is found
+		   in the same pass, an access type naming the full type of an incomplete type in the next one.
+		3. A dependent use clause (``use fixed_pkg.all;`` of a generic package ``fixed_pkg``) makes the dependent
+		   designators of the generic package's uninstantiated package potentially visible: its generics and its dependent
+		   declarations become dependent designators. If the uninstantiated package isn't found, each later declared item
+		   naming anything is dependent.
+
+		:returns: Tuple of dependent declared items in declaration order, without use clauses.
+		"""
+		from pyVHDLModel import Library
+
+		def uninstantiatedPackageOf(genericPackage: GenericPackageInterfaceItem) -> Nullable[Package]:
+			"""
+			Nested function returning the uninstantiated package of a generic package: the linked one, else the package its
+			name ``lib.pkg`` denotes (``work`` is the library of this package).
+
+			:param genericPackage: The generic package.
+			:returns:              The uninstantiated package, or ``None`` if it isn't found.
+			"""
+			if (packageSymbol := genericPackage._packageReference) is None:
+				return None
+			elif packageSymbol._reference is not None:
+				return packageSymbol._reference
+			elif (prefix := packageSymbol._name._prefix) is None or prefix._prefix is not None:
+				return None
+			elif not isinstance(self._parent, Library):
+				return None
+			elif prefix._normalizedIdentifier == "work":
+				library = self._parent
+			elif (library := self._parent._parent._libraries.get(prefix._normalizedIdentifier)) is None:
+				return None
+
+			return library._packages.get(packageSymbol._name._normalizedIdentifier)
+
+		dependentDesignators = set()
+		for genericItem in self._genericItems:
+			dependentDesignators.update(normalizedIdentifiersOf(genericItem))
+
+		designatorsOf = {}
+		for item in self._declaredItems:
+			collector = DesignatorCollector()
+			item.Visit(collector)
+			designatorsOf[item] = collector._designators
+
+		dependents =       {}
+		opaqueUseClauses = set()
+		isChanged =        True
+		while isChanged:
+			isChanged =             False
+			isEverythingDependent = False
+			for item in self._declaredItems:
+				if item in opaqueUseClauses:
+					isEverythingDependent = True
+					continue
+				elif item in dependents:
+					continue
+
+				designators = designatorsOf[item]
+				if isEverythingDependent:
+					if len(designators) == 0:
+						continue
+				elif dependentDesignators.isdisjoint(designators):
+					continue
+
+				dependents[item] = None
+				isChanged =        True
+				if not isinstance(item, UseClause):
+					if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin)):
+						dependentDesignators.update(normalizedIdentifiersOf(item))
+
+					continue
+
+				genericPackages = [
+					genericItem for genericItem in self._genericItems
+					if isinstance(genericItem, GenericPackageInterfaceItem) and genericItem._normalizedIdentifier in designators
+				]
+				if len(genericPackages) == 0:
+					opaqueUseClauses.add(item)
+
+				for genericPackage in genericPackages:
+					if (uninstantiatedPackage := uninstantiatedPackageOf(genericPackage)) is None:
+						opaqueUseClauses.add(item)
+						break
+
+					for genericItem in uninstantiatedPackage._genericItems:
+						dependentDesignators.update(normalizedIdentifiersOf(genericItem))
+
+					for declaration in uninstantiatedPackage.FindDependentDeclarations():
+						if isinstance(declaration, (NamedEntityMixin, MultipleNamedEntityMixin)):
+							dependentDesignators.update(normalizedIdentifiersOf(declaration))
+
+				if item in opaqueUseClauses:
+					isEverythingDependent = True
+
+		return tuple(item for item in self._declaredItems if item in dependents and not isinstance(item, UseClause))
 
 	def DenoteBy(
 		self,
@@ -1063,13 +1307,13 @@ class Package(
 
 		super().IndexDeclaredItems()
 
-	def _Declarations(self) -> tuple[ModelEntity, ...]:
+	def _InterfaceDeclarations(self) -> tuple[ModelEntity, ...]:
 		"""
-		Return all declarations of this package: its generics share the declarative region.
+		Return the interface items of this package: its generics share the declarative region.
 
-		:returns: Tuple of declarations: the generics, then the declared items.
+		:returns: Tuple of the generics.
 		"""
-		return (*self._genericItems, *super()._Declarations())
+		return tuple(self._genericItems)
 
 
 @export
@@ -1146,7 +1390,48 @@ class PackageBody(SecondaryUnit, DesignUnitWithContextMixin, ConcurrentDeclarati
 		return self._declaredItems
 
 	def LinkDeclaredItemsToPackage(self) -> None:
-		pass
+		"""
+		Link the deferred constants of the package to their full declarations in this package body.
+
+		Each identifier of a deferred constant needs a constant declaration with the same identifier in the package body
+		(IEEE Std 1076-2008, 4.8). A deferred constant, whose identifiers are completed by one constant declaration,
+		references it (:data:`DeferredConstant.ConstantReference <pyVHDLModel.Object.DeferredConstant.ConstantReference>`).
+
+		The package body must be linked to its package (:meth:`~pyVHDLModel.Design.LinkPackageBodies`) and indexed
+		(:meth:`~pyVHDLModel.Design.IndexPackageBodies`).
+
+		:raises UnhandledCriticalWarningError: If an identifier of a deferred constant has no full declaration and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		"""
+		package = self._package._reference
+
+		for deferredConstant in dict.fromkeys(package._deferredConstants.values()):
+			identifiers =   zip(deferredConstant._identifiers, deferredConstant._normalizedIdentifiers)
+			fullConstants = []
+			complete =      True
+			for identifier, normalizedIdentifier in identifiers:
+				if (constant := self._constants.get(normalizedIdentifier)) is None:
+					WarningCollector.Raise(DeferredConstantWarning(
+						f"Deferred constant '{identifier}' of package '{package._identifier}' has no full declaration in "
+						"its package body.",
+						deferredConstant=deferredConstant,
+						identifier=identifier
+					))
+					complete = False
+				elif constant not in fullConstants:
+					fullConstants.append(constant)
+
+			if not complete:
+				continue
+			elif len(fullConstants) == 1:
+				deferredConstant._constantReference = fullConstants[0]
+			else:
+				WarningCollector.Raise(NotImplementedWarning(
+					f"Deferred constant '{', '.join(deferredConstant._identifiers)}' of package '{package._identifier}' is "
+					"completed by several constant declarations; it isn't linked.",
+					item=deferredConstant
+				))
 
 	def _SharedRegions(self) -> tuple[ConcurrentDeclarationRegionMixin, ...]:
 		"""
@@ -1345,13 +1630,13 @@ class Entity(PrimaryUnit, DesignUnitWithContextMixin, WithGenericsMixin, WithPor
 
 		super().IndexDeclaredItems()
 
-	def _Declarations(self) -> tuple[ModelEntity, ...]:
+	def _InterfaceDeclarations(self) -> tuple[ModelEntity, ...]:
 		"""
-		Return all declarations of this entity: its generics and ports share the declarative region.
+		Return the interface items of this entity: its generics and ports share the declarative region.
 
-		:returns: Tuple of declarations: the generics, the ports, then the declared items.
+		:returns: Tuple of the generics, then the ports.
 		"""
-		return (*self._genericItems, *self._portItems, *super()._Declarations())
+		return (*self._genericItems, *self._portItems)
 
 	def _SharedRegions(self) -> tuple[ConcurrentDeclarationRegionMixin, ...]:
 		"""

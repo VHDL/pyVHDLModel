@@ -331,12 +331,12 @@ class BinaryExpressions(Testcase):
 		self.assertIs(copy.LeftOperand.Operand, copy.LeftOperand.Operand.RightOperand.Parent)
 
 	def test_Copy_Derived(self) -> None:
-		"""A copy of an expression of a derived class is an instance of that class."""
+		"""A copy of an expression of a class derived outside pyVHDLModel is an instance of the pyVHDLModel class."""
 		original = _DerivedAdditionExpression(IntegerLiteral(1), IntegerLiteral(2))
 
 		copy = original.Copy()
 
-		self.assertIs(_DerivedAdditionExpression, type(copy))
+		self.assertIs(AdditionExpression, type(copy))
 		self.assertEqual("1 + 2", VHDLWriter().Format(copy))
 
 

@@ -498,9 +498,10 @@ class Writers(Testcase):
 		writtenByChildren = {
 			"Symbol", "SimpleAggregateElement", "RangedAggregateElement", "NamedAggregateElement",
 			"ConstrainedScalarSubtypeSymbol", "ConstrainedArraySubtypeSymbol", "ConstrainedRecordSubtypeSymbol", "Document",
-			"ArrayElementConstraint", "RecordElementConstraint",
+			"ArrayElementConstraint", "RecordElementConstraint", "RecordElementResolution",
 			"WaveformElement", "ConditionalWaveform", "SelectedWaveform", "RangedChoice", "RangedGenerateChoice",
-			"ConditionalExpression", "SelectedExpression", "IndexedName", "ParenthesisName", "TypeConversion"
+			"ConditionalExpression", "SelectedExpression", "IndexedName", "ParenthesisName", "TypeConversion",
+			"AttributeName", "SlicedName"
 		}
 		for className in classNames - writtenByChildren:
 			with self.subTest(className=className):

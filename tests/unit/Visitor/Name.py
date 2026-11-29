@@ -33,12 +33,17 @@ from pyTooling.MetaClasses   import AbstractClassError
 from pyTooling.Testing       import Testcase
 
 from pyVHDLModel.Association import ParameterAssociationItem
+from pyVHDLModel.Base        import Direction, SimpleRange
 from pyVHDLModel.Expression  import FunctionCall, IntegerLiteral
-from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName
-from pyVHDLModel.Symbol      import ConstrainedCompositeSubtypeSymbol, IndexedObjectOrFunctionCallSymbol
+from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName, SlicedName
+from pyVHDLModel.Subprogram  import SubprogramSignature
+from pyVHDLModel.Symbol      import ConstrainedCompositeSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
+                                    SimpleSubtypeSymbol, ConstrainedArraySubtypeSymbol, RecordElementSymbol, \
+                                    ResolutionFunctionSymbol, ArrayElementResolution, RecordResolution, \
+                                    RecordElementResolution
 from pyVHDLModel.Visitor     import Visitor
 
-from tests.unit.Visitor      import NoOverrides, Recorder
+from tests.unit.Visitor      import NoOverrides, Recorder, FullRecorder
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -141,6 +146,62 @@ class Walks(Testcase):
 			("DepartSymbol",                  symbol),
 		], recorder.Events)
 
+	def test_AttributeName(self) -> None:
+		"""Prefix, signature, attribute designator, parameter in parentheses."""
+		prefix =    SimpleName("f")
+		typeMark =  SimpleSubtypeSymbol(SimpleName("integer"))
+		signature = SubprogramSignature([typeMark])
+		parameter = IntegerLiteral(1)
+		name =      AttributeName("user", prefix, signature=signature, parameter=parameter)
+		recorder =  FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitAttributeName",        name),
+			("VisitSimpleName",           prefix),
+			("DepartSimpleName",          prefix),
+			("VisitSubprogramSignature",  signature),
+			("VisitSymbol",               typeMark),
+			("VisitSimpleName",           typeMark.Name),
+			("DepartSimpleName",          typeMark.Name),
+			("DepartSymbol",              typeMark),
+			("DepartSubprogramSignature", signature),
+			("VisitAttributeDesignator",  name),
+			("VisitLeftParenthesis",      name),
+			("VisitIntegerLiteral",       parameter),
+			("DepartIntegerLiteral",      parameter),
+			("VisitRightParenthesis",     name),
+			("DepartAttributeName",       name),
+		], recorder.Events)
+
+	def test_SlicedName(self) -> None:
+		"""Prefix, then the discrete range in parentheses."""
+		prefix =   SimpleName("v")
+		left =     IntegerLiteral(3)
+		right =    IntegerLiteral(0)
+		rng =      SimpleRange(left, right, Direction.DownTo)
+		name =     SlicedName(prefix, rng)
+		recorder = FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitSlicedName",       name),
+			("VisitSimpleName",       prefix),
+			("DepartSimpleName",      prefix),
+			("VisitLeftParenthesis",  name),
+			("VisitSimpleRange",      rng),
+			("VisitIntegerLiteral",   left),
+			("DepartIntegerLiteral",  left),
+			("VisitDirection",        rng),
+			("VisitIntegerLiteral",   right),
+			("DepartIntegerLiteral",  right),
+			("DepartSimpleRange",     rng),
+			("VisitRightParenthesis", name),
+			("DepartSlicedName",      name),
+		], recorder.Events)
+
 	def test_ParserSubclass(self) -> None:
 		"""A parser's subclass inherits the walk of its model class."""
 		name =     ParserName("clk")
@@ -177,3 +238,94 @@ class Unknowns(Testcase):
 			symbol.Visit(recorder)
 
 		self.assertEqual([], recorder.Events)
+
+
+class ResolutionIndications(Testcase):
+	"""The resolution indication of a subtype indication is walked before its type mark."""
+
+	def test_ResolutionFunction(self) -> None:
+		function = ResolutionFunctionSymbol(SimpleName("resolved"))
+		symbol =   SimpleSubtypeSymbol(SimpleName("std_ulogic"), resolution=function)
+		recorder = FullRecorder()
+
+		symbol.Visit(recorder)
+
+		self.assertEqual([
+			("VisitSymbol",                symbol),
+			("VisitResolutionIndication",  symbol),
+			("VisitSymbol",                function),
+			("VisitSimpleName",            function.Name),
+			("DepartSimpleName",           function.Name),
+			("DepartSymbol",               function),
+			("DepartResolutionIndication", symbol),
+			("VisitSimpleName",            symbol.Name),
+			("DepartSimpleName",           symbol.Name),
+			("DepartSymbol",               symbol),
+		], recorder.Events)
+
+	def test_ArrayElementResolution(self) -> None:
+		function =   ResolutionFunctionSymbol(SimpleName("resolved"))
+		resolution = ArrayElementResolution(function)
+		symbol =     ConstrainedArraySubtypeSymbol(SimpleName("std_ulogic_vector"), [], resolution=resolution)
+		recorder =   FullRecorder()
+
+		symbol.Visit(recorder)
+
+		self.assertEqual([
+			("VisitConstrainedArraySubtypeSymbol",  symbol),
+			("VisitResolutionIndication",           symbol),
+			("VisitArrayElementResolution",         resolution),
+			("VisitSymbol",                         function),
+			("VisitSimpleName",                     function.Name),
+			("DepartSimpleName",                    function.Name),
+			("DepartSymbol",                        function),
+			("DepartArrayElementResolution",        resolution),
+			("DepartResolutionIndication",          symbol),
+			("VisitSimpleName",                     symbol.Name),
+			("DepartSimpleName",                    symbol.Name),
+			("VisitIndexConstraint",                symbol),
+			("DepartIndexConstraint",               symbol),
+			("DepartConstrainedArraySubtypeSymbol", symbol),
+		], recorder.Events)
+
+	def test_RecordResolution(self) -> None:
+		a =          RecordElementSymbol(SimpleName("a"))
+		f =          ResolutionFunctionSymbol(SimpleName("f"))
+		elementA =   RecordElementResolution(a, f)
+		b =          RecordElementSymbol(SimpleName("b"))
+		g =          ResolutionFunctionSymbol(SimpleName("g"))
+		elementB =   RecordElementResolution(b, g)
+		resolution = RecordResolution([elementA, elementB])
+		recorder =   FullRecorder()
+
+		resolution.Visit(recorder)
+
+		self.assertEqual([
+			("VisitRecordResolution",         resolution),
+			("VisitRecordElementResolution",  elementA),
+			("VisitSymbol",                   a),
+			("VisitSimpleName",               a.Name),
+			("DepartSimpleName",              a.Name),
+			("DepartSymbol",                  a),
+			("VisitResolutionIndication",     elementA),
+			("VisitSymbol",                   f),
+			("VisitSimpleName",               f.Name),
+			("DepartSimpleName",              f.Name),
+			("DepartSymbol",                  f),
+			("DepartResolutionIndication",    elementA),
+			("DepartRecordElementResolution", elementA),
+			("VisitElementSeparator",         resolution),
+			("VisitRecordElementResolution",  elementB),
+			("VisitSymbol",                   b),
+			("VisitSimpleName",               b.Name),
+			("DepartSimpleName",              b.Name),
+			("DepartSymbol",                  b),
+			("VisitResolutionIndication",     elementB),
+			("VisitSymbol",                   g),
+			("VisitSimpleName",               g.Name),
+			("DepartSimpleName",              g.Name),
+			("DepartSymbol",                  g),
+			("DepartResolutionIndication",    elementB),
+			("DepartRecordElementResolution", elementB),
+			("DepartRecordResolution",        resolution),
+		], recorder.Events)

@@ -41,11 +41,12 @@ from pyTooling.Graph           import Graph
 from pyTooling.Testing         import Testcase
 
 from pyVHDLModel               import Design, Document
+from pyVHDLModel.Association   import GenericAssociationItem
 from pyVHDLModel.Base          import Mode, normalizedIdentifiersOf
 from pyVHDLModel.Concurrent    import EntityInstantiation, ComponentInstantiation, ProcessStatement
 from pyVHDLModel.DesignUnit    import Architecture, Component, Context, Entity, Package, PackageBody, \
                                       ContextReference, LibraryClause, UseClause
-from pyVHDLModel.Expression    import EnumerationLiteral
+from pyVHDLModel.Expression    import EnumerationLiteral, IntegerLiteral
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name          import AllName, SelectedName, SimpleName
@@ -74,7 +75,11 @@ def _packages() -> Document:
 	document.AddDesignUnit(Package("pkg", declaredItems=[Component("leaf")]))
 	document.AddDesignUnit(PackageBody(PackageSymbol(SimpleName("pkg"))))
 	document.AddDesignUnit(genericPackage)
-	document.AddDesignUnit(PackageInstantiation("ipkg", PackageReferenceSymbol(SelectedName("gpkg", SimpleName("work")))))
+	document.AddDesignUnit(PackageInstantiation(
+		"ipkg",
+		PackageReferenceSymbol(SelectedName("gpkg", SimpleName("work"))),
+		genericAssociationItems=[GenericAssociationItem(SimpleName("W"), IntegerLiteral(8))]
+	))
 	document.AddDesignUnit(Context("ctx", [LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))])]))
 
 	return document
@@ -219,6 +224,7 @@ def _state(design: Design) -> dict[str, Any]:
 
 		if isinstance(designUnit, PackageInstantiation):
 			designUnitState["genericPackage"] = _name(designUnit._packageReference._reference)
+			designUnitState["actuals"] =        {key: str(actual) for key, actual in designUnit._actuals.items()}
 
 		designUnits[_name(designUnit)] = designUnitState
 
@@ -360,6 +366,7 @@ class ResetAnalysis(Testcase):
 		self.assertIsNone(packageBody._namespace.ParentNamespace)
 		self.assertIsNone(packageInstance.PackageReference.Reference)
 		self.assertDictEqual({}, packageInstance.Components)
+		self.assertDictEqual({}, packageInstance.Actuals)
 
 	def test_ResetAnalysis_Symbols(self) -> None:
 		design = _design(_packages(), _leaf(), _top())

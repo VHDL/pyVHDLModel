@@ -127,11 +127,15 @@ resolved type mark references its type or subtype (:attr:`Symbol.Reference <pyVH
 Type Attributes
 ---------------
 
-A type mark can be an attribute name denoting a type: ``x'subtype``, ``A'element``, or ``T'base`` as the prefix of
-another attribute. Such a name is a chain of names: the attribute name's prefix is a selected name, whose prefix is a
-simple name. Each name resolves its prefix first (:meth:`Name.Denote <pyVHDLModel.Name.Name.Denote>`, a method called
-on the name instance) and applies itself to the declaration the prefix references. Only the type mark's symbol keeps a
-reference; the references of the parts aren't stored.
+A type mark can be an attribute name denoting a type: ``x'subtype``, ``A'element``, ``T'range'record`` (VHDL-2019), or
+``T'base`` as the prefix of another attribute. With VHDL-2019, the parameter of an attribute name
+(:attr:`AttributeName.Parameter <pyVHDLModel.Name.AttributeName.Parameter>`) selects a dimension of an array ``A``:
+``A'index(2)`` denotes the index subtype of the second dimension, ``A'range(2)'record`` the range record of its base
+type; without a parameter, it's the first dimension. Such a name is a chain of names: the attribute name's prefix is a
+selected name, whose prefix is a simple name. Each name resolves its prefix first
+(:meth:`Name.Denote <pyVHDLModel.Name.Name.Denote>`, a method called on the name instance) and applies itself to the
+declaration the prefix references. Only the type mark's symbol keeps a reference; the references of the parts aren't
+stored.
 
 .. code-block:: vhdl
 
@@ -242,7 +246,7 @@ arguments:
            # typeR.ElementsByIdentifier["f"]
            -> elementF
          # n1 applies 'subtype (n1.PredefinedAttribute is PredefinedAttribute.Subtype) to elementF, an object:
-         # elementF.Subtype.Reference
+         # elementF.Subtype.Reference; n1.Kind becomes AttributeKind.Subtype
          -> typeAT
        # architecture.ResolveTypeMark sets typeMark's reference
    typeMark.Reference is typeAT
@@ -265,3 +269,243 @@ arguments:
 A part, which can't be resolved, is reported where it fails as an
 :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
 mark 'rec.g'subtype' has no record element 'g'.``
+
+.. _analyze/genericmap:
+
+Generic Maps
+------------
+
+A package instantiation is equivalent to a generic-mapped package: the declarations of the uninstantiated package, whose
+names mean what they mean in the uninstantiated package, except that a generic denotes its actual (IEEE Std 1076-2008,
+4.9 and 6.5.6.2). The model copies the generics and the declarations depending on a generic into the package
+instantiation and shares the others (:ref:`analyze/genericcopies`); it keeps the actual of each generic
+(:attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>`).
+
+When :meth:`~pyVHDLModel.Design.ResolveTypeMarks` reaches a package instantiation, the instantiation associates the
+generics with the generic associations of its generic map aspect (:meth:`PackageInstantiation.ResolveReferences
+<pyVHDLModel.Instantiation.PackageInstantiation.ResolveReferences>`, 6.5.7.2): a generic constant keeps the associated
+expression or its default expression, a generic type the type its subtype indication denotes, and a generic package the
+package instantiation its name denotes. A type mark of a declaration of the uninstantiated package references the
+generic type; in the package instantiation, it denotes the actual (:meth:`PackageInstantiation.MapToInstance
+<pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance>`).
+
+.. code-block:: vhdl
+
+   package gp is
+     generic (
+       type T;
+       constant N : natural := 8
+     );
+     function f(a : T) return T;
+   end package;
+
+   package body gp is
+     function f(a : T) return T is
+     begin
+       return a;
+     end function;
+   end package body;
+
+   package p is new work.gp generic map (T => integer);
+
+The same as pyVHDLModel instances, without the package body:
+
+.. code-block:: python
+
+   from pathlib                   import Path
+
+   from pyTooling.Warning         import WarningCollector
+
+   from pyVHDLModel               import Design, Document
+   from pyVHDLModel.Association   import GenericAssociationItem
+   from pyVHDLModel.Base          import Mode
+   from pyVHDLModel.DesignUnit    import Package
+   from pyVHDLModel.Expression    import IntegerLiteral
+   from pyVHDLModel.Instantiation import PackageInstantiation
+   from pyVHDLModel.Interface     import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+                                         ParameterConstantInterfaceItem
+   from pyVHDLModel.Name          import SelectedName, SimpleName
+   from pyVHDLModel.Subprogram    import Function
+   from pyVHDLModel.Symbol        import PackageReferenceSymbol, SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
+
+   genericPackage = Package(
+     "gp",
+     genericItems=[
+       (genericT := GenericTypeInterfaceItem("T")),
+       (genericN := GenericConstantInterfaceItem(
+         ["N"], Mode.In, SimpleSubtypeSymbol(SimpleName("natural")), (default := IntegerLiteral(8))
+       ))
+     ],
+     declaredItems=[
+       (functionF := Function(
+         "f",
+         (returnType := SimpleSubtypeSymbol(SimpleName("T"))),
+         parameterItems=[ParameterConstantInterfaceItem(["a"], Mode.In, SimpleSubtypeSymbol(SimpleName("T")))]
+       ))
+     ]
+   )
+   instantiation = PackageInstantiation(
+     "p",
+     PackageReferenceSymbol(SelectedName("gp", SimpleName("work"))),
+     genericAssociationItems=[
+       GenericAssociationItem(SimpleName("T"), (actualT := SimpleObjectOrFunctionCallSymbol(SimpleName("integer"))))
+     ]
+   )
+
+   design =   Design("design")
+   design.LoadStdLibrary()
+   document = Document(Path("p.vhdl"))
+   document.AddDesignUnit(genericPackage)
+   document.AddDesignUnit(instantiation)
+   design.AddDocument(document, design.GetLibrary("lib"))
+
+   with WarningCollector() as collector:
+     design.Analyze()
+
+   integer = design.GetLibrary("std").Packages["standard"].Types["integer"]
+   assert len(collector.Warnings) == 0
+   assert instantiation.Actuals == {"t": integer, "n": default}
+   assert actualT.Reference is integer
+   assert returnType.Reference is genericT
+   assert instantiation.MapToInstance(returnType.Reference) is integer
+   assert instantiation.MapToInstance(genericN) is default
+   assert instantiation.MapToInstance(functionF) is instantiation.Copies[functionF]
+   assert instantiation.MapToInstance(genericPackage) is instantiation
+
+A generic of the uninstantiated package of a generic package denotes, what it denotes in the actual package
+instantiation: ``float_generic_pkg`` declares the generic package ``fixed_pkg``, an instance of ``fixed_generic_pkg``;
+``ieee.float_pkg`` associates it with ``ieee.fixed_pkg``. In ``float_pkg``, the generic ``fixed_round_style`` of
+``fixed_generic_pkg`` denotes ``IEEE.fixed_float_types.fixed_round``, its actual in ``fixed_pkg``.
+
+A generic map aspect, which doesn't fit the generics, is reported as :exc:`~pyVHDLModel.Exception.GenericMapWarning`,
+e.g. ``Generic 'T' of package instantiation 'p' has no actual.``; the generic has no actual then.
+
+.. _analyze/genericcopies:
+
+Generic Copies
+--------------
+
+A package instantiation owns copies of the generics of its uninstantiated package, and of the declarations depending on
+a generic; every other declaration is shared with the uninstantiated package (IEEE Std 1076-2008, 4.9). GHDL copies all
+of them (``Instantiate_Package`` in :file:`vhdl-sem_inst.adb`); the model copies only, what differs between two
+instances, e.g. the function ``to_ufixed`` of ``ieee.fixed_pkg``, whose parameter ``round_style`` defaults to the
+generic ``fixed_round_style``, but not the type ``unresolved_ufixed`` used as its parameter type.
+
+.. rubric:: Dependency rule
+
+A declared item of the uninstantiated package depends on a generic, if its type marks, subtype indications, constraints,
+default expressions or signatures name a generic, or a declared item depending on a generic, which makes the rule
+transitive (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`). A
+declaration in a package declaration has no body; the bodies of a package body aren't instantiated yet.
+
+The rule runs, before the names are resolved: a package instantiation is copied when it's linked to its uninstantiated
+package, so use clauses can import the copies. Names in expressions aren't resolved by the model at all. So the rule
+compares designators instead of references: every name of an item contributes its identifier, every operator its
+operator symbol (:class:`~pyVHDLModel.DesignUnit.DesignatorCollector`). An item is dependent, if one of its designators
+is the identifier of a generic or of a dependent item. This is conservative: an identifier, which denotes something else
+at its place, e.g. a record element ``r.c`` named like the generic ``c``, or a homograph declared in a subprogram, makes
+an item dependent too. An item may be copied, which could be shared; no item is shared, which must be copied:
+
+* Every name naming a generic or a dependent item carries its identifier: a simple name, the suffix of an expanded name
+  (``gp.T``), the prefix of an attribute name (``T'high``), a function call in a default expression.
+* An operator in an expression carries its operator symbol, so ``a + b`` depends on a generic function ``"+"``.
+* An access type naming an incomplete type depends on the full type declaration following it: the items are iterated,
+  until no item is added.
+* A use clause naming a generic package (``use fixed_pkg.all;`` in ``ieee.float_generic_pkg``) makes the dependent
+  designators of the generic package's uninstantiated package potentially visible: its generics and its dependent
+  declarations. If the uninstantiated package isn't found by its name, every later item naming anything is dependent.
+* Overloads are compared by their designator only: an item naming ``to_ufixed`` depends on every copied overload of
+  ``to_ufixed``.
+
+.. rubric:: Copies
+
+:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>` creates the
+copies, when :meth:`~pyVHDLModel.Design.LinkPackageInstances` links the package instantiation to its uninstantiated
+package, by the ``Copy()`` method of each declaration. A copy's parent is the package instantiation, it points to its
+original (:attr:`CopyMixin.Original <pyVHDLModel.Base.CopyMixin.Original>`). The copies are kept in
+:attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`, indexed by the original;
+they are no declared items of the package instantiation, which a user or a parser builds, and they aren't indexed in its
+namespace, which resolves the actuals of the generic map aspect. A declaration without ``Copy()``, e.g. a protected
+type, is shared and reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+
+A copy is an object of the pyVHDLModel class of its original: the copy of a ``pyGHDL.dom`` object is an object of
+the pyVHDLModel class it derives from, without IIR node; a pyVHDLModel class, e.g.
+:class:`~pyVHDLModel.Subprogram.Operator`, is kept.
+
+The references of the copies are set, when :meth:`~pyVHDLModel.Design.ResolveTypeMarks` resolves the generic map aspect,
+after the uninstantiated package was resolved (:meth:`PackageInstantiation.ResolveCopies
+<pyVHDLModel.Instantiation.PackageInstantiation.ResolveCopies>`). A copy isn't looked up again: each of its references
+is what the corresponding reference of its original denotes in the package instantiation
+(:meth:`PackageInstantiation.MapToInstance <pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance>`): a generic
+denotes its actual, a copied declaration its copy, a shared declaration itself. GHDL redirects the references to an
+interface type the same way. A subtype sets its base type, the alias of a copied subprogram references the copy (again
+after :meth:`~pyVHDLModel.Design.ResolveAliasSignatures`), the implicit operations of a copied type are created from its
+copied element type. :meth:`~pyVHDLModel.Design.ResetAnalysis` removes the copies, a new analysis creates new ones.
+
+.. code-block:: vhdl
+
+   package gp is
+     generic (
+       type T;
+       constant C : natural := 3
+     );
+     type arr  is array (natural range <>) of T;    -- copied: names T
+     type bits is array (natural range <>) of bit;  -- shared
+     subtype word is bits(0 to C - 1);              -- copied: names C
+     constant L : natural := 8;                     -- shared
+     function f(a : arr) return T;                  -- copied: names arr and T
+     function g(a : bits) return natural;           -- shared
+     alias h is f [arr return T];                   -- copied: names f, arr and T
+     type node;
+     type ptr  is access node;                      -- copied: names node, copied in the next pass
+     type node is record                            -- copied: names T
+       value : T;
+       next  : ptr;
+     end record;
+   end package;
+
+   package p is new work.gp generic map (T => integer);
+
+In ``p``, the copy of ``f`` has a parameter of the copy of ``arr`` and returns ``integer``; the copy of ``h`` aliases
+the copy of ``f``; ``bits``, ``L`` and ``g`` are the declarations of ``gp``:
+
+.. code-block:: python
+
+   copies = instantiation.Copies
+   assert copies[functionF].Original is functionF
+   assert copies[functionF].ReturnType.Reference is integer
+   assert copies[functionF].ParameterItems[0].Subtype.Reference is copies[typeArr]
+   assert copies[aliasH].Name.Reference is copies[functionF]
+   assert instantiation.MapToInstance(functionF) is copies[functionF]
+   assert instantiation.MapToInstance(functionG) is functionG
+
+``ieee.fixed_pkg`` copies its 4 generics and 30 of the 465 declared items of ``ieee.fixed_generic_pkg``: the functions
+naming a generic, e.g. in the default of a parameter. ``ieee.float_pkg`` copies its 8 generics and 71 of the 275
+declared items of ``ieee.float_generic_pkg``: 63 subprograms naming a generic and 8 aliases naming one of them.
+
+.. rubric:: Visibility
+
+A package instantiation provides its declarations to use clauses and expanded names, as GHDL and nvc do
+(:meth:`PackageInstantiation.IterateDeclarations <pyVHDLModel.Instantiation.PackageInstantiation.IterateDeclarations>`):
+the copies of its generics, then the declarations of the uninstantiated package, each replaced by its copy, if copied.
+Each is visible by its own identifier, no special key is needed: with ``package p is new work.gp generic map (T =>
+integer, C => 5);``,
+
+* ``use work.p.all;`` makes ``T``, ``C``, ``arr`` (copy) and ``bits`` (shared) visible;
+* ``use work.p.T;`` makes the copy of ``T`` visible
+  (:meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberDeclarations`);
+* an expanded name ``work.p.T`` or ``p.T`` (after ``use work.p;``) denotes the copy of ``T``
+  (:meth:`PackageInstantiation.FindMemberDeclarations
+  <pyVHDLModel.Instantiation.PackageInstantiation.FindMemberDeclarations>`);
+* ``use work.gp.all;`` names the uninstantiated package, which is reported
+  (:exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`).
+
+A type mark naming the copy of a generic type denotes the actual
+(:meth:`DeclarativeRegionMixin.ResolveTypeMark <pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveTypeMark>`):
+``signal s : T;`` after ``use work.p.all;`` has the subtype ``integer``. So GHDL and nvc accept ``s <= i;`` with a
+signal ``i`` of type ``integer``, and reject ``s <= 1.5;``. A generic type without actual denotes its copy. The copy of
+a generic constant denotes its actual (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance`), when an
+expression naming it is resolved.
+
+A shared declaration is one declaration in all instances of a package: two use clauses importing ``bits`` from two
+instances import the same declaration, which is no conflict in the model, while VHDL declares one type per instance.

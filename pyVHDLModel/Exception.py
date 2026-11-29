@@ -50,6 +50,7 @@ from pyVHDLModel.Symbol       import Symbol
 
 if TYPE_CHECKING:  # pragma: no cover
 	from pyVHDLModel               import Document, IEEEFlavor, Library
+	from pyVHDLModel.Association   import GenericAssociationItem
 	from pyVHDLModel.Base          import ModelEntity
 	from pyVHDLModel.Concurrent    import ComponentInstantiation, EntityInstantiation
 	from pyVHDLModel.DesignUnit    import Component as _Component, Context as _Context, DesignUnit as _DesignUnit, \
@@ -57,6 +58,7 @@ if TYPE_CHECKING:  # pragma: no cover
 	from pyVHDLModel.Expression    import Literal as _Literal
 	from pyVHDLModel.Instantiation import PackageInstantiation as _PackageInstantiation
 	from pyVHDLModel.Namespace     import Namespace as _Namespace, Import as _Import
+	from pyVHDLModel.Object        import DeferredConstant as _DeferredConstant
 
 
 ElementType = TypeVar("ElementType", bound="ModelEntity")  #: Type of the model entity to remove, which is still in use.
@@ -133,6 +135,7 @@ class VHDLModelCriticalWarning(CriticalWarning):
 	   * :class:`Unresolved name warning <pyVHDLModel.Exception.UnresolvedNameWarning>`
 	   * :class:`Unresolved type mark warning <pyVHDLModel.Exception.UnresolvedTypeMarkWarning>`
 	   * :class:`Incomplete type warning <pyVHDLModel.Exception.IncompleteTypeWarning>`
+	   * :class:`Generic map warning <pyVHDLModel.Exception.GenericMapWarning>`
 	"""
 	pass
 
@@ -365,6 +368,174 @@ class IncompleteTypeWarning(VHDLModelCriticalWarning):
 		"""
 		return self._incompleteType
 
+
+@export
+class GenericMapWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when the generic map aspect of a package instantiation doesn't fit the generics of its uninstantiated package.
+
+	The analysis reports it
+	(:meth:`PackageInstantiation.ResolveReferences <pyVHDLModel.Instantiation.PackageInstantiation.ResolveReferences>`),
+	e.g. for a formal, which isn't a generic of the package, a formal associated twice, more positional associations than
+	generics, an actual of the wrong kind or a generic without actual. The generic has no actual then
+	(:attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>`).
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_instantiation: _PackageInstantiation             #: The package instantiation.
+	_formal:        Nullable[ModelEntity]             #: The formal generic, or ``None``.
+	_association:   Nullable[GenericAssociationItem]  #: The generic association, or ``None``.
+
+	def __init__(
+		self,
+		message:       str,
+		/, *,
+		instantiation: _PackageInstantiation,
+		formal:        Nullable[ModelEntity] =            None,
+		association:   Nullable[GenericAssociationItem] = None
+	) -> None:
+		"""
+		Initializes the warning with the package instantiation, the formal generic and the generic association.
+
+		:param message:       The warning's message.
+		:param instantiation: The package instantiation.
+		:param formal:        Optional, the formal generic. Default: ``None``, not a generic of the package.
+		:param association:   Optional, the generic association. Default: ``None``, the generic isn't associated.
+		"""
+		super().__init__(message)
+		self._instantiation = instantiation
+		self._formal =        formal
+		self._association =   association
+
+	@readonly
+	def Instantiation(self) -> _PackageInstantiation:
+		"""
+		Read-only property to access the package instantiation (:attr:`_instantiation`).
+
+		:returns: The package instantiation.
+		"""
+		return self._instantiation
+
+	@readonly
+	def Formal(self) -> Nullable[ModelEntity]:
+		"""
+		Read-only property to access the formal generic (:attr:`_formal`).
+
+		:returns: The formal generic, or ``None`` if the formal isn't a generic of the package.
+		"""
+		return self._formal
+
+	@readonly
+	def Association(self) -> Nullable[GenericAssociationItem]:
+		"""
+		Read-only property to access the generic association (:attr:`_association`).
+
+		:returns: The generic association, or ``None`` if the generic isn't associated.
+		"""
+		return self._association
+
+
+@export
+class DeferredConstantWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when a deferred constant has no full declaration (IEEE Std 1076-2008, 4.8).
+
+	The analysis reports it (:meth:`Design.LinkDeferredConstants <pyVHDLModel.Design.LinkDeferredConstants>`), e.g. for
+	a package without package body or a package body without a constant declaration of the deferred constant's
+	identifier. The deferred constant isn't linked then
+	(:data:`DeferredConstant.ConstantReference <pyVHDLModel.Object.DeferredConstant.ConstantReference>`).
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_deferredConstant: _DeferredConstant  #: The deferred constant.
+	_identifier:       str                #: The identifier without full declaration.
+
+	def __init__(self, message: str, /, *, deferredConstant: _DeferredConstant, identifier: str) -> None:
+		"""
+		Initializes the warning with the deferred constant and its identifier without full declaration.
+
+		:param message:          The warning's message.
+		:param deferredConstant: The deferred constant.
+		:param identifier:       The identifier without full declaration.
+		"""
+		super().__init__(message)
+		self._deferredConstant = deferredConstant
+		self._identifier =       identifier
+
+	@readonly
+	def DeferredConstant(self) -> _DeferredConstant:
+		"""
+		Read-only property to access the deferred constant (:attr:`_deferredConstant`).
+
+		:returns: The deferred constant.
+		"""
+		return self._deferredConstant
+
+	@readonly
+	def Identifier(self) -> str:
+		"""
+		Read-only property to access the identifier without full declaration (:attr:`_identifier`).
+
+		:returns: The identifier, as written in the deferred constant declaration.
+		"""
+		return self._identifier
+
+
+@export
+class VHDLVersionWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when a document's VHDL version differs from the VHDL version of the predefined library ``std``.
+
+	The analysis reports it once per document (:meth:`Design.CheckVHDLVersions <pyVHDLModel.Design.CheckVHDLVersions>`):
+	documents of different VHDL versions aren't analyzed together, e.g. a VHDL-2019 document with the VHDL-2008 library
+	``std`` lacks declarations its implicit operations use.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_document: Document  #: The document.
+	_library:  Library   #: The predefined library ``std``.
+
+	def __init__(self, message: str, /, *, document: Document, library: Library) -> None:
+		"""
+		Initializes the warning with the document and the predefined library ``std``.
+
+		:param message:  The warning's message.
+		:param document: The document.
+		:param library:  The predefined library ``std``.
+		"""
+		super().__init__(message)
+		self._document = document
+		self._library =  library
+
+	@readonly
+	def Document(self) -> Document:
+		"""
+		Read-only property to access the document (:attr:`_document`).
+
+		:returns: The document.
+		"""
+		return self._document
+
+	@readonly
+	def Library(self) -> Library:
+		"""
+		Read-only property to access the predefined library ``std`` (:attr:`_library`).
+
+		:returns: The predefined library.
+		"""
+		return self._library
 
 @export
 class BlackboxWarning(VHDLModelWarning):

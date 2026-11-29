@@ -31,12 +31,15 @@
 """Tests for pyVHDLModel.Name."""
 from pyTooling.Testing       import Testcase
 
-from pyVHDLModel.Expression  import IntegerLiteral
+from pyVHDLModel.Base        import Direction, SimpleRange, RangeFromName
+from pyVHDLModel.Expression  import IntegerLiteral, DescendingRangeExpression
 from pyVHDLModel.Association import GenericAssociationItem
 from pyVHDLModel.Name        import Name, SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                    AttributeName, AllName, OpenName, PredefinedAttribute
+                                    AttributeName, AllName, OpenName, AttributeKind, PredefinedAttribute
+from pyVHDLModel.Subprogram  import SubprogramSignature
+from pyVHDLModel.Symbol      import RangeAttributeSymbol
 
-from tests.unit              import _Element
+from tests.unit              import _Element, _subtypeSymbol
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -96,6 +99,13 @@ class Names(Testcase):
 
 		self.assertIs(parent, name.Parent)
 
+	def test_Prefix_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			_Name("member", "pkg")
+
+		self.assertEqual("Parameter 'prefix' is not of type 'Name'.", str(context.exception))
+		self.assertEqual(["Got type 'str'."], context.exception.__notes__)
+
 
 class SimpleNames(Testcase):
 	def test_Construction(self) -> None:
@@ -144,10 +154,60 @@ class IndexedNames(Testcase):
 
 class SlicedNames(Testcase):
 	def test_Construction(self) -> None:
+		"""``v(3 downto 0)``."""
 		prefix = SimpleName("v")
-		name = SlicedName("", prefix)
+		rng =    SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo)
+		name =   SlicedName(prefix, rng)
 
+		self.assertEqual("", name.Identifier)
 		self.assertIs(prefix, name.Prefix)
+		self.assertIs(prefix, name.Root)
+		self.assertIs(name, prefix.Parent)
+		self.assertIs(rng, name.Range)
+		self.assertIs(name, rng.Parent)
+		self.assertIsNone(name.Parent)
+		self.assertEqual("v(3 downto 0)", str(name))
+
+	def test_RangeFromName(self) -> None:
+		"""``v(r'range)``."""
+		rng =  RangeFromName(RangeAttributeSymbol(AttributeName("range", SimpleName("r"))))
+		name = SlicedName(SimpleName("v"), rng)
+
+		self.assertIs(rng, name.Range)
+		self.assertIs(name, rng.Parent)
+
+	def test_WithParent(self) -> None:
+		parent = _Element()
+		name =   SlicedName(SimpleName("v"), SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To), parent)
+
+		self.assertIs(parent, name.Parent)
+
+	def test_Prefix_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			SlicedName(None, SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo))
+
+		self.assertEqual("Parameter 'prefix' is None.", str(context.exception))
+
+	def test_Prefix_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SlicedName("v", SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo))
+
+		self.assertEqual("Parameter 'prefix' is not of type 'Name'.", str(context.exception))
+		self.assertEqual(["Got type 'str'."], context.exception.__notes__)
+
+	def test_Range_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			SlicedName(SimpleName("v"), None)
+
+		self.assertEqual("Parameter 'rng' is None.", str(context.exception))
+
+	def test_Range_Type(self) -> None:
+		"""A range expression is an expression, no range."""
+		with self.assertRaises(TypeError) as context:
+			SlicedName(SimpleName("v"), DescendingRangeExpression(IntegerLiteral(3), IntegerLiteral(0)))
+
+		self.assertEqual("Parameter 'rng' is not of type 'Range'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Expression.DescendingRangeExpression'."], context.exception.__notes__)
 
 
 class SelectedNames(Testcase):
@@ -187,6 +247,213 @@ class AttributeNames(Testcase):
 		name = AttributeName("pin_number", SimpleName("sig"))
 
 		self.assertIsNone(name.PredefinedAttribute)
+		self.assertIsNone(name.Kind)
+
+	def test_Kind(self) -> None:
+		"""The kind is unknown until the analysis resolves the prefix."""
+		name = AttributeName("subtype", SimpleName("sig"))
+
+		self.assertIsNone(name.Kind)
+		self.assertIsNone(name.Copy().Kind)
+
+	def test_Kinds(self) -> None:
+		"""Each predefined attribute has at least one kind (IEEE Std 1076-2019, 16.2)."""
+		for attribute in PredefinedAttribute:
+			with self.subTest(attribute=attribute):
+				self.assertIsInstance(attribute.Kinds, frozenset)
+				self.assertGreater(len(attribute.Kinds), 0)
+
+	def test_Kinds_Value(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Behavior,
+			PredefinedAttribute.InstanceName,
+			PredefinedAttribute.PathName,
+			PredefinedAttribute.SimpleName,
+			PredefinedAttribute.Structure
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Value}, attribute.Kinds)
+
+	def test_Kinds_Function(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Active,
+			PredefinedAttribute.Driving,
+			PredefinedAttribute.DrivingValue,
+			PredefinedAttribute.Event,
+			PredefinedAttribute.LastActive,
+			PredefinedAttribute.LastEvent,
+			PredefinedAttribute.LastValue
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Function}, attribute.Kinds)
+
+	def test_Kinds_PureFunction(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Image,
+			PredefinedAttribute.LeftOf,
+			PredefinedAttribute.Pos,
+			PredefinedAttribute.Pred,
+			PredefinedAttribute.RightOf,
+			PredefinedAttribute.Succ,
+			PredefinedAttribute.Val
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.PureFunction}, attribute.Kinds)
+
+	def test_Kinds_ImpureFunction(self) -> None:
+		self.assertSetEqual({AttributeKind.ImpureFunction}, PredefinedAttribute.Reflect.Kinds)
+
+	def test_Kinds_Type(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Base,
+			PredefinedAttribute.Record
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Type}, attribute.Kinds)
+
+	def test_Kinds_Subtype(self) -> None:
+		for attribute in (
+			PredefinedAttribute.DesignatedSubtype,
+			PredefinedAttribute.Element,
+			PredefinedAttribute.Index,
+			PredefinedAttribute.Subtype
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Subtype}, attribute.Kinds)
+
+	def test_Kinds_Range(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Range,
+			PredefinedAttribute.ReverseRange
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Range}, attribute.Kinds)
+
+	def test_Kinds_Signal(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Delayed,
+			PredefinedAttribute.Quiet,
+			PredefinedAttribute.Stable,
+			PredefinedAttribute.Transaction
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Signal}, attribute.Kinds)
+
+	def test_Kinds_ModeView(self) -> None:
+		self.assertSetEqual({AttributeKind.ModeView}, PredefinedAttribute.Converse.Kinds)
+
+	def test_Kinds_ValueOrFunction(self) -> None:
+		"""``P'LEFT`` of a scalar type is a value, ``A'LEFT [(N)]`` of an array a function."""
+		for attribute in (
+			PredefinedAttribute.Ascending,
+			PredefinedAttribute.High,
+			PredefinedAttribute.Left,
+			PredefinedAttribute.Low,
+			PredefinedAttribute.Right
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Value, AttributeKind.Function}, attribute.Kinds)
+
+	def test_Kinds_Length(self) -> None:
+		"""``P'LENGTH`` of a discrete or physical type is a pure function, ``A'LENGTH [(N)]`` of an array a function."""
+		self.assertSetEqual({AttributeKind.PureFunction, AttributeKind.Function}, PredefinedAttribute.Length.Kinds)
+
+	def test_Kinds_Value_Attribute(self) -> None:
+		"""``T'VALUE(X)`` of a scalar type is a pure function, ``R'VALUE`` of a range a value."""
+		self.assertSetEqual({AttributeKind.PureFunction, AttributeKind.Value}, PredefinedAttribute.Value.Kinds)
+
+	def test_AcceptsParameter(self) -> None:
+		"""Attributes of kind range, subtype or signal accept a parameter; for a function, it's a function call."""
+		for attribute in (
+			PredefinedAttribute.Range,
+			PredefinedAttribute.ReverseRange,
+			PredefinedAttribute.Index,
+			PredefinedAttribute.Delayed,
+			PredefinedAttribute.Stable,
+			PredefinedAttribute.Quiet
+		):
+			with self.subTest(attribute=attribute):
+				self.assertTrue(attribute.AcceptsParameter)
+
+		for attribute in (
+			PredefinedAttribute.Length,
+			PredefinedAttribute.High,
+			PredefinedAttribute.Image,
+			PredefinedAttribute.Element,
+			PredefinedAttribute.Record
+		):
+			with self.subTest(attribute=attribute):
+				self.assertFalse(attribute.AcceptsParameter)
+
+	def test_AcceptsParameter_Kinds(self) -> None:
+		"""Only an attribute of kind range, subtype or signal accepts a parameter, but not each of them."""
+		for attribute in PredefinedAttribute:
+			if attribute.AcceptsParameter:
+				with self.subTest(attribute=attribute):
+					self.assertTrue(attribute.Kinds & {AttributeKind.Range, AttributeKind.Subtype, AttributeKind.Signal})
+
+		for attribute in (
+			PredefinedAttribute.DesignatedSubtype,
+			PredefinedAttribute.Element,
+			PredefinedAttribute.Subtype,
+			PredefinedAttribute.Transaction
+		):
+			with self.subTest(attribute=attribute):
+				self.assertFalse(attribute.AcceptsParameter)
+
+	def test_NoSignatureNoParameter(self) -> None:
+		name = AttributeName("range", SimpleName("sig"))
+
+		self.assertIsNone(name.Signature)
+		self.assertIsNone(name.Parameter)
+
+	def test_Parameter(self) -> None:
+		"""``m'range(2)``."""
+		prefix =    SimpleName("m")
+		parameter = IntegerLiteral(2)
+		name =      AttributeName("range", prefix, parameter=parameter)
+
+		self.assertIs(parameter, name.Parameter)
+		self.assertIs(name, parameter.Parent)
+		self.assertIs(name, prefix.Parent)
+		self.assertIsNone(name.Signature)
+		self.assertEqual("m'range(2)", str(name))
+
+	def test_Signature(self) -> None:
+		"""``f[integer return bit]'path_name``."""
+		parameterType = _subtypeSymbol("integer")
+		returnType =    _subtypeSymbol("bit")
+		signature =     SubprogramSignature([parameterType], returnType)
+		name =          AttributeName("path_name", SimpleName("f"), signature=signature)
+
+		self.assertIs(signature, name.Signature)
+		self.assertIs(name, signature.Parent)
+		self.assertIs(signature, parameterType.Parent)
+		self.assertIs(signature, returnType.Parent)
+		self.assertIsNone(name.Parameter)
+		self.assertEqual("f[integer return bit]'path_name", str(name))
+
+	def test_SignatureAndParameter(self) -> None:
+		"""``f[bit]'user(1)``: the model keeps both, whatever the attribute."""
+		name = AttributeName(
+			"user", SimpleName("f"), signature=SubprogramSignature([_subtypeSymbol("bit")]), parameter=IntegerLiteral(1)
+		)
+
+		self.assertEqual("f[bit]'user(1)", str(name))
+
+	def test_Signature_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AttributeName("path_name", SimpleName("f"), signature=_subtypeSymbol("integer"))
+
+		self.assertEqual("Parameter 'signature' is not of type 'SubprogramSignature'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Symbol.SimpleSubtypeSymbol'."], context.exception.__notes__)
+
+	def test_Parameter_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AttributeName("range", SimpleName("m"), parameter=2)
+
+		self.assertEqual("Parameter 'parameter' is not an expression.", str(context.exception))
+		self.assertEqual(["Got type 'int'."], context.exception.__notes__)
 
 
 class AllNames(Testcase):

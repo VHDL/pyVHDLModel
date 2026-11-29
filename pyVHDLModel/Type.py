@@ -46,22 +46,28 @@ from pyTooling.Graph        import Vertex
 from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
-                                   Range, ReservedWord
-from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning
-from pyVHDLModel.Name       import Name
-from pyVHDLModel.Symbol     import Symbol, SubtypeSymbol, SimpleSubtypeSymbol
-from pyVHDLModel.Expression import EnumerationLiteral, PhysicalIntegerLiteral
+                                   CopyMixin, Range, ReservedWord, Mode
+from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning, UnresolvedTypeMarkWarning
+from pyVHDLModel.Name       import Name, SimpleName
+from pyVHDLModel.Symbol     import Symbol, SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
+                                   ResolutionFunctionSymbol, SimpleObjectOrFunctionCallSymbol
+from pyVHDLModel.Expression import EnumerationLiteral, CharacterEnumerationLiteral, PhysicalIntegerLiteral
 from pyVHDLModel.Regions    import DeclarativeRegionMixin, ProtectedTypeDeclarationRegionMixin, \
                                    SequentialDeclarationRegionMixin, WithoutStatementsMixin
 
 if TYPE_CHECKING:
-	from pyVHDLModel.DesignUnit import DesignUnit
-	from pyVHDLModel.Visitor  import Visitor
+	from pyVHDLModel               import VHDLVersion
+	from pyVHDLModel.DesignUnit    import DesignUnit, Package
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Interface     import ParameterConstantInterfaceItem, ParameterInterfaceItemMixin
+	from pyVHDLModel.Subprogram    import Function, PredefinedOperator, PredefinedFunction, PredefinedProcedure, \
+	                                      PredefinedOperation
+	from pyVHDLModel.Visitor       import Visitor
 
 
 @export
 @abstractclass
-class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
+class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 	"""
 	Represents the base-class of all type entities: full types, subtypes and anonymous types.
 
@@ -90,6 +96,7 @@ class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+		CopyMixin.__init__(self)
 
 		self._objectVertex = None
 
@@ -221,7 +228,327 @@ class FullType(BaseType):
 	   * :class:`Access type <pyVHDLModel.Type.AccessType>`
 	   * :class:`File type <pyVHDLModel.Type.FileType>`
 	"""
-	pass
+
+	_implicitOperations: Nullable[tuple[PredefinedOperation, ...]]  #: Implicit operations, ``None`` until created.
+
+	def __init__(
+		self,
+		identifier:    str,
+		documentation: Nullable[str] =         None,
+		parent:        Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a full type.
+
+		:param identifier:    The identifier of a model entity.
+		:param documentation: Optional, the documentation comment associated with this declaration.
+		                      Default: ``None``, no documentation.
+		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		"""
+		super().__init__(identifier, documentation, parent)
+
+		self._implicitOperations = None
+
+	@readonly
+	def ImplicitOperations(self) -> tuple[PredefinedOperation, ...]:
+		"""
+		Read-only property to access the operations this type declares implicitly (:attr:`_implicitOperations`): its
+		predefined operators, functions and procedures (IEEE Std 1076-2008, 5).
+
+		They are created on the first access and kept, until the analysis is reset (:meth:`ResetReferences`). The
+		analysis indexes them in the namespace of the type's region after the type marks are resolved
+		(:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
+
+		:returns: Tuple of predefined operators, functions and procedures.
+		"""
+		if self._implicitOperations is None:
+			self._implicitOperations = tuple(self._CreateImplicitOperations())
+
+		return self._implicitOperations
+
+	def IterateImplicitOperations(self) -> Generator[PredefinedOperation, None, None]:
+		"""
+		Iterate the implicit operations, which a namespace indexes and a use clause imports along with this type: its own
+		(:data:`ImplicitOperations`).
+
+		A scalar type adds those of its range record (:meth:`ScalarType.IterateImplicitOperations`).
+
+		:returns: A generator to iterate the predefined operators, functions and procedures.
+		"""
+		yield from self.ImplicitOperations
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this type's type marks and its implicit operations, which depend on them: they are
+		created again on the next access (:data:`ImplicitOperations`). A type of a predefined library
+		(:attr:`~pyVHDLModel.Library.IsPredefined`) keeps its implicit operations.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		if not designUnit._parent.IsPredefined:
+			self._implicitOperations = None
+
+	def ResolveImplicitOperationTypeMarks(self, standard: Package) -> None:
+		"""
+		Resolve the type marks of the implicit operations naming a type, a subtype or an anonymous type of package
+		``std.standard``.
+
+		An implicit operation names the predefined types ``BOOLEAN``, ``INTEGER`` or ``STRING`` of ``std.standard``
+		(IEEE Std 1076-2008, 9.2), whatever a declaration of the type's region or a use clause makes visible there; the
+		``TO_STRING`` of ``REAL`` with a ``DIGITS`` parameter names the subtype ``NATURAL`` (16.3), the file operations
+		name ``BOOLEAN``, ``FILE_OPEN_KIND``, ``FILE_OPEN_STATUS``, ``STRING`` and ``NATURAL`` (5.5.2), with VHDL-2019
+		also ``FILE_OPEN_STATE``, ``FILE_ORIGIN_KIND`` and ``INTEGER`` (IEEE Std 1076-2019, 5.5.2). The division of two
+		values of a physical type returns the anonymous type *universal_integer* (9.2.7), which no name denotes: its type
+		mark carries the pseudo-name, which selects one of the anonymous types of ``std.standard``
+		(:attr:`Standard.AnonymousTypes <pyVHDLModel.STD.StandardPkg.Standard.AnonymousTypes>`). The type marks naming
+		this type or the subtype of a file type's values are resolved, when the operations are created. The analysis
+		resolves the others, when it indexes the implicit operations (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
+		Resolving them again changes nothing. A name ``std.standard`` doesn't declare, e.g. ``FILE_ORIGIN_KIND`` of a
+		VHDL-2019 design unit analyzed with the VHDL-2008 library ``std``, stays unresolved and is reported.
+
+		:param standard:                       The package ``std.standard``.
+		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare a name, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		for operation in self.ImplicitOperations:
+			signature = operation.Signature
+			typeMarks = signature._parameterTypes
+			if signature._returnType is not None:
+				typeMarks = (*typeMarks, signature._returnType)
+
+			for symbol in typeMarks:
+				if symbol._reference is None:
+					normalizedIdentifier = symbol._name._normalizedIdentifier
+					if (
+						(reference := standard._types.get(normalizedIdentifier)) is None
+						and (reference := standard._subtypes.get(normalizedIdentifier)) is None
+						and (reference := standard._anonymousTypes.get(normalizedIdentifier)) is None
+					):
+						warning = UnresolvedTypeMarkWarning(
+							f"Type mark '{symbol._name!s}' of implicit operation '{operation._identifier}' of type "
+							f"'{self._identifier}' isn't declared in package 'std.standard'.",
+							symbol=symbol,
+							place=operation,
+							namespaces=(standard._namespace, )
+						)
+						warning.add_note(
+							f"Library 'std' has VHDL version {standard._vhdlVersion}, the type's design unit "
+							f"{self._VHDLVersion()}."
+						)
+						WarningCollector.Raise(warning)
+					else:
+						symbol._reference = reference
+
+	def IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this type is closely related to another type, so a type conversion converts between them.
+
+		A type is closely related to itself (IEEE Std 1076-2008, 9.3.6). Other types are closely related only as follows:
+		any two abstract numeric types (integer and floating-point types, incl. the universal types); two array types of
+		the same dimensionality, whose element types are closely related; since VHDL-2019, two record types, whose
+		elements match by identifier and have closely related types (IEEE Std 1076-2019, 9.3.6). Earlier VHDL versions
+		follow the rules of VHDL-2008. A subtype stands for its base type; a type mark, which isn't resolved, relates to no
+		type.
+
+		:param otherType:   The other type or subtype.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the types are closely related.
+		:raises ValueError: If parameter 'otherType' is None.
+		:raises TypeError:  If parameter 'otherType' is not of type :class:`BaseType`.
+		:raises ValueError: If parameter 'vhdlVersion' is None.
+		:raises TypeError:  If parameter 'vhdlVersion' is not of type :class:`~pyVHDLModel.VHDLVersion`.
+		"""
+		from pyVHDLModel import VHDLVersion
+
+		if otherType is None:
+			raise ValueError("Parameter 'otherType' is None.")
+		elif not isinstance(otherType, BaseType):
+			ex = TypeError("Parameter 'otherType' is not of type 'BaseType'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(otherType)}'.")
+			raise ex
+
+		if vhdlVersion is None:
+			raise ValueError("Parameter 'vhdlVersion' is None.")
+		elif not isinstance(vhdlVersion, VHDLVersion):
+			ex = TypeError("Parameter 'vhdlVersion' is not of type 'VHDLVersion'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(vhdlVersion)}'.")
+			raise ex
+
+		baseType = otherType.BaseType
+		return baseType is not None and self._IsCloselyRelatedTo(baseType, vhdlVersion)
+
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this type is closely related to another base type: only to itself (IEEE Std 1076-2008, 9.3.6).
+
+		Derived classes add the rules of their type class.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the other type is this type.
+		"""
+		return otherType is self
+
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this type declares implicitly: the equality operators ``"="`` and ``"/="``
+		(IEEE Std 1076-2008, 9.2.3).
+
+		A file type and a protected type declare no equality; derived classes add their operations.
+
+		:returns: List of predefined operators and predefined functions.
+		"""
+		return [
+			self._BinaryOperator("=",  SimpleSubtypeSymbol(SimpleName("boolean"))),
+			self._BinaryOperator("/=", SimpleSubtypeSymbol(SimpleName("boolean")))
+		]
+
+	def _HasStringRepresentation(self, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if the values of this type have a string representation (IEEE Std 1076-2008, 5.7).
+
+		A type with a string representation declares the implicit operation ``TO_STRING``. An access type, a file type and
+		a protected type have none; derived classes define the rules of their type class.
+
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the values have a string representation.
+		"""
+		return False
+
+	def _VHDLVersion(self) -> VHDLVersion:
+		"""
+		Return the VHDL version of the design unit declaring this type, which selects the rules of its implicit operations.
+
+		A predefined package has its own VHDL version, another design unit the one of its document. A type outside a design
+		unit or in a design unit without a document follows VHDL-2008.
+
+		:returns: The VHDL version.
+		"""
+		from pyVHDLModel            import VHDLVersion
+		from pyVHDLModel.DesignUnit import DesignUnit
+		from pyVHDLModel.Predefined import PredefinedPackageMixin
+
+		designUnit = self._parent
+		while designUnit is not None and not isinstance(designUnit, DesignUnit):
+			designUnit = designUnit._parent
+
+		if isinstance(designUnit, PredefinedPackageMixin):
+			return designUnit._vhdlVersion
+		elif designUnit is not None and designUnit._document is not None:
+			return designUnit._document._vhdlVersion
+
+		return VHDLVersion.VHDL2008
+
+	def _TypeMark(self) -> SimpleSubtypeSymbol:
+		"""
+		Create a type mark referencing this type, for a parameter or the return value of an implicit operation.
+
+		:returns: The type mark.
+		"""
+		symbol =            SimpleSubtypeSymbol(SimpleName(self._identifier))
+		symbol._reference = self
+
+		return symbol
+
+	def _Parameter(self, identifier: str, subtype: SubtypeSymbol) -> ParameterConstantInterfaceItem:
+		"""
+		Create a parameter of an implicit operation: a constant of mode ``in``.
+
+		:param identifier: The parameter's identifier.
+		:param subtype:    The parameter's type mark.
+		:returns:          The parameter.
+		"""
+		from pyVHDLModel.Interface import ParameterConstantInterfaceItem
+
+		return ParameterConstantInterfaceItem((identifier,), Mode.In, subtype)
+
+	def _Operator(
+		self,
+		operatorSymbol: str,
+		returnType:     SubtypeSymbol,
+		parameterItems: Iterable[ParameterConstantInterfaceItem]
+	) -> PredefinedOperator:
+		"""
+		Create an implicit operator of this type.
+
+		:param operatorSymbol: The operator symbol without quotation marks.
+		:param returnType:     The type mark of the return value.
+		:param parameterItems: The parameters, in declaration order.
+		:returns:              The predefined operator.
+		"""
+		from pyVHDLModel.Subprogram import PredefinedOperator
+
+		return PredefinedOperator(operatorSymbol, returnType, parameterItems, parent=self)
+
+	def _Function(
+		self,
+		identifier:     str,
+		returnType:     SubtypeSymbol,
+		parameterItems: Iterable[ParameterConstantInterfaceItem]
+	) -> PredefinedFunction:
+		"""
+		Create an implicit function of this type.
+
+		:param identifier:     The function's identifier.
+		:param returnType:     The type mark of the return value.
+		:param parameterItems: The parameters, in declaration order.
+		:returns:              The predefined function.
+		"""
+		from pyVHDLModel.Subprogram import PredefinedFunction
+
+		return PredefinedFunction(identifier, returnType, parameterItems, parent=self)
+
+	def _Procedure(self, identifier: str, parameterItems: Iterable[ParameterInterfaceItemMixin]) -> PredefinedProcedure:
+		"""
+		Create an implicit procedure of this type.
+
+		:param identifier:     The procedure's identifier.
+		:param parameterItems: The parameters, in declaration order.
+		:returns:              The predefined procedure.
+		"""
+		from pyVHDLModel.Subprogram import PredefinedProcedure
+
+		return PredefinedProcedure(identifier, parameterItems, parent=self)
+
+	def _BinaryOperator(self, operatorSymbol: str, returnType: SubtypeSymbol) -> PredefinedOperator:
+		"""
+		Create an implicit binary operator of this type: both operands, ``L`` and ``R``, are of this type.
+
+		:param operatorSymbol: The operator symbol without quotation marks.
+		:param returnType:     The type mark of the return value.
+		:returns:              The predefined operator.
+		"""
+		return self._Operator(
+			operatorSymbol,
+			returnType,
+			(self._Parameter("L", self._TypeMark()), self._Parameter("R", self._TypeMark()))
+		)
+
+	def _UnaryOperator(self, operatorSymbol: str, returnType: SubtypeSymbol) -> PredefinedOperator:
+		"""
+		Create an implicit unary operator of this type: the operand ``R`` is of this type.
+
+		:param operatorSymbol: The operator symbol without quotation marks.
+		:param returnType:     The type mark of the return value.
+		:returns:              The predefined operator.
+		"""
+		return self._Operator(operatorSymbol, returnType, (self._Parameter("R", self._TypeMark()),))
+
+	def _ToString(self) -> PredefinedFunction:
+		"""
+		Create the implicit function ``TO_STRING (VALUE : <type>) return STRING`` of this type (IEEE Std 1076-2008, 5.7).
+
+		:returns: The predefined function.
+		"""
+		return self._Function(
+			"to_string",
+			SimpleSubtypeSymbol(SimpleName("string")),
+			(self._Parameter("VALUE", self._TypeMark()),)
+		)
 
 
 @export
@@ -229,9 +556,11 @@ class Subtype(BaseType):
 	"""
 	Represents a subtype declaration.
 
-	A subtype is a named entity (:data:`Identifier`, :data:`NormalizedIdentifier`) referencing a type
-	(:data:`Type`). Optionally, the subtype can be narrowed by a constraint (:data:`Range`) and/or
-	resolved by a resolution function (:data:`ResolutionFunction`).
+	A subtype is a named entity (:data:`Identifier`, :data:`NormalizedIdentifier`) with a subtype indication
+	(:data:`Type`): a type mark, optionally narrowed by a constraint. A range constraint is available as
+	:data:`Range`. Optionally, the subtype indication has a resolution indication
+	(:data:`SubtypeSymbol.Resolution <pyVHDLModel.Symbol.SubtypeSymbol.Resolution>`); the function a resolution function
+	name references is available as :data:`ResolutionFunction`.
 
 	.. admonition:: Example
 
@@ -243,12 +572,13 @@ class Subtype(BaseType):
 	      --      ^^^^                  <- Identifier
 	      --              ^^^^^^^^^^    <- Type
 
-	   With a constraint:
+	   With a range constraint:
 
 	   .. code-block:: VHDL
 
-	      subtype nibble is bit_vector(3 downto 0);
-	      --                          ^^^^^^^^^^^^    <- Range
+	      subtype nibble is integer range 0 to 15;
+	      --                ^^^^^^^^^^^^^^^^^^^^^    <- Type (constrained scalar subtype symbol)
+	      --                              ^^^^^^^    <- Range
 
 	   With a resolution function:
 
@@ -261,10 +591,8 @@ class Subtype(BaseType):
 
 	   * :class:`Reference to a type or subtype <pyVHDLModel.Symbol.SubtypeSymbol>`
 	"""
-	_type:               Symbol    #: Reference to the type or subtype this subtype is derived from.
-	_baseType:           BaseType  #: The resolved base type of this subtype.
-	_range:              Range     #: The constraint narrowing the base type, or ``None`` if unconstrained.
-	_resolutionFunction: Function  #: The resolution function, or ``None`` if the subtype is unresolved.
+	_type:     Symbol    #: Reference to the type or subtype this subtype is derived from.
+	_baseType: BaseType  #: The resolved base type of this subtype.
 
 	def __init__(self, identifier: str, symbol: Symbol, documentation: Nullable[str] = None, parent: Nullable[ModelEntity] = None) -> None:
 		"""
@@ -278,10 +606,8 @@ class Subtype(BaseType):
 		"""
 		super().__init__(identifier, documentation, parent)
 
-		self._type = symbol
+		self._type =     symbol
 		self._baseType = None
-		self._range = None
-		self._resolutionFunction = None
 
 	@readonly
 	def Type(self) -> Symbol:
@@ -304,22 +630,35 @@ class Subtype(BaseType):
 		return self._baseType
 
 	@readonly
-	def Range(self) -> Range:
+	def Range(self) -> Nullable[Range]:
 		"""
-		Read-only property to access the range (:attr:`_range`).
+		Read-only property to return the range constraint of the subtype indication (:attr:`_type`).
 
-		:returns: The range.
+		:returns: The range, or ``None`` if the subtype indication has no range constraint.
 		"""
-		return self._range
+		if isinstance(self._type, ConstrainedScalarSubtypeSymbol):
+			return self._type._constraint
+
+		return None
 
 	@readonly
-	def ResolutionFunction(self) -> Function:
+	def ResolutionFunction(self) -> Nullable[Function]:
 		"""
-		Read-only property to access the resolution function (:attr:`_resolutionFunction`).
+		Read-only property to return the resolution function of the subtype indication (:attr:`_type`): the function its
+		resolution function name references (:class:`~pyVHDLModel.Symbol.ResolutionFunctionSymbol`).
 
-		:returns: The resolution function.
+		An element resolution (``(resolved) std_ulogic_vector``) resolves the subtype's elements, not the subtype: its
+		resolution functions are those of :data:`SubtypeSymbol.Resolution <pyVHDLModel.Symbol.SubtypeSymbol.Resolution>`.
+
+		:returns: The resolution function, or ``None`` if the subtype indication has no resolution function name or it isn't
+		          resolved.
 		"""
-		return self._resolutionFunction
+		if not isinstance(self._type, SubtypeSymbol):
+			return None
+		elif isinstance(resolution := self._type._resolution, ResolutionFunctionSymbol):
+			return resolution._reference
+
+		return None
 
 	def IterateTypeMarks(
 		self,
@@ -365,6 +704,31 @@ class Subtype(BaseType):
 		if not designUnit._parent.IsPredefined:
 			self._baseType = None
 
+	def MapReferences(self, original: Subtype, instance: PackageInstantiation) -> None:
+		"""
+		Set the reference of this copy's type mark to what the type mark of its original denotes in a package
+		instantiation, and set its base type (:attr:`BaseType`) as :meth:`ResolveReferences` does.
+
+		:param original: The subtype this subtype is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		if (reference := self._type._reference) is None:
+			self._baseType = None
+		else:
+			self._baseType = reference.BaseType
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this subtype declaration.
+
+		The copy has no parent. Its subtype indication is a copy of this subtype's subtype indication.
+
+		:returns: The new subtype declaration.
+		"""
+		return self._ModelClass()(self._identifier, self._type.Copy(), self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this subtype declaration and its subtype indication with a visitor.
@@ -395,11 +759,175 @@ class ScalarType(FullType):
 	"""
 	Represents a base-class for all scalar types: enumerated, integer, real and physical types.
 
+	Since VHDL-2019, the declaration of a scalar type defines its range record (:data:`RangeRecord`), an implicit
+	declaration following the type declaration.
+
 	.. seealso::
 
 	   * :class:`Ranged scalar type <pyVHDLModel.Type.RangedScalarType>`
 	   * :class:`Enumerated type <pyVHDLModel.Type.EnumeratedType>`
 	"""
+
+	_rangeRecord: Nullable[RecordType]  #: The range record, ``None`` until created.
+
+	def __init__(
+		self,
+		identifier:    str,
+		documentation: Nullable[str] =         None,
+		parent:        Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a scalar type.
+
+		:param identifier:    The identifier of a model entity.
+		:param documentation: Optional, the documentation comment associated with this declaration.
+		                      Default: ``None``, no documentation.
+		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		"""
+		super().__init__(identifier, documentation, parent)
+
+		self._rangeRecord = None
+
+	@readonly
+	def RangeRecord(self) -> Nullable[RecordType]:
+		"""
+		Read-only property to access the range record of this scalar type (:attr:`_rangeRecord`), since VHDL-2019.
+
+		The declaration of a scalar type defines an implicit record type, the range record, with the elements ``Left``
+		and ``Right`` of this type and ``Direction`` of type ``DIRECTION`` (IEEE Std 1076-2019, 5.3.3.2). Its
+		parent is this type, its identifier the name of the listing of package ``STANDARD`` (``INTEGER_range_record``,
+		16.3). It is an implicit declaration following the type declaration (:meth:`IterateImplicitDeclarations`): it
+		isn't a declared item, but its name denotes it in the type's region from the type declaration on, a use clause
+		``.all`` imports it, as does a use clause naming it, but not one naming the type (12.4). A subtype shares the
+		range record of its base type; a type mark reaches it by the attribute ``'RECORD`` of a range too
+		(``T'RANGE'RECORD``, 16.2.6).
+
+		It is created on the first access and kept. The analysis resolves the type mark of ``Direction``
+		(:meth:`ResolveImplicitOperationTypeMarks`) and indexes the record's implicit operations with those of this type
+		(:meth:`IterateImplicitOperations`).
+
+		:returns: The range record, or ``None`` before VHDL-2019 (the VHDL version of the declaring design unit).
+		"""
+		from pyVHDLModel import VHDLVersion
+
+		if self._rangeRecord is None and self._VHDLVersion() >= VHDLVersion.VHDL2019:
+			self._rangeRecord = RecordType(
+				f"{self._identifier}_range_record",
+				(
+					RecordTypeElement(("Left", ), self._TypeMark()),
+					RecordTypeElement(("Right", ), self._TypeMark()),
+					RecordTypeElement(("Direction", ), SimpleSubtypeSymbol(SimpleName("direction")))
+				),
+				parent=self
+			)
+
+		return self._rangeRecord
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this type's type marks, its implicit operations, and those the analysis derived for its
+		range record (:data:`RangeRecord`).
+
+		The range record is kept, as a namespace holds it: the reference of its element ``Direction`` is reset, its
+		implicit operations are created again on the next access, as are those of this type. A type of a predefined
+		library (:attr:`~pyVHDLModel.Library.IsPredefined`) keeps them.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		if not designUnit._parent.IsPredefined and (rangeRecord := self._rangeRecord) is not None:
+			direction =                       rangeRecord._elementsByIdentifier["direction"]
+			direction._subtype._reference =   None
+			rangeRecord._implicitOperations = None
+
+	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
+		"""
+		Iterate the declarations this type declaration implies: the range record (:data:`RangeRecord`), since VHDL-2019.
+
+		An enumerated type and a physical type yield their literals or units first.
+
+		:returns: A generator to iterate the implied declarations, in declaration order.
+		"""
+		if (rangeRecord := self.RangeRecord) is not None:
+			yield rangeRecord
+
+	def IterateImplicitOperations(self) -> Generator[PredefinedOperation, None, None]:
+		"""
+		Iterate the implicit operations of this type (:data:`ImplicitOperations`), then those of its range record
+		(:data:`RangeRecord`, IEEE Std 1076-2019, 5.3.3.3).
+
+		:returns: A generator to iterate the predefined operators, functions and procedures.
+		"""
+		yield from self.ImplicitOperations
+		if (rangeRecord := self.RangeRecord) is not None:
+			yield from rangeRecord.ImplicitOperations
+
+	def ResolveImplicitOperationTypeMarks(self, standard: Package) -> None:
+		"""
+		Resolve the type marks of the implicit operations and of the range record naming a type of ``std.standard``.
+
+		After the implicit operations (:meth:`FullType.ResolveImplicitOperationTypeMarks`), the element ``Direction`` of
+		the range record (:data:`RangeRecord`) references the type ``DIRECTION`` of ``std.standard``, then the
+		type marks of the record's implicit operations are resolved.
+
+		:param standard:                       The package ``std.standard``.
+		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare ``DIRECTION`` (VHDL-2008), and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		super().ResolveImplicitOperationTypeMarks(standard)
+
+		if (rangeRecord := self.RangeRecord) is None:
+			return
+
+		direction = rangeRecord._elements[2]._subtype
+		if direction._reference is None:
+			if (rangeDirection := standard._types.get("direction")) is None:
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Type mark 'direction' of range record '{rangeRecord._identifier}' isn't declared in 'std.standard'.",
+					symbol=direction,
+					place=rangeRecord,
+					namespaces=(standard._namespace, )
+				))
+				return
+
+			direction._reference = rangeDirection
+
+		rangeRecord.ResolveImplicitOperationTypeMarks(standard)
+
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this scalar type declares implicitly: the equality operators, the ordering operators
+		``"<"``, ``"<="``, ``">"`` and ``">="`` (IEEE Std 1076-2008, 9.2.3), ``MINIMUM`` and ``MAXIMUM`` (5.2.6), and
+		``TO_STRING`` (5.7).
+
+		:returns: List of predefined operators and predefined functions.
+		"""
+		operations = super()._CreateImplicitOperations()
+		for operatorSymbol in ("<", "<=", ">", ">="):
+			operations.append(self._BinaryOperator(operatorSymbol, SimpleSubtypeSymbol(SimpleName("boolean"))))
+
+		for identifier in ("minimum", "maximum"):
+			operations.append(self._Function(
+				identifier,
+				self._TypeMark(),
+				(self._Parameter("L", self._TypeMark()), self._Parameter("R", self._TypeMark()))
+			))
+
+		operations.append(self._ToString())
+
+		return operations
+
+	def _HasStringRepresentation(self, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if the values of this type have a string representation: always for a scalar type (IEEE Std 1076-2008, 5.7).
+
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``
+		"""
+		return True
 
 
 @export
@@ -480,6 +1008,69 @@ class DiscreteTypeMixin(metaclass=ExtendedType, mixin=True):
 
 
 @export
+class LogicalOperatorsMixin(
+	metaclass=ExtendedType,
+	mixin=True,
+	expects=("_TypeMark", "_BinaryOperator", "_UnaryOperator")
+):
+	"""
+	A mixin-class for the enumerated types declaring the logical operators (IEEE Std 1076-2008, 9.2.2): ``boolean`` and
+	``bit`` of package ``std.standard``.
+
+	A one-dimensional array type of such an element type declares the logical, shift and logical reduction operators
+	(:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
+
+	.. seealso::
+
+	   * :class:`Boolean <pyVHDLModel.STD.StandardPkg.Boolean>`
+	   * :class:`Bit <pyVHDLModel.STD.StandardPkg.Bit>`
+	"""
+
+	def _CreateLogicalOperators(self) -> list[PredefinedOperator]:
+		"""
+		Create the logical operators of this type: ``"and"``, ``"or"``, ``"nand"``, ``"nor"``, ``"xor"`` and ``"xnor"``,
+		then ``"not"``.
+
+		:returns: List of predefined operators.
+		"""
+		operations = []
+		for operatorSymbol in ("and", "or", "nand", "nor", "xor", "xnor"):
+			operations.append(self._BinaryOperator(operatorSymbol, self._TypeMark()))
+
+		operations.append(self._UnaryOperator("not", self._TypeMark()))
+
+		return operations
+
+
+@export
+class MatchingOperatorsMixin(metaclass=ExtendedType, mixin=True, expects=("_TypeMark", "_BinaryOperator")):
+	"""
+	A mixin-class for the enumerated types declaring the matching relational operators (IEEE Std 1076-2008, 9.2.3):
+	``bit`` of package ``std.standard``.
+
+	A one-dimensional array type of such an element type declares the matching operators ``"?="`` and ``"?/="``
+	(:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
+
+	.. seealso::
+
+	   * :class:`Bit <pyVHDLModel.STD.StandardPkg.Bit>`
+	"""
+
+	def _CreateMatchingOperators(self) -> list[PredefinedOperator]:
+		"""
+		Create the matching relational operators of this type: ``"?="``, ``"?/="``, ``"?<"``, ``"?<="``, ``"?>"`` and
+		``"?>="``.
+
+		:returns: List of predefined operators.
+		"""
+		operations = []
+		for operatorSymbol in ("?=", "?/=", "?<", "?<=", "?>", "?>="):
+			operations.append(self._BinaryOperator(operatorSymbol, self._TypeMark()))
+
+		return operations
+
+
+@export
 class EnumeratedType(ScalarType, DiscreteTypeMixin):
 	"""
 	Represents an enumerated type definition.
@@ -524,14 +1115,18 @@ class EnumeratedType(ScalarType, DiscreteTypeMixin):
 		"""
 		return self._literals
 
-	def IterateImplicitDeclarations(self) -> Generator[tuple[str, EnumerationLiteral], None, None]:
+	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
 		"""
-		Iterate the enumeration literals this type declaration implies.
+		Iterate the declarations this type declaration implies: the enumeration literals, then the range record
+		(:meth:`ScalarType.IterateImplicitDeclarations`).
 
-		:returns: A generator to iterate (normalized designator, enumeration literal) pairs, in declaration order.
+		The implicit operations (:attr:`~FullType.ImplicitOperations`) are indexed by the analysis, after the type marks
+		are resolved.
+
+		:returns: A generator to iterate the enumeration literals and the range record, in declaration order.
 		"""
-		for literal in self._literals:
-			yield literal.NormalizedDesignator, literal
+		yield from self._literals
+		yield from super().IterateImplicitDeclarations()
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -589,6 +1184,51 @@ class IntegerType(RangedScalarType, NumericTypeMixin, DiscreteTypeMixin):
 		"""
 		super().__init__(identifier, rng, documentation, parent)
 
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this integer type declares implicitly: those of a scalar type, the adding, multiplying and
+		sign operators, ``"mod"``, ``"rem"``, ``"abs"`` and ``"**"`` with an ``integer`` exponent (IEEE Std 1076-2008,
+		9.2.5 to 9.2.8).
+
+		:returns: List of predefined operators and predefined functions.
+		"""
+		operations = super()._CreateImplicitOperations()
+		for operatorSymbol in ("+", "-", "*", "/", "mod", "rem"):
+			operations.append(self._BinaryOperator(operatorSymbol, self._TypeMark()))
+
+		for operatorSymbol in ("+", "-", "abs"):
+			operations.append(self._UnaryOperator(operatorSymbol, self._TypeMark()))
+
+		operations.append(self._Operator(
+			"**",
+			self._TypeMark(),
+			(self._Parameter("L", self._TypeMark()), self._Parameter("R", SimpleSubtypeSymbol(SimpleName("integer"))))
+		))
+
+		return operations
+
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this integer type is closely related to another base type (IEEE Std 1076-2008, 9.3.6).
+
+		It is closely related to every abstract numeric type: to an integer or floating-point type.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the other type is an integer or floating-point type.
+		"""
+		return isinstance(otherType, (IntegerType, RealType))
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this integer type.
+
+		The copy has no parent. Its range is a copy of this type's range.
+
+		:returns: The new integer type.
+		"""
+		return self._ModelClass()(self._identifier, self._range.Copy(), self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this integer type and its range with a visitor.
@@ -639,6 +1279,50 @@ class RealType(RangedScalarType, NumericTypeMixin):
 		"""
 		super().__init__(identifier, rng, documentation, parent)
 
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this floating-point type declares implicitly: those of a scalar type, the adding, multiplying
+		and sign operators, ``"abs"`` and ``"**"`` with an ``integer`` exponent (IEEE Std 1076-2008, 9.2.5 to 9.2.8).
+
+		:returns: List of predefined operators and predefined functions.
+		"""
+		operations = super()._CreateImplicitOperations()
+		for operatorSymbol in ("+", "-", "*", "/"):
+			operations.append(self._BinaryOperator(operatorSymbol, self._TypeMark()))
+
+		for operatorSymbol in ("+", "-", "abs"):
+			operations.append(self._UnaryOperator(operatorSymbol, self._TypeMark()))
+
+		operations.append(self._Operator(
+			"**",
+			self._TypeMark(),
+			(self._Parameter("L", self._TypeMark()), self._Parameter("R", SimpleSubtypeSymbol(SimpleName("integer"))))
+		))
+
+		return operations
+
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this floating-point type is closely related to another base type (IEEE Std 1076-2008, 9.3.6).
+
+		It is closely related to every abstract numeric type: to an integer or floating-point type.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the other type is an integer or floating-point type.
+		"""
+		return isinstance(otherType, (IntegerType, RealType))
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this real type.
+
+		The copy has no parent. Its range is a copy of this type's range.
+
+		:returns: The new real type.
+		"""
+		return self._ModelClass()(self._identifier, self._range.Copy(), self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this floating-point type and its range with a visitor.
@@ -679,7 +1363,7 @@ class PhysicalUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 	      --^^                                        <- Identifier (primary unit)
 	        mm = 1000 um;
 	      --^^                                        <- Identifier (secondary unit)
-	      --   ^^^^^^^                                <- Value
+	      --     ^^^^^^^                              <- Value
 	      end units;
 	"""
 	_value: Nullable[PhysicalIntegerLiteral]  #: The unit's value in a smaller unit, or ``None`` for the primary unit.
@@ -709,6 +1393,20 @@ class PhysicalUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		self._value = value
 		if value is not None:
 			value.Parent = self
+
+	@readonly
+	def NormalizedDesignator(self) -> str:
+		"""
+		Read-only property to access the normalized designator (:attr:`_normalizedIdentifier`), the key the unit is
+		indexed by in a namespace.
+
+		.. seealso::
+
+		   * :term:`Normalized`
+
+		:returns: The normalized identifier of the unit.
+		"""
+		return self._normalizedIdentifier
 
 	@readonly
 	def Value(self) -> Nullable[PhysicalIntegerLiteral]:
@@ -850,15 +1548,56 @@ class PhysicalType(RangedScalarType, NumericTypeMixin):
 		"""
 		return self._secondaryUnits
 
-	def IterateImplicitDeclarations(self) -> Generator[tuple[str, PhysicalUnit], None, None]:
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
 		"""
-		Iterate the units this type declaration implies: the primary unit, then the secondary units.
+		Create the operations this physical type declares implicitly: those of a scalar type, the adding and sign
+		operators, ``"abs"``, ``"mod"`` and ``"rem"``, the multiplying operators with an ``integer`` or ``real`` operand,
+		and the division of two values of this type returning the anonymous type *universal_integer* (IEEE Std 1076-2008,
+		9.2.5 to 9.2.7).
 
-		:returns: A generator to iterate (normalized identifier, unit) pairs, in declaration order.
+		:returns: List of predefined operators and predefined functions.
 		"""
-		yield self._primaryUnit._normalizedIdentifier, self._primaryUnit
-		for unit in self._secondaryUnits:
-			yield unit._normalizedIdentifier, unit
+		operations = super()._CreateImplicitOperations()
+		for operatorSymbol in ("+", "-", "mod", "rem"):
+			operations.append(self._BinaryOperator(operatorSymbol, self._TypeMark()))
+
+		for operatorSymbol in ("+", "-", "abs"):
+			operations.append(self._UnaryOperator(operatorSymbol, self._TypeMark()))
+
+		for scalar in ("integer", "real"):
+			operations.append(self._Operator(
+				"*",
+				self._TypeMark(),
+				(self._Parameter("L", self._TypeMark()), self._Parameter("R", SimpleSubtypeSymbol(SimpleName(scalar))))
+			))
+			operations.append(self._Operator(
+				"*",
+				self._TypeMark(),
+				(self._Parameter("L", SimpleSubtypeSymbol(SimpleName(scalar))), self._Parameter("R", self._TypeMark()))
+			))
+			operations.append(self._Operator(
+				"/",
+				self._TypeMark(),
+				(self._Parameter("L", self._TypeMark()), self._Parameter("R", SimpleSubtypeSymbol(SimpleName(scalar))))
+			))
+
+		operations.append(self._BinaryOperator("/", SimpleSubtypeSymbol(SimpleName("universal_integer"))))
+
+		return operations
+
+	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
+		"""
+		Iterate the declarations this type declaration implies: the primary unit, the secondary units, then the range
+		record (:meth:`ScalarType.IterateImplicitDeclarations`).
+
+		The implicit operations (:attr:`~FullType.ImplicitOperations`) are indexed by the analysis, after the type marks
+		are resolved.
+
+		:returns: A generator to iterate the units and the range record, in declaration order.
+		"""
+		yield self._primaryUnit
+		yield from self._secondaryUnits
+		yield from super().IterateImplicitDeclarations()
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -999,6 +1738,195 @@ class ArrayType(CompositeType):
 		if isinstance(self._elementType, SubtypeSymbol):
 			yield region, self, self._elementType
 
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this array type declares implicitly.
+
+		Every array type declares the equality operators. A one-dimensional array type adds, depending on its element type
+		(the base type of the element subtype, known after the element type mark is resolved):
+
+		* discrete element type: the ordering operators ``"<"``, ``"<="``, ``">"``, ``">="`` (IEEE Std 1076-2008,
+		  9.2.3), ``MINIMUM`` and ``MAXIMUM`` of two arrays (5.3.2.4);
+		* any element type: the concatenation operator ``"&"`` of array and array, array and element, element and array,
+		  element and element (9.2.5);
+		* scalar element type: ``MINIMUM`` and ``MAXIMUM`` of the elements of an array (5.3.2.4);
+		* element type ``bit`` or ``boolean`` (:class:`LogicalOperatorsMixin`): ``"not"``, the binary
+		  logical operators of two arrays, the shift operators ``"sll"``, ``"srl"``, ``"sla"``, ``"sra"``, ``"rol"``,
+		  ``"ror"`` with an ``integer`` shift amount (9.2.4), the binary logical operators of an element and an array and
+		  of an array and an element, and the logical reduction operators (9.2.2);
+		* element type ``bit`` (:class:`MatchingOperatorsMixin`): the matching operators ``"?="`` and
+		  ``"?/="`` (9.2.3).
+
+		An array type, whose values have a string representation (:meth:`_HasStringRepresentation`), declares
+		``TO_STRING`` last (5.3.2.4).
+
+		A parameter or result of the element type has a type mark naming the element subtype, which references it. With an
+		unresolved element type mark, only the equality operators and the concatenation of two arrays are created.
+
+		:returns: List of predefined operators and predefined functions.
+		"""
+		operations = super()._CreateImplicitOperations()
+		if len(self._dimensions) != 1:
+			if self._HasStringRepresentation(self._VHDLVersion()):
+				operations.append(self._ToString())
+
+			return operations
+
+		reference = self._elementType._reference
+		if not isinstance(reference, BaseType):
+			operations.append(self._BinaryOperator("&", self._TypeMark()))
+			return operations
+
+		def elementTypeMark() -> SimpleSubtypeSymbol:
+			"""
+			Nested function creating a type mark naming the element subtype, which it references.
+
+			:returns: The type mark.
+			"""
+			symbol =            SimpleSubtypeSymbol(SimpleName(reference._identifier))
+			symbol._reference = reference
+
+			return symbol
+
+		element = reference.BaseType
+		if isinstance(element, DiscreteTypeMixin):
+			for operatorSymbol in ("<", "<=", ">", ">="):
+				operations.append(self._BinaryOperator(operatorSymbol, SimpleSubtypeSymbol(SimpleName("boolean"))))
+
+			for identifier in ("minimum", "maximum"):
+				operations.append(self._Function(
+					identifier,
+					self._TypeMark(),
+					(self._Parameter("L", self._TypeMark()), self._Parameter("R", self._TypeMark()))
+				))
+
+		operations.append(self._BinaryOperator("&", self._TypeMark()))
+		operations.append(self._Operator(
+			"&",
+			self._TypeMark(),
+			(self._Parameter("L", self._TypeMark()), self._Parameter("R", elementTypeMark()))
+		))
+		operations.append(self._Operator(
+			"&",
+			self._TypeMark(),
+			(self._Parameter("L", elementTypeMark()), self._Parameter("R", self._TypeMark()))
+		))
+		operations.append(self._Operator(
+			"&",
+			self._TypeMark(),
+			(self._Parameter("L", elementTypeMark()), self._Parameter("R", elementTypeMark()))
+		))
+
+		if isinstance(element, ScalarType):
+			for identifier in ("minimum", "maximum"):
+				operations.append(self._Function(identifier, elementTypeMark(), (self._Parameter("L", self._TypeMark()),)))
+
+		if isinstance(element, LogicalOperatorsMixin):
+			operations.append(self._UnaryOperator("not", self._TypeMark()))
+			for operatorSymbol in ("and", "or", "nand", "nor", "xor", "xnor"):
+				operations.append(self._BinaryOperator(operatorSymbol, self._TypeMark()))
+
+			for operatorSymbol in ("sll", "srl", "sla", "sra", "rol", "ror"):
+				operations.append(self._Operator(
+					operatorSymbol,
+					self._TypeMark(),
+					(self._Parameter("L", self._TypeMark()), self._Parameter("R", SimpleSubtypeSymbol(SimpleName("integer"))))
+				))
+
+			for operatorSymbol in ("and", "or", "nand", "nor", "xor", "xnor"):
+				operations.append(self._Operator(
+					operatorSymbol,
+					self._TypeMark(),
+					(self._Parameter("L", elementTypeMark()), self._Parameter("R", self._TypeMark()))
+				))
+				operations.append(self._Operator(
+					operatorSymbol,
+					self._TypeMark(),
+					(self._Parameter("L", self._TypeMark()), self._Parameter("R", elementTypeMark()))
+				))
+
+			for operatorSymbol in ("and", "or", "nand", "nor", "xor", "xnor"):
+				operations.append(self._UnaryOperator(operatorSymbol, elementTypeMark()))
+
+		if isinstance(element, MatchingOperatorsMixin):
+			for operatorSymbol in ("?=", "?/="):
+				operations.append(self._BinaryOperator(operatorSymbol, elementTypeMark()))
+
+		if self._HasStringRepresentation(self._VHDLVersion()):
+			operations.append(self._ToString())
+
+		return operations
+
+	def _HasStringRepresentation(self, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if the values of this array type have a string representation (IEEE Std 1076-2008, 5.7).
+
+		Up to VHDL-2008, a one-dimensional array type has one, if its element type is a character type containing only
+		character literals (``bit_vector``, not ``string``). Since VHDL-2019, an array type has one, if its element type
+		has one (a representable array type, IEEE Std 1076-2019, 5.7). An unresolved element type mark has none.
+
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the values have a string representation.
+		"""
+		from pyVHDLModel import VHDLVersion
+
+		reference = self._elementType._reference
+		if not isinstance(reference, BaseType):
+			return False
+
+		element = reference.BaseType
+		if vhdlVersion >= VHDLVersion.VHDL2019:
+			return isinstance(element, FullType) and element._HasStringRepresentation(vhdlVersion)
+
+		return len(self._dimensions) == 1 and isinstance(element, EnumeratedType) and all(
+			isinstance(literal, CharacterEnumerationLiteral) for literal in element._literals
+		)
+
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this array type is closely related to another base type (IEEE Std 1076-2008, 9.3.6).
+
+		It is closely related to itself and to an array type of the same dimensionality, whose element type is closely
+		related to its element type. The index types don't take part. An element type mark, which isn't resolved, relates
+		to no type.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the types are closely related.
+		"""
+		if otherType is self:
+			return True
+		elif not isinstance(otherType, ArrayType) or len(otherType._dimensions) != len(self._dimensions):
+			return False
+
+		reference =      self._elementType._reference
+		otherReference = otherType._elementType._reference
+		if not isinstance(reference, BaseType) or not isinstance(otherReference, BaseType):
+			return False
+
+		element =      reference.BaseType
+		otherElement = otherReference.BaseType
+		return (
+			isinstance(element, FullType)
+			and otherElement is not None
+			and element._IsCloselyRelatedTo(otherElement, vhdlVersion)
+		)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this array type.
+
+		The copy has no parent. Its index subtypes or ranges and its element subtype are copies of this type's.
+
+		:returns: The new array type.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			[dimension.Copy() for dimension in self._dimensions],
+			self._elementType.Copy(),
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this array type, its index ranges and its element subtype with a visitor.
@@ -1116,7 +2044,7 @@ class RecordTypeElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityM
 
 		:returns: The new record type element.
 		"""
-		return self.__class__(self._identifiers, self._subtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
 
 	def _SplitInParent(self) -> tuple[Self, ...]:
 		"""
@@ -1223,6 +2151,21 @@ class RecordType(CompositeType):
 		"""
 		return self._elementsByIdentifier
 
+	@readonly
+	def NormalizedDesignator(self) -> str:
+		"""
+		Read-only property to access the normalized designator (:attr:`_normalizedIdentifier`), the key a range record is
+		indexed by in a namespace as an implicit declaration of its scalar type
+		(:meth:`ScalarType.IterateImplicitDeclarations`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
+
+		:returns: The normalized identifier of the record type.
+		"""
+		return self._normalizedIdentifier
+
 	def SplitElement(self, element: RecordTypeElement) -> tuple[RecordTypeElement, ...]:
 		"""
 		Split an element with an identifier list into one element per identifier.
@@ -1287,6 +2230,94 @@ class RecordType(CompositeType):
 		for element in self._elements:
 			if isinstance(element._subtype, SubtypeSymbol):
 				yield region, self, element._subtype
+
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this record type declares implicitly: the equality operators, then ``TO_STRING``, if its
+		values have a string representation (:meth:`_HasStringRepresentation`, IEEE Std 1076-2019, 5.3.3.3).
+
+		:returns: List of predefined operators and predefined functions.
+		"""
+		operations = super()._CreateImplicitOperations()
+		if self._HasStringRepresentation(self._VHDLVersion()):
+			operations.append(self._ToString())
+
+		return operations
+
+	def _HasStringRepresentation(self, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if the values of this record type have a string representation (IEEE Std 1076-2019, 5.7).
+
+		Up to VHDL-2008, a record type has none. Since VHDL-2019, it has one, if the type of each element has one (a
+		representable record type). An unresolved element type mark has none.
+
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the values have a string representation.
+		"""
+		from pyVHDLModel import VHDLVersion
+
+		if vhdlVersion < VHDLVersion.VHDL2019:
+			return False
+
+		for element in self._elements:
+			reference = element._subtype._reference
+			if not isinstance(reference, BaseType):
+				return False
+
+			elementType = reference.BaseType
+			if not isinstance(elementType, FullType) or not elementType._HasStringRepresentation(vhdlVersion):
+				return False
+
+		return True
+
+	def _IsCloselyRelatedTo(self, otherType: BaseType, vhdlVersion: VHDLVersion) -> bool:
+		"""
+		Check if this record type is closely related to another base type (IEEE Std 1076-2019, 9.3.6).
+
+		It is closely related to itself, and since VHDL-2019 to a record type, whose elements match its elements by
+		identifier and have closely related types. An element type mark, which isn't resolved, relates to no type.
+
+		:param otherType:   The other base type.
+		:param vhdlVersion: The VHDL version of the rules.
+		:returns:           ``True``, if the types are closely related.
+		"""
+		from pyVHDLModel import VHDLVersion
+
+		if otherType is self:
+			return True
+		elif vhdlVersion < VHDLVersion.VHDL2019 or not isinstance(otherType, RecordType):
+			return False
+
+		otherElements = otherType._elementsByIdentifier
+		if otherElements.keys() != self._elementsByIdentifier.keys():
+			return False
+
+		for identifier, element in self._elementsByIdentifier.items():
+			reference =      element._subtype._reference
+			otherReference = otherElements[identifier]._subtype._reference
+			if not isinstance(reference, BaseType) or not isinstance(otherReference, BaseType):
+				return False
+
+			elementType =      reference.BaseType
+			otherElementType = otherReference.BaseType
+			if (
+				not isinstance(elementType, FullType)
+				or otherElementType is None
+				or not elementType._IsCloselyRelatedTo(otherElementType, vhdlVersion)
+			):
+				return False
+
+		return True
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this record type.
+
+		The copy has no parent. Its elements are copies of this type's elements.
+
+		:returns: The new record type.
+		"""
+		return self._ModelClass()(self._identifier, [element.Copy() for element in self._elements], self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1364,6 +2395,15 @@ class ProtectedType(FullType, ProtectedTypeDeclarationRegionMixin, WithoutStatem
 	def Parent(self, parent: ModelEntity) -> None:
 		FullType.Parent.fset(self, parent)
 		self._ConnectParentNamespace(parent)
+
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this protected type declares implicitly: none, as it has no equality
+		(IEEE Std 1076-2008, 9.2.3).
+
+		:returns: An empty list.
+		"""
+		return []
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1444,6 +2484,14 @@ class ProtectedTypeBody(FullType, SequentialDeclarationRegionMixin, WithoutState
 		FullType.Parent.fset(self, parent)
 		self._ConnectParentNamespace(parent)
 
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this protected type body declares implicitly: none, as the protected type declares them.
+
+		:returns: An empty list.
+		"""
+		return []
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this protected type body and its declared items with a visitor.
@@ -1478,7 +2526,8 @@ class AccessType(FullType):
 	Represents an access type definition.
 
 	An access type is a named entity (:data:`Identifier`) pointing at values of its designated subtype
-	(:data:`DesignatedSubtype`).
+	(:data:`DesignatedSubtype`). It declares the equality operators and the procedure ``DEALLOCATE`` implicitly
+	(:data:`ImplicitOperations`).
 
 	.. admonition:: Example
 
@@ -1527,6 +2576,32 @@ class AccessType(FullType):
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
 
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this access type declares implicitly: the equality operators, then the procedure
+		``DEALLOCATE (P: inout <type>)`` (IEEE Std 1076-2008, 5.4.3).
+
+		:returns: List of predefined operators and predefined procedures.
+		"""
+		from pyVHDLModel.Interface import ParameterVariableInterfaceItem
+
+		operations = super()._CreateImplicitOperations()
+		operations.append(
+			self._Procedure("deallocate", (ParameterVariableInterfaceItem(("P",), Mode.InOut, self._TypeMark()),))
+		)
+
+		return operations
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this access type.
+
+		The copy has no parent. Its designated subtype is a copy of this type's designated subtype.
+
+		:returns: The new access type.
+		"""
+		return self._ModelClass()(self._identifier, self._designatedSubtype.Copy(), self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this access type and its designated subtype with a visitor.
@@ -1555,7 +2630,10 @@ class FileType(FullType):
 	Represents a file type definition.
 
 	A file type is a named entity (:data:`Identifier`) holding values of its designated subtype
-	(:data:`DesignatedSubtype`).
+	(:data:`DesignatedSubtype`). It declares the file operations implicitly (:data:`ImplicitOperations`): the procedures
+	``FILE_OPEN``, ``FILE_CLOSE``, ``READ``, ``WRITE`` and ``FLUSH`` and the function ``ENDFILE``. With VHDL-2019, also
+	the function ``FILE_OPEN``, the procedures ``FILE_REWIND``, ``FILE_SEEK`` and ``FILE_TRUNCATE`` and the functions
+	``FILE_STATE``, ``FILE_MODE``, ``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK``.
 
 	.. admonition:: Example
 
@@ -1603,6 +2681,155 @@ class FileType(FullType):
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
+
+	def _CreateImplicitOperations(self) -> list[PredefinedOperation]:
+		"""
+		Create the operations this file type declares implicitly, the file operations (IEEE Std 1076-2008, 5.5.2): the
+		procedures ``FILE_OPEN`` without and with a ``Status`` parameter, ``FILE_CLOSE``, ``READ``, ``WRITE`` and
+		``FLUSH``, then the function ``ENDFILE``. A file type has no equality (9.2.3).
+
+		With VHDL-2019 (:meth:`_VHDLVersion`), the additions of IEEE Std 1076-2019, 5.5.2 follow the procedures
+		``FILE_OPEN``, in the order of the standard: the impure function ``FILE_OPEN`` returning the status, the
+		procedures ``FILE_REWIND``, ``FILE_SEEK`` and ``FILE_TRUNCATE``, and the functions ``FILE_STATE``, ``FILE_MODE``,
+		``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK``.
+
+		The parameter ``VALUE`` of ``READ`` and ``WRITE`` has a type mark naming the subtype of the file's values, which
+		references it. If this subtype is an unconstrained array subtype, ``READ`` has the parameter ``LENGTH`` too. With
+		an unresolved type mark of the values' subtype, ``READ`` and ``WRITE`` aren't created.
+
+		:returns: List of predefined procedures and predefined functions.
+		"""
+		from pyVHDLModel            import VHDLVersion
+		from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
+		                                   ParameterFileInterfaceItem
+		from pyVHDLModel.Subprogram import PredefinedFunction
+
+		def fileParameter() -> ParameterFileInterfaceItem:
+			"""
+			Nested function creating the parameter ``file F: <type>`` of a file operation.
+
+			:returns: The parameter.
+			"""
+			return ParameterFileInterfaceItem(("F",), self._TypeMark())
+
+		def openParameters() -> tuple[ParameterConstantInterfaceItem, ParameterConstantInterfaceItem]:
+			"""
+			Nested function creating the parameters ``External_Name: in STRING`` and
+			``Open_Kind: in FILE_OPEN_KIND := READ_MODE`` of ``FILE_OPEN``.
+
+			:returns: The two parameters.
+			"""
+			return (
+				self._Parameter("External_Name", SimpleSubtypeSymbol(SimpleName("string"))),
+				ParameterConstantInterfaceItem(
+					("Open_Kind",),
+					Mode.In,
+					SimpleSubtypeSymbol(SimpleName("file_open_kind")),
+					SimpleObjectOrFunctionCallSymbol(SimpleName("read_mode"))
+				)
+			)
+
+		operations = [
+			self._Procedure("file_open", (fileParameter(), *openParameters())),
+			self._Procedure("file_open", (
+				ParameterVariableInterfaceItem(("Status",), Mode.Out, SimpleSubtypeSymbol(SimpleName("file_open_status"))),
+				fileParameter(),
+				*openParameters()
+			))
+		]
+		if self._VHDLVersion() >= VHDLVersion.VHDL2019:
+			def originParameter() -> ParameterConstantInterfaceItem:
+				"""
+				Nested function creating the parameter ``Origin: FILE_ORIGIN_KIND := FILE_ORIGIN_BEGIN`` of a file operation.
+
+				:returns: The parameter.
+				"""
+				return ParameterConstantInterfaceItem(
+					("Origin",),
+					Mode.In,
+					SimpleSubtypeSymbol(SimpleName("file_origin_kind")),
+					SimpleObjectOrFunctionCallSymbol(SimpleName("file_origin_begin"))
+				)
+
+			operations.append(PredefinedFunction(
+				"file_open",
+				SimpleSubtypeSymbol(SimpleName("file_open_status")),
+				(fileParameter(), *openParameters()),
+				isPure=False,
+				parent=self
+			))
+			operations.append(self._Procedure("file_rewind", (fileParameter(),)))
+			for identifier, amount in (
+				("file_seek",     "Offset"),
+				("file_truncate", "Size")
+			):
+				operations.append(self._Procedure(identifier, (
+					fileParameter(),
+					self._Parameter(amount, SimpleSubtypeSymbol(SimpleName("integer"))),
+					originParameter()
+				)))
+
+			for identifier, returnType in (
+				("file_state", "file_open_state"),
+				("file_mode",  "file_open_kind")
+			):
+				operations.append(self._Function(identifier, SimpleSubtypeSymbol(SimpleName(returnType)), (fileParameter(),)))
+
+			operations.append(self._Function(
+				"file_position",
+				SimpleSubtypeSymbol(SimpleName("integer")),
+				(fileParameter(), originParameter())
+			))
+			for identifier, returnType in (
+				("file_size",    "integer"),
+				("file_canseek", "boolean")
+			):
+				operations.append(self._Function(identifier, SimpleSubtypeSymbol(SimpleName(returnType)), (fileParameter(),)))
+
+		operations.append(self._Procedure("file_close", (fileParameter(),)))
+
+		reference = self._designatedSubtype._reference
+		if isinstance(reference, BaseType):
+			def valueTypeMark() -> SimpleSubtypeSymbol:
+				"""
+				Nested function creating a type mark naming the subtype of the file's values, which it references.
+
+				:returns: The type mark.
+				"""
+				symbol =            SimpleSubtypeSymbol(SimpleName(reference._identifier))
+				symbol._reference = reference
+
+				return symbol
+
+			subtype = reference
+			while isinstance(subtype, Subtype) and isinstance(subtype._type, SimpleSubtypeSymbol):
+				subtype = subtype._type._reference
+
+			readParameters = [fileParameter(), ParameterVariableInterfaceItem(("VALUE",), Mode.Out, valueTypeMark())]
+			if isinstance(subtype, ArrayType) and any(
+				isinstance(dimension, SimpleSubtypeSymbol) for dimension in subtype._dimensions
+			):
+				readParameters.append(
+					ParameterVariableInterfaceItem(("LENGTH",), Mode.Out, SimpleSubtypeSymbol(SimpleName("natural")))
+				)
+
+			operations.append(self._Procedure("read", readParameters))
+			operations.append(self._Procedure("write", (fileParameter(), self._Parameter("VALUE", valueTypeMark()))))
+
+		operations.append(self._Procedure("flush", (fileParameter(),)))
+		operations.append(self._Function("endfile", SimpleSubtypeSymbol(SimpleName("boolean")), (fileParameter(),)))
+
+		return operations
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this file type.
+
+		The copy has no parent. The subtype of its values is a copy of this type's.
+
+		:returns: The new file type.
+		"""
+		return self._ModelClass()(self._identifier, self._designatedSubtype.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

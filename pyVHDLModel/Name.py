@@ -38,18 +38,42 @@ combined identifiers. :mod:`Symbols <pyVHDLModel.Symbol>` are structures represe
 """
 from __future__            import annotations
 
-from typing                import TYPE_CHECKING, Iterable, Optional as Nullable, Self
+from enum                  import Enum, unique
+from typing                import TYPE_CHECKING, ClassVar, Iterable, Optional as Nullable, Self
 
-from pyTooling.Common      import StringEnum
+from pyTooling.Common      import StringEnum, getFullyQualifiedName
 from pyTooling.Decorators  import export, readonly
 from pyTooling.MetaClasses import abstractclass
 from pyTooling.Warning     import WarningCollector
 
-from pyVHDLModel.Base      import ModelEntity, ExpressionUnion
+from pyVHDLModel.Base      import ModelEntity, ExpressionUnion, Range
 if TYPE_CHECKING:
-	from pyVHDLModel.Regions import DeclarativeRegionMixin
-	from pyVHDLModel.Symbol  import Symbol
-	from pyVHDLModel.Visitor import Visitor
+	from pyVHDLModel.Regions    import DeclarativeRegionMixin
+	from pyVHDLModel.Subprogram import SubprogramSignature
+	from pyVHDLModel.Symbol     import Symbol
+	from pyVHDLModel.Type       import ArrayType
+	from pyVHDLModel.Visitor    import Visitor
+
+
+@export
+@unique
+class AttributeKind(Enum):
+	"""
+	An ``AttributeKind`` is an enumeration of the kinds of VHDL's predefined attributes (IEEE Std 1076-2019, 16.2.1).
+
+	A predefined attribute denotes a value, a function, a type, a subtype, a range, a signal or a mode view. For some
+	attributes denoting a function, Clause 16 states a pure or an impure function.
+	"""
+
+	Value =          0  #: A value, e.g. ``E'SIMPLE_NAME``.
+	Function =       1  #: A function, e.g. ``S'EVENT``.
+	PureFunction =   2  #: A pure function, e.g. ``T'IMAGE(X)``.
+	ImpureFunction = 3  #: An impure function, e.g. ``T'REFLECT``.
+	Type =           4  #: A type, e.g. ``T'BASE``.
+	Subtype =        5  #: A subtype, e.g. ``O'SUBTYPE``.
+	Range =          6  #: A range, e.g. ``A'RANGE``.
+	Signal =         7  #: A signal, e.g. ``S'DELAYED``.
+	ModeView =       8  #: A mode view, e.g. ``M'CONVERSE``.
 
 
 @export
@@ -92,6 +116,7 @@ class PredefinedAttribute(StringEnum):
 	Pred =              "pred"                #: Attribute since VHDL-87.
 	Quiet =             "quiet"               #: Attribute since VHDL-87.
 	Range =             "range"               #: Attribute since VHDL-87.
+	Record =            "record"              #: Attribute since VHDL-2019.
 	Reflect =           "reflect"             #: Attribute since VHDL-2019.
 	ReverseRange =      "reverse_range"       #: Attribute since VHDL-87.
 	Right =             "right"               #: Attribute since VHDL-87.
@@ -104,6 +129,90 @@ class PredefinedAttribute(StringEnum):
 	Transaction =       "transaction"         #: Attribute since VHDL-87.
 	Val =               "val"                 #: Attribute since VHDL-87.
 	Value =             "value"               #: Attribute since VHDL-93.
+
+	__KINDS: ClassVar[dict[str, frozenset[AttributeKind]]] = {
+		Active:            frozenset((AttributeKind.Function, )),
+		Ascending:         frozenset((AttributeKind.Value, AttributeKind.Function)),
+		Base:              frozenset((AttributeKind.Type, )),
+		Behavior:          frozenset((AttributeKind.Value, )),
+		Converse:          frozenset((AttributeKind.ModeView, )),
+		Delayed:           frozenset((AttributeKind.Signal, )),
+		DesignatedSubtype: frozenset((AttributeKind.Subtype, )),
+		Driving:           frozenset((AttributeKind.Function, )),
+		DrivingValue:      frozenset((AttributeKind.Function, )),
+		Element:           frozenset((AttributeKind.Subtype, )),
+		Event:             frozenset((AttributeKind.Function, )),
+		High:              frozenset((AttributeKind.Value, AttributeKind.Function)),
+		Image:             frozenset((AttributeKind.PureFunction, )),
+		Index:             frozenset((AttributeKind.Subtype, )),
+		InstanceName:      frozenset((AttributeKind.Value, )),
+		LastActive:        frozenset((AttributeKind.Function, )),
+		LastEvent:         frozenset((AttributeKind.Function, )),
+		LastValue:         frozenset((AttributeKind.Function, )),
+		Left:              frozenset((AttributeKind.Value, AttributeKind.Function)),
+		LeftOf:            frozenset((AttributeKind.PureFunction, )),
+		Length:            frozenset((AttributeKind.PureFunction, AttributeKind.Function)),
+		Low:               frozenset((AttributeKind.Value, AttributeKind.Function)),
+		PathName:          frozenset((AttributeKind.Value, )),
+		Pos:               frozenset((AttributeKind.PureFunction, )),
+		Pred:              frozenset((AttributeKind.PureFunction, )),
+		Quiet:             frozenset((AttributeKind.Signal, )),
+		Range:             frozenset((AttributeKind.Range, )),
+		Record:            frozenset((AttributeKind.Type, )),
+		Reflect:           frozenset((AttributeKind.ImpureFunction, )),
+		ReverseRange:      frozenset((AttributeKind.Range, )),
+		Right:             frozenset((AttributeKind.Value, AttributeKind.Function)),
+		RightOf:           frozenset((AttributeKind.PureFunction, )),
+		SimpleName:        frozenset((AttributeKind.Value, )),
+		Stable:            frozenset((AttributeKind.Signal, )),
+		Structure:         frozenset((AttributeKind.Value, )),
+		Subtype:           frozenset((AttributeKind.Subtype, )),
+		Succ:              frozenset((AttributeKind.PureFunction, )),
+		Transaction:       frozenset((AttributeKind.Signal, )),
+		Val:               frozenset((AttributeKind.PureFunction, )),
+		Value:             frozenset((AttributeKind.PureFunction, AttributeKind.Value))
+	}  #: The possible kinds of each attribute, by value.
+
+	__WITH_PARAMETER: ClassVar[frozenset[str]] = frozenset((
+		Delayed, Index, Quiet, Range, ReverseRange, Stable
+	))  #: Values of the attributes, whose attribute name may have a parameter expression.
+
+	@readonly
+	def Kinds(self) -> frozenset[AttributeKind]:
+		"""
+		Read-only property to return the possible kinds of this attribute (IEEE Std 1076-2019, 16.2).
+
+		Most attributes have one kind. For some, the prefix decides the kind of an attribute name
+		(:attr:`AttributeName.Kind`), e.g. ``T'left`` of a scalar type is a value, ``A'left`` of an array a function.
+
+		:returns: Set of the possible kinds of this attribute.
+		"""
+		return self.__KINDS[self.value]
+
+	@readonly
+	def AcceptsParameter(self) -> bool:
+		"""
+		Check if an attribute name of this attribute may have a parameter expression (IEEE Std 1076-2019, 8.6).
+
+		Only an attribute of kind range, subtype or signal (:attr:`Kinds`) may have one, e.g. ``A'range(2)`` or
+		``S'delayed(5 ns)``, but not each of them, e.g. ``O'subtype`` or ``S'transaction``. For an attribute of kind
+		function, a parenthesized expression following the attribute designator is part of a function call (9.3.4), e.g.
+		``A'length(2)`` or ``T'image(x)``. The predefined attributes taking a parameter:
+
+		===============================================================  =============  ====================
+		Attribute                                                        Kind (16.2)    Parameter written as
+		===============================================================  =============  ====================
+		``A'LEFT``, ``A'RIGHT``, ``A'HIGH``, ``A'LOW`` with ``[(N)]``    Function       function call
+		``A'LENGTH [(N)]``, ``A'ASCENDING [(N)]``                        Function       function call
+		``T'IMAGE(X)``, ``T'VALUE(X)``, ``T'POS(X)``, ``T'VAL(X)``, ...  Pure function  function call
+		``A'RANGE [(N)]``, ``A'REVERSE_RANGE [(N)]``                     Range          parameter expression
+		``A'INDEX [(N)]``                                                Subtype        parameter expression
+		``S'DELAYED [(T)]``, ``S'STABLE [(T)]``, ``S'QUIET [(T)]``       Signal         parameter expression
+		===============================================================  =============  ====================
+
+		:returns: ``True``, if an attribute name of this attribute may have a parameter expression.
+		"""
+		return self.value in self.__WITH_PARAMETER
 
 
 @export
@@ -136,6 +245,7 @@ class Name(ModelEntity):
 		:param identifier: The name's identifier.
 		:param prefix:     Optional, reference to the name's prefix. Default: ``None``, a simple name.
 		:param parent:     Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError: If parameter 'prefix' is not of type :class:`Name`.
 		"""
 		super().__init__(parent)
 
@@ -145,6 +255,10 @@ class Name(ModelEntity):
 		if prefix is None:
 			self._prefix = None
 			self._root = self
+		elif not isinstance(prefix, Name):
+			ex = TypeError("Parameter 'prefix' is not of type 'Name'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(prefix)}'.")
+			raise ex
 		else:
 			self._prefix =  prefix
 			self._root =    prefix._root
@@ -235,7 +349,7 @@ class Name(ModelEntity):
 		:returns: The new name.
 		"""
 		prefix = None if self._prefix is None else self._prefix.Copy()
-		return self.__class__(self._identifier, prefix)
+		return self._ModelClass()(self._identifier, prefix)
 
 	def Denote(
 		self,
@@ -268,6 +382,14 @@ class Name(ModelEntity):
 			namespaces=(region._namespace, )
 		))
 		return None
+
+	def ResetKinds(self) -> None:
+		"""
+		Reset the kinds of the attribute names among this name's prefixes, which :meth:`Denote` derived
+		(:attr:`AttributeName.Kind <pyVHDLModel.Name.AttributeName.Kind>`).
+		"""
+		if self._prefix is not None:
+			self._prefix.ResetKinds()
 
 	def __repr__(self) -> str:
 		"""
@@ -391,7 +513,7 @@ class ParenthesisName(Name):
 
 		:returns: The new parenthesis name.
 		"""
-		return self.__class__(self._prefix.Copy(), [association.Copy() for association in self._associations])
+		return self._ModelClass()(self._prefix.Copy(), [association.Copy() for association in self._associations])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -468,7 +590,7 @@ class IndexedName(Name):
 
 		:returns: The new indexed name.
 		"""
-		return self.__class__(self._prefix.Copy(), [index.Copy() for index in self._indices])
+		return self._ModelClass()(self._prefix.Copy(), [index.Copy() for index in self._indices])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -502,7 +624,11 @@ class IndexedName(Name):
 @export
 class SlicedName(Name):
 	"""
-	Represents a name selecting a slice of an array.
+	Represents a name selecting a slice of an array by a discrete range.
+
+	The discrete range is available as :data:`Range`: a range given by its bounds
+	(:class:`~pyVHDLModel.Base.SimpleRange`) or a range denoted by a name (:class:`~pyVHDLModel.Base.RangeFromName`),
+	e.g. ``v(r'range)``.
 
 	.. admonition:: Example
 
@@ -510,18 +636,79 @@ class SlicedName(Name):
 
 	      vres := v(3 downto 0);
 	      --      ^^^^^^^^^^^^^    <- the sliced name
+	      --        ^^^^^^^^^^     <- Range
 	"""
+	_range: Range  #: The discrete range selecting the slice.
+
+	def __init__(self, prefix: Name, rng: Range, parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes a name selecting a slice of an array by a discrete range.
+
+		:param prefix:      Reference to the name's prefix, which denotes the array.
+		:param rng:         The discrete range selecting the slice. |br|
+		                    The range becomes a child of this name.
+		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError: If parameter 'prefix' is None.
+		:raises TypeError:  If parameter 'prefix' is not of type :class:`Name`.
+		:raises ValueError: If parameter 'rng' is None.
+		:raises TypeError:  If parameter 'rng' is not of type :class:`~pyVHDLModel.Base.Range`.
+		"""
+		super().__init__("", prefix, parent)
+
+		if prefix is None:
+			raise ValueError("Parameter 'prefix' is None.")
+
+		if rng is None:
+			raise ValueError("Parameter 'rng' is None.")
+		elif not isinstance(rng, Range):
+			ex = TypeError("Parameter 'rng' is not of type 'Range'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(rng)}'.")
+			raise ex
+
+		self._range = rng
+		rng.Parent =  self
+
+	@readonly
+	def Range(self) -> Range:
+		"""
+		Read-only property to access the discrete range selecting the slice (:attr:`_range`).
+
+		:returns: The discrete range.
+		"""
+		return self._range
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this sliced name.
+
+		The copy has no parent. Its prefix and range are copies of this name's prefix and range.
+
+		:returns: The new sliced name.
+		"""
+		return self._ModelClass()(self._prefix.Copy(), self._range.Copy())
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this sliced name and its prefix with a visitor.
+		Walk this sliced name, its prefix and its range in parentheses with a visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
 		visitor.VisitSlicedName(self)
-		if self._prefix is not None:
-			self._prefix.Visit(visitor)
-
+		self._prefix.Visit(visitor)
+		visitor.VisitLeftParenthesis(self)
+		self._range.Visit(visitor)
+		visitor.VisitRightParenthesis(self)
 		visitor.DepartSlicedName(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the sliced name.
+
+		**Format:** ``v(3 downto 0)``
+
+		:returns: Formatted sliced name.
+		"""
+		return f"{self._prefix!s}({self._range!s})"
 
 
 @export
@@ -565,7 +752,7 @@ class SelectedName(Name):
 
 		:returns: The new selected name.
 		"""
-		return self.__class__(self._identifier, self._prefix.Copy())
+		return self._ModelClass()(self._identifier, self._prefix.Copy())
 
 	def Denote(
 		self,
@@ -581,7 +768,7 @@ class SelectedName(Name):
 
 		* a library: the package of this name in the library.
 		* a package: the declaration of this name in the package
-		  (:meth:`~pyVHDLModel.Namespace.Namespace.FindDeclarations`); the declaration says what it denotes
+		  (:meth:`~pyVHDLModel.DesignUnit.Package.FindMemberDeclarations`); the declaration says what it denotes
 		  (:meth:`~pyVHDLModel.Base.ModelEntity.DenoteBy`).
 		* an object of a record type: the record element of this name
 		  (:attr:`~pyVHDLModel.Type.RecordType.ElementsByIdentifier`).
@@ -623,7 +810,7 @@ class SelectedName(Name):
 			))
 			return None
 		elif isinstance(prefix, Package):
-			if len(declarations := prefix._namespace.FindDeclarations(self._normalizedIdentifier)) > 0:
+			if len(declarations := prefix.FindMemberDeclarations(self._normalizedIdentifier)) > 0:
 				return declarations[0].DenoteBy(self, region, place, symbol)
 
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
@@ -674,27 +861,86 @@ class AttributeName(Name):
 	"""
 	Represents a name selecting an attribute of its prefix.
 
+	An attribute name may have a signature after its prefix, which selects an overload of the subprogram or enumeration
+	literal the prefix denotes, and a parameter expression after its attribute designator (IEEE Std 1076-2008, 8.6),
+	e.g. the dimension of ``A'range(2)``. For an attribute of kind function, a parenthesized expression following the
+	attribute designator is part of a function call
+	(:attr:`PredefinedAttribute.AcceptsParameter <pyVHDLModel.Name.PredefinedAttribute.AcceptsParameter>`).
+
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
 	      for i in v'range loop
 	      --       ^^^^^^^        <- the attribute name
+
+	      for i in m'range(2) loop
+	      --       ^^^^^^^^^^     <- an attribute name with a parameter
+
+	      constant p : string := f[integer return bit]'path_name;
+	      --                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  <- an attribute name with a signature
 	"""
 
 	_predefinedAttribute: Nullable[PredefinedAttribute]  #: The predefined attribute, or ``None`` if user-defined.
+	_kind:                Nullable[AttributeKind]        #: The kind, or ``None`` if not resolved or user-defined.
+	_signature:           Nullable[SubprogramSignature]  #: The signature after the prefix, or ``None`` if none was given.
+	_parameter:           Nullable[ExpressionUnion]      #: The parameter expression, or ``None`` if none was given.
 
-	def __init__(self, identifier: str, prefix: Name, parent: Nullable[ModelEntity] = None) -> None:
+	def __init__(
+		self,
+		identifier: str,
+		prefix:     Name,
+		parent:     Nullable[ModelEntity] =         None,
+		*,
+		signature:  Nullable[SubprogramSignature] = None,
+		parameter:  Nullable[ExpressionUnion] =     None
+	) -> None:
 		"""
 		Initializes a name selecting an attribute of its prefix.
 
 		:param identifier: The name's identifier.
 		:param prefix:     Reference to the name's prefix, or ``None`` for a simple name.
 		:param parent:     Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param signature:  Optional, the signature selecting an overload of the subprogram or enumeration literal the
+		                   prefix denotes. Default: ``None``, no signature. |br|
+		                   The signature becomes a child of this name, its type marks children of the signature.
+		:param parameter:  Optional, the parameter expression after the attribute designator. Default: ``None``, no
+		                   parameter. |br|
+		                   The expression becomes a child of this name.
+		:raises TypeError: If parameter 'signature' is not of type :class:`~pyVHDLModel.Subprogram.SubprogramSignature`.
+		:raises TypeError: If parameter 'parameter' is not an expression.
 		"""
 		super().__init__(identifier, prefix, parent)
 
+		from pyVHDLModel.Expression import BaseExpression
+		from pyVHDLModel.Subprogram import SubprogramSignature
+		from pyVHDLModel.Symbol     import Symbol
+
+		if signature is not None and not isinstance(signature, SubprogramSignature):
+			ex = TypeError("Parameter 'signature' is not of type 'SubprogramSignature'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(signature)}'.")
+			raise ex
+
+		if parameter is not None and not isinstance(parameter, (BaseExpression, Symbol)):
+			ex = TypeError("Parameter 'parameter' is not an expression.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(parameter)}'.")
+			raise ex
+
 		self._predefinedAttribute = PredefinedAttribute._value2member_map_.get(self._normalizedIdentifier)
+		self._kind =                None
+
+		self._signature = signature
+		if signature is not None:
+			signature.Parent = self
+			for typeMark in signature._parameterTypes:
+				typeMark.Parent = signature
+
+			if signature._returnType is not None:
+				signature._returnType.Parent = signature
+
+		self._parameter = parameter
+		if parameter is not None:
+			parameter.Parent = self
 
 	@readonly
 	def PredefinedAttribute(self) -> Nullable[PredefinedAttribute]:
@@ -705,15 +951,50 @@ class AttributeName(Name):
 		"""
 		return self._predefinedAttribute
 
+	@readonly
+	def Kind(self) -> Nullable[AttributeKind]:
+		"""
+		Read-only property to access the kind of this attribute name (:attr:`_kind`).
+
+		The kind is one of the possible kinds of the predefined attribute
+		(:attr:`PredefinedAttribute.Kinds <pyVHDLModel.Name.PredefinedAttribute.Kinds>`). The analysis sets it, once it
+		resolved the prefix and the attribute name denotes what the attribute defines for this prefix (:meth:`Denote`).
+		The analysis resolves the attribute names of type marks only.
+
+		:returns: The kind, or ``None`` if not resolved by the analysis or if the attribute is user-defined.
+		"""
+		return self._kind
+
+	@readonly
+	def Signature(self) -> Nullable[SubprogramSignature]:
+		"""
+		Read-only property to access the signature after the prefix (:attr:`_signature`).
+
+		:returns: The signature, or ``None`` if not set.
+		"""
+		return self._signature
+
+	@readonly
+	def Parameter(self) -> Nullable[ExpressionUnion]:
+		"""
+		Read-only property to access the parameter expression after the attribute designator (:attr:`_parameter`).
+
+		:returns: The parameter expression, or ``None`` if not set.
+		"""
+		return self._parameter
+
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this attribute name.
 
-		The copy has no parent. Its prefix is a copy of this name's prefix.
+		The copy has no parent. Its prefix, signature and parameter expression are copies of this name's prefix, signature
+		and parameter expression.
 
 		:returns: The new attribute name.
 		"""
-		return self.__class__(self._identifier, self._prefix.Copy())
+		signature = None if self._signature is None else self._signature.Copy()
+		parameter = None if self._parameter is None else self._parameter.Copy()
+		return self._ModelClass()(self._identifier, self._prefix.Copy(), signature=signature, parameter=parameter)
 
 	def Denote(
 		self,
@@ -729,12 +1010,22 @@ class AttributeName(Name):
 
 		* ``'subtype``: the subtype of the object its prefix denotes.
 		* ``'element``: the element subtype of the array type or subtype, or of the array object, its prefix denotes.
+		* ``'index``: the index subtype of the dimension its parameter selects (:attr:`Parameter`, default: ``1``) of the
+		  array type or subtype, or of the array object, its prefix denotes (IEEE Std 1076-2019, 16.2.3).
 		* ``'base``: the base type of the type or subtype its prefix denotes; only allowed as the prefix of another
 		  attribute.
+		* ``'record``: the range record (:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`) of the base type of the range
+		  its prefix denotes, ``'range`` or ``'reverse_range`` (IEEE Std 1076-2019, 16.2.6): of a scalar type or subtype,
+		  or of an object of a scalar subtype; or of the index subtype of the dimension the range attribute's parameter
+		  selects of an array type or subtype, or of an array object.
 
 		An object is an object declaration, a record element or an object alias (an alias with a subtype indication); a type
 		is a type or subtype declaration. The constraint of a subtype indication isn't represented: ``s'subtype`` of
-		``signal s : bit_vector(3 downto 0)`` denotes ``bit_vector``.
+		``signal s : bit_vector(3 downto 0)`` denotes ``bit_vector``, ``s'index`` denotes the index subtype ``natural``
+		of ``bit_vector``. The parameter selecting a dimension is an integer literal.
+
+		If this name denotes a type or subtype, its kind (:attr:`Kind`) is set. The kind of the range attribute ``'record``
+		is applied to is set, once it denotes the range of a scalar type.
 
 		:param region:                         The declarative region containing the type mark.
 		:param place:                          The declaration containing the type mark.
@@ -744,12 +1035,23 @@ class AttributeName(Name):
 		:raises UnhandledCriticalWarningError: If the prefix of ``'subtype`` isn't an object, or the object's subtype isn't
 		                                       resolved, and no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
-		:raises UnhandledCriticalWarningError: If the prefix of ``'element`` isn't an array, or the array's element type
-		                                       isn't resolved, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the prefix of ``'element`` or ``'index`` isn't an array, or the array's
+		                                       element type isn't resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the parameter of ``'index`` or of the range attribute of ``'record``
+		                                       isn't an integer literal, or doesn't select a dimension, or the
+		                                       dimension's index subtype isn't a resolved type mark, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If ``'base`` is the type mark itself, or its prefix isn't a type, or its
 		                                       base type isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the prefix of ``'record`` isn't ``'range`` or ``'reverse_range`` of a
+		                                       scalar type, an array type, or of an object of such a subtype, or the range
+		                                       attribute of a scalar type has a parameter, or the scalar type has no range
+		                                       record, and no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the attribute denotes no type, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
@@ -758,12 +1060,71 @@ class AttributeName(Name):
 		from pyVHDLModel.Declaration import Alias
 		from pyVHDLModel.Exception   import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Object      import Obj
-		from pyVHDLModel.Type        import ArrayType, BaseType, RecordTypeElement
+		from pyVHDLModel.Type        import ArrayType, BaseType, RecordTypeElement, ScalarType
 
-		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
+		self._kind = None
+		attribute =  self._predefinedAttribute
+		if attribute is PredefinedAttribute.Record:
+			rangeName = self._prefix
+			if not isinstance(rangeName, AttributeName) or rangeName._predefinedAttribute not in (
+				PredefinedAttribute.Range,
+				PredefinedAttribute.ReverseRange
+			):
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Prefix '{rangeName!s}' of type mark '{symbol._name!s}' isn't a range attribute.",
+					symbol=symbol,
+					place=place,
+					namespaces=(region._namespace, )
+				))
+				return None
+
+			rangeName._kind = None
+			if (prefix := rangeName._prefix.Denote(region, place, symbol)) is None:
+				return None
+
+			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
+				prefixType = prefix._subtype._reference
+			elif isinstance(prefix, BaseType):
+				prefixType = prefix
+			else:
+				prefixType = None
+
+			if prefixType is not None and isinstance(arrayType := prefixType.BaseType, ArrayType):
+				if (prefixType := rangeName._DenoteIndexSubtype(arrayType, region, place, symbol)) is None:
+					return None
+			elif rangeName._parameter is not None:
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Prefix '{rangeName._prefix!s}' of type mark '{symbol._name!s}' isn't an array, which a parameter requires.",
+					symbol=symbol,
+					place=place,
+					namespaces=(region._namespace, )
+				))
+				return None
+
+			if prefixType is None or not isinstance(scalarType := prefixType.BaseType, ScalarType):
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Prefix '{rangeName._prefix!s}' of type mark '{symbol._name!s}' isn't of a scalar or an array type.",
+					symbol=symbol,
+					place=place,
+					namespaces=(region._namespace, )
+				))
+				return None
+
+			rangeName._kind = AttributeKind.Range
+			if (rangeRecord := scalarType.RangeRecord) is None:
+				WarningCollector.Raise(UnresolvedTypeMarkWarning(
+					f"Scalar type '{scalarType._identifier}' of type mark '{symbol._name!s}' has no range record (VHDL-2019).",
+					symbol=symbol,
+					place=place,
+					namespaces=(region._namespace, )
+				))
+				return None
+
+			self._kind = AttributeKind.Type
+			return rangeRecord
+		elif (prefix := self._prefix.Denote(region, place, symbol)) is None:
 			return None
 
-		attribute = self._predefinedAttribute
 		if attribute is PredefinedAttribute.Subtype:
 			if not isinstance(prefix, (Obj, RecordTypeElement, Alias)):
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
@@ -780,8 +1141,9 @@ class AttributeName(Name):
 					namespaces=(region._namespace, )
 				))
 			else:
+				self._kind = AttributeKind.Subtype
 				return subtype
-		elif attribute is PredefinedAttribute.Element:
+		elif attribute is PredefinedAttribute.Element or attribute is PredefinedAttribute.Index:
 			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
 				prefixType = prefix._subtype._reference
 			elif isinstance(prefix, BaseType):
@@ -802,6 +1164,11 @@ class AttributeName(Name):
 					place=place,
 					namespaces=(region._namespace, )
 				))
+			elif attribute is PredefinedAttribute.Index:
+				if (indexSubtype := self._DenoteIndexSubtype(arrayType, region, place, symbol)) is not None:
+					self._kind = AttributeKind.Subtype
+
+				return indexSubtype
 			elif (elementType := arrayType._elementType._reference) is None:
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
 					f"Element type of prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't resolved.",
@@ -810,6 +1177,7 @@ class AttributeName(Name):
 					namespaces=(region._namespace, )
 				))
 			else:
+				self._kind = AttributeKind.Subtype
 				return elementType
 		elif attribute is PredefinedAttribute.Base:
 			if self is symbol._name:
@@ -834,6 +1202,7 @@ class AttributeName(Name):
 					namespaces=(region._namespace, )
 				))
 			else:
+				self._kind = AttributeKind.Type
 				return baseType
 		else:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
@@ -845,25 +1214,115 @@ class AttributeName(Name):
 
 		return None
 
+	def _DenoteIndexSubtype(
+		self,
+		arrayType: ArrayType,
+		region:    DeclarativeRegionMixin,
+		place:     ModelEntity,
+		symbol:    Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Determine the index subtype of the dimension of an array type, which the parameter of this attribute name selects.
+
+		The parameter is an integer literal, the number of the dimension (IEEE Std 1076-2019, 16.2.3); without a
+		parameter, it's the first dimension.
+
+		:param arrayType:                      The array type the prefix of this attribute name denotes.
+		:param region:                         The declarative region containing the type mark.
+		:param place:                          The declaration containing the type mark.
+		:param symbol:                         The type mark.
+		:returns:                              The index subtype, or ``None`` if it can't be resolved (reported as a
+		                                       warning).
+		:raises UnhandledCriticalWarningError: If the parameter isn't an integer literal, or doesn't select a dimension,
+		                                       or the dimension's index subtype isn't a resolved type mark, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		from pyVHDLModel.Exception  import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Expression import IntegerLiteral
+		from pyVHDLModel.Symbol     import SubtypeSymbol
+
+		if (parameter := self._parameter) is None:
+			dimension = 1
+		elif isinstance(parameter, IntegerLiteral):
+			dimension = parameter._value
+		else:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Parameter '{parameter!s}' of '{self!s}' in type mark '{symbol._name!s}' isn't an integer literal.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+			return None
+
+		dimensions = arrayType._dimensions
+		if not 1 <= dimension <= len(dimensions):
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Parameter '{dimension}' of '{self!s}' in type mark '{symbol._name!s}' is out of range 1..{len(dimensions)} "
+				f"of array type '{arrayType._identifier}'.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		elif not isinstance(indexSubtype := dimensions[dimension - 1], SubtypeSymbol):
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Index range {dimension} of array type '{arrayType._identifier}' of type mark '{symbol._name!s}' isn't a "
+				"type mark.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		elif (reference := indexSubtype._reference) is None:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Index subtype {dimension} of array type '{arrayType._identifier}' of type mark '{symbol._name!s}' isn't "
+				"resolved.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		else:
+			return reference
+
+		return None
+
+	def ResetKinds(self) -> None:
+		"""
+		Reset the kind of this attribute name (:attr:`Kind`) and the kinds of the attribute names among its prefixes, which
+		:meth:`Denote` derived.
+		"""
+		self._kind = None
+		super().ResetKinds()
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this attribute name and its prefix with a visitor.
+		Walk this attribute name, its prefix, its signature (if any) and its parameter expression (if any) with a visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
 		visitor.VisitAttributeName(self)
 		self._prefix.Visit(visitor)
+		if self._signature is not None:
+			self._signature.Visit(visitor)
+
+		visitor.VisitAttributeDesignator(self)
+		if self._parameter is not None:
+			visitor.VisitLeftParenthesis(self)
+			self._parameter.Visit(visitor)
+			visitor.VisitRightParenthesis(self)
+
 		visitor.DepartAttributeName(self)
 
 	def __str__(self) -> str:
 		"""
 		Formats the attribute name.
 
-		**Format:** ``v'range``
+		**Format:** ``v'range``, ``m'range(2)`` or ``f[integer return bit]'path_name``
 
 		:returns: Formatted attribute name.
 		"""
-		return f"{self._prefix!s}'{self._identifier}"
+		signature = "" if self._signature is None else str(self._signature)
+		parameter = "" if self._parameter is None else f"({self._parameter!s})"
+		return f"{self._prefix!s}{signature}'{self._identifier}{parameter}"
 
 
 @export
@@ -899,7 +1358,7 @@ class AllName(SelectedName):
 
 		:returns: The new ``all`` name.
 		"""
-		return self.__class__(self._prefix.Copy())
+		return self._ModelClass()(self._prefix.Copy())
 
 	def Denote(
 		self,
@@ -966,7 +1425,7 @@ class OpenName(Name):
 
 		:returns: The new ``open`` name.
 		"""
-		return self.__class__()
+		return self._ModelClass()()
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

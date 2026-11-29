@@ -272,8 +272,9 @@ Each list reports the separator between two of its items by an event named after
 The parentheses of a list are written at the events of its element or part, e.g. ``VisitIndexList`` and
 ``DepartIndexList`` around the indices of an indexed name, ``VisitAssociationList`` and ``DepartAssociationList`` around
 the associations of a parenthesis name, or ``VisitGenericClause`` and ``DepartGenericClause``. ``VisitLeftParenthesis``
-and ``VisitRightParenthesis`` enclose a single item, which is no list: the operand of a type conversion or the
-architecture name of an entity aspect.
+and ``VisitRightParenthesis`` enclose a single item, which is no list: the operand of a type conversion, the
+architecture name of an entity aspect, the parameter expression of an attribute name or the discrete range of a sliced
+name.
 
 
 .. _WRITER/ends:
@@ -417,7 +418,9 @@ Type and subtype declarations
    (:class:`~pyVHDLModel.Type.AnonymousType`, ``type node;``) and subtype declarations. A physical type writes its
    units and a record type its element declarations one per line. An index of an array type, which is a
    :class:`~pyVHDLModel.Symbol.SimpleSubtypeSymbol`, is an unbounded index (``natural range <>``); any other index is a
-   range. The model's resolution function of a subtype declaration is not written.
+   range. A resolution indication is written before the type mark of its subtype indication: a resolution function
+   name (``resolved std_ulogic``), an array element resolution (``(resolved) std_ulogic_vector``) or a record
+   resolution (``(a resolved, b (resolved)) pair_t``).
 
 Alias and attribute declarations
    Alias declarations with and without subtype indication, attribute declarations and attribute specifications. The

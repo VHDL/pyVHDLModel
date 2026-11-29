@@ -44,7 +44,7 @@ from pyVHDLModel.Expression      import IntegerLiteral, AdditionExpression
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
 from pyVHDLModel.Name            import SimpleName
 from pyVHDLModel.Object          import Constant, DeferredConstant, Variable, SharedVariable, Signal, File
-from pyVHDLModel.Symbol          import ConstrainedScalarSubtypeSymbol
+from pyVHDLModel.Symbol          import ConstrainedScalarSubtypeSymbol, SimpleSubtypeSymbol
 
 from tests.unit                  import _Element, _subtypeSymbol
 from tests.unit.Copy             import _object, _concreteModelClasses, _copyAboveConstructor
@@ -58,6 +58,16 @@ if __name__ == "__main__":  # pragma: no cover
 
 class _DerivedSignal(Signal):
 	"""A signal of a class derived outside pyVHDLModel, with the constructor of its base-class."""
+
+
+class _NodeSignal(Signal):
+	"""A signal of a class derived outside pyVHDLModel, whose constructor takes a node first, as ``pyGHDL.dom`` does."""
+
+	_node: object  #: The node the signal was translated from.
+
+	def __init__(self, node: object, identifiers: tuple[str, ...], subtype: SimpleSubtypeSymbol) -> None:
+		super().__init__(identifiers, subtype)
+		self._node = node
 
 
 class CopyMethods(Testcase):
@@ -155,14 +165,25 @@ class ObjectsWithDefaultExpression(Testcase):
 		self.assertIsNot(original.Subtype, second.Subtype)
 
 	def test_Copy_Derived(self) -> None:
-		"""A copy of a signal of a derived class is an instance of that class."""
+		"""A copy of a signal of a class derived outside pyVHDLModel is an instance of the pyVHDLModel class."""
 		constraint = SimpleRange(IntegerLiteral(0), IntegerLiteral(7), Direction.To)
 		original = _DerivedSignal(("s", ), ConstrainedScalarSubtypeSymbol(SimpleName("integer"), constraint))
 
 		copy = original.Copy()
 
-		self.assertIs(_DerivedSignal, type(copy))
+		self.assertIs(Signal, type(copy))
 		self.assertIs(ConstrainedScalarSubtypeSymbol, type(copy.Subtype))
+
+	def test_Copy_DerivedConstructor(self) -> None:
+		"""A copy of a signal of a class with another constructor, e.g. of ``pyGHDL.dom``, is a pyVHDLModel signal."""
+		original = _NodeSignal("node", ("s", ), _subtypeSymbol("bit"))
+
+		copy = original.Copy()
+
+		self.assertIs(Signal, type(copy))
+		self.assertTupleEqual(("s", ), copy.Identifiers)
+		self.assertEqual("bit", copy.Subtype.Name.Identifier)
+		self.assertFalse(hasattr(copy, "_node"))
 
 
 class ObjectsWithoutDefaultExpression(Testcase):

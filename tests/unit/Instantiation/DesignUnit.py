@@ -246,11 +246,6 @@ class PackageBodies(Testcase):
 		self.assertIs(body, packageSymbol.Parent)
 		self.assertEqual(0, len(body.DeclaredItems))
 
-	def test_LinkDeclaredItemsToPackage_IsANoOpStub(self) -> None:
-		body = PackageBody(PackageSymbol(SimpleName("pkg")))
-
-		self.assertIsNone(body.LinkDeclaredItemsToPackage())
-
 
 class Entities(Testcase):
 	def test_Minimal(self) -> None:

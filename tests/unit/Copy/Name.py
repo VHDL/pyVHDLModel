@@ -36,12 +36,15 @@ from pyTooling.Testing           import Testcase
 
 from pyVHDLModel                 import Name as NameModule
 from pyVHDLModel.Association     import ParameterAssociationItem
+from pyVHDLModel.Base            import Direction, SimpleRange, RangeFromName
 from pyVHDLModel.Expression      import IntegerLiteral
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
                                         AttributeName, AllName, OpenName
+from pyVHDLModel.Subprogram      import SubprogramSignature
+from pyVHDLModel.Symbol          import RangeAttributeSymbol
 
-from tests.unit                  import _Element
+from tests.unit                  import _Element, _subtypeSymbol
 from tests.unit.Copy             import _object, _concreteModelClasses, _copyAboveConstructor
 
 
@@ -80,12 +83,12 @@ class SimpleNames(Testcase):
 		self.assertEqual(VHDLWriter().Format(original), VHDLWriter().Format(copy))
 
 	def test_Copy_Derived(self) -> None:
-		"""A copy of a name of a derived class is an instance of that class."""
+		"""A copy of a name of a class derived outside pyVHDLModel is an instance of the pyVHDLModel class."""
 		original = _DerivedSimpleName("Clock")
 
 		copy = original.Copy()
 
-		self.assertIs(_DerivedSimpleName, type(copy))
+		self.assertIs(SimpleName, type(copy))
 		self.assertEqual("Clock", copy.Identifier)
 
 
@@ -141,6 +144,31 @@ class AttributeNames(Testcase):
 		self.assertIsNot(original.Prefix, copy.Prefix)
 		self.assertEqual("v'range", VHDLWriter().Format(copy))
 
+	def test_Copy_Parameter(self) -> None:
+		original = AttributeName("range", SimpleName("m"), parameter=IntegerLiteral(2))
+
+		copy = original.Copy()
+
+		self.assertIsNot(original.Parameter, copy.Parameter)
+		self.assertIs(copy, copy.Parameter.Parent)
+		self.assertIsNone(copy.Signature)
+		self.assertEqual("m'range(2)", VHDLWriter().Format(copy))
+
+	def test_Copy_Signature(self) -> None:
+		signature = SubprogramSignature([_subtypeSymbol("integer")], _subtypeSymbol("bit"))
+		original =  AttributeName("path_name", SimpleName("f"), signature=signature)
+
+		copy = original.Copy()
+
+		self.assertIsNot(original.Signature, copy.Signature)
+		self.assertIs(copy, copy.Signature.Parent)
+		self.assertIsNot(original.Signature.ParameterTypes[0], copy.Signature.ParameterTypes[0])
+		self.assertIs(copy.Signature, copy.Signature.ParameterTypes[0].Parent)
+		self.assertIs(copy.Signature, copy.Signature.ReturnType.Parent)
+		self.assertEqual(signature, copy.Signature)
+		self.assertIsNone(copy.Parameter)
+		self.assertEqual("f[integer return bit]'path_name", VHDLWriter().Format(copy))
+
 
 class OpenNames(Testcase):
 	def test_Copy(self) -> None:
@@ -156,7 +184,8 @@ class OpenNames(Testcase):
 
 class SlicedNames(Testcase):
 	def test_Copy(self) -> None:
-		original = SlicedName("", SimpleName("v"), parent=_Element())
+		rng =      SimpleRange(IntegerLiteral(3), _object("i"), Direction.DownTo)
+		original = SlicedName(SimpleName("v"), rng, parent=_Element())
 
 		copy = original.Copy()
 
@@ -164,6 +193,22 @@ class SlicedNames(Testcase):
 		self.assertIsNone(copy.Parent)
 		self.assertIsNot(original.Prefix, copy.Prefix)
 		self.assertEqual("v", copy.Prefix.Identifier)
+		self.assertIs(copy, copy.Prefix.Parent)
+		self.assertIsNot(rng, copy.Range)
+		self.assertIs(copy, copy.Range.Parent)
+		self.assertIsNot(rng.RightBound, copy.Range.RightBound)
+		self.assertEqual("v(3 downto i)", VHDLWriter().Format(copy))
+
+	def test_Copy_RangeFromName(self) -> None:
+		rng =      RangeFromName(RangeAttributeSymbol(AttributeName("range", SimpleName("r"))))
+		original = SlicedName(SimpleName("v"), rng)
+
+		copy = original.Copy()
+
+		self.assertIsNot(rng, copy.Range)
+		self.assertIs(copy, copy.Range.Parent)
+		self.assertIsNot(rng.Symbol, copy.Range.Symbol)
+		self.assertEqual("v(r'range)", VHDLWriter().Format(copy))
 
 
 class IndexedNames(Testcase):

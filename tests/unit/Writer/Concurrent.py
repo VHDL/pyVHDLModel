@@ -39,6 +39,7 @@ from pyVHDLModel.Common          import ConditionalWaveform, SelectedWaveform, O
 from pyVHDLModel.Concurrent      import ProcessStatement, ConcurrentProcedureCall, ConcurrentSimpleSignalAssignment, \
                                         ConcurrentSelectedSignalAssignment, ConcurrentConditionalSignalAssignment, \
                                         ConcurrentAssertStatement
+from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import IntegerLiteral, CharacterLiteral, StringLiteral, EnumerationLiteral, \
                                         PhysicalIntegerLiteral, EqualExpression, GreaterThanExpression, OrExpression
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
@@ -180,6 +181,16 @@ class Processes(Testcase):
 		process = ProcessStatement(sensitivityList=[AllName(None)])
 
 		self.assertEqual("process (all) is\nbegin\nend process;\n", VHDLWriter().Format(process))
+
+	def test_Process_EmptySensitivityList(self) -> None:
+		"""An empty sensitivity list has no VHDL notation."""
+		process = ProcessStatement(sensitivityList=[])
+
+		with self.assertRaises(VHDLWriterError) as context:
+			VHDLWriter().Format(process)
+
+		self.assertEqual("Sensitivity list has no names.", str(context.exception))
+		self.assertIs(process, context.exception.Element)
 
 	def test_Process_WithoutSensitivityList(self) -> None:
 		self.assertEqual("process is\nbegin\nend process;\n", VHDLWriter().Format(ProcessStatement()))

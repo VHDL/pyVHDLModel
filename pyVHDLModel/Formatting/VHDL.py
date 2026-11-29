@@ -3408,8 +3408,12 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``process (clk, rst)`` or ``process (all)``
 
-		:param process: The process.
+		:param process:          The process.
+		:raises VHDLWriterError: If the sensitivity list has no names.
 		"""
+		if len(process.SensitivityList) == 0:
+			raise VHDLWriterError("Sensitivity list has no names.", process)
+
 		self._Write(" (")
 
 	def DepartSensitivityList(self, process: ProcessStatement) -> None:

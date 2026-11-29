@@ -47,10 +47,11 @@ from pyVHDLModel.Interface       import SimpleModeViewElement, CompositeModeView
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                         ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
                                         ParameterFileInterfaceItem, ModeViewDeclaration, InterfaceGroup, GenericGroup, \
-                                        PortGroup, ParameterGroup, InterfacePackageGenericMap
+                                        PortGroup, ParameterGroup, InterfacePackageGenericMap, \
+                                        InterfaceSubprogramDefault
 from pyVHDLModel.Name            import SelectedName, SimpleName
 from pyVHDLModel.Subprogram      import Procedure
-from pyVHDLModel.Symbol          import ModeViewSymbol, PackageReferenceSymbol
+from pyVHDLModel.Symbol          import ModeViewSymbol, PackageReferenceSymbol, SubprogramReferenceSymbol
 
 from tests.unit                  import _Element, _subtypeSymbol
 from tests.unit.Copy             import _concreteModelClasses, _copyAboveConstructor
@@ -241,7 +242,7 @@ class GenericItems(Testcase):
 
 	def test_Procedure(self) -> None:
 		parameter = ParameterConstantInterfaceItem(("msg", ), Mode.In, _subtypeSymbol("string"))
-		original =  GenericProcedureInterfaceItem("log", [parameter], "Documentation.", parent=_Element())
+		original =  GenericProcedureInterfaceItem("log", [parameter], documentation="Documentation.", parent=_Element())
 		original.IndexDeclaredItems()
 
 		copy = original.Copy()
@@ -261,7 +262,13 @@ class GenericItems(Testcase):
 	def test_Function(self) -> None:
 		returnType = _subtypeSymbol("boolean")
 		parameter =  ParameterConstantInterfaceItem(("a", "b"), Mode.In, _subtypeSymbol("integer"))
-		original =   GenericFunctionInterfaceItem("cmp", returnType, [parameter], "Documentation.", parent=_Element())
+		original =   GenericFunctionInterfaceItem(
+			"cmp",
+			returnType,
+			[parameter],
+			documentation="Documentation.",
+			parent=_Element()
+		)
 
 		copy = original.Copy()
 
@@ -301,6 +308,30 @@ class GenericItems(Testcase):
 
 		self.assertEqual(0, original.ParameterCount)
 		self.assertEqual(1, copy.ParameterCount)
+
+	def test_Function_DefaultSubprogram(self) -> None:
+		subprogram = SubprogramReferenceSymbol(SimpleName("less"))
+		original =   GenericFunctionInterfaceItem(
+			"cmp",
+			_subtypeSymbol("boolean"),
+			default=InterfaceSubprogramDefault.Subprogram,
+			defaultSubprogram=subprogram
+		)
+
+		copy = original.Copy()
+
+		self.assertIs(InterfaceSubprogramDefault.Subprogram, copy.Default)
+		self.assertIsNot(subprogram, copy.DefaultSubprogram)
+		self.assertIs(copy, copy.DefaultSubprogram.Parent)
+		self.assertEqual("less", copy.DefaultSubprogram.Name.Identifier)
+
+	def test_Procedure_Box(self) -> None:
+		original = GenericProcedureInterfaceItem("log", default=InterfaceSubprogramDefault.Box)
+
+		copy = original.Copy()
+
+		self.assertIs(InterfaceSubprogramDefault.Box, copy.Default)
+		self.assertIsNone(copy.DefaultSubprogram)
 
 
 class ModeViewElements(Testcase):

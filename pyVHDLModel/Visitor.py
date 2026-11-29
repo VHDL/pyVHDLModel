@@ -109,7 +109,7 @@ if TYPE_CHECKING:
 	                                      ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
 	                                      ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
 	                                      ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
-	                                      GenericFunctionInterfaceItem
+	                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
 	from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 	from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
 	                                      AttributeName, AllName, OpenName
@@ -1954,7 +1954,7 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def DepartGenericProcedureInterfaceItem(self, item: GenericProcedureInterfaceItem) -> None:
 		"""
-		Depart from a generic procedure, after its parameters.
+		Depart from a generic procedure, after its parameters and its default.
 
 		:param item: The generic procedure.
 		"""
@@ -1968,9 +1968,16 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def DepartGenericFunctionInterfaceItem(self, item: GenericFunctionInterfaceItem) -> None:
 		"""
-		Depart from a generic function, after its return type.
+		Depart from a generic function, after its return type and its default.
 
 		:param item: The generic function.
+		"""
+
+	def VisitInterfaceSubprogramDefault(self, item: GenericSubprogramInterfaceItemMixin) -> None:
+		"""
+		Visit the interface subprogram default of a generic subprogram, before the name of the default subprogram.
+
+		:param item: The generic subprogram.
 		"""
 
 	def VisitProcedureInstantiation(self, instantiation: ProcedureInstantiation) -> None:

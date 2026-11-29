@@ -679,10 +679,11 @@ class Procedure(Subprogram):
 
 	def Copy(self) -> Self:
 		"""
-		Create a copy of this procedure's declaration.
+		Create a copy of this procedure.
 
 		The copy has no parent. Its generics and parameters are copies of this procedure's generics and parameters, grouped
-		as these are. The subprogram body, the declared items and the statements, isn't copied.
+		as these are. The declared items and the statements of a subprogram body are copies of this procedure's declared
+		items and statements.
 
 		:returns: The new procedure.
 		"""
@@ -691,6 +692,8 @@ class Procedure(Subprogram):
 			self._identifier,
 			genericItems,
 			parameterItems,
+			[item.Copy() for item in self._declaredItems],
+			[statement.Copy() for statement in self._statements],
 			documentation=self._documentation,
 			genericGroups=genericGroups,
 			parameterGroups=parameterGroups
@@ -802,11 +805,11 @@ class Function(Subprogram):
 
 	def Copy(self) -> Self:
 		"""
-		Create a copy of this function's declaration.
+		Create a copy of this function.
 
 		The copy has no parent. Its return type, generics and parameters are copies of this function's return type,
-		generics and parameters, grouped as these are. The subprogram body, the declared items and the statements, isn't
-		copied.
+		generics and parameters, grouped as these are. The declared items and the statements of a subprogram body are
+		copies of this function's declared items and statements.
 
 		:returns: The new function.
 		"""
@@ -817,6 +820,8 @@ class Function(Subprogram):
 			self._isPure,
 			genericItems,
 			parameterItems,
+			[item.Copy() for item in self._declaredItems],
+			[statement.Copy() for statement in self._statements],
 			documentation=self._documentation,
 			genericGroups=genericGroups,
 			parameterGroups=parameterGroups

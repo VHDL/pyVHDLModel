@@ -395,8 +395,12 @@ generic ``fixed_round_style``, but not the type ``unresolved_ufixed`` used as it
 
 A declared item of the uninstantiated package depends on a generic, if its type marks, subtype indications, constraints,
 default expressions or signatures name a generic, or a declared item depending on a generic, which makes the rule
-transitive (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`). A
-declaration in a package declaration has no body; the bodies of a package body aren't instantiated yet.
+transitive (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`). The
+declared items of its package body follow the same rule, a subprogram body with its declared items and statements: the
+package instantiation has a generic-mapped package body too (4.9). A dependent declared item of the package body makes
+the declarations of the package it completes dependent, e.g. a subprogram body its subprogram declaration, a constant
+its deferred constant: a subprogram, whose body names a generic, differs between two instances, even if its declaration
+names none.
 
 The rule runs, before the names are resolved: a package instantiation is copied when it's linked to its uninstantiated
 package, so use clauses can import the copies. Names in expressions aren't resolved by the model at all. So the rule
@@ -415,7 +419,9 @@ an item dependent too. An item may be copied, which could be shared; no item is 
   designators of the generic package's uninstantiated package potentially visible: its generics and its dependent
   declarations. If the uninstantiated package isn't found by its name, every later item naming anything is dependent.
 * Overloads are compared by their designator only: an item naming ``to_ufixed`` depends on every copied overload of
-  ``to_ufixed``.
+  ``to_ufixed``, and a dependent subprogram body makes every subprogram declaration of its designator dependent.
+* The package body's declarations aren't visible to a use clause: a use clause naming a generic package makes only the
+  dependent declarations of the uninstantiated package potentially visible.
 
 .. rubric:: Copies
 
@@ -426,7 +432,15 @@ original (:attr:`CopyMixin.Original <pyVHDLModel.Base.CopyMixin.Original>`). The
 :attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`, indexed by the original;
 they are no declared items of the package instantiation, which a user or a parser builds, and they aren't indexed in its
 namespace, which resolves the actuals of the generic map aspect. A declaration without ``Copy()``, e.g. a protected
-type, is shared and reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+type, is shared and reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`, and so is a subprogram body
+declaring such a declaration, e.g. an attribute.
+
+The package body of the package instantiation (:attr:`Package.PackageBody <pyVHDLModel.DesignUnit.Package.PackageBody>`)
+is the package body of the uninstantiated package: its shared declarations are the declarations of the generic-mapped
+package body, the copies of its dependent declarations are kept with the other copies. A subprogram body is copied
+whole: its declared items and statements are copies, the copies of its declared items are kept with the other copies
+too, their parent is the copied subprogram. The package instantiation depends on the package body in the dependency
+graph, as GHDL and nvc analyze the package body before the package instantiation.
 
 A copy is an object of the pyVHDLModel class of its original: the copy of a ``pyGHDL.dom`` object is an object of
 the pyVHDLModel class it derives from, without IIR node; a pyVHDLModel class, e.g.
@@ -482,6 +496,58 @@ the copy of ``f``; ``bits``, ``L`` and ``g`` are the declarations of ``gp``:
 ``ieee.fixed_pkg`` copies its 4 generics and 30 of the 465 declared items of ``ieee.fixed_generic_pkg``: the functions
 naming a generic, e.g. in the default of a parameter. ``ieee.float_pkg`` copies its 8 generics and 71 of the 275
 declared items of ``ieee.float_generic_pkg``: 63 subprograms naming a generic and 8 aliases naming one of them.
+
+.. code-block:: vhdl
+
+   package gb is
+     generic (
+       type T;
+       constant N : natural := 8
+     );
+     function f(a : T) return T;                   -- copied: names T
+     function g return natural;                    -- copied: its body names N
+     function h return natural;                    -- shared
+     constant C : natural;                         -- copied: its full declaration names N
+   end package;
+
+   package body gb is
+     function f(a : T) return T is                 -- copied: names T
+       type store  is array (0 to N - 1) of T;     -- copied with f
+       variable v : store;                         -- copied with f
+     begin
+       v(0) := a;
+       return v(0);
+     end function;
+
+     function g return natural is                  -- copied: names N
+     begin
+       return N;
+     end function;
+
+     function h return natural is                  -- shared
+     begin
+       return 1;
+     end function;
+
+     constant C : natural := N + 1;                -- copied: names N
+     constant D : natural := 2;                    -- shared
+   end package body;
+
+   package p is new work.gb generic map (T => integer, N => 4);
+
+In ``p``, the copy of the body of ``f`` declares the copies of ``store`` and ``v``; the copy of ``v`` has the subtype of
+the copy of ``store``, whose element type is ``integer``. The copy of the deferred constant ``C`` references the copy of
+its full declaration:
+
+.. code-block:: python
+
+   copies = instantiation.Copies
+   assert instantiation.PackageBody is packageBody
+   assert copies[storeType].Parent is copies[functionFBody]
+   assert copies[variableV].Subtype.Reference is copies[storeType]
+   assert copies[storeType].ElementType.Reference is integer
+   assert copies[constantC].ConstantReference is copies[constantCFull]
+   assert instantiation.MapToInstance(functionHBody) is functionHBody
 
 .. rubric:: Visibility
 

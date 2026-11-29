@@ -28,6 +28,11 @@ Version 0.46.0 (2026)
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
    * Sequential statements have a ``Copy()``, as have their parts: branches, case alternatives, choices, waveform
      elements and the alternatives of conditional and selected assignments (:mod:`~pyVHDLModel.Common`).
+   * A package instantiation instantiates the package body of its uninstantiated package (IEEE Std 1076-2008, 4.9): it
+     copies the declared items of the package body depending on a generic, a subprogram body with its declared items and
+     statements, and the declarations of the package these complete, e.g. a subprogram declaration whose body names a
+     generic (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.Instantiate`). Its package body is the package
+     body of the uninstantiated package, on which it depends in the dependency graph.
 
    .. rubric:: Changes
 

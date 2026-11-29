@@ -192,6 +192,25 @@ class CaseStatements(Testcase):
 		self.assertEqual(1, len(statement.Cases))
 		self.assertIs(case, statement.Cases[0])
 		self.assertIs(statement, case.Parent)
+		self.assertFalse(statement.IsMatching)
+
+	def test_Matching(self) -> None:
+		"""``case? sel is ... end case?;`` (VHDL-2008)"""
+		statement = CaseStatement(IntegerLiteral(0), [OthersCase()], isMatching=True)
+
+		self.assertTrue(statement.IsMatching)
+
+	def test_Matching_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			CaseStatement(IntegerLiteral(0), [OthersCase()], isMatching=None)
+
+		self.assertEqual("Parameter 'isMatching' is None.", str(context.exception))
+
+	def test_Matching_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			CaseStatement(IntegerLiteral(0), [OthersCase()], isMatching=1)
+
+		self.assertEqual("Parameter 'isMatching' is not of type 'bool'.", str(context.exception))
 
 
 class LoopStatements(Testcase):

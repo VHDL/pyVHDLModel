@@ -51,7 +51,7 @@ from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, LoopSy
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, AssignmentMixin, SignalAssignmentMixin, \
                                     VariableAssignmentMixin, ConditionalWaveform, ConditionalExpression, \
                                     ConditionalWaveformsMixin, WaveformMixin, ExpressionMixin, SelectedWaveformsMixin, \
-                                    SelectedExpressionsMixin, SelectedWaveform, SelectedExpression
+                                    SelectedExpressionsMixin, SelectedWaveform, SelectedExpression, MatchingMixin
 from pyVHDLModel.Association import ParameterAssociationItem
 
 if TYPE_CHECKING:
@@ -886,13 +886,20 @@ class SequentialConditionalSignalAssignment(SequentialStatement, SignalAssignmen
 
 
 @export
-class SequentialSelectedVariableAssignment(SequentialStatement, AssignmentMixin, ExpressionMixin, SelectedExpressionsMixin):
+class SequentialSelectedVariableAssignment(
+	SequentialStatement,
+	AssignmentMixin,
+	ExpressionMixin,
+	SelectedExpressionsMixin,
+	MatchingMixin
+):
 	"""
 	Represents a selected sequential variable assignment.
 
 	The selector is available as :data:`Expression`, the alternatives as :data:`SelectedExpressions`,
 	a list of :class:`~pyVHDLModel.Common.SelectedExpression`. The model holds them in a list and has
-	no distinct field per alternative, so the markers below name list elements.
+	no distinct field per alternative, so the markers below name list elements. A matching selected assignment
+	(``select?``) has :data:`IsMatching` set.
 
 	.. admonition:: Example
 
@@ -915,6 +922,7 @@ class SequentialSelectedVariableAssignment(SequentialStatement, AssignmentMixin,
 		target: VariableSymbol,
 		expression: ExpressionUnion,
 		selectedExpressions: Iterable[SelectedExpression],
+		isMatching: bool = False,
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -925,15 +933,20 @@ class SequentialSelectedVariableAssignment(SequentialStatement, AssignmentMixin,
 		:param target:              Reference to the assignment's destination.
 		:param expression:          The selector expression.
 		:param selectedExpressions: All alternatives, in order.
+		:param isMatching:          Optional, ``True`` for a matching selected assignment (``select?``). Default:
+		                            ``False``, an ordinary selected assignment.
 		:param label:               Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation:       Optional, the documentation comment associated with this declaration.
 		                            Default: ``None``, no documentation.
 		:param parent:              Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:         If parameter 'isMatching' is None.
+		:raises TypeError:          If parameter 'isMatching' is not of type :class:`bool`.
 		"""
 		super().__init__(label, documentation, parent)
 		AssignmentMixin.__init__(self, target)
 		ExpressionMixin.__init__(self, expression)
 		SelectedExpressionsMixin.__init__(self, selectedExpressions)
+		MatchingMixin.__init__(self, isMatching)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -952,13 +965,20 @@ class SequentialSelectedVariableAssignment(SequentialStatement, AssignmentMixin,
 
 
 @export
-class SequentialSelectedSignalAssignment(SequentialStatement, SignalAssignmentMixin, ExpressionMixin, SelectedWaveformsMixin):
+class SequentialSelectedSignalAssignment(
+	SequentialStatement,
+	SignalAssignmentMixin,
+	ExpressionMixin,
+	SelectedWaveformsMixin,
+	MatchingMixin
+):
 	"""
 	Represents a selected sequential signal assignment.
 
 	The selector is available as :data:`Expression`, the alternatives as :data:`SelectedWaveforms`,
 	a list of :class:`~pyVHDLModel.Common.SelectedWaveform`. The model holds them in a list and has
-	no distinct field per alternative, so the markers below name list elements.
+	no distinct field per alternative, so the markers below name list elements. A matching selected assignment
+	(``select?``) has :data:`IsMatching` set.
 
 	.. admonition:: Example
 
@@ -982,6 +1002,7 @@ class SequentialSelectedSignalAssignment(SequentialStatement, SignalAssignmentMi
 		target: SignalSymbol,
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
+		isMatching: bool = False,
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -992,15 +1013,20 @@ class SequentialSelectedSignalAssignment(SequentialStatement, SignalAssignmentMi
 		:param target:            Reference to the assignment's destination.
 		:param expression:        The selector expression.
 		:param selectedWaveforms: All alternatives, in order.
+		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
+		                          ``False``, an ordinary selected assignment.
 		:param label:             Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:       If parameter 'isMatching' is None.
+		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
 		ExpressionMixin.__init__(self, expression)
 		SelectedWaveformsMixin.__init__(self, selectedWaveforms)
+		MatchingMixin.__init__(self, isMatching)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1856,12 +1882,12 @@ class OthersCase(SequentialCase):
 
 
 @export
-class CaseStatement(CompoundStatement):
+class CaseStatement(CompoundStatement, MatchingMixin):
 	"""
 	Represents a case statement.
 
 	The expression being tested is available as :data:`SelectExpression`, the alternatives as
-	:data:`Cases`.
+	:data:`Cases`. A matching case statement (``case? ... end case?``) has :data:`IsMatching` set.
 
 	.. admonition:: Example
 
@@ -1890,6 +1916,7 @@ class CaseStatement(CompoundStatement):
 		self,
 		expression:    ExpressionUnion,
 		cases:         Iterable[SequentialCase],
+		isMatching:    bool = False,
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
@@ -1899,12 +1926,17 @@ class CaseStatement(CompoundStatement):
 
 		:param expression:    The expression being tested.
 		:param cases:         List of all alternatives, in the order they were written.
+		:param isMatching:    Optional, ``True`` for a matching case statement (``case?``). Default: ``False``, an
+		                      ordinary case statement.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'isMatching' is None.
+		:raises TypeError:    If parameter 'isMatching' is not of type :class:`bool`.
 		"""
 		super().__init__(label, documentation, parent)
+		MatchingMixin.__init__(self, isMatching)
 
 		self._expression = expression
 		expression.Parent = self

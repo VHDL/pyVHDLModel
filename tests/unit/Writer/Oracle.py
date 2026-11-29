@@ -853,6 +853,10 @@ class GHDLOracleConcurrentStatements(Testcase):
 				),
 				OthersSelectedWaveform([WaveformElement(CharacterLiteral("1"))])
 			]),
+			ConcurrentSelectedSignalAssignment("match", target("q4"), _object("a"), [
+				SelectedWaveform([IndexedChoice(CharacterLiteral("1"))], waveform("b")),
+				OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
+			], isMatching=True),
 			ConcurrentProcedureCall(None, _object("check"), [ParameterAssociationItem(None, _object("a"))]),
 			ConcurrentProcedureCall("tick", _object("tock")),
 			ConcurrentAssertStatement(_object("en"), StringLiteral("disabled"), _object("note"), "check_en"),
@@ -860,7 +864,7 @@ class GHDLOracleConcurrentStatements(Testcase):
 			ProcessStatement(sensitivityList=[AllName(None)]),
 		)
 		architecture = Architecture("rtl", EntitySymbol(SimpleName("e")), declaredItems=[
-			Signal(["a", "b", "q1", "q2", "q3"], _integer("bit")),
+			Signal(["a", "b", "q1", "q2", "q3", "q4"], _integer("bit")),
 			Signal(["en"], _integer("boolean"), EnumerationLiteral("true")),
 			Signal(["sel"], _integer("natural"), IntegerLiteral(0)),
 		], statements=statements)
@@ -1033,6 +1037,14 @@ class GHDLOracleSequentialStatements(Testcase):
 				SelectedWaveform([IndexedChoice(IntegerLiteral(0))], [WaveformElement(CharacterLiteral("1"))]),
 				OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
 			]),
+			SequentialSelectedVariableAssignment(variable("v"), _object("d"), [
+				SelectedExpression([IndexedChoice(CharacterLiteral("1"))], IntegerLiteral(1)),
+				OthersSelectedExpression(IntegerLiteral(0))
+			], isMatching=True),
+			SequentialSelectedSignalAssignment(signal("q"), _object("d"), [
+				SelectedWaveform([IndexedChoice(CharacterLiteral("1"))], [WaveformElement(CharacterLiteral("0"))]),
+				OthersSelectedWaveform([WaveformElement(CharacterLiteral("1"))])
+			], isMatching=True),
 			SignalForceAssignment(signal("q"), CharacterLiteral("1")),
 			SignalReleaseAssignment(signal("q")),
 			SequentialProcedureCall(_object("check"), [ParameterAssociationItem(None, _object("v"))]),
@@ -1096,6 +1108,10 @@ class GHDLOracleSequentialStatements(Testcase):
 				),
 				OthersCase([NullStatement()])
 			]),
+			CaseStatement(_object("d"), [
+				Case([IndexedChoice(CharacterLiteral("1"))], [increment()]),
+				OthersCase([NullStatement()])
+			], isMatching=True, label="match"),
 			ForLoopStatement("i", SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To), [
 				NextStatement(_object("en")),
 				increment()
@@ -1106,6 +1122,7 @@ class GHDLOracleSequentialStatements(Testcase):
 		]
 		process = ProcessStatement("p", [Variable(["v"], _integer("natural"), IntegerLiteral(0))], statements)
 		architecture = Architecture("sim", EntitySymbol(SimpleName("tb")), declaredItems=[
+			Signal(["d"], _integer("bit")),
 			Signal(["en"], _integer("boolean"), EnumerationLiteral("true")),
 		], statements=[process])
 

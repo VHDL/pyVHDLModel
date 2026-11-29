@@ -1015,3 +1015,48 @@ class SelectedExpressionsMixin(metaclass=ExtendedType, mixin=True):
 		:returns: List of selected expressions.
 		"""
 		return self._selectedExpressions
+
+
+@export
+class MatchingMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A mixin-class for statements choosing an alternative either by ordinary or by matching comparison.
+
+	A matching case statement (``case? ... end case?``) and a matching selected assignment (``with ... select?``) compare
+	the expression and the choices with the predefined matching equality operator ``?=`` (IEEE Std 1076-2008, 10.9).
+
+	.. seealso::
+
+	   * :class:`Case statement <pyVHDLModel.Sequential.CaseStatement>`
+	   * :class:`Concurrent selected signal assignment <pyVHDLModel.Concurrent.ConcurrentSelectedSignalAssignment>`
+	   * :class:`Sequential selected signal assignment <pyVHDLModel.Sequential.SequentialSelectedSignalAssignment>`
+	   * :class:`Sequential selected variable assignment <pyVHDLModel.Sequential.SequentialSelectedVariableAssignment>`
+	"""
+
+	_isMatching: bool  #: ``True`` if the statement uses matching comparison (``?``).
+
+	def __init__(self, isMatching: bool) -> None:
+		"""
+		Initializes the comparison kind of a statement choosing an alternative.
+
+		:param isMatching:  ``True`` if the statement uses matching comparison (``?``).
+		:raises ValueError: If parameter 'isMatching' is None.
+		:raises TypeError:  If parameter 'isMatching' is not of type :class:`bool`.
+		"""
+		if isMatching is None:
+			raise ValueError("Parameter 'isMatching' is None.")
+		elif not isinstance(isMatching, bool):
+			ex = TypeError("Parameter 'isMatching' is not of type 'bool'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(isMatching)}'.")
+			raise ex
+
+		self._isMatching = isMatching
+
+	@readonly
+	def IsMatching(self) -> bool:
+		"""
+		Check if the statement uses matching comparison (:attr:`_isMatching`).
+
+		:returns: ``True``, if the statement is a matching case statement or a matching selected assignment.
+		"""
+		return self._isMatching

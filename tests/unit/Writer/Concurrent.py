@@ -110,6 +110,17 @@ class SignalAssignments(Testcase):
 			VHDLWriter().Format(assignment)
 		)
 
+	def test_Selected_Matching(self) -> None:
+		assignment = ConcurrentSelectedSignalAssignment("mux", _signalSymbol("q"), _object("sel"), [
+			SelectedWaveform([IndexedChoice(StringLiteral("1-"))], [WaveformElement(_object("a"))]),
+			OthersSelectedWaveform([WaveformElement(_object("c"))])
+		], isMatching=True)
+
+		self.assertEqual(
+			'mux : with sel select? q <= a when "1-", c when others;\n',
+			VHDLWriter().Format(assignment)
+		)
+
 	def test_UpperCase(self) -> None:
 		assignment = ConcurrentSelectedSignalAssignment(None, _signalSymbol("q"), _object("sel"), [
 			SelectedWaveform(

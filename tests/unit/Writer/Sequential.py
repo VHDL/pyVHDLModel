@@ -84,9 +84,17 @@ class SignalAssignments(Testcase):
 		assignment = SequentialSelectedSignalAssignment(_signalSymbol("q"), _object("sel"), [
 			SelectedWaveform([IndexedChoice(IntegerLiteral(0))], [WaveformElement(_object("a"))]),
 			OthersSelectedWaveform([WaveformElement(_object("b"))])
-		], "mux")
+		], label="mux")
 
 		self.assertEqual("mux : with sel select q <= a when 0, b when others;\n", VHDLWriter().Format(assignment))
+
+	def test_Selected_Matching(self) -> None:
+		assignment = SequentialSelectedSignalAssignment(_signalSymbol("q"), _object("sel"), [
+			SelectedWaveform([IndexedChoice(StringLiteral("1-"))], [WaveformElement(_object("a"))]),
+			OthersSelectedWaveform([WaveformElement(_object("b"))])
+		], isMatching=True)
+
+		self.assertEqual('with sel select? q <= a when "1-", b when others;\n', VHDLWriter().Format(assignment))
 
 	def test_Force(self) -> None:
 		assignment = SignalForceAssignment(_signalSymbol("q"), CharacterLiteral("1"))
@@ -129,6 +137,14 @@ class VariableAssignments(Testcase):
 		])
 
 		self.assertEqual("with sel select v := a when 0 | 1, b when others;\n", VHDLWriter().Format(assignment))
+
+	def test_Selected_Matching(self) -> None:
+		assignment = SequentialSelectedVariableAssignment(_variableSymbol("v"), _object("sel"), [
+			SelectedExpression([IndexedChoice(StringLiteral("1-"))], _object("a")),
+			OthersSelectedExpression(_object("b"))
+		], isMatching=True)
+
+		self.assertEqual('with sel select? v := a when "1-", b when others;\n', VHDLWriter().Format(assignment))
 
 
 class Statements(Testcase):
@@ -256,6 +272,21 @@ class CompoundStatements(Testcase):
 			  when others =>
 			    null;
 			end case;
+			"""), VHDLWriter().Format(statement))
+
+	def test_Case_Matching(self) -> None:
+		statement = CaseStatement(_object("v"), [
+			Case([IndexedChoice(StringLiteral("1-"))], [NullStatement()]),
+			OthersCase([NullStatement()])
+		], isMatching=True, label="decode")
+
+		self.assertEqual(dedent("""\
+			decode : case? v is
+			  when "1-" =>
+			    null;
+			  when others =>
+			    null;
+			end case? decode;
 			"""), VHDLWriter().Format(statement))
 
 	def test_ForLoop(self) -> None:

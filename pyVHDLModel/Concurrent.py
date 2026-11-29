@@ -204,14 +204,36 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 
 		:param statement: The concurrent statement of this construct.
 		"""
-		if isinstance(statement, (EntityInstantiation, ComponentInstantiation, ConfigurationInstantiation)):
-			self._instantiations[statement._normalizedLabel] = statement
-		elif isinstance(statement, (ForGenerateStatement, IfGenerateStatement, CaseGenerateStatement)):
-			self._hierarchy[statement._normalizedLabel] = statement
+		self._AddToLookupTable(statement)
+		if isinstance(statement, GenerateStatement):
 			statement.IndexStatement()
 		elif isinstance(statement, ConcurrentBlockStatement):
-			self._hierarchy[statement._normalizedLabel] = statement
 			statement.IndexStatements()
+
+	def _AddToLookupTable(self, statement: ConcurrentStatement) -> None:
+		"""
+		Add an instantiation, a block or a generate statement to the lookup table matching its kind.
+
+		A label declared twice (e.g. by a parser) refers to the statement added last.
+
+		:param statement: The concurrent statement of this construct.
+		"""
+		if isinstance(statement, (EntityInstantiation, ComponentInstantiation, ConfigurationInstantiation)):
+			self._instantiations[statement._normalizedLabel] = statement
+		elif isinstance(statement, (GenerateStatement, ConcurrentBlockStatement)):
+			self._hierarchy[statement._normalizedLabel] = statement
+
+	def _FillLookupTables(self) -> None:
+		"""
+		Fill the lookup tables (:attr:`_instantiations`, :attr:`_hierarchy`) again, in statement order.
+
+		A label declared twice refers to the statement declared last, as after :meth:`IndexStatements`. The statements
+		nested in a block or a generate statement aren't indexed again.
+		"""
+		self._instantiations.clear()
+		self._hierarchy.clear()
+		for statement in self._statements:
+			self._AddToLookupTable(statement)
 
 	def _UnindexStatement(self, statement: ConcurrentStatement) -> None:
 		"""
@@ -252,7 +274,8 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 
 		The statement's parent is set to this construct: a process, block or generate statement connects its namespace to
 		this construct's namespace. If the statements are indexed (:meth:`IndexStatements`), an instantiation, a block or
-		a generate statement is added to the lookup table matching its kind, and the statements nested in it are indexed.
+		a generate statement is added to the lookup table matching its kind, at its position in statement order, and the
+		statements nested in it are indexed.
 
 		A statement label is declared in the declarative region of this construct: it may neither repeat another
 		statement's label, nor an identifier declared in the region, including the region an entity shares with its
@@ -325,6 +348,8 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 		statement.Parent = self
 		if self._areStatementsIndexed:
 			self._IndexStatement(statement)
+			if self._statements[-1] is not statement:
+				self._FillLookupTables()
 
 	def InsertStatementBefore(self, statement: ConcurrentStatement, before: ConcurrentStatement) -> None:
 		"""
@@ -472,7 +497,8 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 		Move a concurrent statement to a position of this construct.
 
 		The statement stays a statement of this construct: only the order of the statements changes. If the statements are
-		indexed (:meth:`IndexStatements`), the lookup tables are unchanged.
+		indexed (:meth:`IndexStatements`), the lookup tables follow the new order; a label declared twice (e.g. by a
+		parser) refers to the statement declared last.
 
 		:param statement:       The concurrent statement to move.
 		:param index:           Position of the statement after the move, from ``0`` (first) to the number of statements
@@ -530,6 +556,8 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 		newIndex = index if index >= 0 else len(self._statements) + index
 		del self._statements[currentIndex]
 		self._statements.insert(newIndex, statement)
+		if self._areStatementsIndexed:
+			self._FillLookupTables()
 
 	def MoveStatementBefore(self, statement: ConcurrentStatement, before: ConcurrentStatement) -> None:
 		"""

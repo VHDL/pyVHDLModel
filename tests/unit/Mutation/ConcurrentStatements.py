@@ -386,6 +386,24 @@ class Index(Testcase):
 		self.assertDictEqual({"v": nested}, block._instantiations)
 		self.assertListEqual([instance, nested], list(architecture.IterateInstantiations()))
 
+	def test_Insert_Indexed_Order(self) -> None:
+		"""A statement inserted at a position takes that position in the lookup tables."""
+		instance1 =    _instance("u1")
+		instance2 =    _instance("u2")
+		instance3 =    _instance("u3")
+		block1 =       ConcurrentBlockStatement("b1")
+		block2 =       ConcurrentBlockStatement("b2")
+		block3 =       ConcurrentBlockStatement("b3")
+		architecture = _architecture(instance1, block1, instance3, block3)
+		architecture.IndexStatements()
+
+		architecture.InsertStatement(1, instance2)
+		architecture.InsertStatement(3, block2)
+
+		self.assertListEqual(["u1", "u2", "u3"], list(architecture._instantiations))
+		self.assertListEqual(["b1", "b2", "b3"], list(architecture._hierarchy))
+		self.assertListEqual([instance1, instance2, instance3], list(architecture.IterateInstantiations()))
+
 	def test_Insert_NotIndexed(self) -> None:
 		"""Not indexed yet, the lookup tables stay empty until :meth:`IndexStatements`."""
 		architecture = _architecture()

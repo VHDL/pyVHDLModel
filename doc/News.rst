@@ -51,6 +51,9 @@ Version 0.46.0 (2026)
      ``parameterItems`` (after the identifier, resp. the return type) and ``parameterGroups`` (before ``parent``), a
      copy keeps the parameter groups. Breaking change: ``documentation`` follows ``parameterItems``, ``parent`` is the
      last parameter.
+   * An implicit operation imported by a use clause stayed directly visible beside an explicit homograph imported by
+     another one, e.g. an explicit ``"="`` of a type declared in another package than the type; beside a homograph,
+     which isn't overloadable, e.g. ``constant minimum``, neither was visible (IEEE Std 1076-2008, 12.4 b)).
 
 
 Version 0.45.0 (2026)

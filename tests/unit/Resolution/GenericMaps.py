@@ -50,16 +50,17 @@ from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import GenericConstantInterfaceItem, GenericFunctionInterfaceItem, \
                                       GenericPackageInterfaceItem, GenericTypeInterfaceItem, \
                                       ParameterConstantInterfaceItem
-from pyVHDLModel.Name          import OpenName, SelectedName, SimpleName
+from pyVHDLModel.Name          import AttributeName, OpenName, SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant
 from pyVHDLModel.Subprogram    import Function, SubprogramSignature
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, \
-                                      SimpleObjectOrFunctionCallSymbol, ConstrainedArraySubtypeSymbol
+                                      SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
+                                      ConstrainedArraySubtypeSymbol
 from pyVHDLModel.Type          import AccessType, AnonymousType, ArrayType, ProtectedType, RecordType, \
                                       RecordTypeElement, Subtype
 
 from tests.unit                import _subtypeSymbol
-from tests.unit.Visibility     import _design, _enumeration, _use
+from tests.unit.Visibility     import _constant, _design, _enumeration, _use
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -582,6 +583,142 @@ class Copies(Testcase):
 			self.assertIs(original, copy.Original)
 
 		self.assertIs(copies[self._items["arr"]], copies[self._items["f"]].ParameterItems[0].Subtype.Reference)
+
+
+class InstanceVisibility(Testcase):
+	"""
+	A use clause or an expanded name names the declarations of a package instantiation (4.9).
+
+	These are the copies of its generics, its copied and its shared declarations. A type mark naming the copy of a
+	generic type denotes the actual.
+	"""
+
+	def setUp(self) -> None:
+		self._genericPackage, self._items = _genericPackage()
+		self._actual =                      IntegerLiteral(5)
+		self._instance =                    _instantiation(
+			"p",
+			"gp",
+			_association("T", _name("integer")),
+			_association("C", self._actual)
+		)
+
+	def _user(self, *useClauses: str, typeMark: str = "T") -> tuple[Package, Constant]:
+		"""``package q is <use clauses> constant c1 : <typeMark> := 1; end package;``"""
+		constant = _constant("c1", typeMark)
+		package =  Package("q", [_use(useClause) for useClause in useClauses], declaredItems=[constant])
+		return package, constant
+
+	def test_IterateDeclarations(self) -> None:
+		"""The copies of the generics, then the declarations of ``gp``, each replaced by its copy if copied."""
+		_design(self._genericPackage, self._instance)
+
+		copies = self._instance.Copies
+		items =  self._items
+		self.assertListEqual(
+			[
+				copies[items["T"]], copies[items["C"]], copies[items["arr"]], items["bits"], copies[items["word"]],
+				copies[items["K"]], items["L"], copies[items["f"]], items["g"], copies[items["h"]], copies[items["ptr"]],
+				copies[items["node"]]
+			],
+			list(self._instance.IterateDeclarations())
+		)
+
+	def test_UseAll(self) -> None:
+		"""``use work.p.all;`` makes ``T`` visible, which denotes ``integer``, and ``C``, whose actual is ``5``."""
+		package, constant = self._user("work.p.all")
+		design =            _design(self._genericPackage, self._instance, package)
+
+		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
+		copies =  self._instance.Copies
+		self.assertIs(integer, constant.Subtype.Reference)
+		self.assertTupleEqual((copies[self._items["C"]], ), package._namespace.Lookup("c").Declarations)
+		self.assertIs(self._actual, self._instance.MapToInstance(copies[self._items["C"]]))
+		self.assertTupleEqual((copies[self._items["K"]], ), package._namespace.Lookup("k").Declarations)
+		self.assertTupleEqual((self._items["L"], ), package._namespace.Lookup("l").Declarations)
+
+	def test_UseAll_Copy(self) -> None:
+		"""``use work.p.all; constant c1 : arr := 1;``: ``arr`` denotes the copy."""
+		package, constant = self._user("work.p.all", typeMark="arr")
+		_design(self._genericPackage, self._instance, package)
+
+		self.assertIs(self._instance.Copies[self._items["arr"]], constant.Subtype.Reference)
+
+	def test_UseAll_Shared(self) -> None:
+		"""``use work.p.all; constant c1 : bits := 1;``: ``bits`` denotes the shared declaration of ``gp``."""
+		package, constant = self._user("work.p.all", typeMark="bits")
+		_design(self._genericPackage, self._instance, package)
+
+		self.assertIs(self._items["bits"], constant.Subtype.Reference)
+
+	def test_UseMember(self) -> None:
+		"""``use work.p.T; use work.p.C;``"""
+		package, constant = self._user("work.p.T", "work.p.C")
+		design =            _design(self._genericPackage, self._instance, package)
+
+		self.assertIs(design.Libraries["std"].Packages["standard"].Types["integer"], constant.Subtype.Reference)
+		self.assertTupleEqual(
+			(self._instance.Copies[self._items["C"]], ),
+			package._namespace.Lookup("c").Declarations
+		)
+
+	def test_ExpandedName(self) -> None:
+		"""``constant c1 : work.p.T := 1;`` and, with ``use work.p;``, ``constant c2 : p.arr := 1;``."""
+		constant = Constant(("c1", ), SimpleSubtypeSymbol(SelectedName("T", SelectedName("p", SimpleName("work")))))
+		other =    Constant(("c2", ), SimpleSubtypeSymbol(SelectedName("arr", SimpleName("p"))))
+		package =  Package("q", [_use("work.p")], declaredItems=[constant, other])
+		design =   _design(self._genericPackage, self._instance, package)
+
+		self.assertIs(design.Libraries["std"].Packages["standard"].Types["integer"], constant.Subtype.Reference)
+		self.assertIs(self._instance.Copies[self._items["arr"]], other.Subtype.Reference)
+
+	def test_TypeAttribute(self) -> None:
+		"""``constant c1 : work.p.arr'element := 1;``: the element subtype of the copy of ``arr``."""
+		typeMark = SimpleSubtypeSymbol(AttributeName(
+			"element",
+			SelectedName("arr", SelectedName("p", SimpleName("work")))
+		))
+		constant = Constant(("c1", ), typeMark)
+		design =   _design(self._genericPackage, self._instance, Package("q", declaredItems=[constant]))
+
+		self.assertIs(design.Libraries["std"].Packages["standard"].Types["integer"], typeMark.Reference)
+
+	def test_DenoteBy(self) -> None:
+		"""As a part of a type mark, the copy of ``T`` denotes the actual, ``T`` itself."""
+		design = _design(self._genericPackage, self._instance)
+
+		copy =   self._instance.Copies[self._items["T"]]
+		symbol = _subtypeSymbol("T")
+		self.assertIs(
+			design.Libraries["std"].Packages["standard"].Types["integer"],
+			copy.DenoteBy(symbol.Name, self._instance, copy, symbol)
+		)
+		self.assertIs(self._items["T"], self._items["T"].DenoteBy(symbol.Name, self._genericPackage, copy, symbol))
+
+	def test_NoActual(self) -> None:
+		"""Without an actual, the copy of ``T`` denotes itself."""
+		instantiation =     _instantiation("p", "gp", _association("C", self._actual))
+		package, constant = self._user("work.p.all")
+		with WarningCollector() as collector:
+			_design(self._genericPackage, instantiation, package)
+
+		self.assertEqual(1, len(collector.Warnings))
+		self.assertIsInstance(collector.Warnings[0], GenericMapWarning)
+		self.assertIs(instantiation.Copies[self._items["T"]], constant.Subtype.Reference)
+
+	def test_ResetAnalysis(self) -> None:
+		"""The reset removes the imported copies; a new analysis imports the new copies."""
+		package, constant = self._user("work.p.all", typeMark="arr")
+		design = _design(self._genericPackage, self._instance, package)
+		first =  constant.Subtype.Reference
+
+		design.ResetAnalysis()
+		self.assertFalse(package._namespace.Lookup("arr").IsVisible)
+		self.assertIsNone(constant.Subtype.Reference)
+
+		design.Analyze()
+		self.assertIsNot(first, constant.Subtype.Reference)
+		self.assertIs(self._instance.Copies[self._items["arr"]], constant.Subtype.Reference)
 
 
 class Warnings(Testcase):

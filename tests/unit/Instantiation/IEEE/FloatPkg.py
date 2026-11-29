@@ -90,7 +90,7 @@ class FloatPkgs(Testcase):
 		self.assertEqual("IEEE.fixed_pkg", str(associations[7].Actual.Name))
 
 	def test_Analyze(self) -> None:
-		"""The analysis links the instantiation to ``ieee.float_generic_pkg``, whose declarations it provides."""
+		"""The analysis links the instantiation to ``ieee.float_generic_pkg``; it provides their copies or shares them."""
 		design = Design("design")
 		design.LoadStdLibrary()
 		design.LoadIEEELibrary()
@@ -102,7 +102,13 @@ class FloatPkgs(Testcase):
 		floatPkg =        ieee.Packages["float_pkg"]
 		floatGenericPkg = ieee.Packages["float_generic_pkg"]
 		self.assertIs(floatGenericPkg, floatPkg.PackageReference.Reference)
-		self.assertListEqual(list(floatGenericPkg.IterateDeclarations()), list(floatPkg.IterateDeclarations()))
+		self.assertListEqual(
+			[
+				*(floatPkg.Copies[genericItem] for genericItem in floatGenericPkg.GenericItems),
+				*(floatPkg.MapToInstance(declaration) for declaration in floatGenericPkg.IterateDeclarations())
+			],
+			list(floatPkg.IterateDeclarations())
+		)
 
 	def test_UseClause(self) -> None:
 		"""``use ieee.float_pkg.all;`` makes ``float32`` and ``to_float`` visible."""
@@ -119,7 +125,11 @@ class FloatPkgs(Testcase):
 		self.assertListEqual([], list(collector.Warnings))
 		floatGenericPkg = design.Libraries["ieee"].Packages["float_generic_pkg"]
 		self.assertIs(floatGenericPkg.Subtypes["float32"], constant.Subtype.Reference)
-		self.assertIn(floatGenericPkg.Functions["to_float"][0], package._namespace.Lookup("to_float").Declarations)
+		floatPkg = design.Libraries["ieee"].Packages["float_pkg"]
+		self.assertIn(
+			floatPkg.MapToInstance(floatGenericPkg.Functions["to_float"][0]),
+			package._namespace.Lookup("to_float").Declarations
+		)
 
 	def test_Actuals(self) -> None:
 		"""The generic package ``fixed_pkg`` of ``float_generic_pkg`` is ``ieee.fixed_pkg`` in ``float_pkg``."""

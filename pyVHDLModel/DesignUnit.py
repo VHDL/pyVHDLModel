@@ -1079,6 +1079,20 @@ class Package(
 				if not isinstance(declaration, RecordType):
 					yield declaration
 
+	def FindMemberDeclarations(self, normalizedIdentifier: str) -> tuple[ModelEntity, ...]:
+		"""
+		Return the declarations of this package an expanded name ``pkg.item`` denotes.
+
+		These are the declarations of the package's own declarative region
+		(:meth:`~pyVHDLModel.Namespace.Namespace.FindDeclarations`), e.g. all overloads of a subprogram, the enumeration
+		literals and physical units of its types and their implicit operations.
+
+		:param normalizedIdentifier: The normalized (lower case) identifier or designator of the suffix ``item``.
+		:returns:                    Tuple of declarations in declaration order, enumeration literals and physical units
+		                             last.
+		"""
+		return self._namespace.FindDeclarations(normalizedIdentifier)
+
 	def FindDependentDeclarations(self) -> tuple[ModelEntity, ...]:
 		"""
 		Return the declared items of this generic package, which depend on a generic.

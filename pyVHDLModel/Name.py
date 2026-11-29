@@ -682,7 +682,7 @@ class SelectedName(Name):
 
 		* a library: the package of this name in the library.
 		* a package: the declaration of this name in the package
-		  (:meth:`~pyVHDLModel.Namespace.Namespace.FindDeclarations`); the declaration says what it denotes
+		  (:meth:`~pyVHDLModel.DesignUnit.Package.FindMemberDeclarations`); the declaration says what it denotes
 		  (:meth:`~pyVHDLModel.Base.ModelEntity.DenoteBy`).
 		* an object of a record type: the record element of this name
 		  (:attr:`~pyVHDLModel.Type.RecordType.ElementsByIdentifier`).
@@ -724,7 +724,7 @@ class SelectedName(Name):
 			))
 			return None
 		elif isinstance(prefix, Package):
-			if len(declarations := prefix._namespace.FindDeclarations(self._normalizedIdentifier)) > 0:
+			if len(declarations := prefix.FindMemberDeclarations(self._normalizedIdentifier)) > 0:
 				return declarations[0].DenoteBy(self, region, place, symbol)
 
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(

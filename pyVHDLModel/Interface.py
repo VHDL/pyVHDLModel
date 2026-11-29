@@ -54,6 +54,7 @@ from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixi
 
 if TYPE_CHECKING:
 	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Name          import Name
 	from pyVHDLModel.Regions       import DeclarativeRegionMixin
 	from pyVHDLModel.Visitor       import Visitor
 
@@ -709,6 +710,29 @@ class GenericTypeInterfaceItem(Type, GenericInterfaceItemMixin):
 		"""
 		super().__init__(identifier, documentation, parent)
 		GenericInterfaceItemMixin.__init__(self)
+
+	def DenoteBy(
+		self,
+		name:   Name,
+		region: DeclarativeRegionMixin,
+		place:  ModelEntity,
+		symbol: Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Return the type this generic type denotes as a part of a type mark: the generic type itself, or the actual, if it's
+		the copy in a package instantiation (:meth:`PackageInstantiation.MapToInstance
+		<pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance>`).
+
+		:param name:   The name denoting this declaration, a part of the type mark.
+		:param region: The declarative region containing the type mark.
+		:param place:  The declaration containing the type mark.
+		:param symbol: The type mark.
+		:returns:      This generic type, or the actual of its original.
+		"""
+		if self._original is None:
+			return self
+
+		return self._parent.MapToInstance(self)
 
 	def Copy(self) -> Self:
 		"""

@@ -433,7 +433,12 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 
 	def IterateDeclarations(self) -> Generator[ModelEntity, None, None]:
 		"""
-		Iterate the declarations of the instantiated generic package a use clause can make potentially visible.
+		Iterate the declarations of this package instantiation a use clause can make potentially visible.
+
+		These are the copies of the generics of the uninstantiated package, then the declarations of the uninstantiated
+		package (:meth:`Package.IterateDeclarations <pyVHDLModel.DesignUnit.Package.IterateDeclarations>`), each
+		replaced by its copy, if it's copied (:attr:`Copies`). So ``use work.p.all;`` makes the generic type ``T`` of
+		``p`` visible, which denotes the actual (IEEE Std 1076-2008, 4.9).
 
 		:returns:                                   A generator to iterate the declarations, in declaration order.
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package. |br|
@@ -450,7 +455,38 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 			ex.add_note("Call 'LinkPackageInstances()' before linking use clauses.")
 			raise ex
 
-		yield from genericPackage.IterateDeclarations()
+		copies = self._copies
+		for genericItem in genericPackage._genericItems:
+			if (copy := copies.get(genericItem)) is not None:
+				yield copy
+
+		for declaration in genericPackage.IterateDeclarations():
+			yield copies.get(declaration, declaration)
+
+	def FindMemberDeclarations(self, normalizedIdentifier: str) -> tuple[ModelEntity, ...]:
+		"""
+		Return the declarations of this package instantiation an expanded name ``p.item`` denotes.
+
+		These are the declarations of :meth:`IterateDeclarations` of the identifier, e.g. the copy of a generic type, and
+		the enumeration literals and physical units of the designator, which their types declare.
+
+		:param normalizedIdentifier:                The normalized (lower case) identifier or designator of the suffix
+		                                            ``item``.
+		:returns:                                   Tuple of declarations in declaration order, enumeration literals and
+		                                            physical units last.
+		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
+		"""
+		declarations =         []
+		implicitDeclarations = []
+		for declaration in self.IterateDeclarations():
+			if normalizedIdentifier in normalizedIdentifiersOf(declaration):
+				declarations.append(declaration)
+
+			for implicitDeclaration in declaration.IterateImplicitDeclarations():
+				if implicitDeclaration.NormalizedDesignator == normalizedIdentifier:
+					implicitDeclarations.append(implicitDeclaration)
+
+		return (*declarations, *implicitDeclarations)
 
 	def Instantiate(self) -> None:
 		"""

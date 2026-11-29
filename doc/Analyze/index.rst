@@ -479,5 +479,29 @@ the copy of ``f``; ``bits``, ``L`` and ``g`` are the declarations of ``gp``:
 naming a generic, e.g. in the default of a parameter. ``ieee.float_pkg`` copies its 8 generics and 71 of the 275
 declared items of ``ieee.float_generic_pkg``: 63 subprograms naming a generic and 8 aliases naming one of them.
 
+.. rubric:: Visibility
+
+A package instantiation provides its declarations to use clauses and expanded names, as GHDL and nvc do
+(:meth:`PackageInstantiation.IterateDeclarations <pyVHDLModel.Instantiation.PackageInstantiation.IterateDeclarations>`):
+the copies of its generics, then the declarations of the uninstantiated package, each replaced by its copy, if copied.
+Each is visible by its own identifier, no special key is needed: with ``package p is new work.gp generic map (T =>
+integer, C => 5);``,
+
+* ``use work.p.all;`` makes ``T``, ``C``, ``arr`` (copy) and ``bits`` (shared) visible;
+* ``use work.p.T;`` makes the copy of ``T`` visible
+  (:meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberDeclarations`);
+* an expanded name ``work.p.T`` or ``p.T`` (after ``use work.p;``) denotes the copy of ``T``
+  (:meth:`PackageInstantiation.FindMemberDeclarations
+  <pyVHDLModel.Instantiation.PackageInstantiation.FindMemberDeclarations>`);
+* ``use work.gp.all;`` names the uninstantiated package, which is reported
+  (:exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`).
+
+A type mark naming the copy of a generic type denotes the actual
+(:meth:`DeclarativeRegionMixin.ResolveTypeMark <pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveTypeMark>`):
+``signal s : T;`` after ``use work.p.all;`` has the subtype ``integer``. So GHDL and nvc accept ``s <= i;`` with a
+signal ``i`` of type ``integer``, and reject ``s <= 1.5;``. A generic type without actual denotes its copy. The copy of
+a generic constant denotes its actual (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance`), when an
+expression naming it is resolved.
+
 A shared declaration is one declaration in all instances of a package: two use clauses importing ``bits`` from two
 instances import the same declaration, which is no conflict in the model, while VHDL declares one type per instance.

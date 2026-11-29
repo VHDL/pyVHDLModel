@@ -1973,7 +1973,8 @@ class DeclarativeRegionMixin(
 		declarative region of that name (e.g. the package or entity containing the place); ``lib.pkg`` by the library
 		(``work`` or a library whose name is visible in the design unit containing the place,
 		:meth:`~pyVHDLModel.DesignUnit.DesignUnit.IsLibraryVisible`) and the package's name. Then the suffix is searched
-		among the declarations of the package or region (:meth:`~pyVHDLModel.Namespace.Namespace.FindDeclarations`). An
+		among the declarations of the package (:meth:`~pyVHDLModel.DesignUnit.Package.FindMemberDeclarations`), e.g. of a
+		package instantiation, or of the region (:meth:`~pyVHDLModel.Namespace.Namespace.FindDeclarations`). An
 		operator symbol (:attr:`~pyVHDLModel.Name.Name.IsOperatorSymbol`) is looked up by the operator's designator, without
 		the quotation marks, e.g. ``"="`` as ``=``.
 
@@ -2016,11 +2017,13 @@ class DeclarativeRegionMixin(
 			searchedNamespaces = result._searchedNamespaces
 		else:
 			searchedNamespaces = []
+			searchedPackage =    None
 			if prefix._prefix is None:
 				result =   namespace.Lookup(prefix._normalizedIdentifier, place)
 				packages = [declaration for declaration in result._declarations if isinstance(declaration, Package)]
 				if len(packages) > 0:
-					searchedNamespaces.append(packages[0]._namespace)
+					searchedPackage = packages[0]
+					searchedNamespaces.append(searchedPackage._namespace)
 				else:
 					# An enclosing declarative region of that name, e.g. the package declaring the place.
 					enclosingNamespace = namespace
@@ -2041,6 +2044,7 @@ class DeclarativeRegionMixin(
 					library = None
 
 				if library is not None and (package := library._packages.get(prefix._normalizedIdentifier)) is not None:
+					searchedPackage = package
 					searchedNamespaces.append(package._namespace)
 
 			if len(searchedNamespaces) == 0:
@@ -2053,9 +2057,12 @@ class DeclarativeRegionMixin(
 				return ()
 
 			declarations = ()
-			for searchedNamespace in searchedNamespaces:
-				if len(declarations := searchedNamespace.FindDeclarations(normalizedIdentifier)) > 0:
-					break
+			if searchedPackage is not None:
+				declarations = searchedPackage.FindMemberDeclarations(normalizedIdentifier)
+			else:
+				for searchedNamespace in searchedNamespaces:
+					if len(declarations := searchedNamespace.FindDeclarations(normalizedIdentifier)) > 0:
+						break
 
 		if len(declarations) == 0:
 			# An unlabeled region (e.g. a process) has no name; a package body has the name of its package.
@@ -2086,7 +2093,9 @@ class DeclarativeRegionMixin(
 
 		1. Clear the symbol's reference.
 		2. Look up the type mark's name (:meth:`LookupName`).
-		3. An alias of a type is replaced by the type its name references.
+		3. An alias of a type is replaced by the type its name references, the copy of a generic type in a package
+		   instantiation by its actual (:meth:`PackageInstantiation.MapToInstance
+		   <pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance>`).
 		4. If the declaration is a type, a subtype or a generic type, it becomes the symbol's reference. A full type, which
 		   follows the place in the same region, is visible by its incomplete type declaration only to an access type.
 
@@ -2101,6 +2110,7 @@ class DeclarativeRegionMixin(
 		                                       the :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel.Declaration import Alias
+		from pyVHDLModel.Interface   import GenericTypeInterfaceItem
 		from pyVHDLModel.Type        import AccessType, BaseType, FullType
 
 		symbol._reference = None
@@ -2117,6 +2127,9 @@ class DeclarativeRegionMixin(
 		declaration = declarations[0]
 		if isinstance(declaration, Alias) and isinstance(declaration._name._reference, BaseType):
 			declaration = declaration._name._reference
+		elif isinstance(declaration, GenericTypeInterfaceItem) and declaration._original is not None:
+			# The copy of a generic type in a package instantiation denotes the actual (IEEE Std 1076-2008, 4.9).
+			declaration = declaration._parent.MapToInstance(declaration)
 
 		if not isinstance(declaration, BaseType):
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(

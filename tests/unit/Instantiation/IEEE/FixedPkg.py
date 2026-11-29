@@ -82,7 +82,7 @@ class FixedPkgs(Testcase):
 		self.assertEqual("false", associations[3].Actual.Name.Identifier)
 
 	def test_Analyze(self) -> None:
-		"""The analysis links the instantiation to ``ieee.fixed_generic_pkg``, whose declarations it provides."""
+		"""The analysis links the instantiation to ``ieee.fixed_generic_pkg``; it provides their copies or shares them."""
 		design = Design("design")
 		design.LoadStdLibrary()
 		design.LoadIEEELibrary()
@@ -94,7 +94,13 @@ class FixedPkgs(Testcase):
 		fixedPkg =        ieee.Packages["fixed_pkg"]
 		fixedGenericPkg = ieee.Packages["fixed_generic_pkg"]
 		self.assertIs(fixedGenericPkg, fixedPkg.PackageReference.Reference)
-		self.assertListEqual(list(fixedGenericPkg.IterateDeclarations()), list(fixedPkg.IterateDeclarations()))
+		self.assertListEqual(
+			[
+				*(fixedPkg.Copies[genericItem] for genericItem in fixedGenericPkg.GenericItems),
+				*(fixedPkg.MapToInstance(declaration) for declaration in fixedGenericPkg.IterateDeclarations())
+			],
+			list(fixedPkg.IterateDeclarations())
+		)
 
 	def test_UseClause(self) -> None:
 		"""``use ieee.fixed_pkg.all;`` makes ``ufixed`` and ``to_ufixed`` visible."""
@@ -111,7 +117,11 @@ class FixedPkgs(Testcase):
 		self.assertListEqual([], list(collector.Warnings))
 		fixedGenericPkg = design.Libraries["ieee"].Packages["fixed_generic_pkg"]
 		self.assertIs(fixedGenericPkg.Subtypes["ufixed"], constant.Subtype.Reference)
-		self.assertIn(fixedGenericPkg.Functions["to_ufixed"][0], package._namespace.Lookup("to_ufixed").Declarations)
+		fixedPkg = design.Libraries["ieee"].Packages["fixed_pkg"]
+		self.assertIn(
+			fixedPkg.MapToInstance(fixedGenericPkg.Functions["to_ufixed"][0]),
+			package._namespace.Lookup("to_ufixed").Declarations
+		)
 
 	def test_Actuals(self) -> None:
 		"""The analysis associates the four generics of ``fixed_generic_pkg`` with the actuals of the generic map."""

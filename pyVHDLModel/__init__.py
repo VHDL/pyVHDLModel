@@ -3348,9 +3348,11 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   type marks of the implicit operations of each full type declared in a region, which name a type of
 		   ``std.standard`` (:meth:`~pyVHDLModel.Type.FullType.ResolveImplicitOperationTypeMarks`), and add the operations
 		   to the region's namespace (:meth:`~pyVHDLModel.Namespace.Namespace.AddImplicitOperations`). A scalar type
-		   resolves the type marks of its range record too (:data:`~pyVHDLModel.Type.ScalarType.RangeRecord`).
+		   resolves the type marks of its range record too (:data:`~pyVHDLModel.Type.ScalarType.RangeRecord`), whose
+		   operations are added with those of the type.
 		3. Iterate them again: import the implicit operations of the full types imported into each region's namespace by
-		   a use clause (:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`).
+		   a use clause (:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`), those of a scalar type's range
+		   record with the type.
 
 		.. seealso::
 

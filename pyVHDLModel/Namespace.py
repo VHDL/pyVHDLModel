@@ -406,8 +406,8 @@ class Namespace(Generic[K, O]):
 		An item imported into a namespace (e.g. by a use clause) is no declaration of that namespace's region: it's kept
 		apart (:meth:`AddImport`), so it never clashes with a declaration, and a lookup finds the declaration first.
 
-		The enumeration literals of an enumerated type and the units of a physical type are added as implicit declarations
-		(:data:`ImplicitDeclarations`).
+		The enumeration literals of an enumerated type, the units of a physical type and the range record of a scalar type
+		are added as implicit declarations (:meth:`AddImplicitDeclarations`).
 
 		:param normalizedIdentifier:           The normalized (lower case) identifier being declared.
 		:param element:                        The declared item.
@@ -436,7 +436,19 @@ class Namespace(Generic[K, O]):
 			namespace = namespace._parentNamespace if namespace._sharesRegionWithParent else None
 
 		self._elements[normalizedIdentifier] = element
+		self.AddImplicitDeclarations(element)
 
+	def AddImplicitDeclarations(self, element: ModelEntity) -> None:
+		"""
+		Add the declarations an element of this namespace's region implies (:data:`ImplicitDeclarations`).
+
+		These are the declarations of :meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`, e.g. the
+		enumeration literals of an enumerated type. :meth:`AddElement` adds those of a declared item; an element, which
+		isn't declared, adds its own, e.g. an anonymous type of ``std.standard`` its range record. Adding them again
+		changes nothing.
+
+		:param element: The element implying the declarations.
+		"""
 		for declaration in element.IterateImplicitDeclarations():
 			normalizedDesignator = declaration.NormalizedDesignator
 			if (declarations := self._implicitDeclarations.get(normalizedDesignator)) is None:
@@ -448,7 +460,8 @@ class Namespace(Generic[K, O]):
 		"""
 		Remove a declared item from this namespace.
 
-		The enumeration literals and physical units declared by the item are removed too.
+		The enumeration literals, physical units and the range record declared by the item are removed too, as are the
+		implicit operations of the item and of its range record.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier of the declared item.
 		:param element:              The declared item.
@@ -472,20 +485,24 @@ class Namespace(Generic[K, O]):
 
 		del self._elements[normalizedIdentifier]
 
+		declaringTypes = {id(element)}
 		for declaration in element.IterateImplicitDeclarations():
+			declaringTypes.add(id(declaration))
 			normalizedDesignator = declaration.NormalizedDesignator
 			declarations =         self._implicitDeclarations[normalizedDesignator]
 			declarations.remove(declaration)
 			if len(declarations) == 0:
 				del self._implicitDeclarations[normalizedDesignator]
 
-		# The analysis indexed the implicit operations of a full type (AddImplicitOperations), if it ran.
+		# The analysis indexed the implicit operations of a full type and of its range record, if it ran.
 		for normalizedDesignator, operations in list(self._implicitOperations.items()):
-			operations[:] = [operation for operation in operations if operation._parent is not element]
+			operations[:] = [operation for operation in operations if id(operation._parent) not in declaringTypes]
 			if len(operations) == 0:
 				del self._implicitOperations[normalizedDesignator]
 
-		self._hiddenOperations = {operation for operation in self._hiddenOperations if operation._parent is not element}
+		self._hiddenOperations = {
+			operation for operation in self._hiddenOperations if id(operation._parent) not in declaringTypes
+		}
 
 	def AddImport(self, normalizedIdentifier: K, element: O, useClause: Nullable[_UseClause]) -> None:
 		"""
@@ -576,7 +593,8 @@ class Namespace(Generic[K, O]):
 
 	def AddImplicitOperations(self, fullType: FullType) -> None:
 		"""
-		Add the implicit operations of a full type declared in this namespace's region (:data:`ImplicitOperations`).
+		Add the implicit operations of a full type declared in this namespace's region (:data:`ImplicitOperations`), with
+		those of its range record (:meth:`~pyVHDLModel.Type.FullType.IterateImplicitOperations`).
 
 		The analysis adds them after the type marks are resolved (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`):
 		the operations of an array type depend on its element type. Adding them again changes nothing.
@@ -591,7 +609,7 @@ class Namespace(Generic[K, O]):
 		from pyVHDLModel.Subprogram import Subprogram
 
 		region = fullType._parent
-		for operation in fullType.ImplicitOperations:
+		for operation in fullType.IterateImplicitOperations():
 			normalizedDesignator = operation.NormalizedDesignator
 			if normalizedDesignator in self._elements and any(
 				isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature)
@@ -607,14 +625,16 @@ class Namespace(Generic[K, O]):
 		"""
 		Import the implicit operations of the full types imported into this namespace (IEEE Std 1076-2008, 12.4).
 
-		An imported full type brings its implicit operations along, with the same use clause; so does a subtype a use
-		clause names as package member (``use work.p.S;``), the operations of its base type. The analysis imports them
-		after the implicit operations are created (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`). An operation
-		hidden by an explicit homograph in the type's region (:data:`HiddenOperations`) isn't imported. Importing them
-		again changes nothing.
+		An imported full type brings its implicit operations along, with the same use clause, a scalar type also those of
+		its range record (:meth:`~pyVHDLModel.Type.FullType.IterateImplicitOperations`); so does a subtype a use clause
+		names as package member (``use work.p.S;``), the operations of its base type. The analysis imports them after the
+		implicit operations are created (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`). An operation hidden by an
+		explicit homograph in the type's region (:data:`HiddenOperations`) isn't imported. Importing them again changes
+		nothing.
 		"""
-		from pyVHDLModel.Symbol import PackageMemberReferenceSymbol
-		from pyVHDLModel.Type   import FullType, Subtype
+		from pyVHDLModel.Regions import DeclarativeRegionMixin
+		from pyVHDLModel.Symbol  import PackageMemberReferenceSymbol
+		from pyVHDLModel.Type    import FullType, Subtype
 
 		for normalizedIdentifier, imports in list(self._imports.items()):
 			for imported in imports:
@@ -636,8 +656,9 @@ class Namespace(Generic[K, O]):
 				else:
 					continue
 
-				hiddenOperations = fullType._parent._namespace._hiddenOperations
-				for operation in fullType.ImplicitOperations:
+				# The region declaring the type; the parent of a range record is its scalar type.
+				hiddenOperations = fullType.GetAncestor(DeclarativeRegionMixin)._namespace._hiddenOperations
+				for operation in fullType.IterateImplicitOperations():
 					if operation not in hiddenOperations:
 						self.AddImport(operation.NormalizedDesignator, operation, useClause)
 
@@ -663,11 +684,11 @@ class Namespace(Generic[K, O]):
 	@readonly
 	def ImplicitDeclarations(self) -> dict[K, list[O]]:
 		"""
-		Read-only property to access the enumeration literals and physical units declared by the types of this namespace
-		(:attr:`_implicitDeclarations`).
+		Read-only property to access the enumeration literals, physical units and range records declared by the types of
+		this namespace (:attr:`_implicitDeclarations`).
 
-		:returns: Dictionary of lists of enumeration literals and physical units, indexed by normalized designator
-		          (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
+		:returns: Dictionary of lists of enumeration literals, physical units and range records, indexed by normalized
+		          designator (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
 		"""
 		return self._implicitDeclarations
 
@@ -724,7 +745,8 @@ class Namespace(Generic[K, O]):
 		Return the declarations of an identifier in this namespace, each with the item deciding its declaration order.
 
 		An overloadable declaration (:attr:`~pyVHDLModel.Base.ModelEntity.IsOverloadable`) is expanded to all overloads of
-		its declarative region. An enumeration literal, a physical unit or an implicit operation is ordered by its type.
+		its declarative region. An enumeration literal, a physical unit, a range record or an implicit operation is ordered
+		by its type, an implicit operation of a range record by the record's scalar type.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier or designator.
 		:returns:                    List of (declaration, item in declaration order) pairs.
@@ -748,7 +770,7 @@ class Namespace(Generic[K, O]):
 			declarations.append((declaration, declaration._parent))
 
 		for operation in self._implicitOperations.get(normalizedIdentifier, ()):
-			declarations.append((operation, operation._parent))
+			declarations.append((operation, self._GetAnchorOf(operation._parent)))
 
 		return declarations
 

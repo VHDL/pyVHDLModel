@@ -188,6 +188,14 @@ class UseItem(Testcase):
 		self.assertTupleEqual((self._type, ), entity._namespace.Lookup("t").Declarations)
 		self.assertTupleEqual((self._type.Literals[0], ), entity._namespace.Lookup("a").Declarations)
 
+	def test_EnumerationLiteral(self) -> None:
+		"""``use work.p.a;`` names an enumeration literal, an implicit declaration of the package."""
+		entity = Entity("e", [_use("work.p.a")])
+		_design(self._package, entity)
+
+		self.assertTupleEqual((self._type.Literals[0], ), entity._namespace.Lookup("a").Declarations)
+		self.assertFalse(entity._namespace.Lookup("t").IsVisible)
+
 	def test_PhysicalType_Units(self) -> None:
 		entity = Entity("e", [_use("work.p.distance")])
 		_design(self._package, entity)

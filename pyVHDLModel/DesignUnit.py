@@ -56,7 +56,7 @@ from pyVHDLModel.Regions       import DeclarativeRegionMixin, ConcurrentDeclarat
 from pyVHDLModel.Symbol        import Symbol, PackageSymbol, EntitySymbol, LibraryReferenceSymbol
 from pyVHDLModel.Interface     import GenericInterfaceItemMixin, PortInterfaceItemMixin, GenericGroup, PortGroup
 from pyVHDLModel.Object        import DeferredConstant
-from pyVHDLModel.Type          import AnonymousType, Subtype
+from pyVHDLModel.Type          import AnonymousType, Subtype, RecordType
 from pyVHDLModel.Concurrent    import ConcurrentStatement, ConcurrentStatementsMixin
 from pyVHDLModel.Configuration import BlockConfiguration
 
@@ -945,8 +945,11 @@ class Package(
 		"""
 		Iterate the declarations of this package a use clause naming one package member makes potentially visible.
 
-		These are the declarations of the package with the member's identifier, e.g. all overloads of a subprogram. Each is
-		visible by the member's identifier and brings the declarations of :meth:`IterateMemberImplicitDeclarations` along.
+		These are the declarations of the package with the member's identifier, e.g. all overloads of a subprogram, and the
+		declarations they imply with the member's designator
+		(:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. an enumeration literal or a range record
+		(IEEE Std 1076-2019, 12.4). Each is visible by the member's identifier and brings the declarations of
+		:meth:`IterateMemberImplicitDeclarations` along.
 
 		:param memberIdentifier: The normalized (lower case) identifier of the package member.
 		:returns:                A generator to iterate the declarations, in declaration order.
@@ -955,12 +958,18 @@ class Package(
 			if memberIdentifier in normalizedIdentifiersOf(declaration):
 				yield declaration
 
+			for implicitDeclaration in declaration.IterateImplicitDeclarations():
+				if implicitDeclaration.NormalizedDesignator == memberIdentifier:
+					yield implicitDeclaration
+
 	def IterateMemberImplicitDeclarations(self, member: ModelEntity) -> Generator[ModelEntity, None, None]:
 		"""
 		Iterate the declarations a use clause naming a package member makes potentially visible along with the member.
 
 		A type brings its enumeration literals or physical units along (IEEE Std 1076-2008, 12.4), a subtype those of its
-		base type: the known base type, else the type its type marks lead to, followed by simple names in the package.
+		base type: the known base type, else the type its type marks lead to, followed by simple names in the package. The
+		range record of a scalar type isn't brought along (IEEE Std 1076-2019, 12.4), but its implicit operations are
+		(:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`).
 
 		:param member: A declaration of this package (:meth:`IterateMemberDeclarations`).
 		:returns:      A generator to iterate the implied declarations, in declaration order.
@@ -977,7 +986,9 @@ class Package(
 				baseType = None
 
 		if baseType is not None:
-			yield from baseType.IterateImplicitDeclarations()
+			for declaration in baseType.IterateImplicitDeclarations():
+				if not isinstance(declaration, RecordType):
+					yield declaration
 
 	def DenoteBy(
 		self,

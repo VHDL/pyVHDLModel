@@ -257,9 +257,15 @@ Version 0.45.0 (2026)
    * With VHDL-2019, every scalar type defines its range record (IEEE Std 1076-2019, 5.3.3.2,
      :data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`, new): a
      :class:`~pyVHDLModel.Type.RecordType` ``<type>_range_record`` with the elements ``Left``, ``Right`` and
-     ``Direction : DIRECTION``, also *universal_integer* and *universal_real* of ``std.standard``. No name denotes
-     it; the analysis resolves ``Direction`` to ``std.standard.DIRECTION``. A type mark ``T'range'record`` or
-     ``s'reverse_range'record`` denotes the range record of the scalar type (16.2.6, new member
+     ``Direction : DIRECTION``, also *universal_integer* and *universal_real* of ``std.standard``; a subtype shares the
+     range record of its base type. It's an implicit declaration following the type declaration
+     (:meth:`ScalarType.IterateImplicitDeclarations() <pyVHDLModel.Type.ScalarType.IterateImplicitDeclarations>`, new;
+     those of the universal types: :meth:`~pyVHDLModel.Namespace.Namespace.AddImplicitDeclarations`, new), visible by
+     its name in the type's region and through a use clause ``.all`` or naming it (16.3, 12.4), not one naming the
+     type. Its implicit operations ``"="``, ``"/="`` and ``TO_STRING`` are indexed in the type's region and imported
+     with the type (:meth:`FullType.IterateImplicitOperations() <pyVHDLModel.Type.FullType.IterateImplicitOperations>`,
+     new). The analysis resolves ``Direction`` to ``std.standard.DIRECTION``. A type mark ``T'range'record`` or
+     ``s'reverse_range'record`` denotes the same range record (16.2.6, new member
      :data:`PredefinedAttribute.Record <pyVHDLModel.Name.PredefinedAttribute.Record>`).
    * Package ``ieee.std_logic_textio`` declares its 12 aliases of the procedures ``read``, ``write``, ``hread``,
      ``hwrite``, ``oread`` and ``owrite`` of ``ieee.std_logic_1164`` (VHDL-2008 and VHDL-2019; IEEE Std 1076-2019,
@@ -360,10 +366,10 @@ Version 0.45.0 (2026)
      :class:`~pyVHDLModel.Expression.EnumerationLiteral` already had).
    * Breaking change: :meth:`Package.IterateDeclarations() <pyVHDLModel.DesignUnit.Package.IterateDeclarations>` and
      :meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberDeclarations` yield the declared items, no longer (key,
-     declaration) pairs, and no implied declarations: :meth:`~pyVHDLModel.Namespace.Namespace.AddImports` (new) imports
-     a declaration by its identifiers with the declarations it implies;
-     :meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberImplicitDeclarations` (new) iterates those a member brings
-     along.
+     declaration) pairs, and no implied declarations, except those the member names (e.g. an enumeration literal):
+     :meth:`~pyVHDLModel.Namespace.Namespace.AddImports` (new) imports a declaration by its identifiers with the
+     declarations it implies; :meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberImplicitDeclarations` (new) iterates
+     those a member brings along.
    * The analysis indexes the implicit operations of the full types after the type marks are resolved
      (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`, new): a namespace holds them in
      :data:`~pyVHDLModel.Namespace.Namespace.ImplicitOperations` (new), and a use clause naming a type, or a subtype as

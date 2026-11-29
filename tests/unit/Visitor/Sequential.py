@@ -43,7 +43,7 @@ from pyVHDLModel.Sequential import IndexedChoice, SequentialVariableAssignment, 
                                    EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \
                                    ExitStatement
 from pyVHDLModel.Symbol     import SignalSymbol, VariableSymbol, SimpleObjectOrFunctionCallSymbol, AggregateSymbol, \
-                               LoopSymbol
+                                   LoopSymbol
 
 from tests.unit.Visitor     import FullRecorder
 

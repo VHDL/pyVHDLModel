@@ -39,24 +39,24 @@ itself, the object/function-call symbols with no dedicated property) get their o
 """
 from pyTooling.Testing      import Testcase
 
-from pyVHDLModel.Base   import ModelEntity, Direction, SimpleRange, RangeFromName
-from pyVHDLModel.Name   import SimpleName, SelectedName, AllName, AttributeName
+from pyVHDLModel.Base       import ModelEntity, Direction, SimpleRange, RangeFromName
+from pyVHDLModel.Name       import SimpleName, SelectedName, AllName, AttributeName
 from pyVHDLModel.Expression import IntegerLiteral, SimpleAggregateElement, IndexedAggregateElement, \
                                    RangedAggregateElement, NamedAggregateElement, OthersAggregateElement
-from pyVHDLModel.Symbol import PossibleReference, Symbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
-                               ModeViewSymbol, SubprogramReferenceSymbol, ConfigurationSymbol, VariableSymbol, \
-                               SignalSymbol, ContextReferenceSymbol, PackageMemberReferenceSymbol, \
-                               AllPackageMembersReferenceSymbol, EntityInstantiationSymbol, \
-                               ComponentInstantiationSymbol, ConfigurationInstantiationSymbol, EntitySymbol, \
-                               ArchitectureSymbol, PackageSymbol, RangeAttributeSymbol, RecordElementSymbol, \
-                               SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
-                               ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
-                               ArrayElementConstraint, RecordElementConstraint, SimpleObjectOrFunctionCallSymbol, \
-                               IndexedObjectOrFunctionCallSymbol, AggregateSymbol, LoopSymbol, \
-                               ResolutionIndicationMixin, ResolutionFunctionSymbol, ArrayElementResolution, \
-                               RecordResolution, RecordElementResolution
+from pyVHDLModel.Symbol     import PossibleReference, Symbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
+                                   ModeViewSymbol, SubprogramReferenceSymbol, ConfigurationSymbol, VariableSymbol, \
+                                   SignalSymbol, ContextReferenceSymbol, PackageMemberReferenceSymbol, \
+                                   AllPackageMembersReferenceSymbol, EntityInstantiationSymbol, \
+                                   ComponentInstantiationSymbol, ConfigurationInstantiationSymbol, EntitySymbol, \
+                                   ArchitectureSymbol, PackageSymbol, RangeAttributeSymbol, RecordElementSymbol, \
+                                   SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
+                                   ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
+                                   ArrayElementConstraint, RecordElementConstraint, SimpleObjectOrFunctionCallSymbol, \
+                                   IndexedObjectOrFunctionCallSymbol, AggregateSymbol, LoopSymbol, \
+                                   ResolutionIndicationMixin, ResolutionFunctionSymbol, ArrayElementResolution, \
+                                   RecordResolution, RecordElementResolution
 
-from tests.unit         import _Element
+from tests.unit             import _Element
 
 
 if __name__ == "__main__":  # pragma: no cover

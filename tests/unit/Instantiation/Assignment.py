@@ -29,22 +29,22 @@
 # ==================================================================================================================== #
 #
 """Tests for conditional/selected/force/release assignment statements (Concurrent.py, Sequential.py, Common.py)."""
-from pyTooling.Testing       import Testcase
+from pyTooling.Testing      import Testcase
 
-from pyVHDLModel.Name        import SimpleName
-from pyVHDLModel.Symbol      import SignalSymbol, VariableSymbol, AggregateSymbol
-from pyVHDLModel.Base        import WaveformElement
-from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral, SimpleAggregateElement
-from pyVHDLModel.Sequential  import IndexedChoice, SequentialVariableAssignment, SequentialSimpleSignalAssignment, \
-                                    SequentialConditionalVariableAssignment, SequentialConditionalSignalAssignment, \
-                                    SequentialSelectedVariableAssignment, SequentialSelectedSignalAssignment, \
-                                    SignalForceAssignment, SignalReleaseAssignment
-from pyVHDLModel.Common      import ConditionalWaveform, ConditionalExpression, SelectedWaveform, \
-                                    OthersSelectedWaveform, SelectedExpression, OthersSelectedExpression
-from pyVHDLModel.Concurrent  import ConcurrentSimpleSignalAssignment, ConcurrentConditionalSignalAssignment, \
-                                    ConcurrentSelectedSignalAssignment
+from pyVHDLModel.Name       import SimpleName
+from pyVHDLModel.Symbol     import SignalSymbol, VariableSymbol, AggregateSymbol
+from pyVHDLModel.Base       import WaveformElement
+from pyVHDLModel.Expression import IntegerLiteral, CharacterLiteral, SimpleAggregateElement
+from pyVHDLModel.Sequential import IndexedChoice, SequentialVariableAssignment, SequentialSimpleSignalAssignment, \
+                                   SequentialConditionalVariableAssignment, SequentialConditionalSignalAssignment, \
+                                   SequentialSelectedVariableAssignment, SequentialSelectedSignalAssignment, \
+                                   SignalForceAssignment, SignalReleaseAssignment
+from pyVHDLModel.Common     import ConditionalWaveform, ConditionalExpression, SelectedWaveform, \
+                                   OthersSelectedWaveform, SelectedExpression, OthersSelectedExpression
+from pyVHDLModel.Concurrent import ConcurrentSimpleSignalAssignment, ConcurrentConditionalSignalAssignment, \
+                                   ConcurrentSelectedSignalAssignment
 
-from tests.unit              import _signalSymbol, _variableSymbol
+from tests.unit             import _signalSymbol, _variableSymbol
 
 
 if __name__ == "__main__":  # pragma: no cover

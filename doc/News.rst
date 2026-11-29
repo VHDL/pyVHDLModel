@@ -26,6 +26,8 @@ Version 0.46.0 (2026)
      :class:`~pyVHDLModel.Sequential.CaseStatement` and of the selected signal and variable assignments. The VHDL
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
+   * Sequential statements have a ``Copy()``, as have their parts: branches, case alternatives, choices, waveform
+     elements and the alternatives of conditional and selected assignments (:mod:`~pyVHDLModel.Common`).
 
    .. rubric:: Changes
 

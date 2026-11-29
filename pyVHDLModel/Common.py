@@ -36,7 +36,7 @@ Common definitions and Mixins are used by many classes in the model as base-clas
 """
 from __future__              import annotations
 
-from typing                  import TYPE_CHECKING, ClassVar, Iterable, Union, Optional as Nullable
+from typing                  import TYPE_CHECKING, ClassVar, Iterable, Optional as Nullable, Self, Union
 
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
@@ -644,6 +644,18 @@ class ConditionalWaveform(ModelEntity, WaveformMixin, ConditionalMixin):
 		WaveformMixin.__init__(self, waveform)
 		ConditionalMixin.__init__(self, condition)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this conditional waveform.
+
+		The copy has no parent. Its waveform elements and its condition are copies of this alternative's waveform elements
+		and condition.
+
+		:returns: The new conditional waveform.
+		"""
+		condition = None if self._condition is None else self._condition.Copy()
+		return self._ModelClass()([element.Copy() for element in self._waveform], condition)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this conditional waveform, its waveform and its condition (if any) with a visitor.
@@ -697,6 +709,17 @@ class ConditionalExpression(ModelEntity, ExpressionMixin, ConditionalMixin):
 		super().__init__(parent)
 		ExpressionMixin.__init__(self, expression)
 		ConditionalMixin.__init__(self, condition)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this conditional expression.
+
+		The copy has no parent. Its expression and its condition are copies of this alternative's expression and condition.
+
+		:returns: The new conditional expression.
+		"""
+		condition = None if self._condition is None else self._condition.Copy()
+		return self._ModelClass()(self._expression.Copy(), condition)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -797,6 +820,20 @@ class SelectedWaveform(BaseCase, WaveformMixin, ChoicesMixin):
 		WaveformMixin.__init__(self, waveform)
 		ChoicesMixin.__init__(self, choices)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this selected waveform.
+
+		The copy has no parent. Its choices and its waveform elements are copies of this alternative's choices and waveform
+		elements.
+
+		:returns: The new selected waveform.
+		"""
+		return self._ModelClass()(
+			[choice.Copy() for choice in self._choices],
+			[element.Copy() for element in self._waveform]
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this selected waveform, its waveform and its choices with a visitor.
@@ -839,6 +876,16 @@ class OthersSelectedWaveform(BaseCase, WaveformMixin):
 		"""
 		super().__init__(parent)
 		WaveformMixin.__init__(self, waveform)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this ``others`` waveform.
+
+		The copy has no parent. Its waveform elements are copies of this alternative's waveform elements.
+
+		:returns: The new ``others`` waveform.
+		"""
+		return self._ModelClass()([element.Copy() for element in self._waveform])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -889,6 +936,16 @@ class SelectedExpression(BaseCase, ExpressionMixin, ChoicesMixin):
 		ExpressionMixin.__init__(self, expression)
 		ChoicesMixin.__init__(self, choices)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this selected expression.
+
+		The copy has no parent. Its choices and its expression are copies of this alternative's choices and expression.
+
+		:returns: The new selected expression.
+		"""
+		return self._ModelClass()([choice.Copy() for choice in self._choices], self._expression.Copy())
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this selected expression, its value and its choices with a visitor.
@@ -931,6 +988,16 @@ class OthersSelectedExpression(BaseCase, ExpressionMixin):
 		"""
 		super().__init__(parent)
 		ExpressionMixin.__init__(self, expression)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this ``others`` expression.
+
+		The copy has no parent. Its expression is a copy of this alternative's expression.
+
+		:returns: The new ``others`` expression.
+		"""
+		return self._ModelClass()(self._expression.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

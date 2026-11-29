@@ -323,6 +323,22 @@ class Ports(Testcase):
 		self.assertIs(entity, clock.Parent)
 		self.assertIs(signal, entity._namespace._elements["clock"])
 
+	def test_Namespace_OtherElement_Identifiers(self) -> None:
+		"""Removing a port, whose second identifier refers to a duplicate declaration, leaves the namespace unchanged."""
+		ports =  _port("Clock", "Reset")
+		signal = Signal(["reset"], _subtypeSymbol("std_logic"))
+		entity = Entity("e", portItems=[ports], declaredItems=[signal])
+		with WarningCollector():
+			entity.IndexDeclaredItems()
+
+		with self.assertRaises(NotInNamespaceError) as context:
+			entity.RemovePortItem(ports)
+
+		self.assertEqual("Namespace 'e' has another element for 'reset'.", str(context.exception))
+		self.assertListEqual([ports], entity.PortItems)
+		self.assertIs(entity, ports.Parent)
+		self.assertDictEqual({"clock": ports, "reset": signal}, entity._namespace._elements)
+
 	def test_Namespace_NotIndexed(self) -> None:
 		"""Removing a port of a region, which wasn't indexed yet, leaves the namespace as is."""
 		clock = _port("Clock")

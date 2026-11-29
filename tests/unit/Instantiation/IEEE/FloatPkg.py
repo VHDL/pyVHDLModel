@@ -138,6 +138,6 @@ class FloatPkgs(Testcase):
 				fixedRoundStyle =  ieee.Packages["fixed_generic_pkg"].GenericItems[0]
 				self.assertIs(fixedPkg, floatPkg.Actuals["fixed_pkg"])
 				self.assertIs(fixedPkg, floatPkg.GenericAssociationItems[-1].Actual.Reference)
-				self.assertIs(fixedPkg, floatPkg.Substitute(interfacePackage))
-				self.assertIs(fixedPkg.Actuals["fixed_round_style"], floatPkg.Substitute(fixedRoundStyle))
+				self.assertIs(fixedPkg, floatPkg.MapToInstance(interfacePackage))
+				self.assertIs(fixedPkg.Actuals["fixed_round_style"], floatPkg.MapToInstance(fixedRoundStyle))
 				self.assertEqual(8, len(floatPkg.Actuals))

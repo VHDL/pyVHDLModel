@@ -284,8 +284,8 @@ generics with the generic associations of its generic map aspect (:meth:`Package
 <pyVHDLModel.Instantiation.PackageInstantiation.ResolveReferences>`, 6.5.7.2): a generic constant keeps the associated
 expression or its default expression, a generic type the type its subtype indication denotes, and a generic package the
 package instantiation its name denotes. A type mark of a declaration of the uninstantiated package references the
-generic type; the package instantiation substitutes it by the actual (:meth:`PackageInstantiation.Substitute
-<pyVHDLModel.Instantiation.PackageInstantiation.Substitute>`).
+generic type; the package instantiation substitutes it by the actual (:meth:`PackageInstantiation.MapToInstance
+<pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance>`).
 
 .. code-block:: vhdl
 
@@ -365,10 +365,10 @@ The same as pyVHDLModel instances, without the package body:
    assert instantiation.Actuals == {"t": integer, "n": default}
    assert actualT.Reference is integer
    assert returnType.Reference is genericT
-   assert instantiation.Substitute(returnType.Reference) is integer
-   assert instantiation.Substitute(genericN) is default
-   assert instantiation.Substitute(functionF) is functionF
-   assert instantiation.Substitute(genericPackage) is instantiation
+   assert instantiation.MapToInstance(returnType.Reference) is integer
+   assert instantiation.MapToInstance(genericN) is default
+   assert instantiation.MapToInstance(functionF) is functionF
+   assert instantiation.MapToInstance(genericPackage) is instantiation
 
 A generic of the uninstantiated package of a generic package denotes, what it denotes in the actual package
 instantiation: ``float_generic_pkg`` declares the generic package ``fixed_pkg``, an instance of ``fixed_generic_pkg``;

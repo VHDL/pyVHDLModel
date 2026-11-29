@@ -1161,7 +1161,8 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		element: ConstrainedArraySubtypeSymbol | ArrayElementConstraint | ArrayType
 	) -> None:
 		"""
-		Visit the index constraint of a subtype indication, of a record element or of an array type, before its first range.
+		Visit the index constraint of a subtype indication, of an element constraint or of an array type, before its first
+		range.
 
 		:param element: The constrained subtype symbol, the array element constraint or the array type.
 		"""
@@ -1171,10 +1172,18 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		element: ConstrainedArraySubtypeSymbol | ArrayElementConstraint | ArrayType
 	) -> None:
 		"""
-		Depart from the index constraint of a subtype indication, of a record element or of an array type, after its last
-		range.
+		Depart from the index constraint of a subtype indication, of an element constraint or of an array type, after its
+		last range.
 
 		:param element: The constrained subtype symbol, the array element constraint or the array type.
+		"""
+
+	def VisitOpenIndexConstraint(self, element: ConstrainedArraySubtypeSymbol | ArrayElementConstraint) -> None:
+		"""
+		Visit the reserved word ``open`` in place of the index constraint of a subtype indication or of an element
+		constraint.
+
+		:param element: The constrained subtype symbol or the array element constraint.
 		"""
 
 	def VisitRecordConstraint(self, element: ConstrainedRecordSubtypeSymbol | RecordElementConstraint) -> None:
@@ -1265,28 +1274,32 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitArrayElementConstraint(self, constraint: ArrayElementConstraint) -> None:
 		"""
-		Visit the array constraint of a record element, before its index constraint.
+		Visit the array constraint of a record element or of the elements of an array, before its index constraint or
+		``open``.
 
 		:param constraint: The array element constraint.
 		"""
 
 	def DepartArrayElementConstraint(self, constraint: ArrayElementConstraint) -> None:
 		"""
-		Depart from the array constraint of a record element, after its index constraint.
+		Depart from the array constraint of a record element or of the elements of an array, after its index constraint or
+		``open`` and its element constraint (if any).
 
 		:param constraint: The array element constraint.
 		"""
 
 	def VisitRecordElementConstraint(self, constraint: RecordElementConstraint) -> None:
 		"""
-		Visit the nested record constraint of a record element, before its record constraint.
+		Visit the nested record constraint of a record element or of the elements of an array, before its record
+		constraint.
 
 		:param constraint: The record element constraint.
 		"""
 
 	def DepartRecordElementConstraint(self, constraint: RecordElementConstraint) -> None:
 		"""
-		Depart from the nested record constraint of a record element, after its record constraint.
+		Depart from the nested record constraint of a record element or of the elements of an array, after its record
+		constraint.
 
 		:param constraint: The record element constraint.
 		"""

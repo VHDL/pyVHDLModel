@@ -11,6 +11,16 @@ Version 0.46.0 (2026)
 
 .. topic:: :gh:`v0.46.0 - unreleased <VHDL/pyVHDLModel/releases/v0.46.0>`
 
+   .. rubric:: New Features
+
+   * Array constraints (IEEE Std 1076-2008, 5.3.2.1) are complete: an element constraint follows the index constraint
+     or ``open`` (``vec_array_t(0 to 3)(7 downto 0)``, ``matrix_t(open)(3 downto -4)``,
+     ``rec_array_t(0 to 1)(data(7 downto 0))``). :class:`~pyVHDLModel.Symbol.ConstrainedArraySubtypeSymbol` and
+     :class:`~pyVHDLModel.Symbol.ArrayElementConstraint` take an optional ``elementConstraint`` (an array or a record
+     element constraint, :data:`~pyVHDLModel.Symbol.ArrayConstraintMixin.ElementConstraint`); no index ranges stand for
+     ``open`` (:data:`~pyVHDLModel.Symbol.ArrayConstraintMixin.IsOpen`). ``Copy()``, ``str()``, the visitor (new event
+     ``VisitOpenIndexConstraint``) and the VHDL writer include both.
+
    .. rubric:: Bug Fixes
 
    * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the

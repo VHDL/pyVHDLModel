@@ -400,6 +400,79 @@ class GHDLOracleDeclarations(Testcase):
 
 		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
 
+	def test_ArrayElementConstraints(self) -> None:
+		"""Array constraints with ``open`` and element constraints, also inside a record constraint."""
+		writer =   VHDLWriter()
+		vector =   ConstrainedArraySubtypeSymbol(
+			SimpleName("vec_array_t"),
+			[AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(3))],
+			ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+		)
+		grid =     ConstrainedArraySubtypeSymbol(
+			SimpleName("grid_t"),
+			[],
+			ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+		)
+		matrix =   ConstrainedArraySubtypeSymbol(
+			SimpleName("matrix_t"),
+			[
+				AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(1)),
+				AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(2))
+			],
+			ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+		)
+		pair =     ConstrainedRecordSubtypeSymbol(SimpleName("pair_t"), {
+			RecordElementSymbol(SimpleName("data")): ArrayElementConstraint(
+				[],
+				ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(3), IntegerLiteral(0))])
+			),
+			RecordElementSymbol(SimpleName("v")):    ArrayElementConstraint([
+				AscendingRangeExpression(IntegerLiteral(1), IntegerLiteral(2))
+			])
+		})
+		frames =   ConstrainedArraySubtypeSymbol(
+			SimpleName("frame_array_t"),
+			[AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(1))],
+			RecordElementConstraint({
+				RecordElementSymbol(SimpleName("data")): ArrayElementConstraint(
+					[AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(1))],
+					ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+				),
+				RecordElementSymbol(SimpleName("v")):    ArrayElementConstraint([
+					AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(3))
+				])
+			})
+		)
+		package =  "".join(writer.Format(declaration) for declaration in (
+			Signal(["s1"], vector),
+			Signal(["s2"], grid),
+			Signal(["s3"], matrix),
+			Signal(["s4"], pair),
+			Signal(["s5"], frames),
+		))
+		source =   dedent("""\
+			package constraints is
+				type vec_array_t is array(natural range <>) of bit_vector;
+				type matrix_t is array(natural range <>, natural range <>) of bit_vector;
+				type grid_t is array(1 to 5, 1 to 4) of bit_vector;
+				type pair_t is record
+					data : grid_t;
+					v    : bit_vector;
+				end record;
+				type frame_t is record
+					data : vec_array_t;
+					v    : bit_vector;
+				end record;
+				type frame_array_t is array(natural range <>) of frame_t;
+			{package}end package;
+			""").format(package=package)
+
+		result = _analyze(source)
+
+		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
+		self.assertIn("signal s2 : grid_t(open)(7 downto 0);", source)
+		self.assertIn("signal s5 : frame_array_t(0 to 1)(data(0 to 1)(7 downto 0), v(0 to 3));", source)
+
 	def test_Component(self) -> None:
 		component = Component(
 			"counter",

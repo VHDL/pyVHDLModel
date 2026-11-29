@@ -47,7 +47,8 @@ from pyVHDLModel.Base        import ModelEntity, ExpressionUnion, Range, BaseCho
                                     AssertStatementMixin, WaveformElement, ChoicesMixin, LabeledEntityMixin, \
                                     DocumentedEntityMixin, ReservedWord
 from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError
-from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, LoopSymbol
+from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, LoopSymbol, \
+                                    SignalTargetSymbols, VariableTargetSymbols
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, AssignmentMixin, SignalAssignmentMixin, \
                                     VariableAssignmentMixin, ConditionalWaveform, ConditionalExpression, \
                                     ConditionalWaveformsMixin, WaveformMixin, ExpressionMixin, SelectedWaveformsMixin, \
@@ -620,7 +621,7 @@ class SequentialSignalAssignment(SequentialStatement, SignalAssignmentMixin):
 	"""
 	def __init__(
 		self,
-		target:        SignalSymbol | AggregateSymbol,
+		target:        SignalTargetSymbols,
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
@@ -663,7 +664,7 @@ class SequentialSimpleSignalAssignment(SequentialSignalAssignment, WaveformMixin
 	"""
 	def __init__(
 		self,
-		target:        SignalSymbol | AggregateSymbol,
+		target:        SignalTargetSymbols,
 		waveform:      Iterable[WaveformElement],
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
@@ -717,7 +718,7 @@ class SequentialVariableAssignment(SequentialStatement, VariableAssignmentMixin)
 	"""
 	def __init__(
 		self,
-		target:        VariableSymbol | AggregateSymbol,
+		target:        VariableTargetSymbols,
 		expression:    ExpressionUnion,
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
@@ -782,7 +783,7 @@ class SequentialConditionalVariableAssignment(SequentialStatement, AssignmentMix
 
 	def __init__(
 		self,
-		target: VariableSymbol | AggregateSymbol,
+		target: VariableTargetSymbols,
 		conditionalExpressions: Iterable[ConditionalExpression],
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
@@ -864,7 +865,7 @@ class SequentialConditionalSignalAssignment(SequentialStatement, SignalAssignmen
 
 	def __init__(
 		self,
-		target: SignalSymbol | AggregateSymbol,
+		target: SignalTargetSymbols,
 		conditionalWaveforms: Iterable[ConditionalWaveform],
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
@@ -937,7 +938,7 @@ class SequentialSelectedVariableAssignment(
 
 	def __init__(
 		self,
-		target: VariableSymbol | AggregateSymbol,
+		target: VariableTargetSymbols,
 		expression: ExpressionUnion,
 		selectedExpressions: Iterable[SelectedExpression],
 		isMatching: bool = False,
@@ -1020,7 +1021,7 @@ class SequentialSelectedSignalAssignment(
 
 	def __init__(
 		self,
-		target: SignalSymbol | AggregateSymbol,
+		target: SignalTargetSymbols,
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
 		isMatching: bool = False,

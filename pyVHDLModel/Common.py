@@ -47,7 +47,8 @@ from pyVHDLModel.Base        import ExpressionUnion, ModelEntity, LabeledEntityM
 from pyVHDLModel.Exception   import AlreadyInDesignError, NotAChildError, AssociationOrderError, \
                                     DuplicateParameterAssociationError
 from pyVHDLModel.Name        import SimpleName
-from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol
+from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, SignalTargetSymbols, \
+                                    VariableTargetSymbols
 from pyVHDLModel.Association import ParameterAssociationItem
 
 if TYPE_CHECKING:
@@ -459,7 +460,7 @@ class SignalAssignmentMixin(AssignmentMixin, mixin=True):
 	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (SignalSymbol, AggregateSymbol)  #: Accepted classes of the target.
 
 	@readonly
-	def Target(self) -> SignalSymbol | AggregateSymbol:
+	def Target(self) -> SignalTargetSymbols:
 		"""
 		Read-only property to access the target (:attr:`_target`).
 
@@ -482,7 +483,7 @@ class VariableAssignmentMixin(AssignmentMixin, mixin=True):
 	# FIXME: move to sequential?
 	_expression: ExpressionUnion  #: The assigned expression.
 
-	def __init__(self, target: VariableSymbol | AggregateSymbol, expression: ExpressionUnion) -> None:
+	def __init__(self, target: VariableTargetSymbols, expression: ExpressionUnion) -> None:
 		"""
 		Initializes a variable assignment.
 
@@ -498,7 +499,7 @@ class VariableAssignmentMixin(AssignmentMixin, mixin=True):
 		expression.Parent = self
 
 	@readonly
-	def Target(self) -> VariableSymbol | AggregateSymbol:
+	def Target(self) -> VariableTargetSymbols:
 		"""
 		Read-only property to access the target (:attr:`_target`).
 

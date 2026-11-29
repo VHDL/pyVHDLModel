@@ -51,7 +51,8 @@ from pyVHDLModel.Regions     import ConcurrentDeclarationRegionMixin, Declarativ
                                     SequentialDeclarationRegionMixin, WithGenericsMixin, WithPortsMixin
 from pyVHDLModel.Name        import Name
 from pyVHDLModel.Symbol      import ComponentInstantiationSymbol, EntityInstantiationSymbol, ArchitectureSymbol, \
-                                    ConfigurationInstantiationSymbol, Symbol, SignalSymbol, AggregateSymbol
+                                    ConfigurationInstantiationSymbol, Symbol, SignalSymbol, AggregateSymbol, \
+                                    SignalTargetSymbols
 from pyVHDLModel.Association import ParameterAssociationItem, GenericAssociationItem, PortAssociationItem, \
                                     GenericMapAspectMixin, PortMapAspectMixin
 from pyVHDLModel.Interface   import PortInterfaceItemMixin, GenericInterfaceItemMixin, GenericGroup, PortGroup
@@ -2257,7 +2258,7 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin):
 	def __init__(
 		self,
 		label:         Nullable[str],
-		target:        SignalSymbol | AggregateSymbol,
+		target:        SignalTargetSymbols,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
 	) -> None:
@@ -2300,7 +2301,7 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol | AggregateSymbol,
+		target: SignalTargetSymbols,
 		waveform: Iterable[WaveformElement],
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -2370,7 +2371,7 @@ class ConcurrentSelectedSignalAssignment(
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol | AggregateSymbol,
+		target: SignalTargetSymbols,
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
 		isMatching: bool = False,
@@ -2444,7 +2445,7 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol | AggregateSymbol,
+		target: SignalTargetSymbols,
 		conditionalWaveforms: Iterable[ConditionalWaveform],
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None

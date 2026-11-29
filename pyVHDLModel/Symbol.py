@@ -37,7 +37,7 @@ Symbols are entity specific wrappers for names that reference VHDL language enti
 from __future__               import annotations
 
 from enum                     import Flag
-from typing                   import TYPE_CHECKING, Any, Optional as Nullable, Iterable, Mapping, Self
+from typing                   import TYPE_CHECKING, Any, Optional as Nullable, Iterable, Mapping, Self, Union
 
 from pyTooling.Common         import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators     import export, notimplemented, readonly
@@ -51,6 +51,9 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Subprogram import Function
 	from pyVHDLModel.Type       import BaseType, RecordType
 	from pyVHDLModel.Visitor    import Visitor
+
+
+__all__ = ["SignalTargetSymbols", "VariableTargetSymbols"]
 
 
 @export
@@ -2758,3 +2761,14 @@ class IndexedObjectOrFunctionCallSymbol(Symbol):
 		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
+
+
+SignalTargetSymbols = Union[SignalSymbol, AggregateSymbol]
+"""
+Target of a signal assignment: a signal name, or an aggregate of signal names (IEEE Std 1076-2008, 10.5.2.1).
+"""
+
+VariableTargetSymbols = Union[VariableSymbol, AggregateSymbol]
+"""
+Target of a variable assignment: a variable name, or an aggregate of variable names (IEEE Std 1076-2008, 10.6.1).
+"""

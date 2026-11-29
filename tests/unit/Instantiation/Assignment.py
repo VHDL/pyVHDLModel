@@ -32,9 +32,9 @@
 from pyTooling.Testing      import Testcase
 
 from pyVHDLModel.Name       import SimpleName
-from pyVHDLModel.Symbol     import SignalSymbol, VariableSymbol, AggregateSymbol
+from pyVHDLModel.Symbol     import SignalSymbol, VariableSymbol, AggregateSymbol, SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Base       import WaveformElement
-from pyVHDLModel.Expression import IntegerLiteral, CharacterLiteral, SimpleAggregateElement
+from pyVHDLModel.Expression import IntegerLiteral, CharacterLiteral, SimpleAggregateElement, PhysicalIntegerLiteral
 from pyVHDLModel.Sequential import IndexedChoice, SequentialVariableAssignment, SequentialSimpleSignalAssignment, \
                                    SequentialConditionalVariableAssignment, SequentialConditionalSignalAssignment, \
                                    SequentialSelectedVariableAssignment, SequentialSelectedSignalAssignment, \
@@ -113,6 +113,42 @@ class ConditionalAndSelectedBuildingBlocks(Testcase):
 		ose = OthersSelectedExpression(expression)
 
 		self.assertIs(expression, ose.Expression)
+
+	def test_ToString_Conditional(self) -> None:
+		"""``'1' after 5 ns, '0' after 10 ns when cond else '0'``; ``?`` marks the unresolved symbol ``cond``."""
+		waveform =        ConditionalWaveform(
+			[
+				WaveformElement(CharacterLiteral("1"), PhysicalIntegerLiteral(5, "ns")),
+				WaveformElement(CharacterLiteral("0"), PhysicalIntegerLiteral(10, "ns"))
+			],
+			SimpleObjectOrFunctionCallSymbol(SimpleName("cond"))
+		)
+		finalWaveform =   ConditionalWaveform([WaveformElement(CharacterLiteral("0"))])
+		expression =      ConditionalExpression(CharacterLiteral("1"), SimpleObjectOrFunctionCallSymbol(SimpleName("cond")))
+		finalExpression = ConditionalExpression(CharacterLiteral("0"))
+
+		self.assertEqual("'1' after 5 ns, '0' after 10 ns when cond?", str(waveform))
+		self.assertEqual("'0'", str(finalWaveform))
+		self.assertEqual("'1' when cond?", str(expression))
+		self.assertEqual("'0'", str(finalExpression))
+
+	def test_ToString_Selected(self) -> None:
+		"""``'1' after 5 ns when 0 | 1, '0' when others``"""
+		waveform =         SelectedWaveform(
+			[IndexedChoice(IntegerLiteral(0)), IndexedChoice(IntegerLiteral(1))],
+			[WaveformElement(CharacterLiteral("1"), PhysicalIntegerLiteral(5, "ns"))]
+		)
+		othersWaveform =   OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
+		expression =       SelectedExpression(
+			[IndexedChoice(IntegerLiteral(0)), IndexedChoice(IntegerLiteral(1))],
+			CharacterLiteral("1")
+		)
+		othersExpression = OthersSelectedExpression(CharacterLiteral("0"))
+
+		self.assertEqual("'1' after 5 ns when 0 | 1", str(waveform))
+		self.assertEqual("'0' when others", str(othersWaveform))
+		self.assertEqual("'1' when 0 | 1", str(expression))
+		self.assertEqual("'0' when others", str(othersExpression))
 
 
 class ConcurrentAssignments(Testcase):

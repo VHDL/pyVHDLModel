@@ -45,8 +45,11 @@ Version 0.46.0 (2026)
 
    .. rubric:: Changes
 
-   * ``str()`` renders a character literal with apostrophes (``'a'``) like a character enumeration literal; it rendered
-     the bare character (``a``) before.
+   * ``str()`` renders a waveform element (``'1' after 5 ns``) and the alternatives of conditional and selected
+     assignments (:class:`~pyVHDLModel.Common.ConditionalWaveform`, :class:`~pyVHDLModel.Common.SelectedExpression`,
+     ...) in VHDL syntax: ``'1' when cond``, ``'1' when 0 | 1``, ``'0' when others``; they rendered as
+     ``<... object at 0x...>`` before. A character literal renders with apostrophes (``'a'``) like a character
+     enumeration literal; it rendered the bare character (``a``) before.
 
    .. rubric:: Bug Fixes
 

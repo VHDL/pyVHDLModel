@@ -1486,3 +1486,16 @@ class WaveformElement(ModelEntity):
 		:returns: The after.
 		"""
 		return self._after
+
+	def __str__(self) -> str:
+		"""
+		Formats the waveform element.
+
+		**Format:** ``'1' after 5 ns``, or ``'1'`` alone without delay
+
+		:returns: Formatted waveform element.
+		"""
+		if self._after is None:
+			return str(self._expression)
+		else:
+			return f"{self._expression!s} after {self._after!s}"

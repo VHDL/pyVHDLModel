@@ -407,7 +407,10 @@ class Namespace(Generic[K, O]):
 		apart (:meth:`AddImport`), so it never clashes with a declaration, and a lookup finds the declaration first.
 
 		The enumeration literals of an enumerated type, the units of a physical type and the range record of a scalar type
-		are added as implicit declarations (:meth:`AddImplicitDeclarations`).
+		are added as implicit declarations (:meth:`AddImplicitDeclarations`). They are declarations of the region too
+		(IEEE Std 1076-2008, 12.3): an enumeration literal or a physical unit of the identifier is reported as well,
+		unless both declarations are overloadable. A range record has no name in VHDL (IEEE Std 1076-2019, 5.3.3.2), so it
+		isn't reported.
 
 		:param normalizedIdentifier:           The normalized (lower case) identifier being declared.
 		:param element:                        The declared item.
@@ -417,13 +420,24 @@ class Namespace(Generic[K, O]):
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 		"""
+		from pyVHDLModel.Type import RecordType
+
 		namespace = self
 		while namespace is not None:
 			existing = namespace._elements.get(normalizedIdentifier)
 			# `existing is element` means the region is being re-indexed, not that the name is declared twice.
 			isReindex =  existing is element
 			isOverload = overloadable and existing is not None and existing.IsOverloadable
-			if existing is not None and not isReindex and not isOverload:
+			if existing is None or isReindex or isOverload:
+				existing = None
+				for declaration in namespace._implicitDeclarations.get(normalizedIdentifier, ()):
+					if declaration._parent is not element and not isinstance(declaration, RecordType) and not (
+						overloadable and declaration.IsOverloadable
+					):
+						existing = declaration
+						break
+
+			if existing is not None:
 				WarningCollector.Raise(DuplicateDeclarationWarning(
 					f"Identifier '{normalizedIdentifier}' is already used for a declaration in '{namespace._name}'.",
 					identifier=element.GetIdentifier(normalizedIdentifier),
@@ -447,21 +461,62 @@ class Namespace(Generic[K, O]):
 		isn't declared, adds its own, e.g. an anonymous type of ``std.standard`` its range record. Adding them again
 		changes nothing.
 
-		:param element: The element implying the declarations.
+		An enumeration literal or a physical unit, whose designator is already used for a declaration of the declarative
+		region (:meth:`AddElement`), also for an enumeration literal or a physical unit of another type, is reported,
+		unless both declarations are overloadable (IEEE Std 1076-2008, 12.3).
+
+		:param element:                        The element implying the declarations.
+		:raises UnhandledCriticalWarningError: If the designator of an implied declaration is already used for a
+		                                       declaration in the declarative region and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 		"""
+		from pyVHDLModel.Type import RecordType
+
 		for declaration in element.IterateImplicitDeclarations():
 			normalizedDesignator = declaration.NormalizedDesignator
 			if (declarations := self._implicitDeclarations.get(normalizedDesignator)) is None:
 				self._implicitDeclarations[normalizedDesignator] = [declaration]
 			elif not any(existing is declaration for existing in declarations):
 				declarations.append(declaration)
+			else:
+				continue
+
+			# A range record has no name in VHDL (IEEE Std 1076-2019, 5.3.3.2).
+			if isinstance(declaration, RecordType):
+				continue
+
+			isOverloadable = declaration.IsOverloadable
+			namespace =      self
+			while namespace is not None:
+				existing = namespace._elements.get(normalizedDesignator)
+				if existing is None or (isOverloadable and existing.IsOverloadable):
+					existing = None
+					for other in namespace._implicitDeclarations.get(normalizedDesignator, ()):
+						if other is not declaration and not isinstance(other, RecordType) and not (
+							isOverloadable and other.IsOverloadable
+						):
+							existing = other
+							break
+
+				if existing is not None:
+					WarningCollector.Raise(DuplicateDeclarationWarning(
+						f"Identifier '{normalizedDesignator}' is already used for a declaration in '{namespace._name}'.",
+						identifier=declaration.GetIdentifier(normalizedDesignator),
+						namespace=namespace,
+						element=declaration,
+						existing=existing
+					))
+					break
+
+				namespace = namespace._parentNamespace if namespace._sharesRegionWithParent else None
 
 	def RemoveElement(self, normalizedIdentifier: K, element: O) -> None:
 		"""
 		Remove a declared item from this namespace.
 
-		The enumeration literals, physical units and the range record declared by the item are removed too, as are the
-		implicit operations of the item and of its range record.
+		The enumeration literals, physical units and the range record declared by the item, which this namespace holds, are
+		removed too, as are the implicit operations of the item and of its range record.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier of the declared item.
 		:param element:              The declared item.
@@ -485,14 +540,20 @@ class Namespace(Generic[K, O]):
 
 		del self._elements[normalizedIdentifier]
 
+		# The declarations the item implied when it was added, e.g. no range record before its VHDL version became 2019.
 		declaringTypes = {id(element)}
-		for declaration in element.IterateImplicitDeclarations():
-			declaringTypes.add(id(declaration))
-			normalizedDesignator = declaration.NormalizedDesignator
-			declarations =         self._implicitDeclarations[normalizedDesignator]
-			declarations.remove(declaration)
-			if len(declarations) == 0:
+		for normalizedDesignator, declarations in list(self._implicitDeclarations.items()):
+			keptDeclarations = []
+			for declaration in declarations:
+				if declaration._parent is element:
+					declaringTypes.add(id(declaration))
+				else:
+					keptDeclarations.append(declaration)
+
+			if len(keptDeclarations) == 0:
 				del self._implicitDeclarations[normalizedDesignator]
+			else:
+				declarations[:] = keptDeclarations
 
 		# The analysis indexed the implicit operations of a full type and of its range record, if it ran.
 		for normalizedDesignator, operations in list(self._implicitOperations.items()):
@@ -599,10 +660,11 @@ class Namespace(Generic[K, O]):
 		The analysis adds them after the type marks are resolved (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`):
 		the operations of an array type depend on its element type. Adding them again changes nothing.
 
-		An implicit operation, whose homograph - a subprogram of the same designator and the same parameter and result type
-		profile (:meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile`) - is declared explicitly in the
-		type's region, is hidden by it (IEEE Std 1076-2008, 12.3): it's kept apart (:data:`HiddenOperations`), neither
-		found in this namespace nor imported by a use clause (:meth:`ImportImplicitOperations`).
+		An implicit operation, whose homograph - a declaration of the same designator, which isn't overloadable, or a
+		subprogram of the same designator and the same parameter and result type profile
+		(:meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile`) - is declared explicitly in the type's
+		region, is hidden by it (IEEE Std 1076-2008, 12.3): it's kept apart (:data:`HiddenOperations`), neither found in
+		this namespace nor imported by a use clause (:meth:`ImportImplicitOperations`).
 
 		:param fullType: The full type declaring the operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
 		"""
@@ -612,7 +674,8 @@ class Namespace(Generic[K, O]):
 		for operation in fullType.IterateImplicitOperations():
 			normalizedDesignator = operation.NormalizedDesignator
 			if normalizedDesignator in self._elements and any(
-				isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature)
+				not declaration.IsOverloadable
+				or (isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature))
 				for declaration in region._DeclarationsNamed({normalizedDesignator})
 			):
 				self._hiddenOperations.add(operation)

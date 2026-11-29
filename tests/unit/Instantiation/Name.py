@@ -35,7 +35,7 @@ from pyVHDLModel.Base        import Direction, SimpleRange, RangeFromName
 from pyVHDLModel.Expression  import IntegerLiteral, DescendingRangeExpression
 from pyVHDLModel.Association import GenericAssociationItem
 from pyVHDLModel.Name        import Name, SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                    AttributeName, AllName, OpenName, PredefinedAttribute
+                                    AttributeName, AllName, OpenName, AttributeKind, PredefinedAttribute
 from pyVHDLModel.Subprogram  import SubprogramSignature
 from pyVHDLModel.Symbol      import RangeAttributeSymbol
 
@@ -247,6 +247,120 @@ class AttributeNames(Testcase):
 		name = AttributeName("pin_number", SimpleName("sig"))
 
 		self.assertIsNone(name.PredefinedAttribute)
+		self.assertIsNone(name.Kind)
+
+	def test_Kind(self) -> None:
+		"""The kind is unknown until the analysis resolves the prefix."""
+		name = AttributeName("subtype", SimpleName("sig"))
+
+		self.assertIsNone(name.Kind)
+		self.assertIsNone(name.Copy().Kind)
+
+	def test_Kinds(self) -> None:
+		"""Each predefined attribute has at least one kind (IEEE Std 1076-2019, 16.2)."""
+		for attribute in PredefinedAttribute:
+			with self.subTest(attribute=attribute):
+				self.assertIsInstance(attribute.Kinds, frozenset)
+				self.assertGreater(len(attribute.Kinds), 0)
+
+	def test_Kinds_Value(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Behavior,
+			PredefinedAttribute.InstanceName,
+			PredefinedAttribute.PathName,
+			PredefinedAttribute.SimpleName,
+			PredefinedAttribute.Structure
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Value}, attribute.Kinds)
+
+	def test_Kinds_Function(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Active,
+			PredefinedAttribute.Driving,
+			PredefinedAttribute.DrivingValue,
+			PredefinedAttribute.Event,
+			PredefinedAttribute.LastActive,
+			PredefinedAttribute.LastEvent,
+			PredefinedAttribute.LastValue
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Function}, attribute.Kinds)
+
+	def test_Kinds_PureFunction(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Image,
+			PredefinedAttribute.LeftOf,
+			PredefinedAttribute.Pos,
+			PredefinedAttribute.Pred,
+			PredefinedAttribute.RightOf,
+			PredefinedAttribute.Succ,
+			PredefinedAttribute.Val
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.PureFunction}, attribute.Kinds)
+
+	def test_Kinds_ImpureFunction(self) -> None:
+		self.assertSetEqual({AttributeKind.ImpureFunction}, PredefinedAttribute.Reflect.Kinds)
+
+	def test_Kinds_Type(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Base,
+			PredefinedAttribute.Record
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Type}, attribute.Kinds)
+
+	def test_Kinds_Subtype(self) -> None:
+		for attribute in (
+			PredefinedAttribute.DesignatedSubtype,
+			PredefinedAttribute.Element,
+			PredefinedAttribute.Index,
+			PredefinedAttribute.Subtype
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Subtype}, attribute.Kinds)
+
+	def test_Kinds_Range(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Range,
+			PredefinedAttribute.ReverseRange
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Range}, attribute.Kinds)
+
+	def test_Kinds_Signal(self) -> None:
+		for attribute in (
+			PredefinedAttribute.Delayed,
+			PredefinedAttribute.Quiet,
+			PredefinedAttribute.Stable,
+			PredefinedAttribute.Transaction
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Signal}, attribute.Kinds)
+
+	def test_Kinds_ModeView(self) -> None:
+		self.assertSetEqual({AttributeKind.ModeView}, PredefinedAttribute.Converse.Kinds)
+
+	def test_Kinds_ValueOrFunction(self) -> None:
+		"""``P'LEFT`` of a scalar type is a value, ``A'LEFT [(N)]`` of an array a function."""
+		for attribute in (
+			PredefinedAttribute.Ascending,
+			PredefinedAttribute.High,
+			PredefinedAttribute.Left,
+			PredefinedAttribute.Low,
+			PredefinedAttribute.Right
+		):
+			with self.subTest(attribute=attribute):
+				self.assertSetEqual({AttributeKind.Value, AttributeKind.Function}, attribute.Kinds)
+
+	def test_Kinds_Length(self) -> None:
+		"""``P'LENGTH`` of a discrete or physical type is a pure function, ``A'LENGTH [(N)]`` of an array a function."""
+		self.assertSetEqual({AttributeKind.PureFunction, AttributeKind.Function}, PredefinedAttribute.Length.Kinds)
+
+	def test_Kinds_Value_Attribute(self) -> None:
+		"""``T'VALUE(X)`` of a scalar type is a pure function, ``R'VALUE`` of a range a value."""
+		self.assertSetEqual({AttributeKind.PureFunction, AttributeKind.Value}, PredefinedAttribute.Value.Kinds)
 
 	def test_AcceptsParameter(self) -> None:
 		"""Attributes of kind range, subtype or signal accept a parameter; for a function, it's a function call."""
@@ -267,6 +381,22 @@ class AttributeNames(Testcase):
 			PredefinedAttribute.Image,
 			PredefinedAttribute.Element,
 			PredefinedAttribute.Record
+		):
+			with self.subTest(attribute=attribute):
+				self.assertFalse(attribute.AcceptsParameter)
+
+	def test_AcceptsParameter_Kinds(self) -> None:
+		"""Only an attribute of kind range, subtype or signal accepts a parameter, but not each of them."""
+		for attribute in PredefinedAttribute:
+			if attribute.AcceptsParameter:
+				with self.subTest(attribute=attribute):
+					self.assertTrue(attribute.Kinds & {AttributeKind.Range, AttributeKind.Subtype, AttributeKind.Signal})
+
+		for attribute in (
+			PredefinedAttribute.DesignatedSubtype,
+			PredefinedAttribute.Element,
+			PredefinedAttribute.Subtype,
+			PredefinedAttribute.Transaction
 		):
 			with self.subTest(attribute=attribute):
 				self.assertFalse(attribute.AcceptsParameter)

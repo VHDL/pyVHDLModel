@@ -275,6 +275,12 @@ Version 0.45.0 (2026)
      ``A'index(N)`` the index subtype itself (IEEE Std 1076-2019, 16.2.3; ``N`` an integer literal, default ``1``).
      :data:`PredefinedAttribute.AcceptsParameter <pyVHDLModel.Name.PredefinedAttribute.AcceptsParameter>` (new) tells
      an attribute with a parameter from a function call like ``A'length(2)``.
+   * New enumeration :class:`~pyVHDLModel.Name.AttributeKind` of the kinds of predefined attributes (IEEE Std
+     1076-2019, 16.2): :data:`PredefinedAttribute.Kinds <pyVHDLModel.Name.PredefinedAttribute.Kinds>` returns the
+     possible kinds of an attribute, e.g. value or function for ``'left``, depending on the prefix.
+     :data:`AttributeName.Kind <pyVHDLModel.Name.AttributeName.Kind>` is the kind of an attribute name, once the
+     analysis resolved its prefix (type marks only, e.g. subtype for ``s'subtype``, range and type for
+     ``T'range'record``); :meth:`Design.ResetAnalysis <pyVHDLModel.Design.ResetAnalysis>` resets it.
    * Package ``ieee.std_logic_textio`` declares its 12 aliases of the procedures ``read``, ``write``, ``hread``,
      ``hwrite``, ``oread`` and ``owrite`` of ``ieee.std_logic_1164`` (VHDL-2008 and VHDL-2019; IEEE Std 1076-2019,
      16.7), e.g. ``alias READ is IEEE.std_logic_1164.READ [LINE, STD_ULOGIC];``; the analysis resolves them to the

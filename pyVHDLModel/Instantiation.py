@@ -756,7 +756,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
-		Reset the references :meth:`ResolveReferences` derived: the actuals and the references of the actuals' symbols.
+		Reset the references :meth:`ResolveReferences` derived: the actuals, the references of the actuals' symbols and the
+		kinds of their attribute names (:meth:`Name.ResetKinds <pyVHDLModel.Name.Name.ResetKinds>`).
 
 		:param designUnit: The design unit containing this package instantiation.
 		:param region:     The declarative region declaring this package instantiation.
@@ -767,6 +768,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		for association in self._genericAssociationItems:
 			if isinstance(actual := association._actual, Symbol):
 				actual._reference = None
+				if actual._name is not None:
+					actual._name.ResetKinds()
 
 	def MapToInstance(self, entity: ModelEntity) -> ModelEntity:
 		"""

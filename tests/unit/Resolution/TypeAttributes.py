@@ -43,7 +43,8 @@ from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.DesignUnit  import Architecture, Entity, Package
 from pyVHDLModel.Expression  import AdditionExpression, AscendingRangeExpression, IntegerLiteral
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
-from pyVHDLModel.Name        import AttributeName, ParenthesisName, SelectedName, SimpleName, AllName, IndexedName
+from pyVHDLModel.Name        import AttributeName, ParenthesisName, SelectedName, SimpleName, AllName, IndexedName, \
+                                    AttributeKind
 from pyVHDLModel.Object      import Signal, Variable
 from pyVHDLModel.Symbol      import SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
 from pyVHDLModel.Type        import AccessType, ArrayType, RecordType, RecordTypeElement, Subtype
@@ -411,6 +412,93 @@ class Indices(Testcase):
 
 		self.assertEqual(1, len(warnings))
 		self.assertEqual("Index range 1 of array type 'CA' of type mark 'CA'index' isn't a type mark.", str(warnings[0]))
+
+
+class Kinds(Testcase):
+	"""The kind of an attribute name of a type mark (:attr:`~pyVHDLModel.Name.AttributeName.Kind`)."""
+
+	def setUp(self) -> None:
+		self._type =  _enumeration("T", "a", "b")
+		self._array = ArrayType("AT", [_subtypeSymbol("natural")], _subtypeSymbol("T"))
+
+	def _resolve(self, *declaredItems, vhdlVersion: VHDLVersion = VHDLVersion.VHDL2019) -> tuple[Design, list]:
+		"""Resolve an architecture with ``T``, ``AT`` and the declared items."""
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, *declaredItems])
+		design =       _design(Entity("e"), architecture, analyze=False, vhdlVersion=vhdlVersion)
+		return design, _resolve(design)
+
+	def test_Subtype(self) -> None:
+		"""``signal s2 : s'subtype;``."""
+		signal = _signal("s", "AT")
+		other =  Signal(("s2", ), _attribute("s", "subtype"))
+		name =   other.Subtype.Name
+
+		self.assertIsNone(name.Kind)
+		self.assertListEqual([], self._resolve(signal, other)[1])
+		self.assertIs(AttributeKind.Subtype, name.Kind)
+
+	def test_Element(self) -> None:
+		"""``subtype ET is AT'element;``."""
+		subtype = Subtype("ET", _attribute("AT", "element"))
+		self._resolve(subtype)
+
+		self.assertIs(AttributeKind.Subtype, subtype.Type.Name.Kind)
+
+	def test_Index(self) -> None:
+		"""``subtype I is AT'index(1);``."""
+		subtype = Subtype("I", _index("AT", IntegerLiteral(1)))
+		self._resolve(subtype)
+
+		self.assertIs(AttributeKind.Subtype, subtype.Type.Name.Kind)
+
+	def test_Base(self) -> None:
+		"""``subtype S is ST'base'element;``."""
+		subtype = Subtype("ST", _subtypeSymbol("AT"))
+		element = Subtype("S", _attribute("ST", "base", "element"))
+		self._resolve(subtype, element)
+
+		self.assertIs(AttributeKind.Subtype, element.Type.Name.Kind)
+		self.assertIs(AttributeKind.Type, element.Type.Name.Prefix.Kind)
+
+	def test_RangeRecord(self) -> None:
+		"""``subtype R is T'range'record;``."""
+		subtype = Subtype("R", _attribute("T", "range", "record"))
+		self._resolve(subtype)
+
+		self.assertIs(AttributeKind.Type, subtype.Type.Name.Kind)
+		self.assertIs(AttributeKind.Range, subtype.Type.Name.Prefix.Kind)
+
+	def test_RangeRecord_VHDL2008(self) -> None:
+		"""``T'range'record`` in a VHDL-2008 document: ``T'range`` is a range, but ``T`` has no range record."""
+		subtype = Subtype("R", _attribute("T", "range", "record"))
+		self._resolve(subtype, vhdlVersion=VHDLVersion.VHDL2008)
+
+		self.assertIsNone(subtype.Type.Name.Kind)
+		self.assertIs(AttributeKind.Range, subtype.Type.Name.Prefix.Kind)
+
+	def test_NotResolved(self) -> None:
+		"""``T'subtype`` is illegal, ``s'range`` doesn't denote a type: no kind."""
+		signal = _signal("s", "AT")
+		first =  Signal(("s1", ), _attribute("T", "subtype"))
+		second = Signal(("s2", ), _attribute("s", "range"))
+		self._resolve(signal, first, second)
+
+		self.assertIsNone(first.Subtype.Name.Kind)
+		self.assertIsNone(second.Subtype.Name.Kind)
+
+	def test_ResetAnalysis(self) -> None:
+		"""``subtype R is T'range'record;``: no kinds after a reset, the same kinds after the next analysis."""
+		subtype = Subtype("R", _attribute("T", "range", "record"))
+		design, _ = self._resolve(subtype)
+
+		design.ResetAnalysis()
+
+		self.assertIsNone(subtype.Type.Name.Kind)
+		self.assertIsNone(subtype.Type.Name.Prefix.Kind)
+
+		self.assertListEqual([], _resolve(design))
+		self.assertIs(AttributeKind.Type, subtype.Type.Name.Kind)
+		self.assertIs(AttributeKind.Range, subtype.Type.Name.Prefix.Kind)
 
 
 class InterfaceLists(Testcase):

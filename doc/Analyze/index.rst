@@ -246,7 +246,7 @@ arguments:
            # typeR.ElementsByIdentifier["f"]
            -> elementF
          # n1 applies 'subtype (n1.PredefinedAttribute is PredefinedAttribute.Subtype) to elementF, an object:
-         # elementF.Subtype.Reference
+         # elementF.Subtype.Reference; n1.Kind becomes AttributeKind.Subtype
          -> typeAT
        # architecture.ResolveTypeMark sets typeMark's reference
    typeMark.Reference is typeAT

@@ -38,6 +38,7 @@ combined identifiers. :mod:`Symbols <pyVHDLModel.Symbol>` are structures represe
 """
 from __future__            import annotations
 
+from enum                  import Enum, unique
 from typing                import TYPE_CHECKING, ClassVar, Iterable, Optional as Nullable, Self
 
 from pyTooling.Common      import StringEnum, getFullyQualifiedName
@@ -52,6 +53,27 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Symbol     import Symbol
 	from pyVHDLModel.Type       import ArrayType
 	from pyVHDLModel.Visitor    import Visitor
+
+
+@export
+@unique
+class AttributeKind(Enum):
+	"""
+	An ``AttributeKind`` is an enumeration of the kinds of VHDL's predefined attributes (IEEE Std 1076-2019, 16.2.1).
+
+	A predefined attribute denotes a value, a function, a type, a subtype, a range, a signal or a mode view. For some
+	attributes denoting a function, Clause 16 states a pure or an impure function.
+	"""
+
+	Value =          0  #: A value, e.g. ``E'SIMPLE_NAME``.
+	Function =       1  #: A function, e.g. ``S'EVENT``.
+	PureFunction =   2  #: A pure function, e.g. ``T'IMAGE(X)``.
+	ImpureFunction = 3  #: An impure function, e.g. ``T'REFLECT``.
+	Type =           4  #: A type, e.g. ``T'BASE``.
+	Subtype =        5  #: A subtype, e.g. ``O'SUBTYPE``.
+	Range =          6  #: A range, e.g. ``A'RANGE``.
+	Signal =         7  #: A signal, e.g. ``S'DELAYED``.
+	ModeView =       8  #: A mode view, e.g. ``M'CONVERSE``.
 
 
 @export
@@ -108,18 +130,74 @@ class PredefinedAttribute(StringEnum):
 	Val =               "val"                 #: Attribute since VHDL-87.
 	Value =             "value"               #: Attribute since VHDL-93.
 
+	__KINDS: ClassVar[dict[str, frozenset[AttributeKind]]] = {
+		Active:            frozenset((AttributeKind.Function, )),
+		Ascending:         frozenset((AttributeKind.Value, AttributeKind.Function)),
+		Base:              frozenset((AttributeKind.Type, )),
+		Behavior:          frozenset((AttributeKind.Value, )),
+		Converse:          frozenset((AttributeKind.ModeView, )),
+		Delayed:           frozenset((AttributeKind.Signal, )),
+		DesignatedSubtype: frozenset((AttributeKind.Subtype, )),
+		Driving:           frozenset((AttributeKind.Function, )),
+		DrivingValue:      frozenset((AttributeKind.Function, )),
+		Element:           frozenset((AttributeKind.Subtype, )),
+		Event:             frozenset((AttributeKind.Function, )),
+		High:              frozenset((AttributeKind.Value, AttributeKind.Function)),
+		Image:             frozenset((AttributeKind.PureFunction, )),
+		Index:             frozenset((AttributeKind.Subtype, )),
+		InstanceName:      frozenset((AttributeKind.Value, )),
+		LastActive:        frozenset((AttributeKind.Function, )),
+		LastEvent:         frozenset((AttributeKind.Function, )),
+		LastValue:         frozenset((AttributeKind.Function, )),
+		Left:              frozenset((AttributeKind.Value, AttributeKind.Function)),
+		LeftOf:            frozenset((AttributeKind.PureFunction, )),
+		Length:            frozenset((AttributeKind.PureFunction, AttributeKind.Function)),
+		Low:               frozenset((AttributeKind.Value, AttributeKind.Function)),
+		PathName:          frozenset((AttributeKind.Value, )),
+		Pos:               frozenset((AttributeKind.PureFunction, )),
+		Pred:              frozenset((AttributeKind.PureFunction, )),
+		Quiet:             frozenset((AttributeKind.Signal, )),
+		Range:             frozenset((AttributeKind.Range, )),
+		Record:            frozenset((AttributeKind.Type, )),
+		Reflect:           frozenset((AttributeKind.ImpureFunction, )),
+		ReverseRange:      frozenset((AttributeKind.Range, )),
+		Right:             frozenset((AttributeKind.Value, AttributeKind.Function)),
+		RightOf:           frozenset((AttributeKind.PureFunction, )),
+		SimpleName:        frozenset((AttributeKind.Value, )),
+		Stable:            frozenset((AttributeKind.Signal, )),
+		Structure:         frozenset((AttributeKind.Value, )),
+		Subtype:           frozenset((AttributeKind.Subtype, )),
+		Succ:              frozenset((AttributeKind.PureFunction, )),
+		Transaction:       frozenset((AttributeKind.Signal, )),
+		Val:               frozenset((AttributeKind.PureFunction, )),
+		Value:             frozenset((AttributeKind.PureFunction, AttributeKind.Value))
+	}  #: The possible kinds of each attribute, by value.
+
 	__WITH_PARAMETER: ClassVar[frozenset[str]] = frozenset((
 		Delayed, Index, Quiet, Range, ReverseRange, Stable
 	))  #: Values of the attributes, whose attribute name may have a parameter expression.
+
+	@readonly
+	def Kinds(self) -> frozenset[AttributeKind]:
+		"""
+		Read-only property to return the possible kinds of this attribute (IEEE Std 1076-2019, 16.2).
+
+		Most attributes have one kind. For some, the prefix decides the kind of an attribute name
+		(:attr:`AttributeName.Kind`), e.g. ``T'left`` of a scalar type is a value, ``A'left`` of an array a function.
+
+		:returns: Set of the possible kinds of this attribute.
+		"""
+		return self.__KINDS[self.value]
 
 	@readonly
 	def AcceptsParameter(self) -> bool:
 		"""
 		Check if an attribute name of this attribute may have a parameter expression (IEEE Std 1076-2019, 8.6).
 
-		An attribute of kind range, subtype or signal may have one, e.g. ``A'range(2)`` or ``S'delayed(5 ns)``. For an
-		attribute of kind function, a parenthesized expression following the attribute designator is part of a function
-		call (9.3.4), e.g. ``A'length(2)`` or ``T'image(x)``. The predefined attributes taking a parameter:
+		Only an attribute of kind range, subtype or signal (:attr:`Kinds`) may have one, e.g. ``A'range(2)`` or
+		``S'delayed(5 ns)``, but not each of them, e.g. ``O'subtype`` or ``S'transaction``. For an attribute of kind
+		function, a parenthesized expression following the attribute designator is part of a function call (9.3.4), e.g.
+		``A'length(2)`` or ``T'image(x)``. The predefined attributes taking a parameter:
 
 		===============================================================  =============  ====================
 		Attribute                                                        Kind (16.2)    Parameter written as
@@ -304,6 +382,14 @@ class Name(ModelEntity):
 			namespaces=(region._namespace, )
 		))
 		return None
+
+	def ResetKinds(self) -> None:
+		"""
+		Reset the kinds of the attribute names among this name's prefixes, which :meth:`Denote` derived
+		(:attr:`AttributeName.Kind <pyVHDLModel.Name.AttributeName.Kind>`).
+		"""
+		if self._prefix is not None:
+			self._prefix.ResetKinds()
 
 	def __repr__(self) -> str:
 		"""
@@ -796,6 +882,7 @@ class AttributeName(Name):
 	"""
 
 	_predefinedAttribute: Nullable[PredefinedAttribute]  #: The predefined attribute, or ``None`` if user-defined.
+	_kind:                Nullable[AttributeKind]        #: The kind, or ``None`` if not resolved or user-defined.
 	_signature:           Nullable[SubprogramSignature]  #: The signature after the prefix, or ``None`` if none was given.
 	_parameter:           Nullable[ExpressionUnion]      #: The parameter expression, or ``None`` if none was given.
 
@@ -840,6 +927,7 @@ class AttributeName(Name):
 			raise ex
 
 		self._predefinedAttribute = PredefinedAttribute._value2member_map_.get(self._normalizedIdentifier)
+		self._kind =                None
 
 		self._signature = signature
 		if signature is not None:
@@ -862,6 +950,20 @@ class AttributeName(Name):
 		:returns: The predefined attribute, or ``None`` for a user-defined attribute.
 		"""
 		return self._predefinedAttribute
+
+	@readonly
+	def Kind(self) -> Nullable[AttributeKind]:
+		"""
+		Read-only property to access the kind of this attribute name (:attr:`_kind`).
+
+		The kind is one of the possible kinds of the predefined attribute
+		(:attr:`PredefinedAttribute.Kinds <pyVHDLModel.Name.PredefinedAttribute.Kinds>`). The analysis sets it, once it
+		resolved the prefix and the attribute name denotes what the attribute defines for this prefix (:meth:`Denote`).
+		The analysis resolves the attribute names of type marks only.
+
+		:returns: The kind, or ``None`` if not resolved by the analysis or if the attribute is user-defined.
+		"""
+		return self._kind
 
 	@readonly
 	def Signature(self) -> Nullable[SubprogramSignature]:
@@ -922,6 +1024,9 @@ class AttributeName(Name):
 		``signal s : bit_vector(3 downto 0)`` denotes ``bit_vector``, ``s'index`` denotes the index subtype ``natural``
 		of ``bit_vector``. The parameter selecting a dimension is an integer literal.
 
+		If this name denotes a type or subtype, its kind (:attr:`Kind`) is set. The kind of the range attribute ``'record``
+		is applied to is set, once it denotes the range of a scalar type.
+
 		:param region:                         The declarative region containing the type mark.
 		:param place:                          The declaration containing the type mark.
 		:param symbol:                         The type mark.
@@ -957,7 +1062,8 @@ class AttributeName(Name):
 		from pyVHDLModel.Object      import Obj
 		from pyVHDLModel.Type        import ArrayType, BaseType, RecordTypeElement, ScalarType
 
-		attribute = self._predefinedAttribute
+		self._kind = None
+		attribute =  self._predefinedAttribute
 		if attribute is PredefinedAttribute.Record:
 			rangeName = self._prefix
 			if not isinstance(rangeName, AttributeName) or rangeName._predefinedAttribute not in (
@@ -971,7 +1077,9 @@ class AttributeName(Name):
 					namespaces=(region._namespace, )
 				))
 				return None
-			elif (prefix := rangeName._prefix.Denote(region, place, symbol)) is None:
+
+			rangeName._kind = None
+			if (prefix := rangeName._prefix.Denote(region, place, symbol)) is None:
 				return None
 
 			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
@@ -1000,17 +1108,20 @@ class AttributeName(Name):
 					place=place,
 					namespaces=(region._namespace, )
 				))
-			elif (rangeRecord := scalarType.RangeRecord) is None:
+				return None
+
+			rangeName._kind = AttributeKind.Range
+			if (rangeRecord := scalarType.RangeRecord) is None:
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
 					f"Scalar type '{scalarType._identifier}' of type mark '{symbol._name!s}' has no range record (VHDL-2019).",
 					symbol=symbol,
 					place=place,
 					namespaces=(region._namespace, )
 				))
-			else:
-				return rangeRecord
+				return None
 
-			return None
+			self._kind = AttributeKind.Type
+			return rangeRecord
 		elif (prefix := self._prefix.Denote(region, place, symbol)) is None:
 			return None
 
@@ -1030,6 +1141,7 @@ class AttributeName(Name):
 					namespaces=(region._namespace, )
 				))
 			else:
+				self._kind = AttributeKind.Subtype
 				return subtype
 		elif attribute is PredefinedAttribute.Element or attribute is PredefinedAttribute.Index:
 			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
@@ -1053,7 +1165,10 @@ class AttributeName(Name):
 					namespaces=(region._namespace, )
 				))
 			elif attribute is PredefinedAttribute.Index:
-				return self._DenoteIndexSubtype(arrayType, region, place, symbol)
+				if (indexSubtype := self._DenoteIndexSubtype(arrayType, region, place, symbol)) is not None:
+					self._kind = AttributeKind.Subtype
+
+				return indexSubtype
 			elif (elementType := arrayType._elementType._reference) is None:
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
 					f"Element type of prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't resolved.",
@@ -1062,6 +1177,7 @@ class AttributeName(Name):
 					namespaces=(region._namespace, )
 				))
 			else:
+				self._kind = AttributeKind.Subtype
 				return elementType
 		elif attribute is PredefinedAttribute.Base:
 			if self is symbol._name:
@@ -1086,6 +1202,7 @@ class AttributeName(Name):
 					namespaces=(region._namespace, )
 				))
 			else:
+				self._kind = AttributeKind.Type
 				return baseType
 		else:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
@@ -1167,6 +1284,14 @@ class AttributeName(Name):
 			return reference
 
 		return None
+
+	def ResetKinds(self) -> None:
+		"""
+		Reset the kind of this attribute name (:attr:`Kind`) and the kinds of the attribute names among its prefixes, which
+		:meth:`Denote` derived.
+		"""
+		self._kind = None
+		super().ResetKinds()
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

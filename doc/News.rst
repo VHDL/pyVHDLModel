@@ -35,6 +35,16 @@ Version 0.46.0 (2026)
      :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IndexStatements`. A label declared twice (e.g. by a
      parser) lost its entry, when :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.RemoveStatement` removed the
      statement declared last, and kept referring to it after a move.
+   * Removing a port, generic or parameter with several identifiers removed the first identifiers from the namespace,
+     before it raised :exc:`~pyVHDLModel.Exception.NotInNamespaceError` for an identifier referring to a duplicate
+     declaration; the namespace is checked first now. An :class:`~pyVHDLModel.Expression.IndexedAggregateElement` didn't
+     set its index' parent. :class:`~pyVHDLModel.Base.Range` is abstract. A generic procedure or function
+     (:class:`~pyVHDLModel.Interface.GenericProcedureInterfaceItem`,
+     :class:`~pyVHDLModel.Interface.GenericFunctionInterfaceItem`) took no parameters: like
+     :class:`~pyVHDLModel.Subprogram.Procedure` and :class:`~pyVHDLModel.Subprogram.Function`, the constructors take
+     ``parameterItems`` (after the identifier, resp. the return type) and ``parameterGroups`` (before ``parent``), a
+     copy keeps the parameter groups. Breaking change: ``documentation`` follows ``parameterItems``, ``parent`` is the
+     last parameter.
 
 
 Version 0.45.0 (2026)

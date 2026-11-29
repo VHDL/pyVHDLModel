@@ -1233,6 +1233,7 @@ class ChoicesMixin(metaclass=ExtendedType, mixin=True):
 
 
 @export
+@abstractclass
 class Range(ModelEntity):
 	"""
 	Base-class for all ranges.

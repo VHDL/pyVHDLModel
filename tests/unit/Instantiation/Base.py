@@ -287,6 +287,11 @@ class ChoicesMixinHost(Testcase):
 class Ranges(Testcase):
 	"""``SimpleRange`` (``3 downto 0``) - a concrete class defined directly in Base.py, not a mixin."""
 
+	def test_Abstract(self) -> None:
+		"""``Range`` is abstract: only derived classes are instantiated."""
+		with self.assertRaises(AbstractClassError):
+			Range()
+
 	def test_Construction(self) -> None:
 		left = IntegerLiteral(3)
 		right = IntegerLiteral(0)

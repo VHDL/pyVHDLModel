@@ -106,9 +106,12 @@ class ConditionalAndSelectedBuildingBlocks(Testcase):
 
 class ConcurrentAssignments(Testcase):
 	def test_ConditionalSignalAssignment(self) -> None:
-		"""``s <= '1' when cond else '0';`` - regression test: this class was previously a bare stub
-		accepting a single 'expression' parameter that didn't fit what a conditional signal
-		assignment actually needs to store at all."""
+		"""
+		``s <= '1' when cond else '0';``
+
+		Regression test: this class was previously a bare stub accepting a single 'expression' parameter that didn't fit
+		what a conditional signal assignment actually needs to store at all.
+		"""
 		cw1 = ConditionalWaveform([WaveformElement(CharacterLiteral("1"))], IntegerLiteral(1))
 		cw2 = ConditionalWaveform([WaveformElement(CharacterLiteral("0"))])
 

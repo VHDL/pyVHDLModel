@@ -82,11 +82,16 @@ class SequentialProcedureCalls(Testcase):
 
 class SequentialSignalAssignments(Testcase):
 	def test_Construction(self) -> None:
-		target = _signalSymbol("s")
-		assignment = SequentialSignalAssignment(target, label="lbl")
+		target =     _signalSymbol("s")
+		assignment = SequentialSignalAssignment(target)
 
 		self.assertIs(target, assignment.Target)
 		self.assertIs(assignment, target.Parent)
+		self.assertIsNone(assignment.Label)
+
+	def test_Label(self) -> None:
+		assignment = SequentialSignalAssignment(_signalSymbol("s"), label="lbl")
+
 		self.assertEqual("lbl", assignment.Label)
 
 
@@ -101,6 +106,19 @@ class SequentialSimpleSignalAssignments(Testcase):
 		self.assertEqual(1, len(assignment.Waveform))
 		self.assertIs(waveformElement, assignment.Waveform[0])
 		self.assertIs(assignment, waveformElement.Parent)
+
+	def test_Waveform_MultipleElements(self) -> None:
+		"""``s <= '0', '1' after 10 ns;``"""
+		after =            PhysicalIntegerLiteral(10, "ns")
+		waveformElement1 = WaveformElement(CharacterLiteral("0"))
+		waveformElement2 = WaveformElement(CharacterLiteral("1"), after)
+		assignment =       SequentialSimpleSignalAssignment(_signalSymbol("s"), [waveformElement1, waveformElement2])
+
+		self.assertListEqual([waveformElement1, waveformElement2], assignment.Waveform)
+		self.assertIsNone(waveformElement1.After)
+		self.assertIs(after, waveformElement2.After)
+		self.assertIs(assignment, waveformElement1.Parent)
+		self.assertIs(assignment, waveformElement2.Parent)
 
 
 class IfStatements(Testcase):
@@ -212,6 +230,16 @@ class CaseStatements(Testcase):
 
 		self.assertEqual("Parameter 'isMatching' is not of type 'bool'.", str(context.exception))
 
+	def test_OthersCase(self) -> None:
+		"""``case 0 is when 0 => when others => end case;``"""
+		case =       Case([IndexedChoice(IntegerLiteral(0))])
+		othersCase = OthersCase()
+		statement =  CaseStatement(IntegerLiteral(0), [case, othersCase])
+
+		self.assertListEqual([case, othersCase], statement.Cases)
+		self.assertIs(statement, case.Parent)
+		self.assertIs(statement, othersCase.Parent)
+
 
 class LoopStatements(Testcase):
 	def test_EndlessLoopStatement(self) -> None:
@@ -308,6 +336,11 @@ class LoopControlStatements(Testcase):
 
 class NullStatements(Testcase):
 	def test_Construction(self) -> None:
+		statement = NullStatement()
+
+		self.assertIsNone(statement.Label)
+
+	def test_Label(self) -> None:
 		statement = NullStatement(label="lbl")
 
 		self.assertEqual("lbl", statement.Label)

@@ -265,8 +265,10 @@ class StdLogic1164s(Testcase):
 
 	def test_AnalyzeAliases(self) -> None:
 		"""
-		The analysis resolves the name of each alias to the subprogram of the signature's type profile, e.g.
-		``TO_BSTRING [STD_ULOGIC_VECTOR return STRING]`` to the implicit ``TO_STRING`` of ``STD_ULOGIC_VECTOR``.
+		The analysis resolves the name of each alias to the subprogram of the signature's type profile.
+
+		E.g. ``TO_BSTRING [STD_ULOGIC_VECTOR return STRING]`` resolves to the implicit ``TO_STRING`` of
+		``STD_ULOGIC_VECTOR``.
 		"""
 		design = Design("design")
 		design.LoadStdLibrary()

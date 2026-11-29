@@ -57,7 +57,7 @@ from pyVHDLModel.Association import ParameterAssociationItem, GenericAssociation
 from pyVHDLModel.Interface   import PortInterfaceItemMixin, GenericInterfaceItemMixin, GenericGroup, PortGroup
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, SignalAssignmentMixin, AllowBlackboxMixin, \
                                     ConditionalWaveform, SelectedWaveform, ConditionalWaveformsMixin, WaveformMixin, \
-                                    ExpressionMixin, SelectedWaveformsMixin
+                                    ExpressionMixin, SelectedWaveformsMixin, MatchingMixin
 from pyVHDLModel.Sequential  import SequentialStatement, SequentialStatementsMixin
 
 if TYPE_CHECKING:
@@ -2330,13 +2330,19 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 
 
 @export
-class ConcurrentSelectedSignalAssignment(ConcurrentSignalAssignment, ExpressionMixin, SelectedWaveformsMixin):
+class ConcurrentSelectedSignalAssignment(
+	ConcurrentSignalAssignment,
+	ExpressionMixin,
+	SelectedWaveformsMixin,
+	MatchingMixin
+):
 	"""
 	Represents a selected concurrent signal assignment.
 
 	The selector is available as :data:`Expression`, the alternatives as :data:`SelectedWaveforms`,
 	a list of :class:`~pyVHDLModel.Common.SelectedWaveform`. The model holds them in a list and has
-	no distinct field per alternative, so the markers below name list elements.
+	no distinct field per alternative, so the markers below name list elements. A matching selected assignment
+	(``select?``) has :data:`IsMatching` set.
 
 	.. admonition:: Example
 
@@ -2362,7 +2368,9 @@ class ConcurrentSelectedSignalAssignment(ConcurrentSignalAssignment, ExpressionM
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
 		documentation: Nullable[str] = None,
-		parent: Nullable[ModelEntity] = None
+		parent: Nullable[ModelEntity] = None,
+		*,
+		isMatching: bool = False
 	) -> None:
 		"""
 		Initializes a selected concurrent signal assignment.
@@ -2374,10 +2382,15 @@ class ConcurrentSelectedSignalAssignment(ConcurrentSignalAssignment, ExpressionM
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
+		                          ``False``, an ordinary selected assignment.
+		:raises ValueError:       If parameter 'isMatching' is None.
+		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
 		"""
 		super().__init__(label, target, documentation, parent)
 		ExpressionMixin.__init__(self, expression)
 		SelectedWaveformsMixin.__init__(self, selectedWaveforms)
+		MatchingMixin.__init__(self, isMatching)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

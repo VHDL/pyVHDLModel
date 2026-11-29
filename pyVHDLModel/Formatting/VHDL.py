@@ -2461,8 +2461,8 @@ class VHDLWriter(Visitor):
 
 		The reserved words after ``end`` are the element's ``_END_KEYWORDS``. Where they are optional
 		(``_END_KEYWORDS_OPTIONAL``: design units and subprogram bodies), they are written by
-		:attr:`VHDLStyle.EndKeyword`. The identifier or label, if any, is written by :attr:`VHDLStyle.EndName`. A subprogram
-		declaration has no end.
+		:attr:`VHDLStyle.EndKeyword`. A matching case statement ends with ``end case?``. The identifier or label, if any,
+		is written by :attr:`VHDLStyle.EndName`. A subprogram declaration has no end.
 
 		:param element: The element closed by ``end``.
 		"""
@@ -2477,6 +2477,9 @@ class VHDLWriter(Visitor):
 		self._Write(self._Keyword(ReservedWord.End))
 		if not element._END_KEYWORDS_OPTIONAL or self._style.EndKeyword is OptionalItem.Add:
 			self._Write(f" {self._Keywords(element._END_KEYWORDS)}")
+
+		if isinstance(element, CaseStatement) and element.IsMatching:
+			self._Write("?")
 
 		if isinstance(element, LabeledEntityMixin):
 			name = element.Label
@@ -3375,9 +3378,14 @@ class VHDLWriter(Visitor):
 		"""
 		Write the reserved word ``select`` between the selector and the target of a selected assignment.
 
+		A matching selected assignment writes ``select?``.
+
 		:param element: The selected assignment.
 		"""
-		self._Write(f" {self._Keyword(ReservedWord.Select)} ")
+		if element.IsMatching:
+			self._Write(f" {self._Keyword(ReservedWord.Select)}? ")
+		else:
+			self._Write(f" {self._Keyword(ReservedWord.Select)} ")
 
 	def VisitBar(self, element: SelectedWaveform | GenerateCase | SelectedExpression | Case) -> None:
 		"""
@@ -4077,10 +4085,15 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``case state is`` ... ``when Idle =>`` ... ``end case;``
 
+		A matching case statement writes ``case?``.
+
 		:param statement: The case statement.
 		"""
 		self._WriteStatementStart(statement)
-		self._Write(f"{self._Keyword(ReservedWord.Case)} ")
+		if statement.IsMatching:
+			self._Write(f"{self._Keyword(ReservedWord.Case)}? ")
+		else:
+			self._Write(f"{self._Keyword(ReservedWord.Case)} ")
 		self._minimum = OperatorPrecedence.Range
 
 	def VisitCase(self, case: Case) -> None:

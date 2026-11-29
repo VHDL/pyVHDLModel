@@ -125,6 +125,33 @@ class ConcurrentAssignments(Testcase):
 		assignment = ConcurrentSelectedSignalAssignment("lbl", _signalSymbol("s"), IntegerLiteral(0), [sw, osw])
 
 		self.assertEqual(2, len(assignment.SelectedWaveforms))
+		self.assertFalse(assignment.IsMatching)
+
+	def test_SelectedSignalAssignment_Matching(self) -> None:
+		"""``with sel select? s <= '1' when "1-", '0' when others;`` (VHDL-2008)"""
+		osw = OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
+
+		assignment = ConcurrentSelectedSignalAssignment(
+			"lbl", _signalSymbol("s"), IntegerLiteral(0), [osw], isMatching=True
+		)
+
+		self.assertTrue(assignment.IsMatching)
+
+	def test_SelectedSignalAssignment_Matching_None(self) -> None:
+		osw = OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
+
+		with self.assertRaises(ValueError) as context:
+			ConcurrentSelectedSignalAssignment("lbl", _signalSymbol("s"), IntegerLiteral(0), [osw], isMatching=None)
+
+		self.assertEqual("Parameter 'isMatching' is None.", str(context.exception))
+
+	def test_SelectedSignalAssignment_Matching_WrongType(self) -> None:
+		osw = OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
+
+		with self.assertRaises(TypeError) as context:
+			ConcurrentSelectedSignalAssignment("lbl", _signalSymbol("s"), IntegerLiteral(0), [osw], isMatching="?")
+
+		self.assertEqual("Parameter 'isMatching' is not of type 'bool'.", str(context.exception))
 
 
 class SequentialAssignments(Testcase):
@@ -161,6 +188,15 @@ class SequentialAssignments(Testcase):
 		assignment = SequentialSelectedVariableAssignment(_variableSymbol("v"), IntegerLiteral(0), [se, ose])
 
 		self.assertEqual(2, len(assignment.SelectedExpressions))
+		self.assertFalse(assignment.IsMatching)
+
+	def test_SelectedVariableAssignment_Matching(self) -> None:
+		"""``with sel select? v := '1' when "1-", '0' when others;`` (VHDL-2008)"""
+		ose = OthersSelectedExpression(CharacterLiteral("0"))
+
+		assignment = SequentialSelectedVariableAssignment(_variableSymbol("v"), IntegerLiteral(0), [ose], isMatching=True)
+
+		self.assertTrue(assignment.IsMatching)
 
 	def test_SelectedSignalAssignment(self) -> None:
 		"""``with sel select s <= '1' when 0, '0' when others;`` (sequential form)"""
@@ -170,6 +206,15 @@ class SequentialAssignments(Testcase):
 		assignment = SequentialSelectedSignalAssignment(_signalSymbol("s"), IntegerLiteral(0), [sw, osw])
 
 		self.assertEqual(2, len(assignment.SelectedWaveforms))
+		self.assertFalse(assignment.IsMatching)
+
+	def test_SelectedSignalAssignment_Matching(self) -> None:
+		"""``with sel select? s <= '1' when "1-", '0' when others;`` (sequential form, VHDL-2008)"""
+		osw = OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
+
+		assignment = SequentialSelectedSignalAssignment(_signalSymbol("s"), IntegerLiteral(0), [osw], isMatching=True)
+
+		self.assertTrue(assignment.IsMatching)
 
 	def test_SignalForceAssignment(self) -> None:
 		"""``s <= force '1';`` (VHDL-2008)"""

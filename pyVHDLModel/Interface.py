@@ -773,8 +773,8 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 		identifier:      str,
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		documentation:   Nullable[str] =                                   None,
-		parent:          Nullable[ModelEntity] =                           None,
-		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None,
+		parent:          Nullable[ModelEntity] =                           None
 	) -> None:
 		"""
 		Initializes a procedure in a generic clause.
@@ -783,16 +783,16 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
-		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		"""
 		super().__init__(
 			identifier,
 			parameterItems=parameterItems,
 			documentation=documentation,
-			parent=parent,
-			parameterGroups=parameterGroups
+			parameterGroups=parameterGroups,
+			parent=parent
 		)
 		GenericSubprogramInterfaceItemMixin.__init__(self)
 
@@ -843,8 +843,8 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 		returnType:      SubtypeSymbol,
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		documentation:   Nullable[str] =                                   None,
-		parent:          Nullable[ModelEntity] =                           None,
-		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None,
+		parent:          Nullable[ModelEntity] =                           None
 	) -> None:
 		"""
 		Initializes a function in a generic clause.
@@ -854,17 +854,17 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
-		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		"""
 		super().__init__(
 			identifier,
 			returnType,
 			parameterItems=parameterItems,
 			documentation=documentation,
-			parent=parent,
-			parameterGroups=parameterGroups
+			parameterGroups=parameterGroups,
+			parent=parent
 		)
 		GenericSubprogramInterfaceItemMixin.__init__(self)
 

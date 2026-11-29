@@ -241,7 +241,7 @@ class GenericItems(Testcase):
 
 	def test_Procedure(self) -> None:
 		parameter = ParameterConstantInterfaceItem(("msg", ), Mode.In, _subtypeSymbol("string"))
-		original =  GenericProcedureInterfaceItem("log", [parameter], "Documentation.", _Element())
+		original =  GenericProcedureInterfaceItem("log", [parameter], "Documentation.", parent=_Element())
 		original.IndexDeclaredItems()
 
 		copy = original.Copy()
@@ -261,7 +261,7 @@ class GenericItems(Testcase):
 	def test_Function(self) -> None:
 		returnType = _subtypeSymbol("boolean")
 		parameter =  ParameterConstantInterfaceItem(("a", "b"), Mode.In, _subtypeSymbol("integer"))
-		original =   GenericFunctionInterfaceItem("cmp", returnType, [parameter], "Documentation.", _Element())
+		original =   GenericFunctionInterfaceItem("cmp", returnType, [parameter], "Documentation.", parent=_Element())
 
 		copy = original.Copy()
 

@@ -42,8 +42,9 @@ Version 0.46.0 (2026)
      (:class:`~pyVHDLModel.Interface.GenericProcedureInterfaceItem`,
      :class:`~pyVHDLModel.Interface.GenericFunctionInterfaceItem`) took no parameters: like
      :class:`~pyVHDLModel.Subprogram.Procedure` and :class:`~pyVHDLModel.Subprogram.Function`, the constructors take
-     ``parameterItems`` (after the identifier, resp. the return type) and ``parameterGroups``, a copy keeps the
-     parameter groups. Breaking change: ``documentation`` and ``parent`` follow ``parameterItems``.
+     ``parameterItems`` (after the identifier, resp. the return type) and ``parameterGroups`` (before ``parent``), a
+     copy keeps the parameter groups. Breaking change: ``documentation`` follows ``parameterItems``, ``parent`` is the
+     last parameter.
 
 
 Version 0.45.0 (2026)

@@ -733,6 +733,16 @@ class TypeConversions(Testcase):
 		self.assertIs(expression, operand.Parent)
 		self.assertEqual("natural?(1)", str(expression))
 
+	def test_SymbolOperand(self) -> None:
+		"""``natural(VALUE)``"""
+		targetSubtype = SimpleSubtypeSymbol(SimpleName("natural"))
+		operand =       SimpleObjectOrFunctionCallSymbol(SimpleName("VALUE"))
+		expression =    TypeConversion(targetSubtype, operand)
+
+		self.assertIs(operand, expression.Operand)
+		self.assertIs(expression, operand.Parent)
+		self.assertEqual("natural?(VALUE?)", str(expression))
+
 
 class BinaryExpressions(Testcase):
 	"""
@@ -867,6 +877,15 @@ class TernaryExpressions(Testcase):
 		self.assertIs(expression, elseValue.Parent)
 		self.assertEqual("1 when 2 else 3", str(expression))
 
+	def test_Nested(self) -> None:
+		"""``1 when 10 else 2 when 20 else 3``"""
+		inner =      WhenElseExpression(IntegerLiteral(2), IntegerLiteral(20), IntegerLiteral(3))
+		expression = WhenElseExpression(IntegerLiteral(1), IntegerLiteral(10), inner)
+
+		self.assertIs(inner, expression.ElseValue)
+		self.assertIs(expression, inner.Parent)
+		self.assertEqual("1 when 10 else 2 when 20 else 3", str(expression))
+
 
 class FunctionCallAndAllocation(Testcase):
 	"""
@@ -959,6 +978,27 @@ class Aggregates(Testcase):
 		self.assertIs(aggregate, element1.Parent)
 		self.assertIs(aggregate, element2.Parent)
 		self.assertEqual("(1, 2)", str(aggregate))
+
+	def test_Named(self) -> None:
+		"""``(a => 1, b => 2)``"""
+		element1 =  NamedAggregateElement(SimpleSubtypeSymbol(SimpleName("a")), IntegerLiteral(1))
+		element2 =  NamedAggregateElement(SimpleSubtypeSymbol(SimpleName("b")), IntegerLiteral(2))
+		aggregate = Aggregate([element1, element2])
+
+		self.assertListEqual([element1, element2], aggregate.Elements)
+		self.assertIs(aggregate, element1.Parent)
+		self.assertIs(aggregate, element2.Parent)
+		self.assertEqual("(a? => 1, b? => 2)", str(aggregate))
+
+	def test_Others(self) -> None:
+		"""``(0 => 1, others => 0)``"""
+		element1 =  IndexedAggregateElement(IntegerLiteral(0), IntegerLiteral(1))
+		element2 =  OthersAggregateElement(IntegerLiteral(0))
+		aggregate = Aggregate([element1, element2])
+
+		self.assertListEqual([element1, element2], aggregate.Elements)
+		self.assertIs(aggregate, element2.Parent)
+		self.assertEqual("(0 => 1, others => 0)", str(aggregate))
 
 
 class ClassVariables(Testcase):

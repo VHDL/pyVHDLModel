@@ -139,6 +139,25 @@ class ParenthesisNames(Testcase):
 		self.assertIs(name, association.Parent)
 		self.assertEqual("arr(3)", str(name))
 
+	def test_MultipleAssociations(self) -> None:
+		"""``mem(1, 2)``"""
+		association1 = GenericAssociationItem(None, IntegerLiteral(1))
+		association2 = GenericAssociationItem(None, IntegerLiteral(2))
+		name =         ParenthesisName(SimpleName("mem"), [association1, association2])
+
+		self.assertListEqual([association1, association2], name.Associations)
+		self.assertIs(name, association1.Parent)
+		self.assertIs(name, association2.Parent)
+		self.assertEqual("mem(1, 2)", str(name))
+
+	def test_NamedAssociation(self) -> None:
+		"""``f(x => 1)``"""
+		association = GenericAssociationItem(SimpleName("x"), IntegerLiteral(1))
+		name =        ParenthesisName(SimpleName("f"), [association])
+
+		self.assertIs(association, name.Associations[0])
+		self.assertEqual("f(x => 1)", str(name))
+
 
 class IndexedNames(Testcase):
 	def test_Construction(self) -> None:
@@ -150,6 +169,17 @@ class IndexedNames(Testcase):
 		self.assertIs(index, name.Indices[0])
 		self.assertIs(name, index.Parent)
 		self.assertEqual("arr(3)", str(name))
+
+	def test_MultipleIndices(self) -> None:
+		"""``mem(1, 2)``"""
+		index1 = IntegerLiteral(1)
+		index2 = IntegerLiteral(2)
+		name =   IndexedName(SimpleName("mem"), [index1, index2])
+
+		self.assertListEqual([index1, index2], name.Indices)
+		self.assertIs(name, index1.Parent)
+		self.assertIs(name, index2.Parent)
+		self.assertEqual("mem(1, 2)", str(name))
 
 
 class SlicedNames(Testcase):

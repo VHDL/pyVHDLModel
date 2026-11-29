@@ -44,6 +44,7 @@ from pyVHDLModel.Base       import Mode
 from pyVHDLModel.Exception  import BlackboxWarning, VHDLModelWarning
 from pyVHDLModel.Name       import SimpleName, SelectedName
 from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, LibraryReferenceSymbol, SimpleSubtypeSymbol
+from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Object     import Constant, Signal, Variable, SharedVariable, File, DeferredConstant
 from pyVHDLModel.Type       import FullType, Subtype
 from pyVHDLModel.Subprogram import Function, Procedure
@@ -249,6 +250,13 @@ class PackageBodies(Testcase):
 		self.assertIs(body, packageSymbol.Parent)
 		self.assertEqual(0, len(body.DeclaredItems))
 
+	def test_WithDeclaredItems(self) -> None:
+		constant = Constant(["BITS"], _subtypeSymbol("positive"), IntegerLiteral(8))
+		body =     PackageBody(PackageSymbol(SimpleName("pkg")), declaredItems=[constant])
+
+		self.assertListEqual([constant], body.DeclaredItems)
+		self.assertIs(body, constant.Parent)
+
 
 class Entities(Testcase):
 	def test_Minimal(self) -> None:
@@ -257,6 +265,16 @@ class Entities(Testcase):
 		self.assertEqual(0, len(entity.DeclaredItems))
 		self.assertEqual(0, len(entity.Statements))
 		self.assertEqual(0, len(entity.Architectures))
+
+	def test_WithGenericAndPortItems(self) -> None:
+		genericItem = GenericTypeInterfaceItem("T")
+		portItem =    PortSimpleSignalInterfaceItem(["p"], Mode.In, _subtypeSymbol("bit"))
+		entity =      Entity("ent", genericItems=[genericItem], portItems=[portItem])
+
+		self.assertListEqual([genericItem], entity.GenericItems)
+		self.assertIs(entity, genericItem.Parent)
+		self.assertListEqual([portItem], entity.PortItems)
+		self.assertIs(entity, portItem.Parent)
 
 
 class Architectures(Testcase):

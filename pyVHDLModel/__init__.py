@@ -87,8 +87,7 @@ from pyVHDLModel.Exception     import VHDLModelException, NotImplementedWarning,
                                       PackageBodyPackageNotFoundError, LibraryReferenceNotLinkedError, \
                                       UseClauseNotLinkedError, HierarchyNotComputedError, \
                                       CompileOrderNotComputedError, UnknownSymbolKindError, \
-                                      UnknownSecondaryUnitKindError, AmbiguousTopLevelError, \
-                                      UnprefixedEntityInstantiationError, NotAGenericPackageError
+                                      UnknownSecondaryUnitKindError, AmbiguousTopLevelError, NotAGenericPackageError
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin
 from pyVHDLModel.Name          import AllName
 from pyVHDLModel.Namespace     import Namespace
@@ -2913,17 +2912,33 @@ class Design(ModelEntity, AllowBlackboxMixin):
 	def LinkInstantiations(self) -> None:
 		for architecture in self.IterateDesignUnits(DesignUnitKind.Architecture):  # type: Architecture
 			for instance in architecture.IterateInstantiations():
-				if isinstance(instance, EntityInstantiation):
+				if isinstance(instance, EntityInstantiation) and instance._entity._name._prefix is None:
+					# The entity is directly visible, e.g. by 'use work.all;' or 'use lib.e;' (IEEE Std 1076-2008, 12.4).
+					entitySymbol = instance._entity
+					entityName =   entitySymbol._name
+					region =       instance._parent
+					if len(declarations := region.LookupName(instance, entitySymbol, entityName, UnresolvedNameWarning)) == 0:
+						continue
+
+					entity = declarations[0]
+					if not isinstance(entity, Entity):
+						WarningCollector.Raise(UnresolvedNameWarning(
+							f"Name '{entityName!s}' of direct entity instantiation '{instance._label}' doesn't denote an entity "
+							f"(found: {entity.__class__.__name__}).",
+							symbol=entitySymbol,
+							place=instance,
+							namespaces=(region._namespace, )
+						))
+						continue
+
+					entitySymbol._reference = entity
+
+					dependency =         architecture._dependencyVertex.EdgeToVertex(entity._dependencyVertex, edgeValue=instance)
+					dependency["kind"] = DependencyGraphEdgeKind.EntityInstantiation
+
+				elif isinstance(instance, EntityInstantiation):
 					entityName =  instance.Entity.Name
 					libraryName = entityName.Prefix
-					if libraryName is None:
-						ex = UnprefixedEntityInstantiationError(
-							f"Direct entity instantiation '{instance.Label}' has no library prefix.",
-							instantiation=instance
-						)
-						ex.add_note(f"Use a selected name like 'work.{entityName.Identifier}'.")
-						ex.add_note("Entities made visible by a use clause aren't supported.")
-						raise ex
 
 					libraryIdentifier = libraryName.Identifier
 					normalizedLibraryIdentifier = libraryName.NormalizedIdentifier

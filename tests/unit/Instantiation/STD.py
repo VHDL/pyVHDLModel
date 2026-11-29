@@ -29,6 +29,9 @@
 # ==================================================================================================================== #
 #
 """Tests for pyVHDLModel.STD."""
+from unittest.mock           import patch
+
+from pyTooling.Platform      import CurrentPlatform
 from pyTooling.Testing       import Testcase
 from pyTooling.Warning       import WarningCollector
 
@@ -1318,7 +1321,7 @@ class EnvBodies(Testcase):
 		self.assertListEqual([], Env_Body().DeclaredItems)
 
 	def test_DirSeparator_VHDL2019(self) -> None:
-		"""``constant DIR_SEPARATOR : STRING := "/";``, completing the deferred constant."""
+		"""``constant DIR_SEPARATOR : STRING := "/";`` (host dependent), completing the deferred constant."""
 		envBody =  Env_Body(VHDLVersion.VHDL2019)
 		constant = envBody.Constants["dir_separator"]
 
@@ -1327,7 +1330,23 @@ class EnvBodies(Testcase):
 		self.assertIs(envBody, constant.Parent)
 		self.assertEqual("string", constant.Subtype.Name.Identifier)
 		self.assertIsInstance(constant.DefaultExpression, StringLiteral)
-		self.assertEqual("/", constant.DefaultExpression.Value)
+		self.assertEqual(CurrentPlatform.PathSeperator, constant.DefaultExpression.Value)
+
+	def test_DirSeparator_Windows(self) -> None:
+		"""On Windows, the separator is a backslash."""
+		with patch("pyVHDLModel.STD.EnvPkg.CurrentPlatform") as platform:
+			platform.PathSeperator = "\\"
+			envBody =                Env_Body(VHDLVersion.VHDL2019)
+
+		self.assertEqual("\\", envBody.Constants["dir_separator"].DefaultExpression.Value)
+
+	def test_DirSeparator_POSIX(self) -> None:
+		"""On a POSIX-like platform, the separator is a slash."""
+		with patch("pyVHDLModel.STD.EnvPkg.CurrentPlatform") as platform:
+			platform.PathSeperator = "/"
+			envBody =                Env_Body(VHDLVersion.VHDL2019)
+
+		self.assertEqual("/", envBody.Constants["dir_separator"].DefaultExpression.Value)
 
 	def test_Analyze_VHDL2019(self) -> None:
 		"""The full constant completes the deferred constant without a warning; its type mark resolves."""

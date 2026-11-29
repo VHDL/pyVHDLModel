@@ -303,7 +303,7 @@ Version 0.45.0 (2026)
    * The predefined package bodies declare the full constants of their packages' deferred constants:
      ``VitalDefDelay01`` and ``VitalDefDelay01Z`` of ``ieee.VITAL_Primitives`` (``VitalZeroDelay01``,
      ``VitalZeroDelay01Z``), ``fphdlsynth_or_real`` of ``ieee.float_generic_pkg`` (``true``) and, with VHDL-2019,
-     ``dir_separator`` of ``std.env`` (``"/"``).
+     ``dir_separator`` of ``std.env`` (the path separator of the host: ``"\"`` on Windows, ``"/"`` otherwise).
 
    .. rubric:: Changes
 

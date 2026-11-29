@@ -34,6 +34,7 @@
 from typing                 import Iterable, Optional as Nullable
 
 from pyTooling.Decorators   import export
+from pyTooling.Platform     import CurrentPlatform
 
 from pyVHDLModel            import VHDLVersion
 from pyVHDLModel.Base       import SimpleRange, Direction, Mode
@@ -378,8 +379,9 @@ class Env_Body(PredefinedPackageBody):
 	Predefined package body of package ``std.env``.
 
 	With :data:`VHDLVersion.VHDL2019 <pyVHDLModel.VHDLVersion.VHDL2019>`, it declares the full constant of the deferred
-	constant ``dir_separator``, with the value ``"/"``; IEEE Std 1076-2019, 16.5.5 leaves the value to the
-	implementation.
+	constant ``dir_separator``, with the path separator of the host (``"\\"`` on Windows, ``"/"`` otherwise, read from
+	:data:`CurrentPlatform.PathSeperator <pyTooling.Platform.Platform.PathSeperator>`); IEEE Std 1076-2019, 16.5.5 leaves
+	the value to the implementation.
 
 	.. seealso::
 
@@ -398,6 +400,7 @@ class Env_Body(PredefinedPackageBody):
 		super().__init__(vhdlVersion)
 
 		if vhdlVersion is VHDLVersion.VHDL2019:
-			dirSeparator = Constant(("dir_separator", ), self._TypeMark("string"), StringLiteral("/"))
+			separator =    StringLiteral(CurrentPlatform.PathSeperator)
+			dirSeparator = Constant(("dir_separator", ), self._TypeMark("string"), separator)
 			self._constants[dirSeparator._normalizedIdentifiers[0]] = dirSeparator
 			self.AddDeclaredItem(dirSeparator)

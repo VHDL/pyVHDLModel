@@ -38,6 +38,7 @@ from pyVHDLModel.Symbol        import LibraryReferenceSymbol, IndexedObjectOrFun
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.DesignUnit    import LibraryClause, Package
 from pyVHDLModel.Instantiation import PackageInstantiation
+from pyVHDLModel.Subprogram    import Function
 from pyVHDLModel.IEEE          import Fixed_Pkg
 
 from tests.unit.Visibility     import _constant, _design, _use
@@ -81,7 +82,7 @@ class FixedPkgs(Testcase):
 		self.assertEqual("false", associations[3].Actual.Name.Identifier)
 
 	def test_Analyze(self) -> None:
-		"""The analysis links the instantiation to ``ieee.fixed_generic_pkg``, whose declarations it provides."""
+		"""The analysis links the instantiation to ``ieee.fixed_generic_pkg``; it provides their copies or shares them."""
 		design = Design("design")
 		design.LoadStdLibrary()
 		design.LoadIEEELibrary()
@@ -93,7 +94,13 @@ class FixedPkgs(Testcase):
 		fixedPkg =        ieee.Packages["fixed_pkg"]
 		fixedGenericPkg = ieee.Packages["fixed_generic_pkg"]
 		self.assertIs(fixedGenericPkg, fixedPkg.PackageReference.Reference)
-		self.assertListEqual(list(fixedGenericPkg.IterateDeclarations()), list(fixedPkg.IterateDeclarations()))
+		self.assertListEqual(
+			[
+				*(fixedPkg.Copies[genericItem] for genericItem in fixedGenericPkg.GenericItems),
+				*(fixedPkg.MapToInstance(declaration) for declaration in fixedGenericPkg.IterateDeclarations())
+			],
+			list(fixedPkg.IterateDeclarations())
+		)
 
 	def test_UseClause(self) -> None:
 		"""``use ieee.fixed_pkg.all;`` makes ``ufixed`` and ``to_ufixed`` visible."""
@@ -110,7 +117,11 @@ class FixedPkgs(Testcase):
 		self.assertListEqual([], list(collector.Warnings))
 		fixedGenericPkg = design.Libraries["ieee"].Packages["fixed_generic_pkg"]
 		self.assertIs(fixedGenericPkg.Subtypes["ufixed"], constant.Subtype.Reference)
-		self.assertIn(fixedGenericPkg.Functions["to_ufixed"][0], package._namespace.Lookup("to_ufixed").Declarations)
+		fixedPkg = design.Libraries["ieee"].Packages["fixed_pkg"]
+		self.assertIn(
+			fixedPkg.MapToInstance(fixedGenericPkg.Functions["to_ufixed"][0]),
+			package._namespace.Lookup("to_ufixed").Declarations
+		)
 
 	def test_Actuals(self) -> None:
 		"""The analysis associates the four generics of ``fixed_generic_pkg`` with the actuals of the generic map."""
@@ -151,3 +162,36 @@ class FixedPkgs(Testcase):
 		self.assertIs(toUFixed.ReturnType.Reference, fixedPkg.MapToInstance(toUFixed.ReturnType.Reference))
 		for parameter in toUFixed.ParameterItems:
 			self.assertIs(parameter.Subtype.Reference, fixedPkg.MapToInstance(parameter.Subtype.Reference))
+
+	def test_Copies(self) -> None:
+		"""``fixed_pkg`` copies the 4 generics and the 30 functions naming a generic; their type marks name shared types."""
+		for vhdlVersion in (VHDLVersion.VHDL2008, VHDLVersion.VHDL2019):
+			with self.subTest(vhdlVersion=vhdlVersion):
+				design = Design("design")
+				design.LoadStdLibrary(vhdlVersion=vhdlVersion)
+				design.LoadIEEELibrary(vhdlVersion=vhdlVersion)
+				design.LoadVITALPackages()
+				with WarningCollector() as collector:
+					design.Analyze()
+
+				self.assertListEqual([], list(collector.Warnings))
+				ieee =            design.Libraries["ieee"]
+				fixedPkg =        ieee.Packages["fixed_pkg"]
+				fixedGenericPkg = ieee.Packages["fixed_generic_pkg"]
+				copies =          fixedPkg.Copies
+				self.assertEqual(34, len(copies))
+				self.assertListEqual(fixedGenericPkg.GenericItems, list(copies)[:4])
+				for original, copy in copies.items():
+					self.assertIs(original, copy.Original)
+					self.assertIs(fixedPkg, copy.Parent)
+
+				toUFixed = [
+					original for original in copies if isinstance(original, Function) and original.Identifier == "to_ufixed"
+				]
+				self.assertGreater(len(toUFixed), 0)
+				for original in toUFixed:
+					copy = copies[original]
+					self.assertIs(copy, fixedPkg.MapToInstance(original))
+					self.assertIs(original.ReturnType.Reference, copy.ReturnType.Reference)
+					for originalParameter, parameter in zip(original.ParameterItems, copy.ParameterItems):
+						self.assertIs(originalParameter.Subtype.Reference, parameter.Subtype.Reference)

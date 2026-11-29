@@ -1,0 +1,132 @@
+# ==================================================================================================================== #
+#             __     ___   _ ____  _     __  __           _      _                                                     #
+#   _ __  _   \ \   / / | | |  _ \| |   |  \/  | ___   __| | ___| |                                                    #
+#  | '_ \| | | \ \ / /| |_| | | | | |   | |\/| |/ _ \ / _` |/ _ \ |                                                    #
+#  | |_) | |_| |\ V / |  _  | |_| | |___| |  | | (_) | (_| |  __/ |                                                    #
+#  | .__/ \__, | \_/  |_| |_|____/|_____|_|  |_|\___/ \__,_|\___|_|                                                    #
+#  |_|    |___/                                                                                                        #
+# ==================================================================================================================== #
+# Authors:                                                                                                             #
+#   Patrick Lehmann                                                                                                    #
+#                                                                                                                      #
+# License:                                                                                                             #
+# ==================================================================================================================== #
+# Copyright 2026-2026 Patrick Lehmann - Boetzingen, Germany                                                            #
+#                                                                                                                      #
+# Licensed under the Apache License, Version 2.0 (the "License");                                                      #
+# you may not use this file except in compliance with the License.                                                     #
+# You may obtain a copy of the License at                                                                              #
+#                                                                                                                      #
+#   http://www.apache.org/licenses/LICENSE-2.0                                                                         #
+#                                                                                                                      #
+# Unless required by applicable law or agreed to in writing, software                                                  #
+# distributed under the License is distributed on an "AS IS" BASIS,                                                    #
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.                                             #
+# See the License for the specific language governing permissions and                                                  #
+# limitations under the License.                                                                                       #
+#                                                                                                                      #
+# SPDX-License-Identifier: Apache-2.0                                                                                  #
+# ==================================================================================================================== #
+#
+#
+"""
+Copy tests for subprogram declarations (:mod:`pyVHDLModel.Subprogram`).
+
+A package instantiation copies a subprogram declaration depending on a generic: the copy has copies of the return type,
+the generics and the parameters, grouped as these are.
+"""
+from pyTooling.Testing         import Testcase
+
+from pyVHDLModel.Base          import Mode
+from pyVHDLModel.Interface     import ParameterConstantInterfaceItem, ParameterGroup
+from pyVHDLModel.Subprogram    import Function, Operator, Procedure
+from pyVHDLModel.Symbol        import SimpleSubtypeSymbol
+
+from tests.unit                import _subtypeSymbol
+
+
+if __name__ == "__main__":  # pragma: no cover
+	print("ERROR: you called a testcase declaration file as an executable module.")
+	print("Use: 'python -m unitest <testcase module>'")
+	exit(1)
+
+
+class _NodeFunction(Function):
+	"""A function of a class derived outside pyVHDLModel, whose constructor takes a node first, as ``pyGHDL.dom`` does."""
+
+	_node: object  #: The node the function was translated from.
+
+	def __init__(self, node: object, identifier: str, returnType: SimpleSubtypeSymbol) -> None:
+		super().__init__(identifier, returnType)
+		self._node = node
+
+
+def _parameter(identifier: str, typeMark: str) -> ParameterConstantInterfaceItem:
+	"""``constant <identifier> : in <typeMark>``."""
+	return ParameterConstantInterfaceItem((identifier, ), Mode.In, _subtypeSymbol(typeMark))
+
+
+class Functions(Testcase):
+	def test_Copy(self) -> None:
+		"""``function f(a : T; b : natural) return T;``: return type and parameters are copies."""
+		original = Function("f", _subtypeSymbol("T"), parameterItems=[_parameter("a", "T"), _parameter("b", "natural")])
+
+		copy = original.Copy()
+
+		self.assertIs(Function, type(copy))
+		self.assertIsNone(copy.Parent)
+		self.assertEqual("f", copy.Identifier)
+		self.assertIsNot(original.ReturnType, copy.ReturnType)
+		self.assertIs(copy, copy.ReturnType.Parent)
+		self.assertListEqual(["a", "b"], [parameter.Identifiers[0] for parameter in copy.ParameterItems])
+		for originalParameter, parameter in zip(original.ParameterItems, copy.ParameterItems):
+			self.assertIsNot(originalParameter, parameter)
+			self.assertIs(copy, parameter.Parent)
+
+	def test_Copy_Groups(self) -> None:
+		"""The copied parameters are grouped as the original ones, with the groups' names."""
+		first =  _parameter("a", "T")
+		second = _parameter("b", "natural")
+		original = Function(
+			"f",
+			_subtypeSymbol("T"),
+			parameterItems=[first, second],
+			parameterGroups=[ParameterGroup([first], "data"), ParameterGroup([second], "options")]
+		)
+
+		copy = original.Copy()
+
+		self.assertListEqual(["data", "options"], [group.Identifier for group in copy.ParameterGroups])
+		self.assertListEqual(copy.ParameterItems[:1], copy.ParameterGroups[0].ParameterItems)
+		self.assertIs(copy.ParameterGroups[1], copy.ParameterItems[1].Group)
+
+	def test_Copy_Operator(self) -> None:
+		"""A copy of an operator, a pyVHDLModel class derived from :class:`Function`, is an operator."""
+		original = Operator("+", _subtypeSymbol("T"), parameterItems=[_parameter("l", "T"), _parameter("r", "T")])
+
+		copy = original.Copy()
+
+		self.assertIs(Operator, type(copy))
+		self.assertEqual("+", copy.Identifier)
+
+	def test_Copy_DerivedConstructor(self) -> None:
+		"""A copy of a function of a class with another constructor, e.g. of ``pyGHDL.dom``, is a pyVHDLModel function."""
+		original = _NodeFunction("node", "f", _subtypeSymbol("T"))
+
+		copy = original.Copy()
+
+		self.assertIs(Function, type(copy))
+		self.assertEqual("T", copy.ReturnType.Name.Identifier)
+
+
+class Procedures(Testcase):
+	def test_Copy(self) -> None:
+		"""``procedure p(a : T);``: the parameter is a copy."""
+		original = Procedure("p", parameterItems=[_parameter("a", "T")])
+
+		copy = original.Copy()
+
+		self.assertIs(Procedure, type(copy))
+		self.assertEqual("p", copy.Identifier)
+		self.assertIsNot(original.ParameterItems[0], copy.ParameterItems[0])
+		self.assertIs(copy, copy.ParameterItems[0].Parent)

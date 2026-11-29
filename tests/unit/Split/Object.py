@@ -44,6 +44,7 @@ from pyVHDLModel.DesignUnit      import Architecture, Component, Package
 from pyVHDLModel.Exception       import NotAChildError, NotInNamespaceError
 from pyVHDLModel.Expression      import IntegerLiteral, AdditionExpression
 from pyVHDLModel.Object          import Constant, DeferredConstant, Variable, SharedVariable, Signal, File
+from pyVHDLModel.Symbol          import SimpleSubtypeSymbol
 
 from tests.unit                  import _entitySymbol, _subtypeSymbol
 from tests.unit.Copy             import _object
@@ -59,6 +60,16 @@ if __name__ == "__main__":  # pragma: no cover
 
 class _DerivedSignal(Signal):
 	"""A signal of a class derived outside pyVHDLModel, with the constructor of its base-class."""
+
+
+class _NodeSignal(Signal):
+	"""A signal of a class derived outside pyVHDLModel, whose constructor takes a node first, as ``pyGHDL.dom`` does."""
+
+	_node: object  #: The node the signal was translated from.
+
+	def __init__(self, node: object, identifiers: tuple[str, ...], subtype: SimpleSubtypeSymbol) -> None:
+		super().__init__(identifiers, subtype)
+		self._node = node
 
 
 class ObjectsWithDefaultExpression(Testcase):
@@ -119,12 +130,23 @@ class ObjectsWithDefaultExpression(Testcase):
 				self.assertIs(subtype, original.Subtype)
 
 	def test_Split_Derived(self) -> None:
-		"""A declaration of a class derived outside pyVHDLModel splits into declarations of that class."""
+		"""A declaration of a class derived outside pyVHDLModel splits into declarations of the pyVHDLModel class."""
 		original = _DerivedSignal(("a", "b"), _subtypeSymbol("bit"))
 
 		declarations = original.Split()
 
-		self.assertIs(_DerivedSignal, type(declarations[1]))
+		self.assertIs(_DerivedSignal, type(declarations[0]))
+		self.assertIs(Signal, type(declarations[1]))
+
+	def test_Split_DerivedConstructor(self) -> None:
+		"""A declaration of a class with another constructor, e.g. of ``pyGHDL.dom``, splits too."""
+		original = _NodeSignal("node", ("a", "b"), _subtypeSymbol("bit"))
+
+		declarations = original.Split()
+
+		self.assertIs(original, declarations[0])
+		self.assertIs(Signal, type(declarations[1]))
+		self.assertTupleEqual(("b", ), declarations[1].Identifiers)
 
 	def test_Split_ObjectVertex(self) -> None:
 		"""The split declaration keeps its object vertex; a new declaration is not in the object graph."""

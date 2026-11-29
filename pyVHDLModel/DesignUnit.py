@@ -54,14 +54,17 @@ from pyVHDLModel.Namespace     import Namespace
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, ConcurrentDeclarationRegionMixin, WithGenericsMixin, \
                                       WithPortsMixin, WithoutStatementsMixin
 from pyVHDLModel.Symbol        import Symbol, PackageSymbol, EntitySymbol, LibraryReferenceSymbol
-from pyVHDLModel.Interface     import GenericInterfaceItemMixin, PortInterfaceItemMixin, GenericGroup, PortGroup
+from pyVHDLModel.Interface     import GenericInterfaceItemMixin, PortInterfaceItemMixin, GenericGroup, PortGroup, \
+                                      GenericPackageInterfaceItem
 from pyVHDLModel.Object        import DeferredConstant
 from pyVHDLModel.Type          import AnonymousType, Subtype, RecordType
 from pyVHDLModel.Concurrent    import ConcurrentStatement, ConcurrentStatementsMixin
 from pyVHDLModel.Configuration import BlockConfiguration
+from pyVHDLModel.Visitor       import Visitor
 
 if TYPE_CHECKING:
-	from pyVHDLModel.Visitor     import Visitor
+	from pyVHDLModel.Expression  import BinaryExpression, UnaryExpression
+	from pyVHDLModel.Name        import SelectedName, SimpleName
 
 
 @export
@@ -805,6 +808,92 @@ class Context(PrimaryUnit):
 
 
 @export
+class DesignatorCollector(Visitor):
+	"""
+	A visitor collecting the designators a model element names: the identifiers of its names and the operator symbols
+	of its operations.
+
+	The names aren't resolved: an identifier is collected, whatever it denotes, e.g. ``x`` of a record element name
+	``r.x`` too. An operator symbol is collected without quotation marks, e.g. ``+`` of ``a + b`` or of ``"+"(a, b)``.
+	"""
+
+	_designators: set[str]  #: The normalized designators collected so far.
+
+	def __init__(self) -> None:
+		"""
+		Initializes a designator collector without designators.
+		"""
+		self._designators = set()
+
+	@readonly
+	def Designators(self) -> set[str]:
+		"""
+		Read-only property to access the collected designators (:attr:`_designators`).
+
+		:returns: Set of normalized designators.
+		"""
+		return self._designators
+
+	def VisitSimpleName(self, name: SimpleName) -> None:
+		"""
+		Collect the identifier of a simple name.
+
+		:param name: The simple name.
+		"""
+		identifier = name._normalizedIdentifier
+		self._designators.add(identifier[1:-1] if name.IsOperatorSymbol else identifier)
+
+	def VisitSelectedName(self, name: SelectedName) -> None:
+		"""
+		Collect the suffix of a selected name.
+
+		:param name: The selected name.
+		"""
+		identifier = name._normalizedIdentifier
+		self._designators.add(identifier[1:-1] if name.IsOperatorSymbol else identifier)
+
+	def VisitOperator(self, expression: BinaryExpression) -> None:
+		"""
+		Collect the operator symbol of a binary expression.
+
+		:param expression: The binary expression.
+		"""
+		self._designators.add(expression._FORMAT[1].strip().lower())
+
+	def VisitUnaryExpression(self, expression: UnaryExpression) -> None:
+		"""
+		Collect the operator symbol of a unary expression with a reserved word as operator.
+
+		:param expression: The unary expression.
+		"""
+		self._designators.add(expression._FORMAT[0].strip().lower())
+
+	def VisitNegationExpression(self, expression: UnaryExpression) -> None:
+		"""
+		Collect the operator symbol ``-`` of a negation.
+
+		:param expression: The negation.
+		"""
+		self._designators.add("-")
+
+	def VisitIdentityExpression(self, expression: UnaryExpression) -> None:
+		"""
+		Collect the operator symbol ``+`` of an identity.
+
+		:param expression: The identity.
+		"""
+		self._designators.add("+")
+
+	def VisitConditionExpression(self, expression: UnaryExpression) -> None:
+		"""
+		Collect the operator symbol ``??`` of a condition operator expression.
+
+		:param expression: The condition operator expression.
+		"""
+		self._designators.add("??")
+
+
+@export
 class Package(
 	PrimaryUnit,
 	DesignUnitWithContextMixin,
@@ -989,6 +1078,131 @@ class Package(
 			for declaration in baseType.IterateImplicitDeclarations():
 				if not isinstance(declaration, RecordType):
 					yield declaration
+
+	def FindMemberDeclarations(self, normalizedIdentifier: str) -> tuple[ModelEntity, ...]:
+		"""
+		Return the declarations of this package an expanded name ``pkg.item`` denotes.
+
+		These are the declarations of the package's own declarative region
+		(:meth:`~pyVHDLModel.Namespace.Namespace.FindDeclarations`), e.g. all overloads of a subprogram, the enumeration
+		literals and physical units of its types and their implicit operations.
+
+		:param normalizedIdentifier: The normalized (lower case) identifier or designator of the suffix ``item``.
+		:returns:                    Tuple of declarations in declaration order, enumeration literals and physical units
+		                             last.
+		"""
+		return self._namespace.FindDeclarations(normalizedIdentifier)
+
+	def FindDependentDeclarations(self) -> tuple[ModelEntity, ...]:
+		"""
+		Return the declared items of this generic package, which depend on a generic.
+
+		A package instantiation copies them and shares the others with the uninstantiated package
+		(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`). The names
+		aren't resolved yet, so the rule works on the designators an item names (:class:`DesignatorCollector`), in its
+		type marks, subtype indications, default expressions, signatures and constraints alike. A designator is dependent,
+		if it's the identifier of a generic, or of a dependent declared item. An algorithm and an example are in
+		:ref:`analyze/genericcopies`.
+
+		.. rubric:: Algorithm
+
+		1. Collect the identifiers of the generics as dependent designators.
+		2. Iterate the declared items in declaration order, until no item is added: an item naming a dependent designator
+		   is dependent, its identifiers become dependent designators. A later declaration naming an earlier one is found
+		   in the same pass, an access type naming the full type of an incomplete type in the next one.
+		3. A dependent use clause (``use fixed_pkg.all;`` of a generic package ``fixed_pkg``) makes the dependent
+		   designators of the generic package's uninstantiated package potentially visible: its generics and its dependent
+		   declarations become dependent designators. If the uninstantiated package isn't found, each later declared item
+		   naming anything is dependent.
+
+		:returns: Tuple of dependent declared items in declaration order, without use clauses.
+		"""
+		from pyVHDLModel import Library
+
+		def uninstantiatedPackageOf(genericPackage: GenericPackageInterfaceItem) -> Nullable[Package]:
+			"""
+			Nested function returning the uninstantiated package of a generic package: the linked one, else the package its
+			name ``lib.pkg`` denotes (``work`` is the library of this package).
+
+			:param genericPackage: The generic package.
+			:returns:              The uninstantiated package, or ``None`` if it isn't found.
+			"""
+			if (packageSymbol := genericPackage._packageReference) is None:
+				return None
+			elif packageSymbol._reference is not None:
+				return packageSymbol._reference
+			elif (prefix := packageSymbol._name._prefix) is None or prefix._prefix is not None:
+				return None
+			elif not isinstance(self._parent, Library):
+				return None
+			elif prefix._normalizedIdentifier == "work":
+				library = self._parent
+			elif (library := self._parent._parent._libraries.get(prefix._normalizedIdentifier)) is None:
+				return None
+
+			return library._packages.get(packageSymbol._name._normalizedIdentifier)
+
+		dependentDesignators = set()
+		for genericItem in self._genericItems:
+			dependentDesignators.update(normalizedIdentifiersOf(genericItem))
+
+		designatorsOf = {}
+		for item in self._declaredItems:
+			collector = DesignatorCollector()
+			item.Visit(collector)
+			designatorsOf[item] = collector._designators
+
+		dependents =       {}
+		opaqueUseClauses = set()
+		isChanged =        True
+		while isChanged:
+			isChanged =             False
+			isEverythingDependent = False
+			for item in self._declaredItems:
+				if item in opaqueUseClauses:
+					isEverythingDependent = True
+					continue
+				elif item in dependents:
+					continue
+
+				designators = designatorsOf[item]
+				if isEverythingDependent:
+					if len(designators) == 0:
+						continue
+				elif dependentDesignators.isdisjoint(designators):
+					continue
+
+				dependents[item] = None
+				isChanged =        True
+				if not isinstance(item, UseClause):
+					if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin)):
+						dependentDesignators.update(normalizedIdentifiersOf(item))
+
+					continue
+
+				genericPackages = [
+					genericItem for genericItem in self._genericItems
+					if isinstance(genericItem, GenericPackageInterfaceItem) and genericItem._normalizedIdentifier in designators
+				]
+				if len(genericPackages) == 0:
+					opaqueUseClauses.add(item)
+
+				for genericPackage in genericPackages:
+					if (uninstantiatedPackage := uninstantiatedPackageOf(genericPackage)) is None:
+						opaqueUseClauses.add(item)
+						break
+
+					for genericItem in uninstantiatedPackage._genericItems:
+						dependentDesignators.update(normalizedIdentifiersOf(genericItem))
+
+					for declaration in uninstantiatedPackage.FindDependentDeclarations():
+						if isinstance(declaration, (NamedEntityMixin, MultipleNamedEntityMixin)):
+							dependentDesignators.update(normalizedIdentifiersOf(declaration))
+
+				if item in opaqueUseClauses:
+					isEverythingDependent = True
+
+		return tuple(item for item in self._declaredItems if item in dependents and not isinstance(item, UseClause))
 
 	def DenoteBy(
 		self,

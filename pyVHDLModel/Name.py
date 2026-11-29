@@ -271,7 +271,7 @@ class Name(ModelEntity):
 		:returns: The new name.
 		"""
 		prefix = None if self._prefix is None else self._prefix.Copy()
-		return self.__class__(self._identifier, prefix)
+		return self._ModelClass()(self._identifier, prefix)
 
 	def Denote(
 		self,
@@ -427,7 +427,7 @@ class ParenthesisName(Name):
 
 		:returns: The new parenthesis name.
 		"""
-		return self.__class__(self._prefix.Copy(), [association.Copy() for association in self._associations])
+		return self._ModelClass()(self._prefix.Copy(), [association.Copy() for association in self._associations])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -504,7 +504,7 @@ class IndexedName(Name):
 
 		:returns: The new indexed name.
 		"""
-		return self.__class__(self._prefix.Copy(), [index.Copy() for index in self._indices])
+		return self._ModelClass()(self._prefix.Copy(), [index.Copy() for index in self._indices])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -599,7 +599,7 @@ class SlicedName(Name):
 
 		:returns: The new sliced name.
 		"""
-		return self.__class__(self._prefix.Copy(), self._range.Copy())
+		return self._ModelClass()(self._prefix.Copy(), self._range.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -666,7 +666,7 @@ class SelectedName(Name):
 
 		:returns: The new selected name.
 		"""
-		return self.__class__(self._identifier, self._prefix.Copy())
+		return self._ModelClass()(self._identifier, self._prefix.Copy())
 
 	def Denote(
 		self,
@@ -682,7 +682,7 @@ class SelectedName(Name):
 
 		* a library: the package of this name in the library.
 		* a package: the declaration of this name in the package
-		  (:meth:`~pyVHDLModel.Namespace.Namespace.FindDeclarations`); the declaration says what it denotes
+		  (:meth:`~pyVHDLModel.DesignUnit.Package.FindMemberDeclarations`); the declaration says what it denotes
 		  (:meth:`~pyVHDLModel.Base.ModelEntity.DenoteBy`).
 		* an object of a record type: the record element of this name
 		  (:attr:`~pyVHDLModel.Type.RecordType.ElementsByIdentifier`).
@@ -724,7 +724,7 @@ class SelectedName(Name):
 			))
 			return None
 		elif isinstance(prefix, Package):
-			if len(declarations := prefix._namespace.FindDeclarations(self._normalizedIdentifier)) > 0:
+			if len(declarations := prefix.FindMemberDeclarations(self._normalizedIdentifier)) > 0:
 				return declarations[0].DenoteBy(self, region, place, symbol)
 
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
@@ -892,7 +892,7 @@ class AttributeName(Name):
 		"""
 		signature = None if self._signature is None else self._signature.Copy()
 		parameter = None if self._parameter is None else self._parameter.Copy()
-		return self.__class__(self._identifier, self._prefix.Copy(), signature=signature, parameter=parameter)
+		return self._ModelClass()(self._identifier, self._prefix.Copy(), signature=signature, parameter=parameter)
 
 	def Denote(
 		self,
@@ -1233,7 +1233,7 @@ class AllName(SelectedName):
 
 		:returns: The new ``all`` name.
 		"""
-		return self.__class__(self._prefix.Copy())
+		return self._ModelClass()(self._prefix.Copy())
 
 	def Denote(
 		self,
@@ -1300,7 +1300,7 @@ class OpenName(Name):
 
 		:returns: The new ``open`` name.
 		"""
-		return self.__class__()
+		return self._ModelClass()()
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

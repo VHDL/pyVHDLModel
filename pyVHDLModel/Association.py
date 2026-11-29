@@ -116,7 +116,7 @@ class AssociationItem(ModelEntity):
 		"""
 		formal = None if self._formal is None else self._formal.Copy()
 		actual = None if self._actual is None else self._actual.Copy()
-		return self.__class__(formal, actual)
+		return self._ModelClass()(formal, actual)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

@@ -83,12 +83,12 @@ class SimpleNames(Testcase):
 		self.assertEqual(VHDLWriter().Format(original), VHDLWriter().Format(copy))
 
 	def test_Copy_Derived(self) -> None:
-		"""A copy of a name of a derived class is an instance of that class."""
+		"""A copy of a name of a class derived outside pyVHDLModel is an instance of the pyVHDLModel class."""
 		original = _DerivedSimpleName("Clock")
 
 		copy = original.Copy()
 
-		self.assertIs(_DerivedSimpleName, type(copy))
+		self.assertIs(SimpleName, type(copy))
 		self.assertEqual("Clock", copy.Identifier)
 
 

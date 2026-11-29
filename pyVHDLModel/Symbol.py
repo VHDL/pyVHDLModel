@@ -180,7 +180,7 @@ class Symbol(ModelEntity):
 
 		:returns: The new symbol.
 		"""
-		copy = self.__class__(self._name.Copy(), self._possibleReferences)
+		copy =            self._ModelClass()(self._name.Copy(), self._possibleReferences)
 		copy._reference = self._reference
 		return copy
 
@@ -266,7 +266,7 @@ class LibraryReferenceSymbol(Symbol):
 
 		:returns: The new library reference symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -316,7 +316,7 @@ class PackageReferenceSymbol(Symbol):
 
 		:returns: The new package reference symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -376,7 +376,7 @@ class ModeViewSymbol(Symbol):
 
 		:returns: The new mode view symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -426,7 +426,7 @@ class SubprogramReferenceSymbol(Symbol):
 
 		:returns: The new subprogram reference symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -476,7 +476,7 @@ class ConfigurationSymbol(Symbol):
 
 		:returns: The new configuration symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -526,7 +526,7 @@ class VariableSymbol(Symbol):
 
 		:returns: The new variable symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -576,7 +576,7 @@ class SignalSymbol(Symbol):
 
 		:returns: The new signal symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -677,7 +677,7 @@ class AggregateSymbol(Symbol):
 
 		:returns: The new group of targets.
 		"""
-		return self.__class__([target.Copy() for target in self._targets])
+		return self._ModelClass()([target.Copy() for target in self._targets])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -760,7 +760,7 @@ class ContextReferenceSymbol(Symbol):
 
 		:returns: The new context reference symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -810,7 +810,7 @@ class PackageMemberReferenceSymbol(Symbol):
 
 		:returns: The new package member reference symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -860,7 +860,7 @@ class AllPackageMembersReferenceSymbol(Symbol):
 
 		:returns: The new all package members reference symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -910,7 +910,7 @@ class EntityInstantiationSymbol(Symbol):
 
 		:returns: The new entity instantiation symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -960,7 +960,7 @@ class ComponentInstantiationSymbol(Symbol):
 
 		:returns: The new component instantiation symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1010,7 +1010,7 @@ class ConfigurationInstantiationSymbol(Symbol):
 
 		:returns: The new configuration instantiation symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1062,7 +1062,7 @@ class EntitySymbol(Symbol):
 
 		:returns: The new entity symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1101,7 +1101,7 @@ class ArchitectureSymbol(Symbol):
 
 		:returns: The new architecture symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1152,7 +1152,7 @@ class PackageSymbol(Symbol):
 
 		:returns: The new package symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1202,7 +1202,7 @@ class LoopSymbol(Symbol):
 
 		:returns: The new loop symbol.
 		"""
-		copy =            self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1238,7 +1238,7 @@ class RecordElementSymbol(Symbol):
 
 		:returns: The new record element symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1268,7 +1268,7 @@ class RangeAttributeSymbol(Symbol):
 
 		:returns: The new range attribute symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1350,7 +1350,7 @@ class ResolutionFunctionSymbol(Symbol, ResolutionIndicationMixin):
 
 		:returns: The new resolution function symbol.
 		"""
-		copy =            self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -1480,7 +1480,7 @@ class ArrayElementResolution(ModelEntity, ResolutionIndicationMixin):
 
 		:returns: The new array element resolution.
 		"""
-		return self.__class__(self._resolution.Copy())
+		return self._ModelClass()(self._resolution.Copy())
 
 	def ResolveFunctions(
 		self,
@@ -1623,7 +1623,7 @@ class RecordResolution(ModelEntity, ResolutionIndicationMixin):
 
 		:returns: The new record resolution.
 		"""
-		return self.__class__([element.Copy() for element in self._elements])
+		return self._ModelClass()([element.Copy() for element in self._elements])
 
 	def ResolveFunctions(
 		self,
@@ -1783,7 +1783,7 @@ class RecordElementResolution(ModelEntity):
 
 		:returns: The new record element resolution.
 		"""
-		return self.__class__(self._element.Copy(), self._resolution.Copy())
+		return self._ModelClass()(self._element.Copy(), self._resolution.Copy())
 
 	def ResolveFunctions(
 		self,
@@ -1993,7 +1993,7 @@ class SubtypeSymbol(Symbol):
 
 		:returns: The new subtype symbol.
 		"""
-		copy =            self.__class__(self._name.Copy(), resolution=self._CopyResolution())
+		copy =            self._ModelClass()(self._name.Copy(), resolution=self._CopyResolution())
 		copy._reference = self._reference
 		return copy
 
@@ -2163,7 +2163,7 @@ class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraintMixin):
 
 		:returns: The new constrained scalar subtype symbol.
 		"""
-		copy =            self.__class__(self._name.Copy(), self._constraint.Copy(), resolution=self._CopyResolution())
+		copy =            self._ModelClass()(self._name.Copy(), self._constraint.Copy(), resolution=self._CopyResolution())
 		copy._reference = self._reference
 		return copy
 
@@ -2274,7 +2274,7 @@ class ArrayElementConstraint(ModelEntity, ArrayConstraintMixin):
 
 		:returns: The new array element constraint.
 		"""
-		return self.__class__([constraint.Copy() for constraint in self._constraints])
+		return self._ModelClass()([constraint.Copy() for constraint in self._constraints])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2398,7 +2398,7 @@ class RecordElementConstraint(ModelEntity, RecordConstraintMixin):
 
 		:returns: The new record element constraint.
 		"""
-		return self.__class__({element.Copy(): constraint.Copy() for element, constraint in self._constraints.items()})
+		return self._ModelClass()({element.Copy(): constraint.Copy() for element, constraint in self._constraints.items()})
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2492,7 +2492,7 @@ class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayCons
 		:returns: The new constrained array subtype symbol.
 		"""
 		constraints =     [constraint.Copy() for constraint in self._constraints]
-		copy =            self.__class__(self._name.Copy(), constraints, resolution=self._CopyResolution())
+		copy =            self._ModelClass()(self._name.Copy(), constraints, resolution=self._CopyResolution())
 		copy._reference = self._reference
 		return copy
 
@@ -2558,7 +2558,7 @@ class ConstrainedRecordSubtypeSymbol(ConstrainedCompositeSubtypeSymbol, RecordCo
 		:returns: The new constrained record subtype symbol.
 		"""
 		constraints =     {element.Copy(): constraint.Copy() for element, constraint in self._constraints.items()}
-		copy =            self.__class__(self._name.Copy(), constraints, resolution=self._CopyResolution())
+		copy =            self._ModelClass()(self._name.Copy(), constraints, resolution=self._CopyResolution())
 		copy._reference = self._reference
 		return copy
 
@@ -2603,7 +2603,7 @@ class SimpleObjectOrFunctionCallSymbol(Symbol):
 
 		:returns: The new simple object or function call symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
 
@@ -2646,6 +2646,6 @@ class IndexedObjectOrFunctionCallSymbol(Symbol):
 
 		:returns: The new indexed object or function call symbol.
 		"""
-		copy = self.__class__(self._name.Copy())
+		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy

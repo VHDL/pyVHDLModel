@@ -36,7 +36,7 @@ Instantiations of packages, procedures, functions and protected types.
 """
 from __future__              import annotations
 
-from typing                  import TYPE_CHECKING, Generator, Iterable, Optional as Nullable
+from typing                  import TYPE_CHECKING, Generator, Iterable, Optional as Nullable, Self
 
 from pyTooling.Common        import getFullyQualifiedName
 from pyTooling.Decorators    import export, readonly
@@ -195,6 +195,21 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 		)
 		SubprogramInstantiationMixin.__init__(self, subprogramReference, genericAssociationItems)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this procedure instantiation.
+
+		The copy has no parent. Its generic procedure and its generic associations are copies of this instantiation's.
+
+		:returns: The new procedure instantiation.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			self._subprogramReference.Copy(),
+			[association.Copy() for association in self._genericAssociationItems],
+			documentation=self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this procedure instantiation, its generic procedure and its generic map aspect with a visitor.
@@ -281,6 +296,22 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 
 		self._returnType = None
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this function instantiation.
+
+		The copy has no parent. Its generic function and its generic associations are copies of this instantiation's.
+
+		:returns: The new function instantiation.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			self._subprogramReference.Copy(),
+			self._isPure,
+			[association.Copy() for association in self._genericAssociationItems],
+			documentation=self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this function instantiation, its generic function and its generic map aspect with a visitor.
@@ -317,8 +348,9 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 	      --      ^                                   <- Identifier
 	      --               ^^                         <- PackageReference
 	"""
-	_packageReference: PackageReferenceSymbol  #: Reference to the instantiated generic package.
-	_actuals:          dict[str, ModelEntity]  #: Actuals of the generics, indexed by the normalized formal identifier.
+	_packageReference: PackageReferenceSymbol          #: Reference to the instantiated generic package.
+	_actuals:          dict[str, ModelEntity]          #: Actuals of generics, indexed by normalized formal identifier.
+	_copies:           dict[ModelEntity, ModelEntity]  #: Copies of generic package declarations, indexed by original.
 
 	def __init__(
 		self,
@@ -349,6 +381,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		self._packageReference =        genericPackage
 		self._packageReference.Parent = self
 		self._actuals =                 {}
+		self._copies =                  {}
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -385,9 +418,27 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		"""
 		return self._actuals
 
+	@readonly
+	def Copies(self) -> dict[ModelEntity, ModelEntity]:
+		"""
+		Read-only property to access the copies of declarations of the uninstantiated package (:attr:`_copies`).
+
+		The analysis copies the generics and the declared items depending on a generic (:meth:`Instantiate`); the other
+		declared items are shared with the uninstantiated package. A copy's parent is this package instantiation, its
+		original is the copied declaration (:attr:`~pyVHDLModel.Base.CopyMixin.Original`).
+
+		:returns: Dictionary of copies, indexed by the copied declaration.
+		"""
+		return self._copies
+
 	def IterateDeclarations(self) -> Generator[ModelEntity, None, None]:
 		"""
-		Iterate the declarations of the instantiated generic package a use clause can make potentially visible.
+		Iterate the declarations of this package instantiation a use clause can make potentially visible.
+
+		These are the copies of the generics of the uninstantiated package, then the declarations of the uninstantiated
+		package (:meth:`Package.IterateDeclarations <pyVHDLModel.DesignUnit.Package.IterateDeclarations>`), each
+		replaced by its copy, if it's copied (:attr:`Copies`). So ``use work.p.all;`` makes the generic type ``T`` of
+		``p`` visible, which denotes the actual (IEEE Std 1076-2008, 4.9).
 
 		:returns:                                   A generator to iterate the declarations, in declaration order.
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package. |br|
@@ -404,11 +455,59 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 			ex.add_note("Call 'LinkPackageInstances()' before linking use clauses.")
 			raise ex
 
-		yield from genericPackage.IterateDeclarations()
+		copies = self._copies
+		for genericItem in genericPackage._genericItems:
+			if (copy := copies.get(genericItem)) is not None:
+				yield copy
+
+		for declaration in genericPackage.IterateDeclarations():
+			yield copies.get(declaration, declaration)
+
+	def FindMemberDeclarations(self, normalizedIdentifier: str) -> tuple[ModelEntity, ...]:
+		"""
+		Return the declarations of this package instantiation an expanded name ``p.item`` denotes.
+
+		These are the declarations of :meth:`IterateDeclarations` of the identifier, e.g. the copy of a generic type, and
+		the enumeration literals and physical units of the designator, which their types declare.
+
+		:param normalizedIdentifier:                The normalized (lower case) identifier or designator of the suffix
+		                                            ``item``.
+		:returns:                                   Tuple of declarations in declaration order, enumeration literals and
+		                                            physical units last.
+		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
+		"""
+		declarations =         []
+		implicitDeclarations = []
+		for declaration in self.IterateDeclarations():
+			if normalizedIdentifier in normalizedIdentifiersOf(declaration):
+				declarations.append(declaration)
+
+			for implicitDeclaration in declaration.IterateImplicitDeclarations():
+				if implicitDeclaration.NormalizedDesignator == normalizedIdentifier:
+					implicitDeclarations.append(implicitDeclaration)
+
+		return (*declarations, *implicitDeclarations)
 
 	def Instantiate(self) -> None:
 		"""
-		Copy the components of the generic package into this package instantiation.
+		Copy the generics and the declarations depending on a generic of the generic package into this package
+		instantiation (IEEE Std 1076-2008, 4.9).
+
+		The analysis calls it, when it links the package instantiation to its generic package
+		(:meth:`~pyVHDLModel.Library.LinkPackageInstances`), before it links the use clauses. The references of the copies
+		are set, when the generic map aspect is resolved (:meth:`ResolveCopies`). An example is in
+		:ref:`analyze/genericcopies`.
+
+		.. rubric:: Algorithm
+
+		1. Clear the copies (:attr:`Copies`).
+		2. Copy each generic of the generic package: a package instantiation owns copies of its generics.
+		3. Copy each declared item depending on a generic (:meth:`Package.FindDependentDeclarations
+		   <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`); the other declared items are shared. A declared
+		   item, which can't be copied yet (it has no ``Copy()``, e.g. a protected type), is shared and reported as
+		   :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+		4. A copy's parent is this package instantiation, its original the copied declaration
+		   (:attr:`~pyVHDLModel.Base.CopyMixin.Original`).
 
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
 		"""
@@ -425,7 +524,21 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		for componentName, component in genericPackage._components.items():
 			self._components[componentName] = component
 
-		# FIXME: handle other package members
+		copies = self._copies
+		copies.clear()
+		for item in (*genericPackage._genericItems, *genericPackage.FindDependentDeclarations()):
+			if not hasattr(item, "Copy"):
+				WarningCollector.Raise(NotImplementedWarning(
+					f"Declared item '{item!s}' of package '{genericPackage._identifier}' depends on a generic, but can't be "
+					f"copied yet: package instantiation '{self._identifier}' shares it.",
+					item=item
+				))
+				continue
+
+			copy =           item.Copy()
+			copy._parent =   self
+			copy._original = item
+			copies[item] =   copy
 
 	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
@@ -450,6 +563,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		   * Generic package: the package instantiation the associated name denotes (``lib.pkg`` or a visible package), an
 		     instance of the uninstantiated package of the generic package. The actual's symbol references it.
 		   * Generic subprogram: not resolved yet, reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+
+		4. Resolve the references of the copies (:meth:`ResolveCopies`).
 
 		The analysis calls it, when it resolves the type marks of the design unit
 		(:meth:`~pyVHDLModel.Design.ResolveTypeMarks`). An example is in :ref:`analyze/genericmap`.
@@ -637,6 +752,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 					actual._reference =                   package
 					self._actuals[normalizedIdentifier] = package
 
+		self.ResolveCopies()
+
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
 		Reset the references :meth:`ResolveReferences` derived: the actuals and the references of the actuals' symbols.
@@ -662,11 +779,16 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		* The uninstantiated package denotes this package instantiation.
 		* A generic of the uninstantiated package denotes its actual (:attr:`Actuals`, 6.5.6.2), e.g. a generic type the
 		  actual type. A generic without actual, e.g. before the analysis, denotes itself.
-		* A generic of the uninstantiated package of a generic package denotes, what it denotes in the actual package
-		  instantiation, e.g. a generic of ``fixed_generic_pkg`` in ``float_pkg`` denotes its actual in ``fixed_pkg``.
+		* A declaration of the uninstantiated package, which this package instantiation copied, denotes its copy
+		  (:attr:`Copies`).
+		* A generic or a declaration of the uninstantiated package of a generic package denotes, what it denotes in the
+		  actual package instantiation, e.g. a generic of ``fixed_generic_pkg`` in ``float_pkg`` denotes its actual in
+		  ``fixed_pkg``.
+		* A copy of this package instantiation denotes, what its original denotes, e.g. the copy of a generic type the
+		  actual type.
 
-		Any other entity denotes itself, e.g. a type declared in the uninstantiated package. An example is in
-		:ref:`analyze/genericmap`.
+		Any other entity denotes itself, e.g. a shared declaration of the uninstantiated package. Examples are in
+		:ref:`analyze/genericmap` and :ref:`analyze/genericcopies`.
 
 		:param entity:                              The referenced entity, e.g. the reference of a type mark
 		                                            (:attr:`Symbol.Reference <pyVHDLModel.Symbol.Symbol.Reference>`). A
@@ -713,9 +835,18 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 			owner =                entity._parent
 			normalizedIdentifier = normalizedIdentifiersOf(entity)[0]
 		else:
-			return entity
+			owner =                entity._parent
+			normalizedIdentifier = None
 
-		if owner is genericPackage:
+		if owner is self:
+			if normalizedIdentifier is not None:
+				return self._actuals.get(normalizedIdentifier, entity)
+
+			return entity
+		elif owner is genericPackage:
+			if normalizedIdentifier is None:
+				return self._copies.get(entity, entity)
+
 			return self._actuals.get(normalizedIdentifier, entity)
 
 		for genericItem in genericPackage._genericItems:
@@ -727,3 +858,18 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 				return instance.MapToInstance(entity)
 
 		return entity
+
+	def ResolveCopies(self) -> None:
+		"""
+		Resolve the references of the copies (:attr:`Copies`): a reference of a copy is what the reference of its original
+		denotes in this package instantiation (:meth:`MapToInstance`).
+
+		So a type mark naming a generic type references its actual, a type mark naming a copied declaration the copy, and
+		a type mark naming a shared declaration the shared declaration
+		(:meth:`ModelEntity.MapReferences <pyVHDLModel.Base.ModelEntity.MapReferences>`). The analysis calls it, when it
+		resolves the generic map aspect (:meth:`ResolveReferences`), after the type marks of the uninstantiated package are
+		resolved, and again, after the names of the aliases with a signature are resolved
+		(:meth:`~pyVHDLModel.Design.ResolveAliasSignatures`). Resolving them again yields the same references.
+		"""
+		for original, copy in self._copies.items():
+			copy.MapReferences(original, self)

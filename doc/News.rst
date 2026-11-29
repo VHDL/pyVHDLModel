@@ -327,6 +327,13 @@ Version 0.45.0 (2026)
      ``VitalDefDelay01`` and ``VitalDefDelay01Z`` of ``ieee.VITAL_Primitives`` (``VitalZeroDelay01``,
      ``VitalZeroDelay01Z``), ``fphdlsynth_or_real`` of ``ieee.float_generic_pkg`` (``true``) and, with VHDL-2019,
      ``dir_separator`` of ``std.env`` (the path separator of the host: ``"\"`` on Windows, ``"/"`` otherwise).
+   * A package instantiation copies the generics and the declarations depending on a generic of its uninstantiated
+     package (:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`,
+     :data:`~pyVHDLModel.Instantiation.PackageInstantiation.Copies`) and shares the others; a copy points to its
+     original (:data:`CopyMixin.Original <pyVHDLModel.Base.CopyMixin.Original>`), its references denote what those
+     of the original denote in the instance (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance`).
+     A use clause or an expanded name ``lib.p.T`` names the instance's declarations, the copies included; a type mark
+     naming the copy of a generic type denotes the actual.
 
    .. rubric:: Changes
 

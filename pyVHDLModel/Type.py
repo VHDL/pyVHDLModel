@@ -46,7 +46,7 @@ from pyTooling.Graph        import Vertex
 from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
-                                   Range, ReservedWord, Mode
+                                   CopyMixin, Range, ReservedWord, Mode
 from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Name       import Name, SimpleName
 from pyVHDLModel.Symbol     import Symbol, SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
@@ -56,17 +56,18 @@ from pyVHDLModel.Regions    import DeclarativeRegionMixin, ProtectedTypeDeclarat
                                    SequentialDeclarationRegionMixin, WithoutStatementsMixin
 
 if TYPE_CHECKING:
-	from pyVHDLModel            import VHDLVersion
-	from pyVHDLModel.DesignUnit import DesignUnit, Package
-	from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterInterfaceItemMixin
-	from pyVHDLModel.Subprogram import Function, PredefinedOperator, PredefinedFunction, PredefinedProcedure, \
-	                                   PredefinedOperation
-	from pyVHDLModel.Visitor    import Visitor
+	from pyVHDLModel               import VHDLVersion
+	from pyVHDLModel.DesignUnit    import DesignUnit, Package
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Interface     import ParameterConstantInterfaceItem, ParameterInterfaceItemMixin
+	from pyVHDLModel.Subprogram    import Function, PredefinedOperator, PredefinedFunction, PredefinedProcedure, \
+	                                      PredefinedOperation
+	from pyVHDLModel.Visitor       import Visitor
 
 
 @export
 @abstractclass
-class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
+class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 	"""
 	Represents the base-class of all type entities: full types, subtypes and anonymous types.
 
@@ -95,6 +96,7 @@ class BaseType(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+		CopyMixin.__init__(self)
 
 		self._objectVertex = None
 
@@ -702,6 +704,31 @@ class Subtype(BaseType):
 		if not designUnit._parent.IsPredefined:
 			self._baseType = None
 
+	def MapReferences(self, original: Subtype, instance: PackageInstantiation) -> None:
+		"""
+		Set the reference of this copy's type mark to what the type mark of its original denotes in a package
+		instantiation, and set its base type (:attr:`BaseType`) as :meth:`ResolveReferences` does.
+
+		:param original: The subtype this subtype is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		if (reference := self._type._reference) is None:
+			self._baseType = None
+		else:
+			self._baseType = reference.BaseType
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this subtype declaration.
+
+		The copy has no parent. Its subtype indication is a copy of this subtype's subtype indication.
+
+		:returns: The new subtype declaration.
+		"""
+		return self._ModelClass()(self._identifier, self._type.Copy(), self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this subtype declaration and its subtype indication with a visitor.
@@ -1192,6 +1219,16 @@ class IntegerType(RangedScalarType, NumericTypeMixin, DiscreteTypeMixin):
 		"""
 		return isinstance(otherType, (IntegerType, RealType))
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this integer type.
+
+		The copy has no parent. Its range is a copy of this type's range.
+
+		:returns: The new integer type.
+		"""
+		return self._ModelClass()(self._identifier, self._range.Copy(), self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this integer type and its range with a visitor.
@@ -1275,6 +1312,16 @@ class RealType(RangedScalarType, NumericTypeMixin):
 		:returns:           ``True``, if the other type is an integer or floating-point type.
 		"""
 		return isinstance(otherType, (IntegerType, RealType))
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this real type.
+
+		The copy has no parent. Its range is a copy of this type's range.
+
+		:returns: The new real type.
+		"""
+		return self._ModelClass()(self._identifier, self._range.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1865,6 +1912,21 @@ class ArrayType(CompositeType):
 			and element._IsCloselyRelatedTo(otherElement, vhdlVersion)
 		)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this array type.
+
+		The copy has no parent. Its index subtypes or ranges and its element subtype are copies of this type's.
+
+		:returns: The new array type.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			[dimension.Copy() for dimension in self._dimensions],
+			self._elementType.Copy(),
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this array type, its index ranges and its element subtype with a visitor.
@@ -1982,7 +2044,7 @@ class RecordTypeElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityM
 
 		:returns: The new record type element.
 		"""
-		return self.__class__(self._identifiers, self._subtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
 
 	def _SplitInParent(self) -> tuple[Self, ...]:
 		"""
@@ -2246,6 +2308,16 @@ class RecordType(CompositeType):
 				return False
 
 		return True
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this record type.
+
+		The copy has no parent. Its elements are copies of this type's elements.
+
+		:returns: The new record type.
+		"""
+		return self._ModelClass()(self._identifier, [element.Copy() for element in self._elements], self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2520,6 +2592,16 @@ class AccessType(FullType):
 
 		return operations
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this access type.
+
+		The copy has no parent. Its designated subtype is a copy of this type's designated subtype.
+
+		:returns: The new access type.
+		"""
+		return self._ModelClass()(self._identifier, self._designatedSubtype.Copy(), self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this access type and its designated subtype with a visitor.
@@ -2738,6 +2820,16 @@ class FileType(FullType):
 		operations.append(self._Function("endfile", SimpleSubtypeSymbol(SimpleName("boolean")), (fileParameter(),)))
 
 		return operations
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this file type.
+
+		The copy has no parent. The subtype of its values is a copy of this type's.
+
+		:returns: The new file type.
+		"""
+		return self._ModelClass()(self._identifier, self._designatedSubtype.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

@@ -107,12 +107,12 @@ class Symbols(Testcase):
 		self.assertTrue(copy.IsResolved)
 
 	def test_Copy_Derived(self) -> None:
-		"""A copy of a symbol of a derived class is an instance of that class."""
+		"""A copy of a symbol of a class derived outside pyVHDLModel is an instance of the pyVHDLModel class."""
 		original = _DerivedSignalSymbol(SimpleName("s"))
 
 		copy = original.Copy()
 
-		self.assertIs(_DerivedSignalSymbol, type(copy))
+		self.assertIs(SignalSymbol, type(copy))
 		self.assertEqual("s", copy.Name.Identifier)
 
 	def test_Copy_Classes(self) -> None:

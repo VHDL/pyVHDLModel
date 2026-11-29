@@ -43,7 +43,8 @@ from pyTooling.Common          import getFullyQualifiedName
 from pyTooling.Decorators      import export, readonly
 from pyTooling.MetaClasses     import ExtendedType, abstractclass
 
-from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin, identifiersOf, ReservedWord
+from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin, identifiersOf, \
+                                      ReservedWord
 from pyVHDLModel.Symbol        import SubtypeSymbol
 from pyVHDLModel.Type          import BaseType, FullType, ArrayType, ProtectedType
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, SequentialDeclarationRegionMixin, WithGenericsMixin, \
@@ -51,9 +52,12 @@ from pyVHDLModel.Regions       import DeclarativeRegionMixin, SequentialDeclarat
 from pyVHDLModel.Sequential    import SequentialStatement, SequentialStatementsMixin
 
 if TYPE_CHECKING:
-	from pyVHDLModel.Declaration import Alias
-	from pyVHDLModel.Name        import AttributeName
-	from pyVHDLModel.Visitor     import Visitor
+	from pyVHDLModel.Declaration   import Alias
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Interface     import GenericGroup, GenericInterfaceItemMixin, ParameterGroup, \
+	                                      ParameterInterfaceItemMixin
+	from pyVHDLModel.Name          import AttributeName
+	from pyVHDLModel.Visitor       import Visitor
 
 
 __all__ = ["PredefinedOperation"]
@@ -178,7 +182,7 @@ class SubprogramSignature(ModelEntity):
 		:returns: The new signature.
 		"""
 		returnType = None if self._returnType is None else self._returnType.Copy()
-		return self.__class__([typeMark.Copy() for typeMark in self._parameterTypes], returnType)
+		return self._ModelClass()([typeMark.Copy() for typeMark in self._parameterTypes], returnType)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -376,7 +380,8 @@ class Subprogram(
 	WithGenericsMixin,
 	WithParametersMixin,
 	SequentialDeclarationRegionMixin,
-	SequentialStatementsMixin
+	SequentialStatementsMixin,
+	CopyMixin
 ):
 	"""
 	Represents the base-class of all subprograms: procedures and functions.
@@ -433,6 +438,7 @@ class Subprogram(
 		WithGenericsMixin.__init__(self, genericItems, genericGroups)
 		WithParametersMixin.__init__(self, parameterItems, parameterGroups)
 		SequentialStatementsMixin.__init__(self, statements)
+		CopyMixin.__init__(self)
 
 		self._isPure =    isPure
 		self._signature = None
@@ -441,6 +447,47 @@ class Subprogram(
 	def Parent(self, parent: ModelEntity) -> None:
 		ModelEntity.Parent.fset(self, parent)
 		self._ConnectParentNamespace(parent)
+
+	def MapReferences(self, original: Subprogram, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's type marks, and of those of its generics and parameters, to what those of its
+		original denote in a package instantiation.
+
+		:param original: The subprogram this subprogram is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		for originalItem, item in zip(original._InterfaceDeclarations(), self._InterfaceDeclarations()):
+			item.MapReferences(originalItem, instance)
+
+	def _CopyInterfaceLists(self) -> tuple[
+		list[GenericInterfaceItemMixin],
+		list[GenericGroup],
+		list[ParameterInterfaceItemMixin],
+		list[ParameterGroup]
+	]:
+		"""
+		Create copies of the generics and the parameters of this subprogram, and groups of the copies.
+
+		Each group of the copies has the name and the documentation of its group.
+
+		:returns: Tuple of the copied generics, their generic groups, the copied parameters and their parameter groups.
+		"""
+		from pyVHDLModel.Interface import GenericGroup, ParameterGroup
+
+		genericItems = {item: item.Copy() for item in self._genericItems}
+		genericGroups = [
+			GenericGroup([genericItems[item] for item in group._genericItems], group._identifier, group._documentation)
+			for group in self._genericGroups
+		]
+		parameterItems = {item: item.Copy() for item in self._parameterItems}
+		parameterGroups = [
+			ParameterGroup([parameterItems[item] for item in group._parameterItems], group._identifier, group._documentation)
+			for group in self._parameterGroups
+		]
+
+		return list(genericItems.values()), genericGroups, list(parameterItems.values()), parameterGroups
 
 	@readonly
 	def NormalizedDesignator(self) -> str:
@@ -630,6 +677,25 @@ class Procedure(Subprogram):
 			parameterGroups
 		)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this procedure's declaration.
+
+		The copy has no parent. Its generics and parameters are copies of this procedure's generics and parameters, grouped
+		as these are. The subprogram body, the declared items and the statements, isn't copied.
+
+		:returns: The new procedure.
+		"""
+		genericItems, genericGroups, parameterItems, parameterGroups = self._CopyInterfaceLists()
+		return self._ModelClass()(
+			self._identifier,
+			genericItems,
+			parameterItems,
+			documentation=self._documentation,
+			genericGroups=genericGroups,
+			parameterGroups=parameterGroups
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this procedure, its generic clause, its parameters, its declared items and its statements with a visitor.
@@ -733,6 +799,28 @@ class Function(Subprogram):
 
 		self._returnType = returnType
 		returnType.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this function's declaration.
+
+		The copy has no parent. Its return type, generics and parameters are copies of this function's return type,
+		generics and parameters, grouped as these are. The subprogram body, the declared items and the statements, isn't
+		copied.
+
+		:returns: The new function.
+		"""
+		genericItems, genericGroups, parameterItems, parameterGroups = self._CopyInterfaceLists()
+		return self._ModelClass()(
+			self._identifier,
+			self._returnType.Copy(),
+			self._isPure,
+			genericItems,
+			parameterItems,
+			documentation=self._documentation,
+			genericGroups=genericGroups,
+			parameterGroups=parameterGroups
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

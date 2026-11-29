@@ -83,18 +83,21 @@ def _design(
 	*designUnits: DesignUnit,
 	libraries:    Iterable[tuple[str, Iterable[DesignUnit]]] = (),
 	analyze:      bool = True,
-	vhdlVersion:  VHDLVersion = VHDLVersion.VHDL2008
+	vhdlVersion:  VHDLVersion = VHDLVersion.VHDL2008,
+	ieee:         bool = False
 ) -> Design:
 	"""
 	An analyzed design: the design units in library ``lib``, preceded by the design units of further libraries.
 
-	The predefined libraries ``std`` and ``ieee`` are loaded. With ``analyze=False``, the caller analyzes the design,
-	e.g. in a :class:`~pyTooling.Warning.WarningCollector` collecting the critical warnings of unresolved names. The
-	predefined libraries and the documents follow ``vhdlVersion``.
+	The predefined library ``std`` is loaded, with ``ieee=True`` also ``ieee``. With ``analyze=False``, the caller
+	analyzes the design, e.g. in a :class:`~pyTooling.Warning.WarningCollector` collecting the critical warnings of
+	unresolved names. The predefined libraries and the documents follow ``vhdlVersion``.
 	"""
 	design = Design("design")
 	design.LoadStdLibrary(vhdlVersion)
-	design.LoadIEEELibrary(vhdlVersion)
+	if ieee:
+		design.LoadIEEELibrary(vhdlVersion)
+
 	for libraryName, units in (*libraries, ("lib", designUnits)):
 		document = Document(Path(f"{libraryName}.vhdl"), vhdlVersion=vhdlVersion)
 		for designUnit in units:

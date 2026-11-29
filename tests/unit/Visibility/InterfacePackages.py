@@ -102,7 +102,7 @@ class Linking(Testcase):
 	def test_IEEE(self) -> None:
 		"""``package fixed_pkg is new IEEE.fixed_generic_pkg generic map (<>)``, as ``float_generic_pkg`` declares it."""
 		interfacePackage = _interfacePackage("fixed_pkg", "IEEE", "fixed_generic_pkg")
-		design =           _design(Package("p", [_libraryClause("ieee")], genericItems=[interfacePackage]))
+		design =           _design(Package("p", [_libraryClause("ieee")], genericItems=[interfacePackage]), ieee=True)
 
 		self.assertIs(
 			design.Libraries["ieee"].Packages["fixed_generic_pkg"],
@@ -187,7 +187,7 @@ class UseClauses(Testcase):
 			declaredItems=[_use("fixed_pkg.all"), constant]
 		)
 		with WarningCollector() as collector:
-			design = _design(package, analyze=False)
+			design = _design(package, analyze=False, ieee=True)
 			design.Analyze()
 
 		self.assertListEqual([], list(collector.Warnings))

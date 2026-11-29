@@ -52,6 +52,11 @@ Version 0.46.0 (2026)
      copy keeps the parameter groups. Breaking change: ``documentation`` follows ``parameterItems``, ``parent`` is the
      last parameter.
 
+   .. rubric:: Unit Tests
+
+   * Test designs load library ``ieee`` only where a test uses it; a serial run of the unit tests takes a fifth of the
+     time.
+
 
 Version 0.45.0 (2026)
 *********************

@@ -253,7 +253,6 @@ class LinkInstantiations(Testcase):
 
 		design.AddDocument(document, library)
 		design.LoadStdLibrary()
-		design.LoadIEEELibrary()
 
 		return design
 
@@ -641,7 +640,6 @@ class Blackboxes(Testcase):
 
 		design.AddDocument(document, library)
 		design.LoadStdLibrary()
-		design.LoadIEEELibrary()
 
 		return design, component, instance
 

@@ -37,7 +37,9 @@ from pyVHDLModel.Expression      import DescendingRangeExpression, IntegerLitera
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
                                         AttributeName, AllName, OpenName
+from pyVHDLModel.Subprogram      import SubprogramSignature
 
+from tests.unit                  import _subtypeSymbol
 from tests.unit.Writer           import _object
 
 
@@ -75,6 +77,28 @@ class Names(Testcase):
 		name = AttributeName("length", SelectedName("data", SimpleName("r")))
 
 		self.assertEqual("r.data'length", VHDLWriter().Format(name))
+
+	def test_AttributeName_Parameter(self) -> None:
+		name = AttributeName("range", SimpleName("m"), parameter=IntegerLiteral(2))
+
+		self.assertEqual("m'range(2)", VHDLWriter().Format(name))
+
+	def test_AttributeName_Signature(self) -> None:
+		signature = SubprogramSignature([_subtypeSymbol("integer")], _subtypeSymbol("bit"))
+		name =      AttributeName("path_name", SimpleName("f"), signature=signature)
+
+		self.assertEqual("f[integer return bit]'path_name", VHDLWriter().Format(name))
+
+	def test_AttributeName_SignatureReturnOnly(self) -> None:
+		name = AttributeName("path_name", SimpleName("g"), signature=SubprogramSignature([], _subtypeSymbol("bit")))
+
+		self.assertEqual("g[return bit]'path_name", VHDLWriter().Format(name))
+
+	def test_AttributeName_Chain(self) -> None:
+		"""``m'range(2)'record``: the prefix of an attribute name has a parameter."""
+		name = AttributeName("record", AttributeName("range", SimpleName("m"), parameter=IntegerLiteral(2)))
+
+		self.assertEqual("m'range(2)'record", VHDLWriter().Format(name))
 
 	def test_IndexedName(self) -> None:
 		name = IndexedName(SimpleName("m"), [_object("i"), IntegerLiteral(1)])

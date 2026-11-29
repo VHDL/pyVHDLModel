@@ -34,7 +34,8 @@ from pyTooling.Testing       import Testcase
 
 from pyVHDLModel.Association import ParameterAssociationItem
 from pyVHDLModel.Expression  import FunctionCall, IntegerLiteral
-from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName
+from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName
+from pyVHDLModel.Subprogram  import SubprogramSignature
 from pyVHDLModel.Symbol      import ConstrainedCompositeSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                     SimpleSubtypeSymbol, ConstrainedArraySubtypeSymbol, RecordElementSymbol, \
                                     ResolutionFunctionSymbol, ArrayElementResolution, RecordResolution, \
@@ -142,6 +143,35 @@ class Walks(Testcase):
 			("DepartAssociationList",         name),
 			("DepartParenthesisName",         name),
 			("DepartSymbol",                  symbol),
+		], recorder.Events)
+
+	def test_AttributeName(self) -> None:
+		"""Prefix, signature, attribute designator, parameter in parentheses."""
+		prefix =    SimpleName("f")
+		typeMark =  SimpleSubtypeSymbol(SimpleName("integer"))
+		signature = SubprogramSignature([typeMark])
+		parameter = IntegerLiteral(1)
+		name =      AttributeName("user", prefix, signature=signature, parameter=parameter)
+		recorder =  FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitAttributeName",        name),
+			("VisitSimpleName",           prefix),
+			("DepartSimpleName",          prefix),
+			("VisitSubprogramSignature",  signature),
+			("VisitSymbol",               typeMark),
+			("VisitSimpleName",           typeMark.Name),
+			("DepartSimpleName",          typeMark.Name),
+			("DepartSymbol",              typeMark),
+			("DepartSubprogramSignature", signature),
+			("VisitAttributeDesignator",  name),
+			("VisitLeftParenthesis",      name),
+			("VisitIntegerLiteral",       parameter),
+			("DepartIntegerLiteral",      parameter),
+			("VisitRightParenthesis",     name),
+			("DepartAttributeName",       name),
 		], recorder.Events)
 
 	def test_ParserSubclass(self) -> None:

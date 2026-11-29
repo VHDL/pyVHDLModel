@@ -36,7 +36,8 @@ Subprograms are procedures, functions and methods.
 """
 from __future__                import annotations
 
-from typing                    import TYPE_CHECKING, Any, ClassVar, Generator, Iterable, Union, Optional as Nullable
+from typing                    import TYPE_CHECKING, Any, ClassVar, Generator, Iterable, Self, Union, \
+                                      Optional as Nullable
 
 from pyTooling.Common          import getFullyQualifiedName
 from pyTooling.Decorators      import export, readonly
@@ -51,6 +52,7 @@ from pyVHDLModel.Sequential    import SequentialStatement, SequentialStatementsM
 
 if TYPE_CHECKING:
 	from pyVHDLModel.Declaration import Alias
+	from pyVHDLModel.Name        import AttributeName
 	from pyVHDLModel.Visitor     import Visitor
 
 
@@ -69,8 +71,9 @@ class SubprogramSignature(ModelEntity):
 
 	The parent of a signature is the subprogram declaring it (:data:`Subprogram.Signature`); its type marks stay children
 	of the parameters and of the function declaring them. An alias of a subprogram writes a signature to select one of
-	its overloads (:data:`~pyVHDLModel.Declaration.Alias.Signature`): the alias is the signature's parent, the signature
-	is the parent of its type marks.
+	its overloads (:data:`~pyVHDLModel.Declaration.Alias.Signature`), and so does an attribute name after its prefix
+	(:data:`~pyVHDLModel.Name.AttributeName.Signature`): the alias or the attribute name is the signature's parent, the
+	signature is the parent of its type marks.
 
 	Two signatures are equal, if their parameters' type marks and their return type marks have the same normalized names
 	(:data:`NormalizedParameterTypeNames`, :data:`NormalizedReturnTypeName`); the parent isn't compared. So the
@@ -97,30 +100,32 @@ class SubprogramSignature(ModelEntity):
 	def __init__(
 		self,
 		parameterTypes: Iterable[SubtypeSymbol],
-		returnType:     Nullable[SubtypeSymbol] =      None,
+		returnType:     Nullable[SubtypeSymbol] =                      None,
 		*,
-		parent:         Nullable[Subprogram | Alias] = None
+		parent:         Nullable[Subprogram | Alias | AttributeName] = None
 	) -> None:
 		"""
 		Initializes a subprogram signature.
 
 		:param parameterTypes: The type marks of the parameters, one per parameter identifier.
 		:param returnType:     Optional, the type mark of a function's return value. Default: ``None``, a procedure.
-		:param parent:         Optional, the subprogram or the alias declaring this signature. Default: ``None``.
+		:param parent:         Optional, the subprogram, the alias or the attribute name declaring this signature.
+		                       Default: ``None``.
 		:raises ValueError:    If parameter 'parameterTypes' is ``None``.
 		:raises TypeError:     If parameter 'parameterTypes' is not iterable.
 		:raises TypeError:     If an element of parameter 'parameterTypes' is not of type
 		                       :class:`~pyVHDLModel.Symbol.SubtypeSymbol`.
 		:raises TypeError:     If parameter 'returnType' is not of type :class:`~pyVHDLModel.Symbol.SubtypeSymbol`.
-		:raises TypeError:     If parameter 'parent' is not of type :class:`~pyVHDLModel.Subprogram.Subprogram` or
-		                       :class:`~pyVHDLModel.Declaration.Alias`.
+		:raises TypeError:     If parameter 'parent' is not of type :class:`~pyVHDLModel.Subprogram.Subprogram`,
+		                       :class:`~pyVHDLModel.Declaration.Alias` or :class:`~pyVHDLModel.Name.AttributeName`.
 		"""
 		super().__init__(parent)
 
 		from pyVHDLModel.Declaration import Alias
+		from pyVHDLModel.Name        import AttributeName
 
-		if parent is not None and not isinstance(parent, (Subprogram, Alias)):
-			ex = TypeError("Parameter 'parent' is not of type 'Subprogram' or 'Alias'.")
+		if parent is not None and not isinstance(parent, (Subprogram, Alias, AttributeName)):
+			ex = TypeError("Parameter 'parent' is not of type 'Subprogram', 'Alias' or 'AttributeName'.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(parent)}'.")
 			raise ex
 
@@ -163,6 +168,17 @@ class SubprogramSignature(ModelEntity):
 			self._normalizedReturnTypeName = self._returnTypeName.lower()
 
 		self._hash = hash((self._normalizedParameterTypeNames, self._normalizedReturnTypeName))
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this signature.
+
+		The copy has no parent. Its type marks are copies of this signature's type marks.
+
+		:returns: The new signature.
+		"""
+		returnType = None if self._returnType is None else self._returnType.Copy()
+		return self.__class__([typeMark.Copy() for typeMark in self._parameterTypes], returnType)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

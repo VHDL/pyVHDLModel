@@ -261,6 +261,14 @@ Version 0.45.0 (2026)
      it; the analysis resolves ``Direction`` to ``std.standard.DIRECTION``. A type mark ``T'range'record`` or
      ``s'reverse_range'record`` denotes the range record of the scalar type (16.2.6, new member
      :data:`PredefinedAttribute.Record <pyVHDLModel.Name.PredefinedAttribute.Record>`).
+   * An attribute name keeps its signature and its parameter expression (IEEE Std 1076-2008, 8.6,
+     :data:`AttributeName.Signature <pyVHDLModel.Name.AttributeName.Signature>`,
+     :data:`AttributeName.Parameter <pyVHDLModel.Name.AttributeName.Parameter>`, new keyword parameters ``signature``
+     and ``parameter``), e.g. ``f[integer return bit]'path_name`` and ``m'range(2)``; the VHDL writer writes both. A
+     type mark ``A'range(N)'record`` denotes the range record of the index subtype ``N`` of the array ``A``,
+     ``A'index(N)`` the index subtype itself (IEEE Std 1076-2019, 16.2.3; ``N`` an integer literal, default ``1``).
+     :data:`PredefinedAttribute.AcceptsParameter <pyVHDLModel.Name.PredefinedAttribute.AcceptsParameter>` (new) tells
+     an attribute with a parameter from a function call like ``A'length(2)``.
    * Package ``ieee.std_logic_textio`` declares its 12 aliases of the procedures ``read``, ``write``, ``hread``,
      ``hwrite``, ``oread`` and ``owrite`` of ``ieee.std_logic_1164`` (VHDL-2008 and VHDL-2019; IEEE Std 1076-2019,
      16.7), e.g. ``alias READ is IEEE.std_logic_1164.READ [LINE, STD_ULOGIC];``; the analysis resolves them to the

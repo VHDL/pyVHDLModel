@@ -56,6 +56,9 @@ Version 0.46.0 (2026)
 
    * Test designs load library ``ieee`` only where a test uses it; a serial run of the unit tests takes a fifth of the
      time.
+   * The test of :meth:`~pyVHDLModel.Design.LinkInstantiations` indexes the architectures first and checks the linked
+     entities; it linked nothing before. Testcase doc-string summaries fit into 200 characters, and instantiation tests
+     with a single testcase cover the obvious variants of their feature.
 
 
 Version 0.45.0 (2026)

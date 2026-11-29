@@ -11,6 +11,14 @@ Version 0.47.0 (2026)
 
 .. topic:: :gh:`v0.47.0 - unreleased <VHDL/pyVHDLModel/releases/v0.47.0>`
 
+   .. rubric:: New Features
+
+   * A direct entity instantiation without library prefix (``inst: entity counter;``) references the entity directly
+     visible at the instantiation, e.g. made visible by ``use work.all;`` or ``use lib.counter;`` (IEEE Std 1076-2008,
+     12.4). A name, which isn't visible or doesn't denote an entity, is an
+     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`. Breaking change: ``UnprefixedEntityInstantiationError`` is
+     removed.
+
    .. rubric:: Changes
 
    * Breaking change: :class:`~pyVHDLModel.Base.NamedEntityMixin` has the read-only properties

@@ -112,7 +112,9 @@ if TYPE_CHECKING:
 	                                      GenericFunctionInterfaceItem
 	from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 	from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-	                                      AttributeName, AllName, OpenName
+	                                      AttributeName, AllName, OpenName, PathnameElement, AbsolutePathname, \
+	                                      RelativePathname, PackagePathname, ExternalName, ExternalConstantName, \
+	                                      ExternalSignalName, ExternalVariableName
 	from pyVHDLModel.Object        import WithDefaultExpressionMixin, Constant, DeferredConstant, Variable, \
 	                                      SharedVariable, Signal, File
 	from pyVHDLModel.Regions       import WithGenericsMixin, WithPortsMixin, WithParametersMixin
@@ -148,12 +150,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | PathnameElement
 	) -> None:
 		"""
 		Visit the left parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
-		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, or
-		the discrete range of a sliced name.
+		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
+		discrete range of a sliced name, or the index of a pathname element.
 
 		:param element: The element enclosing the item.
 		"""
@@ -406,12 +408,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | PathnameElement
 	) -> None:
 		"""
 		Visit the right parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
-		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, or
-		the discrete range of a sliced name.
+		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
+		discrete range of a sliced name, or the index of a pathname element.
 
 		:param element: The element enclosing the item.
 		"""
@@ -744,6 +746,111 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		Depart from the reserved word ``open``.
 
 		:param name: The ``open`` name.
+		"""
+
+	def VisitExternalConstantName(self, name: ExternalConstantName) -> None:
+		"""
+		Visit an external constant name, before its pathname.
+
+		:param name: The external name.
+		"""
+
+	def DepartExternalConstantName(self, name: ExternalConstantName) -> None:
+		"""
+		Depart from an external constant name, after its subtype indication.
+
+		:param name: The external name.
+		"""
+
+	def VisitExternalSignalName(self, name: ExternalSignalName) -> None:
+		"""
+		Visit an external signal name, before its pathname.
+
+		:param name: The external name.
+		"""
+
+	def DepartExternalSignalName(self, name: ExternalSignalName) -> None:
+		"""
+		Depart from an external signal name, after its subtype indication.
+
+		:param name: The external name.
+		"""
+
+	def VisitExternalVariableName(self, name: ExternalVariableName) -> None:
+		"""
+		Visit an external variable name, before its pathname.
+
+		:param name: The external name.
+		"""
+
+	def DepartExternalVariableName(self, name: ExternalVariableName) -> None:
+		"""
+		Depart from an external variable name, after its subtype indication.
+
+		:param name: The external name.
+		"""
+
+	def VisitColon(self, name: ExternalName) -> None:
+		"""
+		Visit the colon between the external pathname and the subtype indication of an external name.
+
+		:param name: The external name.
+		"""
+
+	def VisitAbsolutePathname(self, pathname: AbsolutePathname) -> None:
+		"""
+		Visit an absolute pathname, before its first pathname element.
+
+		:param pathname: The pathname.
+		"""
+
+	def DepartAbsolutePathname(self, pathname: AbsolutePathname) -> None:
+		"""
+		Depart from an absolute pathname, after its last pathname element.
+
+		:param pathname: The pathname.
+		"""
+
+	def VisitRelativePathname(self, pathname: RelativePathname) -> None:
+		"""
+		Visit a relative pathname, before its first pathname element.
+
+		:param pathname: The pathname.
+		"""
+
+	def DepartRelativePathname(self, pathname: RelativePathname) -> None:
+		"""
+		Depart from a relative pathname, after its last pathname element.
+
+		:param pathname: The pathname.
+		"""
+
+	def VisitPackagePathname(self, pathname: PackagePathname) -> None:
+		"""
+		Visit a package pathname, before its first pathname element.
+
+		:param pathname: The pathname.
+		"""
+
+	def DepartPackagePathname(self, pathname: PackagePathname) -> None:
+		"""
+		Depart from a package pathname, after its last pathname element.
+
+		:param pathname: The pathname.
+		"""
+
+	def VisitPathnameElement(self, element: PathnameElement) -> None:
+		"""
+		Visit a pathname element of an external pathname, before its index.
+
+		:param element: The pathname element.
+		"""
+
+	def DepartPathnameElement(self, element: PathnameElement) -> None:
+		"""
+		Depart from a pathname element of an external pathname, after its index.
+
+		:param element: The pathname element.
 		"""
 
 	def VisitSymbol(self, symbol: Symbol) -> None:

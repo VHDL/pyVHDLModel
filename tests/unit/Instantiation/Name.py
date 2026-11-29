@@ -35,7 +35,9 @@ from pyVHDLModel.Base        import Direction, SimpleRange, RangeFromName
 from pyVHDLModel.Expression  import IntegerLiteral, DescendingRangeExpression
 from pyVHDLModel.Association import GenericAssociationItem
 from pyVHDLModel.Name        import Name, SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                    AttributeName, AllName, OpenName, AttributeKind, PredefinedAttribute
+                                    AttributeName, AllName, OpenName, AttributeKind, PredefinedAttribute, \
+                                    PathnameElement, AbsolutePathname, RelativePathname, PackagePathname, \
+                                    ExternalConstantName, ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Subprogram  import SubprogramSignature
 from pyVHDLModel.Symbol      import RangeAttributeSymbol
 
@@ -526,3 +528,271 @@ class OpenNames(Testcase):
 
 		self.assertIs(parent, name.Parent)
 		self.assertIsNone(name.Prefix)
+
+
+class PathnameElements(Testcase):
+	def test_Construction(self) -> None:
+		"""``Dut``."""
+		element = PathnameElement("Dut")
+
+		self.assertEqual("Dut", element.Identifier)
+		self.assertEqual("dut", element.NormalizedIdentifier)
+		self.assertIsNone(element.Index)
+		self.assertIsNone(element.Parent)
+		self.assertEqual("Dut", str(element))
+
+	def test_Index(self) -> None:
+		"""``gen(3)``: the label of a for generate statement with an index."""
+		index =   IntegerLiteral(3)
+		element = PathnameElement("gen", index)
+
+		self.assertIs(index, element.Index)
+		self.assertIs(element, index.Parent)
+		self.assertEqual("gen(3)", str(element))
+
+	def test_WithParent(self) -> None:
+		parent =  _Element()
+		element = PathnameElement("dut", parent=parent)
+
+		self.assertIs(parent, element.Parent)
+
+	def test_Identifier_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			PathnameElement(None)
+
+		self.assertEqual("Parameter 'identifier' is None.", str(context.exception))
+
+	def test_Identifier_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			PathnameElement(SimpleName("dut"))
+
+		self.assertEqual("Parameter 'identifier' is not of type 'str'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
+
+	def test_Identifier_Empty(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			PathnameElement("")
+
+		self.assertEqual("Parameter 'identifier' is empty.", str(context.exception))
+
+	def test_Index_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			PathnameElement("gen", 3)
+
+		self.assertEqual("Parameter 'index' is not an expression.", str(context.exception))
+		self.assertEqual(["Got type 'int'."], context.exception.__notes__)
+
+
+class AbsolutePathnames(Testcase):
+	def test_Construction(self) -> None:
+		"""``.tb.dut.S``."""
+		first =    PathnameElement("tb")
+		second =   PathnameElement("dut")
+		pathname = AbsolutePathname([first, second], "S")
+
+		self.assertListEqual([first, second], pathname.Elements)
+		self.assertIs(pathname, first.Parent)
+		self.assertIs(pathname, second.Parent)
+		self.assertEqual("S", pathname.ObjectIdentifier)
+		self.assertEqual("s", pathname.NormalizedObjectIdentifier)
+		self.assertIsNone(pathname.Parent)
+		self.assertEqual(".tb.dut.S", str(pathname))
+
+	def test_WithParent(self) -> None:
+		parent =   _Element()
+		pathname = AbsolutePathname([PathnameElement("tb")], "s", parent)
+
+		self.assertIs(parent, pathname.Parent)
+
+	def test_Elements_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			AbsolutePathname(None, "s")
+
+		self.assertEqual("Parameter 'elements' is None.", str(context.exception))
+
+	def test_Elements_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AbsolutePathname(PathnameElement("tb"), "s")
+
+		self.assertEqual("Parameter 'elements' is not iterable.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Name.PathnameElement'."], context.exception.__notes__)
+
+	def test_Elements_ElementType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AbsolutePathname(["tb"], "s")
+
+		self.assertEqual(
+			"Parameter 'elements' contains an element, which is not of type 'PathnameElement'.",
+			str(context.exception)
+		)
+		self.assertEqual(["Got type 'str'."], context.exception.__notes__)
+
+	def test_ObjectIdentifier_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			AbsolutePathname([PathnameElement("tb")], None)
+
+		self.assertEqual("Parameter 'objectIdentifier' is None.", str(context.exception))
+
+	def test_ObjectIdentifier_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AbsolutePathname([PathnameElement("tb")], PathnameElement("s"))
+
+		self.assertEqual("Parameter 'objectIdentifier' is not of type 'str'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Name.PathnameElement'."], context.exception.__notes__)
+
+	def test_ObjectIdentifier_Empty(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			AbsolutePathname([PathnameElement("tb")], "")
+
+		self.assertEqual("Parameter 'objectIdentifier' is empty.", str(context.exception))
+
+
+class RelativePathnames(Testcase):
+	def test_Construction(self) -> None:
+		"""``^.^.dut.s``."""
+		element =  PathnameElement("dut")
+		pathname = RelativePathname(2, [element], "s")
+
+		self.assertEqual(2, pathname.ParentCount)
+		self.assertListEqual([element], pathname.Elements)
+		self.assertEqual("s", pathname.ObjectIdentifier)
+		self.assertEqual("^.^.dut.s", str(pathname))
+
+	def test_ObjectOnly(self) -> None:
+		"""``s``: no circumflex accent, no pathname element."""
+		pathname = RelativePathname(0, [], "s")
+
+		self.assertEqual(0, pathname.ParentCount)
+		self.assertListEqual([], pathname.Elements)
+		self.assertEqual("s", str(pathname))
+
+	def test_ParentCount_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			RelativePathname(None, [], "s")
+
+		self.assertEqual("Parameter 'parentCount' is None.", str(context.exception))
+
+	def test_ParentCount_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			RelativePathname(True, [], "s")
+
+		self.assertEqual("Parameter 'parentCount' is not of type 'int'.", str(context.exception))
+		self.assertEqual(["Got type 'bool'."], context.exception.__notes__)
+
+	def test_ParentCount_Negative(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			RelativePathname(-1, [], "s")
+
+		self.assertEqual("Parameter 'parentCount' is negative.", str(context.exception))
+		self.assertEqual(["Got value '-1'."], context.exception.__notes__)
+
+
+class PackagePathnames(Testcase):
+	def test_Construction(self) -> None:
+		"""``@Lib.outer.inner.c``: nested packages."""
+		outer =    PathnameElement("outer")
+		inner =    PathnameElement("inner")
+		pathname = PackagePathname("Lib", [outer, inner], "c")
+
+		self.assertEqual("Lib", pathname.LibraryIdentifier)
+		self.assertEqual("lib", pathname.NormalizedLibraryIdentifier)
+		self.assertListEqual([outer, inner], pathname.Elements)
+		self.assertIs(pathname, inner.Parent)
+		self.assertEqual("c", pathname.ObjectIdentifier)
+		self.assertEqual("@Lib.outer.inner.c", str(pathname))
+
+	def test_LibraryIdentifier_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			PackagePathname(None, [PathnameElement("pkg")], "c")
+
+		self.assertEqual("Parameter 'libraryIdentifier' is None.", str(context.exception))
+
+	def test_LibraryIdentifier_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			PackagePathname(SimpleName("lib"), [PathnameElement("pkg")], "c")
+
+		self.assertEqual("Parameter 'libraryIdentifier' is not of type 'str'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
+
+	def test_LibraryIdentifier_Empty(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			PackagePathname("", [PathnameElement("pkg")], "c")
+
+		self.assertEqual("Parameter 'libraryIdentifier' is empty.", str(context.exception))
+
+	def test_Packages_Empty(self) -> None:
+		"""``@lib.c`` is illegal: a package pathname names at least one package."""
+		with self.assertRaises(ValueError) as context:
+			PackagePathname("lib", [], "c")
+
+		self.assertEqual("Parameter 'packages' is empty.", str(context.exception))
+
+	def test_Packages_Index(self) -> None:
+		"""``@lib.pkg(1).c`` is illegal: only a generate statement label has an index."""
+		with self.assertRaises(ValueError) as context:
+			PackagePathname("lib", [PathnameElement("pkg", IntegerLiteral(1))], "c")
+
+		self.assertEqual("Parameter 'packages' contains a package simple name with an index.", str(context.exception))
+		self.assertEqual(["Got value 'pkg(1)'."], context.exception.__notes__)
+
+
+class ExternalNames(Testcase):
+	def test_Signal(self) -> None:
+		"""``<<signal .tb.dut.s : bit>>``."""
+		pathname = AbsolutePathname([PathnameElement("tb"), PathnameElement("dut")], "s")
+		subtype =  _subtypeSymbol("bit")
+		name =     ExternalSignalName(pathname, subtype)
+
+		self.assertIs(pathname, name.Pathname)
+		self.assertIs(name, pathname.Parent)
+		self.assertIs(subtype, name.Subtype)
+		self.assertIs(name, subtype.Parent)
+		self.assertEqual("", name.Identifier)
+		self.assertIsNone(name.Prefix)
+		self.assertIs(name, name.Root)
+		self.assertIsNone(name.Parent)
+		self.assertEqual("<<signal .tb.dut.s : bit?>>", str(name))
+
+	def test_Constant(self) -> None:
+		"""``<<constant @lib.pkg.c : natural>>``."""
+		name = ExternalConstantName(PackagePathname("lib", [PathnameElement("pkg")], "c"), _subtypeSymbol("natural"))
+
+		self.assertEqual("<<constant @lib.pkg.c : natural?>>", str(name))
+
+	def test_Variable(self) -> None:
+		"""``<<variable ^.counter : natural>>``."""
+		name = ExternalVariableName(RelativePathname(1, [], "counter"), _subtypeSymbol("natural"))
+
+		self.assertEqual("<<variable ^.counter : natural?>>", str(name))
+
+	def test_WithParent(self) -> None:
+		parent = _Element()
+		name =   ExternalSignalName(RelativePathname(0, [], "s"), _subtypeSymbol("bit"), parent)
+
+		self.assertIs(parent, name.Parent)
+
+	def test_Pathname_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			ExternalSignalName(None, _subtypeSymbol("bit"))
+
+		self.assertEqual("Parameter 'pathname' is None.", str(context.exception))
+
+	def test_Pathname_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			ExternalSignalName(SelectedName("s", SimpleName("dut")), _subtypeSymbol("bit"))
+
+		self.assertEqual("Parameter 'pathname' is not of type 'ExternalPathname'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Name.SelectedName'."], context.exception.__notes__)
+
+	def test_Subtype_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			ExternalSignalName(RelativePathname(0, [], "s"), None)
+
+		self.assertEqual("Parameter 'subtype' is None.", str(context.exception))
+
+	def test_Subtype_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			ExternalSignalName(RelativePathname(0, [], "s"), SimpleName("bit"))
+
+		self.assertEqual("Parameter 'subtype' is not of type 'Symbol'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)

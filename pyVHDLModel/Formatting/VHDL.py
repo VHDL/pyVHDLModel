@@ -81,7 +81,9 @@ from pyVHDLModel.Expression    import OperatorPrecedence, NullLiteral, Enumerati
                                       OthersAggregateElement, Aggregate, CharacterEnumerationLiteral, \
                                       ConditionExpression
 from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                      AttributeName, AllName, OpenName
+                                      AttributeName, AllName, OpenName, PathnameElement, AbsolutePathname, \
+                                      RelativePathname, PackagePathname, ExternalName, ExternalConstantName, \
+                                      ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
                                       GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                       PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
@@ -935,13 +937,13 @@ class VHDLWriter(Visitor):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | PathnameElement
 	) -> None:
 		"""
 		Write the left parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name or the discrete range of a sliced name.
+		expression of an attribute name, the discrete range of a sliced name or the index of a pathname element.
 
-		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)`` or ``v(3 downto 0)``
+		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)``, ``v(3 downto 0)`` or ``gen(3)``
 
 		:param element: The element enclosing the item.
 		"""
@@ -2014,6 +2016,148 @@ class VHDLWriter(Visitor):
 		:param name: The ``open`` name.
 		"""
 		self._Write(self._Keyword(ReservedWord.Open))
+
+	def VisitExternalConstantName(self, name: ExternalConstantName) -> None:
+		"""
+		Write the double less-than delimiter and the reserved word ``constant`` of an external constant name.
+
+		**Format:** ``<<constant .tb.dut.WIDTH : natural>>``
+
+		:param name: The external name.
+		"""
+		self._WriteExternalName(name)
+
+	def DepartExternalConstantName(self, name: ExternalConstantName) -> None:
+		"""
+		Write the double greater-than delimiter of an external constant name.
+
+		:param name: The external name.
+		"""
+		self._Write(">>")
+
+	def _WriteExternalName(self, name: ExternalName) -> None:
+		"""
+		Write the double less-than delimiter and the reserved word of the object class of an external name.
+
+		:param name: The external name.
+		"""
+		self._Write(f"<<{self._Keywords(name._OBJECT_KEYWORD)} ")
+
+	def VisitExternalSignalName(self, name: ExternalSignalName) -> None:
+		"""
+		Write the double less-than delimiter and the reserved word ``signal`` of an external signal name.
+
+		**Format:** ``<<signal .tb.dut.s : bit>>``
+
+		:param name: The external name.
+		"""
+		self._WriteExternalName(name)
+
+	def DepartExternalSignalName(self, name: ExternalSignalName) -> None:
+		"""
+		Write the double greater-than delimiter of an external signal name.
+
+		:param name: The external name.
+		"""
+		self._Write(">>")
+
+	def VisitExternalVariableName(self, name: ExternalVariableName) -> None:
+		"""
+		Write the double less-than delimiter and the reserved word ``variable`` of an external variable name.
+
+		**Format:** ``<<variable .tb.counter : natural>>``
+
+		:param name: The external name.
+		"""
+		self._WriteExternalName(name)
+
+	def DepartExternalVariableName(self, name: ExternalVariableName) -> None:
+		"""
+		Write the double greater-than delimiter of an external variable name.
+
+		:param name: The external name.
+		"""
+		self._Write(">>")
+
+	def VisitColon(self, name: ExternalName) -> None:
+		"""
+		Write the colon between the external pathname and the subtype indication of an external name.
+
+		:param name: The external name.
+		"""
+		self._Write(" : ")
+
+	def VisitAbsolutePathname(self, pathname: AbsolutePathname) -> None:
+		"""
+		Write the dot starting an absolute pathname.
+
+		**Format:** ``.tb.dut.s``
+
+		:param pathname: The pathname.
+		"""
+		self._Write(".")
+
+	def DepartAbsolutePathname(self, pathname: AbsolutePathname) -> None:
+		"""
+		Write the object simple name of an absolute pathname after its pathname elements.
+
+		:param pathname: The pathname.
+		"""
+		self._Write(pathname.ObjectIdentifier)
+
+	def VisitRelativePathname(self, pathname: RelativePathname) -> None:
+		"""
+		Write the circumflex accents, each followed by a dot, starting a relative pathname.
+
+		**Format:** ``^.^.dut.s``
+
+		:param pathname: The pathname.
+		"""
+		self._Write("^." * pathname.ParentCount)
+
+	def DepartRelativePathname(self, pathname: RelativePathname) -> None:
+		"""
+		Write the object simple name of a relative pathname after its pathname elements.
+
+		:param pathname: The pathname.
+		"""
+		self._Write(pathname.ObjectIdentifier)
+
+	def VisitPackagePathname(self, pathname: PackagePathname) -> None:
+		"""
+		Write the commercial at, the library logical name and a dot starting a package pathname.
+
+		**Format:** ``@lib.pkg.c``
+
+		:param pathname: The pathname.
+		"""
+		self._Write(f"@{pathname.LibraryIdentifier}.")
+
+	def DepartPackagePathname(self, pathname: PackagePathname) -> None:
+		"""
+		Write the object simple name of a package pathname after its package simple names.
+
+		:param pathname: The pathname.
+		"""
+		self._Write(pathname.ObjectIdentifier)
+
+	def VisitPathnameElement(self, element: PathnameElement) -> None:
+		"""
+		Write the simple name or label of a pathname element.
+
+		**Format:** ``dut`` or ``gen(3)``
+
+		:param element: The pathname element.
+		"""
+		self._Write(element.Identifier)
+
+	def DepartPathnameElement(self, element: PathnameElement) -> None:
+		"""
+		Write the dot following a pathname element.
+
+		:param element: The pathname element.
+		"""
+		self._Write(".")
 
 	def VisitAssociationItem(self, item: AssociationItem) -> None:
 		"""
@@ -3561,11 +3705,11 @@ class VHDLWriter(Visitor):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | PathnameElement
 	) -> None:
 		"""
 		Write the right parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name or the discrete range of a sliced name.
+		expression of an attribute name, the discrete range of a sliced name or the index of a pathname element.
 
 		:param element: The element enclosing the item.
 		"""

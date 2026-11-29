@@ -40,7 +40,9 @@ from pyVHDLModel.Base            import Direction, SimpleRange, RangeFromName
 from pyVHDLModel.Expression      import IntegerLiteral
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                        AttributeName, AllName, OpenName
+                                        AttributeName, AllName, OpenName, PathnameElement, AbsolutePathname, \
+                                        RelativePathname, PackagePathname, ExternalConstantName, \
+                                        ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Subprogram      import SubprogramSignature
 from pyVHDLModel.Symbol          import RangeAttributeSymbol
 
@@ -64,6 +66,8 @@ class CopyMethods(Testcase):
 		classes = _concreteModelClasses(NameModule)
 
 		self.assertIn(OpenName, classes)
+		self.assertIn(ExternalSignalName, classes)
+		self.assertIn(PathnameElement, classes)
 		self.assertListEqual([], _copyAboveConstructor(classes))
 
 
@@ -255,3 +259,48 @@ class ParenthesisNames(Testcase):
 		self.assertIs(copy, copy.Associations[0].Parent)
 		self.assertIsNot(association.Actual, copy.Associations[0].Actual)
 		self.assertEqual("resize(a)", VHDLWriter().Format(copy))
+
+
+class ExternalNames(Testcase):
+	def test_Copy_Absolute(self) -> None:
+		"""``<<signal .tb.gen(3).dut.s : bit>>``."""
+		element =  PathnameElement("gen", IntegerLiteral(3))
+		pathname = AbsolutePathname([PathnameElement("tb"), element, PathnameElement("dut")], "s")
+		original = ExternalSignalName(pathname, _subtypeSymbol("bit"), parent=_Element())
+
+		copy = original.Copy()
+
+		self.assertIs(ExternalSignalName, type(copy))
+		self.assertIsNone(copy.Parent)
+		self.assertIs(AbsolutePathname, type(copy.Pathname))
+		self.assertIsNot(pathname, copy.Pathname)
+		self.assertIs(copy, copy.Pathname.Parent)
+		self.assertIsNot(pathname.Elements, copy.Pathname.Elements)
+		self.assertIsNot(element, copy.Pathname.Elements[1])
+		self.assertIs(copy.Pathname, copy.Pathname.Elements[1].Parent)
+		self.assertIsNot(element.Index, copy.Pathname.Elements[1].Index)
+		self.assertIsNot(original.Subtype, copy.Subtype)
+		self.assertIs(copy, copy.Subtype.Parent)
+		self.assertEqual("<<signal .tb.gen(3).dut.s : bit>>", VHDLWriter().Format(copy))
+
+	def test_Copy_Relative(self) -> None:
+		"""``<<variable ^.^.dut.v : integer>>``."""
+		original = ExternalVariableName(RelativePathname(2, [PathnameElement("dut")], "v"), _subtypeSymbol("integer"))
+
+		copy = original.Copy()
+
+		self.assertIs(ExternalVariableName, type(copy))
+		self.assertIs(RelativePathname, type(copy.Pathname))
+		self.assertEqual(2, copy.Pathname.ParentCount)
+		self.assertEqual(VHDLWriter().Format(original), VHDLWriter().Format(copy))
+
+	def test_Copy_Package(self) -> None:
+		"""``<<constant @lib.pkg.c : natural>>``."""
+		original = ExternalConstantName(PackagePathname("lib", [PathnameElement("pkg")], "c"), _subtypeSymbol("natural"))
+
+		copy = original.Copy()
+
+		self.assertIs(ExternalConstantName, type(copy))
+		self.assertIs(PackagePathname, type(copy.Pathname))
+		self.assertEqual("lib", copy.Pathname.LibraryIdentifier)
+		self.assertEqual(VHDLWriter().Format(original), VHDLWriter().Format(copy))

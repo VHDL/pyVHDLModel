@@ -46,7 +46,7 @@ from pyTooling.Decorators  import export, readonly
 from pyTooling.MetaClasses import abstractclass
 from pyTooling.Warning     import WarningCollector
 
-from pyVHDLModel.Base      import ModelEntity, ExpressionUnion, Range
+from pyVHDLModel.Base      import ModelEntity, ExpressionUnion, Range, ReservedWord
 if TYPE_CHECKING:
 	from pyVHDLModel.Regions    import DeclarativeRegionMixin
 	from pyVHDLModel.Subprogram import SubprogramSignature
@@ -230,6 +230,7 @@ class Name(ModelEntity):
 	   * :class:`Selected name <pyVHDLModel.Name.SelectedName>`
 	   * :class:`Attribute name <pyVHDLModel.Name.AttributeName>`
 	   * :class:`Open name <pyVHDLModel.Name.OpenName>`
+	   * :class:`External name <pyVHDLModel.Name.ExternalName>`
 	"""
 
 	_DENOTES_OBJECT: ClassVar[bool] = False  #: ``True``, if :meth:`Denote` returns the subtype of the denoted object.
@@ -1760,3 +1761,699 @@ class OpenName(Name):
 		:returns: Formatted open name.
 		"""
 		return "open"
+
+
+@export
+class PathnameElement(ModelEntity):
+	"""
+	Represents a pathname element of an external pathname (IEEE Std 1076-2008, 8.7).
+
+	A pathname element is an entity simple name, a component instantiation label, a block label, a generate statement
+	label or a package simple name. The label of a for generate statement has an index (:data:`Index`), a static
+	expression selecting an iteration.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      alias s is <<signal .tb.gen(3).dut.s : bit>>;
+	      --                      ^^^^^^              <- a pathname element with an index
+	"""
+
+	_identifier:           str                        #: The simple name or label.
+	_normalizedIdentifier: str                        #: The normalized (lower case) simple name or label.
+	_index:                Nullable[ExpressionUnion]  #: The index of a for generate statement, or ``None``.
+
+	def __init__(
+		self,
+		identifier: str,
+		index:      Nullable[ExpressionUnion] = None,
+		parent:     Nullable[ModelEntity] =     None
+	) -> None:
+		"""
+		Initializes a pathname element of an external pathname.
+
+		:param identifier:  The simple name or label.
+		:param index:       Optional, the static expression selecting an iteration of a for generate statement. Default:
+		                    ``None``, no index. |br|
+		                    The expression becomes a child of this pathname element.
+		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError: If parameter 'identifier' is None.
+		:raises TypeError:  If parameter 'identifier' is not of type :class:`str`.
+		:raises ValueError: If parameter 'identifier' is empty.
+		:raises TypeError:  If parameter 'index' is not an expression.
+		"""
+		super().__init__(parent)
+
+		from pyVHDLModel.Expression import BaseExpression
+		from pyVHDLModel.Symbol     import Symbol
+
+		if identifier is None:
+			raise ValueError("Parameter 'identifier' is None.")
+		elif not isinstance(identifier, str):
+			ex = TypeError("Parameter 'identifier' is not of type 'str'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(identifier)}'.")
+			raise ex
+		elif identifier == "":
+			raise ValueError("Parameter 'identifier' is empty.")
+
+		if index is not None and not isinstance(index, (BaseExpression, Symbol)):
+			ex = TypeError("Parameter 'index' is not an expression.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(index)}'.")
+			raise ex
+
+		self._identifier =           identifier
+		self._normalizedIdentifier = identifier.lower()
+		self._index =                index
+		if index is not None:
+			index.Parent = self
+
+	@readonly
+	def Identifier(self) -> str:
+		"""
+		Read-only property to access the simple name or label (:attr:`_identifier`).
+
+		:returns: The simple name or label.
+		"""
+		return self._identifier
+
+	@readonly
+	def NormalizedIdentifier(self) -> str:
+		"""
+		Read-only property to access the normalized simple name or label (:attr:`_normalizedIdentifier`).
+
+		:returns: The simple name or label (normalized).
+		"""
+		return self._normalizedIdentifier
+
+	@readonly
+	def Index(self) -> Nullable[ExpressionUnion]:
+		"""
+		Read-only property to access the index of a for generate statement (:attr:`_index`).
+
+		:returns: The index, or ``None`` if not set.
+		"""
+		return self._index
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this pathname element.
+
+		The copy has no parent. Its index, if any, is a copy of this element's index.
+
+		:returns: The new pathname element.
+		"""
+		index = None if self._index is None else self._index.Copy()
+		return self._ModelClass()(self._identifier, index)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this pathname element and its index in parentheses (if any) with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitPathnameElement(self)
+		if self._index is not None:
+			visitor.VisitLeftParenthesis(self)
+			self._index.Visit(visitor)
+			visitor.VisitRightParenthesis(self)
+
+		visitor.DepartPathnameElement(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the pathname element.
+
+		**Format:** ``dut`` or ``gen(3)``
+
+		:returns: Formatted pathname element.
+		"""
+		if self._index is None:
+			return self._identifier
+
+		return f"{self._identifier}({self._index!s})"
+
+
+@export
+@abstractclass
+class ExternalPathname(ModelEntity):
+	"""
+	Base-class of the external pathnames of an external name (IEEE Std 1076-2008, 8.7).
+
+	An external pathname is a sequence of names (:data:`Elements`), each followed by a dot, ending in the simple name of
+	the denoted object (:data:`ObjectIdentifier`). The pathname isn't resolved: the elaborated design hierarchy, which it
+	names, isn't part of the model.
+
+	.. seealso::
+
+	   :class:`~pyVHDLModel.Name.AbsolutePathname`
+	      |rarr| A pathname starting at the root of the design hierarchy: ``.tb.dut.s``.
+	   :class:`~pyVHDLModel.Name.RelativePathname`
+	      |rarr| A pathname starting at the innermost concurrent region: ``^.dut.s``.
+	   :class:`~pyVHDLModel.Name.PackagePathname`
+	      |rarr| A pathname of an object in a package: ``@lib.pkg.c``.
+	"""
+
+	_elements:                   list[PathnameElement]  #: List of the pathname elements, before the object simple name.
+	_objectIdentifier:           str                    #: The simple name of the denoted object.
+	_normalizedObjectIdentifier: str                    #: The normalized (lower case) simple name of the denoted object.
+
+	def __init__(
+		self,
+		elements:         Iterable[PathnameElement],
+		objectIdentifier: str,
+		parent:           Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes an external pathname.
+
+		:param elements:         The pathname elements, before the object simple name. |br|
+		                         Each element becomes a child of this pathname.
+		:param objectIdentifier: The simple name of the denoted object.
+		:param parent:           Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:      If parameter 'elements' is None.
+		:raises TypeError:       If parameter 'elements' is not iterable.
+		:raises TypeError:       If an element of parameter 'elements' is not of type :class:`PathnameElement`.
+		:raises ValueError:      If parameter 'objectIdentifier' is None.
+		:raises TypeError:       If parameter 'objectIdentifier' is not of type :class:`str`.
+		:raises ValueError:      If parameter 'objectIdentifier' is empty.
+		"""
+		super().__init__(parent)
+
+		if elements is None:
+			raise ValueError("Parameter 'elements' is None.")
+		elif not isinstance(elements, Iterable):
+			ex = TypeError("Parameter 'elements' is not iterable.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(elements)}'.")
+			raise ex
+
+		self._elements = elementList = []
+		for element in elements:
+			if not isinstance(element, PathnameElement):
+				ex = TypeError("Parameter 'elements' contains an element, which is not of type 'PathnameElement'.")
+				ex.add_note(f"Got type '{getFullyQualifiedName(element)}'.")
+				raise ex
+
+			elementList.append(element)
+			element.Parent = self
+
+		if objectIdentifier is None:
+			raise ValueError("Parameter 'objectIdentifier' is None.")
+		elif not isinstance(objectIdentifier, str):
+			ex = TypeError("Parameter 'objectIdentifier' is not of type 'str'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(objectIdentifier)}'.")
+			raise ex
+		elif objectIdentifier == "":
+			raise ValueError("Parameter 'objectIdentifier' is empty.")
+
+		self._objectIdentifier =           objectIdentifier
+		self._normalizedObjectIdentifier = objectIdentifier.lower()
+
+	@readonly
+	def Elements(self) -> list[PathnameElement]:
+		"""
+		Read-only property to access the pathname elements before the object simple name (:attr:`_elements`).
+
+		:returns: List of pathname elements.
+		"""
+		return self._elements
+
+	@readonly
+	def ObjectIdentifier(self) -> str:
+		"""
+		Read-only property to access the simple name of the denoted object (:attr:`_objectIdentifier`).
+
+		:returns: The object simple name.
+		"""
+		return self._objectIdentifier
+
+	@readonly
+	def NormalizedObjectIdentifier(self) -> str:
+		"""
+		Read-only property to access the normalized simple name of the denoted object
+		(:attr:`_normalizedObjectIdentifier`).
+
+		:returns: The object simple name (normalized).
+		"""
+		return self._normalizedObjectIdentifier
+
+	def _VisitElements(self, visitor: Visitor) -> None:
+		"""
+		Walk the pathname elements of this pathname with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		for element in self._elements:
+			element.Visit(visitor)
+
+	def _FormatElements(self) -> str:
+		"""
+		Format the pathname elements, each followed by a dot, and the object simple name.
+
+		**Format:** ``tb.dut.s``
+
+		:returns: Formatted pathname elements and object simple name.
+		"""
+		return "".join(f"{element!s}." for element in self._elements) + self._objectIdentifier
+
+
+@export
+class AbsolutePathname(ExternalPathname):
+	"""
+	Represents an absolute pathname (IEEE Std 1076-2008, 8.7): it starts at the root of the design hierarchy.
+
+	The first pathname element is the entity simple name of the root of the design hierarchy.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      alias s is <<signal .tb.dut.s : bit>>;
+	      --                  ^^^^^^^^^         <- the absolute pathname
+	"""
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this absolute pathname.
+
+		The copy has no parent. Its elements are copies of this pathname's elements.
+
+		:returns: The new absolute pathname.
+		"""
+		return self._ModelClass()([element.Copy() for element in self._elements], self._objectIdentifier)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this absolute pathname and its elements with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitAbsolutePathname(self)
+		self._VisitElements(visitor)
+		visitor.DepartAbsolutePathname(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the absolute pathname.
+
+		**Format:** ``.tb.dut.s``
+
+		:returns: Formatted absolute pathname.
+		"""
+		return f".{self._FormatElements()}"
+
+
+@export
+class RelativePathname(ExternalPathname):
+	"""
+	Represents a relative pathname (IEEE Std 1076-2008, 8.7): it starts at the innermost concurrent region.
+
+	Each circumflex accent followed by a dot (``^.``) goes up to the enclosing concurrent region (:data:`ParentCount`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      alias s is <<signal ^.^.dut.s : bit>>;
+	      --                  ^^^^^^^^^         <- the relative pathname, parent count 2
+	"""
+
+	_parentCount: int  #: The number of circumflex accents followed by a dot.
+
+	def __init__(
+		self,
+		parentCount:      int,
+		elements:         Iterable[PathnameElement],
+		objectIdentifier: str,
+		parent:           Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a relative pathname.
+
+		:param parentCount:      The number of circumflex accents followed by a dot (``^.``) at the beginning.
+		:param elements:         The pathname elements, before the object simple name. |br|
+		                         Each element becomes a child of this pathname.
+		:param objectIdentifier: The simple name of the denoted object.
+		:param parent:           Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:      If parameter 'parentCount' is None.
+		:raises TypeError:       If parameter 'parentCount' is not of type :class:`int`.
+		:raises ValueError:      If parameter 'parentCount' is negative.
+		"""
+		super().__init__(elements, objectIdentifier, parent)
+
+		if parentCount is None:
+			raise ValueError("Parameter 'parentCount' is None.")
+		elif not isinstance(parentCount, int) or isinstance(parentCount, bool):
+			ex = TypeError("Parameter 'parentCount' is not of type 'int'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(parentCount)}'.")
+			raise ex
+		elif parentCount < 0:
+			ex = ValueError("Parameter 'parentCount' is negative.")
+			ex.add_note(f"Got value '{parentCount}'.")
+			raise ex
+
+		self._parentCount = parentCount
+
+	@readonly
+	def ParentCount(self) -> int:
+		"""
+		Read-only property to access the number of circumflex accents followed by a dot (:attr:`_parentCount`).
+
+		:returns: The number of concurrent regions to go up.
+		"""
+		return self._parentCount
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this relative pathname.
+
+		The copy has no parent. Its elements are copies of this pathname's elements.
+
+		:returns: The new relative pathname.
+		"""
+		return self._ModelClass()(self._parentCount, [element.Copy() for element in self._elements], self._objectIdentifier)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this relative pathname and its elements with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitRelativePathname(self)
+		self._VisitElements(visitor)
+		visitor.DepartRelativePathname(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the relative pathname.
+
+		**Format:** ``^.^.dut.s``
+
+		:returns: Formatted relative pathname.
+		"""
+		return f"{'^.' * self._parentCount}{self._FormatElements()}"
+
+
+@export
+class PackagePathname(ExternalPathname):
+	"""
+	Represents a package pathname (IEEE Std 1076-2008, 8.7): an object declared in a package of a library.
+
+	The library logical name (:data:`LibraryIdentifier`) is followed by one or more package simple names
+	(:data:`~ExternalPathname.Elements`), the names of nested packages.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      alias c is <<constant @lib.pkg.c : natural>>;
+	      --                    ^^^^^^^^^^             <- the package pathname
+	"""
+
+	_libraryIdentifier:           str  #: The library logical name.
+	_normalizedLibraryIdentifier: str  #: The normalized (lower case) library logical name.
+
+	def __init__(
+		self,
+		libraryIdentifier: str,
+		packages:          Iterable[PathnameElement],
+		objectIdentifier:  str,
+		parent:            Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a package pathname.
+
+		:param libraryIdentifier: The library logical name.
+		:param packages:          The package simple names, the outermost package first. |br|
+		                          Each element becomes a child of this pathname.
+		:param objectIdentifier:  The simple name of the denoted object.
+		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:       If parameter 'libraryIdentifier' is None.
+		:raises TypeError:        If parameter 'libraryIdentifier' is not of type :class:`str`.
+		:raises ValueError:       If parameter 'libraryIdentifier' is empty.
+		:raises ValueError:       If parameter 'packages' is empty.
+		:raises ValueError:       If a package simple name of parameter 'packages' has an index.
+		"""
+		super().__init__(packages, objectIdentifier, parent)
+
+		if libraryIdentifier is None:
+			raise ValueError("Parameter 'libraryIdentifier' is None.")
+		elif not isinstance(libraryIdentifier, str):
+			ex = TypeError("Parameter 'libraryIdentifier' is not of type 'str'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(libraryIdentifier)}'.")
+			raise ex
+		elif libraryIdentifier == "":
+			raise ValueError("Parameter 'libraryIdentifier' is empty.")
+
+		if len(self._elements) == 0:
+			raise ValueError("Parameter 'packages' is empty.")
+
+		for package in self._elements:
+			if package._index is not None:
+				ex = ValueError("Parameter 'packages' contains a package simple name with an index.")
+				ex.add_note(f"Got value '{package!s}'.")
+				raise ex
+
+		self._libraryIdentifier =           libraryIdentifier
+		self._normalizedLibraryIdentifier = libraryIdentifier.lower()
+
+	@readonly
+	def LibraryIdentifier(self) -> str:
+		"""
+		Read-only property to access the library logical name (:attr:`_libraryIdentifier`).
+
+		:returns: The library logical name.
+		"""
+		return self._libraryIdentifier
+
+	@readonly
+	def NormalizedLibraryIdentifier(self) -> str:
+		"""
+		Read-only property to access the normalized library logical name (:attr:`_normalizedLibraryIdentifier`).
+
+		:returns: The library logical name (normalized).
+		"""
+		return self._normalizedLibraryIdentifier
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this package pathname.
+
+		The copy has no parent. Its package simple names are copies of this pathname's package simple names.
+
+		:returns: The new package pathname.
+		"""
+		return self._ModelClass()(
+			self._libraryIdentifier, [element.Copy() for element in self._elements], self._objectIdentifier
+		)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this package pathname and its package simple names with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitPackagePathname(self)
+		self._VisitElements(visitor)
+		visitor.DepartPackagePathname(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the package pathname.
+
+		**Format:** ``@lib.pkg.c``
+
+		:returns: Formatted package pathname.
+		"""
+		return f"@{self._libraryIdentifier}.{self._FormatElements()}"
+
+
+@export
+@abstractclass
+class ExternalName(Name):
+	"""
+	Base-class of the external names (IEEE Std 1076-2008, 8.7): a name denoting an object declared in the design
+	hierarchy by an external pathname (:data:`Pathname`).
+
+	The object class (constant, signal or variable) is the class of the external name. The subtype indication
+	(:data:`Subtype`) gives the subtype, by which the object is viewed. An external name has no prefix and no identifier
+	of its own; the object simple name is the pathname's :data:`~ExternalPathname.ObjectIdentifier`.
+
+	.. seealso::
+
+	   :class:`~pyVHDLModel.Name.ExternalConstantName`
+	      |rarr| An external constant name: ``<<constant .tb.c : natural>>``.
+	   :class:`~pyVHDLModel.Name.ExternalSignalName`
+	      |rarr| An external signal name: ``<<signal .tb.dut.s : bit>>``.
+	   :class:`~pyVHDLModel.Name.ExternalVariableName`
+	      |rarr| An external variable name: ``<<variable .tb.v : integer>>``.
+	"""
+
+	_OBJECT_KEYWORD: ClassVar[tuple[ReservedWord, ...]]  #: The reserved word of the object class.
+
+	_pathname: ExternalPathname  #: The external pathname.
+	_subtype:  Symbol            #: The subtype indication.
+
+	def __init__(self, pathname: ExternalPathname, subtype: Symbol, parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes an external name.
+
+		:param pathname:    The external pathname. |br|
+		                    The pathname becomes a child of this name.
+		:param subtype:     The subtype indication. |br|
+		                    The subtype indication becomes a child of this name.
+		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError: If parameter 'pathname' is None.
+		:raises TypeError:  If parameter 'pathname' is not of type :class:`ExternalPathname`.
+		:raises ValueError: If parameter 'subtype' is None.
+		:raises TypeError:  If parameter 'subtype' is not of type :class:`~pyVHDLModel.Symbol.Symbol`.
+		"""
+		super().__init__("", parent=parent)
+
+		from pyVHDLModel.Symbol import Symbol
+
+		if pathname is None:
+			raise ValueError("Parameter 'pathname' is None.")
+		elif not isinstance(pathname, ExternalPathname):
+			ex = TypeError("Parameter 'pathname' is not of type 'ExternalPathname'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(pathname)}'.")
+			raise ex
+
+		if subtype is None:
+			raise ValueError("Parameter 'subtype' is None.")
+		elif not isinstance(subtype, Symbol):
+			ex = TypeError("Parameter 'subtype' is not of type 'Symbol'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(subtype)}'.")
+			raise ex
+
+		self._pathname =  pathname
+		pathname.Parent = self
+		self._subtype =   subtype
+		subtype.Parent =  self
+
+	@readonly
+	def Pathname(self) -> ExternalPathname:
+		"""
+		Read-only property to access the external pathname (:attr:`_pathname`).
+
+		:returns: The external pathname.
+		"""
+		return self._pathname
+
+	@readonly
+	def Subtype(self) -> Symbol:
+		"""
+		Read-only property to access the subtype indication (:attr:`_subtype`).
+
+		:returns: The subtype indication.
+		"""
+		return self._subtype
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this external name.
+
+		The copy has no parent. Its pathname and subtype indication are copies of this name's pathname and subtype
+		indication.
+
+		:returns: The new external name.
+		"""
+		return self._ModelClass()(self._pathname.Copy(), self._subtype.Copy())
+
+	def _VisitParts(self, visitor: Visitor) -> None:
+		"""
+		Walk the pathname, the colon and the subtype indication of this external name with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		self._pathname.Visit(visitor)
+		visitor.VisitColon(self)
+		self._subtype.Visit(visitor)
+
+	def __str__(self) -> str:
+		"""
+		Formats the external name.
+
+		**Format:** ``<<signal .tb.dut.s : bit>>``
+
+		:returns: Formatted external name.
+		"""
+		return f"<<{' '.join(self._OBJECT_KEYWORD)} {self._pathname!s} : {self._subtype!s}>>"
+
+
+@export
+class ExternalConstantName(ExternalName):
+	"""
+	Represents an external constant name (IEEE Std 1076-2008, 8.7).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      constant width : natural := <<constant .tb.dut.WIDTH : natural>>;
+	      --                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  <- the external constant name
+	"""
+
+	_OBJECT_KEYWORD: ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Constant, )  #: The reserved word ``constant``.
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this external constant name, its pathname and its subtype indication with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitExternalConstantName(self)
+		self._VisitParts(visitor)
+		visitor.DepartExternalConstantName(self)
+
+
+@export
+class ExternalSignalName(ExternalName):
+	"""
+	Represents an external signal name (IEEE Std 1076-2008, 8.7).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      alias s is <<signal .tb.dut.s : bit>>;
+	      --         ^^^^^^^^^^^^^^^^^^^^^^^^^^  <- the external signal name
+	"""
+
+	_OBJECT_KEYWORD: ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Signal, )  #: The reserved word ``signal``.
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this external signal name, its pathname and its subtype indication with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitExternalSignalName(self)
+		self._VisitParts(visitor)
+		visitor.DepartExternalSignalName(self)
+
+
+@export
+class ExternalVariableName(ExternalName):
+	"""
+	Represents an external variable name (IEEE Std 1076-2008, 8.7), which denotes a shared variable.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      alias v is <<variable .tb.counter : natural>>;
+	      --         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  <- the external variable name
+	"""
+
+	_OBJECT_KEYWORD: ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Variable, )  #: The reserved word ``variable``.
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this external variable name, its pathname and its subtype indication with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitExternalVariableName(self)
+		self._VisitParts(visitor)
+		visitor.DepartExternalVariableName(self)

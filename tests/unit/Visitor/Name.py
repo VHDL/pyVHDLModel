@@ -35,7 +35,9 @@ from pyTooling.Testing       import Testcase
 from pyVHDLModel.Association import ParameterAssociationItem
 from pyVHDLModel.Base        import Direction, SimpleRange
 from pyVHDLModel.Expression  import FunctionCall, IntegerLiteral
-from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName, SlicedName
+from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName, SlicedName, \
+                                    PathnameElement, AbsolutePathname, RelativePathname, PackagePathname, \
+                                    ExternalConstantName, ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Subprogram  import SubprogramSignature
 from pyVHDLModel.Symbol      import ConstrainedCompositeSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                     SimpleSubtypeSymbol, ConstrainedArraySubtypeSymbol, RecordElementSymbol, \
@@ -200,6 +202,83 @@ class Walks(Testcase):
 			("DepartSimpleRange",     rng),
 			("VisitRightParenthesis", name),
 			("DepartSlicedName",      name),
+		], recorder.Events)
+
+	def test_ExternalSignalName(self) -> None:
+		"""``<<signal .tb.gen(1).s : bit>>``: pathname elements, index in parentheses, colon, subtype indication."""
+		first =    PathnameElement("tb")
+		index =    IntegerLiteral(1)
+		second =   PathnameElement("gen", index)
+		pathname = AbsolutePathname([first, second], "s")
+		subtype =  SimpleSubtypeSymbol(SimpleName("bit"))
+		name =     ExternalSignalName(pathname, subtype)
+		recorder = FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitExternalSignalName",  name),
+			("VisitAbsolutePathname",    pathname),
+			("VisitPathnameElement",     first),
+			("DepartPathnameElement",    first),
+			("VisitPathnameElement",     second),
+			("VisitLeftParenthesis",     second),
+			("VisitIntegerLiteral",      index),
+			("DepartIntegerLiteral",     index),
+			("VisitRightParenthesis",    second),
+			("DepartPathnameElement",    second),
+			("DepartAbsolutePathname",   pathname),
+			("VisitColon",               name),
+			("VisitSymbol",              subtype),
+			("VisitSimpleName",          subtype.Name),
+			("DepartSimpleName",         subtype.Name),
+			("DepartSymbol",             subtype),
+			("DepartExternalSignalName", name),
+		], recorder.Events)
+
+	def test_ExternalConstantName(self) -> None:
+		"""``<<constant @lib.pkg.c : natural>>``: a package pathname."""
+		package =  PathnameElement("pkg")
+		pathname = PackagePathname("lib", [package], "c")
+		subtype =  SimpleSubtypeSymbol(SimpleName("natural"))
+		name =     ExternalConstantName(pathname, subtype)
+		recorder = FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitExternalConstantName",  name),
+			("VisitPackagePathname",       pathname),
+			("VisitPathnameElement",       package),
+			("DepartPathnameElement",      package),
+			("DepartPackagePathname",      pathname),
+			("VisitColon",                 name),
+			("VisitSymbol",                subtype),
+			("VisitSimpleName",            subtype.Name),
+			("DepartSimpleName",           subtype.Name),
+			("DepartSymbol",               subtype),
+			("DepartExternalConstantName", name),
+		], recorder.Events)
+
+	def test_ExternalVariableName(self) -> None:
+		"""``<<variable ^.v : integer>>``: a relative pathname without pathname elements."""
+		pathname = RelativePathname(1, [], "v")
+		subtype =  SimpleSubtypeSymbol(SimpleName("integer"))
+		name =     ExternalVariableName(pathname, subtype)
+		recorder = FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitExternalVariableName",  name),
+			("VisitRelativePathname",      pathname),
+			("DepartRelativePathname",     pathname),
+			("VisitColon",                 name),
+			("VisitSymbol",                subtype),
+			("VisitSimpleName",            subtype.Name),
+			("DepartSimpleName",           subtype.Name),
+			("DepartSymbol",               subtype),
+			("DepartExternalVariableName", name),
 		], recorder.Events)
 
 	def test_ParserSubclass(self) -> None:

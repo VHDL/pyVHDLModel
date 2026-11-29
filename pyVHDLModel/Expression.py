@@ -134,7 +134,7 @@ class NullLiteral(Literal):
 
 		:returns: The new null literal.
 		"""
-		return self.__class__()
+		return self._ModelClass()()
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -235,7 +235,7 @@ class EnumerationLiteral(Literal, DocumentedEntityMixin):
 
 		:returns: The new enumeration literal.
 		"""
-		return self.__class__(self._value, documentation=self._documentation)
+		return self._ModelClass()(self._value, documentation=self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -324,7 +324,7 @@ class CharacterEnumerationLiteral(EnumerationLiteral):
 
 		:returns: The new character enumeration literal.
 		"""
-		return self.__class__(self._value, documentation=self._documentation)
+		return self._ModelClass()(self._value, documentation=self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -404,7 +404,7 @@ class IntegerLiteral(NumericLiteral):
 
 		:returns: The new integer literal.
 		"""
-		return self.__class__(self._value)
+		return self._ModelClass()(self._value)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -468,7 +468,7 @@ class FloatingPointLiteral(NumericLiteral):
 
 		:returns: The new floating-point literal.
 		"""
-		return self.__class__(self._value)
+		return self._ModelClass()(self._value)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -586,7 +586,7 @@ class PhysicalIntegerLiteral(PhysicalLiteral):
 
 		:returns: The new physical literal.
 		"""
-		return self.__class__(self._value, self._unitName)
+		return self._ModelClass()(self._value, self._unitName)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -642,7 +642,7 @@ class PhysicalFloatingLiteral(PhysicalLiteral):
 
 		:returns: The new physical literal.
 		"""
-		return self.__class__(self._value, self._unitName)
+		return self._ModelClass()(self._value, self._unitName)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -713,7 +713,7 @@ class CharacterLiteral(Literal):
 
 		:returns: The new character literal.
 		"""
-		return self.__class__(self._value)
+		return self._ModelClass()(self._value)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -777,7 +777,7 @@ class StringLiteral(Literal):
 
 		:returns: The new string literal.
 		"""
-		return self.__class__(self._value)
+		return self._ModelClass()(self._value)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1056,7 +1056,7 @@ class BitStringLiteral(Literal):
 
 		:returns: The new bit string literal.
 		"""
-		return self.__class__(self._value, self._length, self._isSigned)
+		return self._ModelClass()(self._value, self._length, self._isSigned)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1223,7 +1223,7 @@ class UnaryExpression(BaseExpression):
 
 		:returns: The new unary expression.
 		"""
-		return self.__class__(self._operand.Copy())
+		return self._ModelClass()(self._operand.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1550,7 +1550,7 @@ class TypeConversion(UnaryExpression):
 
 		:returns: The new type conversion.
 		"""
-		return self.__class__(self._targetSubtype.Copy(), self._operand.Copy())
+		return self._ModelClass()(self._targetSubtype.Copy(), self._operand.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1671,7 +1671,7 @@ class BinaryExpression(BaseExpression):
 
 		:returns: The new binary expression.
 		"""
-		return self.__class__(self._leftOperand.Copy(), self._rightOperand.Copy())
+		return self._ModelClass()(self._leftOperand.Copy(), self._rightOperand.Copy())
 
 	def __str__(self) -> str:
 		"""
@@ -2694,7 +2694,7 @@ class QualifiedExpression(BaseExpression, ParenthesisExpression):
 
 		:returns: The new qualified expression.
 		"""
-		return self.__class__(self._subtype.Copy(), self._operand.Copy())
+		return self._ModelClass()(self._subtype.Copy(), self._operand.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2855,7 +2855,7 @@ class WhenElseExpression(TernaryExpression):
 
 		:returns: The new conditional expression.
 		"""
-		return self.__class__(self._firstOperand.Copy(), self._secondOperand.Copy(), self._thirdOperand.Copy())
+		return self._ModelClass()(self._firstOperand.Copy(), self._secondOperand.Copy(), self._thirdOperand.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2892,7 +2892,7 @@ class FunctionCall(BaseExpression):
 
 		:returns: The new function call.
 		"""
-		return self.__class__()
+		return self._ModelClass()()
 
 
 @export
@@ -2954,7 +2954,7 @@ class SubtypeAllocation(Allocation):
 
 		:returns: The new subtype allocation.
 		"""
-		return self.__class__(self._subtype.Copy())
+		return self._ModelClass()(self._subtype.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -3022,7 +3022,7 @@ class QualifiedExpressionAllocation(Allocation):
 
 		:returns: The new qualified expression allocation.
 		"""
-		return self.__class__(self._qualifiedExpression.Copy())
+		return self._ModelClass()(self._qualifiedExpression.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -3093,7 +3093,7 @@ class AggregateElement(ModelEntity):
 
 		:returns: The new aggregate element.
 		"""
-		return self.__class__(self._expression.Copy())
+		return self._ModelClass()(self._expression.Copy())
 
 
 @export
@@ -3177,7 +3177,7 @@ class IndexedAggregateElement(AggregateElement):
 
 		:returns: The new indexed aggregate element.
 		"""
-		return self.__class__(self._index.Copy(), self._expression.Copy())
+		return self._ModelClass()(self._index.Copy(), self._expression.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -3249,7 +3249,7 @@ class RangedAggregateElement(AggregateElement):
 
 		:returns: The new ranged aggregate element.
 		"""
-		return self.__class__(self._range.Copy(), self._expression.Copy())
+		return self._ModelClass()(self._range.Copy(), self._expression.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -3321,7 +3321,7 @@ class NamedAggregateElement(AggregateElement):
 
 		:returns: The new named aggregate element.
 		"""
-		return self.__class__(self._name.Copy(), self._expression.Copy())
+		return self._ModelClass()(self._name.Copy(), self._expression.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -3435,7 +3435,7 @@ class Aggregate(BaseExpression):
 
 		:returns: The new aggregate.
 		"""
-		return self.__class__([element.Copy() for element in self._elements])
+		return self._ModelClass()([element.Copy() for element in self._elements])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

@@ -131,7 +131,7 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin):
 
 		:returns: The new object declaration.
 		"""
-		return self.__class__(self._identifiers, self._subtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
 
 	def _SplitInParent(self) -> tuple[Self, ...]:
 		"""
@@ -316,7 +316,7 @@ class Constant(BaseConstant, WithDefaultExpressionMixin):
 		:returns: The new constant.
 		"""
 		defaultExpression = None if self._defaultExpression is None else self._defaultExpression.Copy()
-		return self.__class__(self._identifiers, self._subtype.Copy(), defaultExpression, self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), defaultExpression, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -396,7 +396,7 @@ class DeferredConstant(BaseConstant):
 
 		:returns: The new deferred constant.
 		"""
-		copy = self.__class__(self._identifiers, self._subtype.Copy(), self._documentation)
+		copy =                    self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
 		copy._constantReference = self._constantReference
 		return copy
 
@@ -452,7 +452,7 @@ class Variable(Obj, WithDefaultExpressionMixin):
 		:returns: The new variable.
 		"""
 		defaultExpression = None if self._defaultExpression is None else self._defaultExpression.Copy()
-		return self.__class__(self._identifiers, self._subtype.Copy(), defaultExpression, self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), defaultExpression, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -542,7 +542,7 @@ class Signal(Obj, WithDefaultExpressionMixin):
 		:returns: The new signal.
 		"""
 		defaultExpression = None if self._defaultExpression is None else self._defaultExpression.Copy()
-		return self.__class__(self._identifiers, self._subtype.Copy(), defaultExpression, self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), defaultExpression, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -649,7 +649,7 @@ class File(Obj):
 		"""
 		openKind =    None if self._openKind is None else self._openKind.Copy()
 		logicalName = None if self._logicalName is None else self._logicalName.Copy()
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifiers,
 			self._subtype.Copy(),
 			self._documentation,

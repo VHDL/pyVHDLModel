@@ -292,6 +292,8 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 	available and a readonly property :attr:`Parent`.
 	"""
 
+	_modelClasses: ClassVar[dict[type, type]] = {}  #: The pyVHDLModel class ``Copy()`` creates, indexed by class.
+
 	_parent:   ModelEntity            #: Reference to a parent entity in the logical model hierarchy.
 	_original: Nullable[ModelEntity]  #: The entity this entity is a copy of in a package instantiation, or ``None``.
 
@@ -332,6 +334,25 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		:returns: The original declaration, or ``None`` if this entity isn't a copy of a package instantiation.
 		"""
 		return self._original
+
+	def _ModelClass(self) -> type[Self]:
+		"""
+		Return the pyVHDLModel class, from which ``Copy()`` creates a copy of this entity.
+
+		It is the nearest class in the method resolution order, which a module of pyVHDLModel declares. A derived class of
+		another package, e.g. of ``pyGHDL.dom``, is skipped: its copy is an object of the pyVHDLModel class.
+
+		:returns: The pyVHDLModel class.
+		"""
+		cls = self.__class__
+		if (modelClass := ModelEntity._modelClasses.get(cls)) is None:
+			for modelClass in cls.__mro__:
+				if modelClass.__module__.partition(".")[0] == "pyVHDLModel":
+					break
+
+			ModelEntity._modelClasses[cls] = modelClass
+
+		return modelClass
 
 	def GetAncestor(self, type: Type) -> ModelEntity:
 		"""
@@ -1269,7 +1290,7 @@ class SimpleRange(Range):
 
 		:returns: The new simple range.
 		"""
-		return self.__class__(self._leftBound.Copy(), self._rightBound.Copy(), self._direction)
+		return self._ModelClass()(self._leftBound.Copy(), self._rightBound.Copy(), self._direction)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1346,7 +1367,7 @@ class RangeFromName(Range):
 
 		:returns: The new range denoted by a name.
 		"""
-		return self.__class__(self._symbol.Copy())
+		return self._ModelClass()(self._symbol.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

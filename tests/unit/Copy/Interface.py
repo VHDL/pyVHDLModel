@@ -120,12 +120,12 @@ class InterfaceItemsWithMode(Testcase):
 		self.assertIsNone(copy.DefaultExpression)
 
 	def test_Copy_Derived(self) -> None:
-		"""A copy of a port of a derived class is an instance of that class."""
+		"""A copy of a port of a class derived outside pyVHDLModel is an instance of the pyVHDLModel class."""
 		original = _DerivedPortSimpleSignalInterfaceItem(("Clock", ), Mode.In, _subtypeSymbol("std_logic"))
 
 		copy = original.Copy()
 
-		self.assertIs(_DerivedPortSimpleSignalInterfaceItem, type(copy))
+		self.assertIs(PortSimpleSignalInterfaceItem, type(copy))
 		self.assertEqual("signal Clock : in std_logic?", str(copy))
 
 

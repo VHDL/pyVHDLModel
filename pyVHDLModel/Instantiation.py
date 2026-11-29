@@ -203,7 +203,7 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 
 		:returns: The new procedure instantiation.
 		"""
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifier,
 			self._subprogramReference.Copy(),
 			[association.Copy() for association in self._genericAssociationItems],
@@ -304,7 +304,7 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 
 		:returns: The new function instantiation.
 		"""
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifier,
 			self._subprogramReference.Copy(),
 			self._isPure,

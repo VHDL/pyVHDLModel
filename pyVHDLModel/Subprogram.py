@@ -181,7 +181,7 @@ class SubprogramSignature(ModelEntity):
 		:returns: The new signature.
 		"""
 		returnType = None if self._returnType is None else self._returnType.Copy()
-		return self.__class__([typeMark.Copy() for typeMark in self._parameterTypes], returnType)
+		return self._ModelClass()([typeMark.Copy() for typeMark in self._parameterTypes], returnType)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -684,7 +684,7 @@ class Procedure(Subprogram):
 		:returns: The new procedure.
 		"""
 		genericItems, genericGroups, parameterItems, parameterGroups = self._CopyInterfaceLists()
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifier,
 			genericItems,
 			parameterItems,
@@ -808,7 +808,7 @@ class Function(Subprogram):
 		:returns: The new function.
 		"""
 		genericItems, genericGroups, parameterItems, parameterGroups = self._CopyInterfaceLists()
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifier,
 			self._returnType.Copy(),
 			self._isPure,

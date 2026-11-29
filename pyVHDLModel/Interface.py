@@ -174,7 +174,7 @@ class SimpleModeViewElement(ModeViewElement):
 
 		:returns: The new simple mode view element.
 		"""
-		return self.__class__(self._identifiers, self._mode, self._documentation)
+		return self._ModelClass()(self._identifiers, self._mode, self._documentation)
 
 
 @export
@@ -242,7 +242,7 @@ class CompositeModeViewElement(ModeViewElement):
 
 		:returns: The new composite mode view element.
 		"""
-		return self.__class__(self._identifiers, self._modeViewName.Copy(), self._documentation)
+		return self._ModelClass()(self._identifiers, self._modeViewName.Copy(), self._documentation)
 
 
 @export
@@ -647,7 +647,7 @@ class GenericConstantInterfaceItem(
 		:returns: The new generic constant.
 		"""
 		defaultExpression = None if self._defaultExpression is None else self._defaultExpression.Copy()
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifiers,
 			self._mode,
 			self._subtype.Copy(),
@@ -742,7 +742,7 @@ class GenericTypeInterfaceItem(Type, GenericInterfaceItemMixin):
 
 		:returns: The new generic type.
 		"""
-		return self.__class__(self._identifier, self._documentation)
+		return self._ModelClass()(self._identifier, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -797,7 +797,7 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 
 		:returns: The new generic procedure.
 		"""
-		copy = self.__class__(self._identifier, self._documentation)
+		copy = self._ModelClass()(self._identifier, self._documentation)
 		for parameterItem in self._parameterItems:
 			copy.AddParameterItem(parameterItem.Copy())
 
@@ -857,7 +857,7 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 
 		:returns: The new generic function.
 		"""
-		copy = self.__class__(self._identifier, self._returnType.Copy(), self._documentation)
+		copy = self._ModelClass()(self._identifier, self._returnType.Copy(), self._documentation)
 		for parameterItem in self._parameterItems:
 			copy.AddParameterItem(parameterItem.Copy())
 
@@ -1077,7 +1077,7 @@ class GenericPackageInterfaceItem(InterfacePackage, GenericInterfaceItemMixin):
 		else:
 			genericAssociationItems = None
 
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifier,
 			self._documentation,
 			genericPackage=None if self._packageReference is None else self._packageReference.Copy(),
@@ -1167,7 +1167,7 @@ class PortSimpleSignalInterfaceItem(PortSignalInterfaceItem, InterfaceItemWithMo
 		:returns: The new port.
 		"""
 		defaultExpression = None if self._defaultExpression is None else self._defaultExpression.Copy()
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifiers,
 			self._mode,
 			self._subtype.Copy(),
@@ -1266,7 +1266,7 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, WithSingleDeclaration
 
 		:returns: The new port declared with a mode view.
 		"""
-		return self.__class__(self._identifiers, self._subtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
 
 	def __str__(self) -> str:
 		"""
@@ -1335,7 +1335,7 @@ class ParameterConstantInterfaceItem(
 		:returns: The new constant parameter.
 		"""
 		defaultExpression = None if self._defaultExpression is None else self._defaultExpression.Copy()
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifiers,
 			self._mode,
 			self._subtype.Copy(),
@@ -1429,7 +1429,7 @@ class ParameterVariableInterfaceItem(
 		:returns: The new variable parameter.
 		"""
 		defaultExpression = None if self._defaultExpression is None else self._defaultExpression.Copy()
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifiers,
 			self._mode,
 			self._subtype.Copy(),
@@ -1554,7 +1554,7 @@ class ParameterSimpleSignalInterfaceItem(
 		:returns: The new signal parameter.
 		"""
 		defaultExpression = None if self._defaultExpression is None else self._defaultExpression.Copy()
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifiers,
 			self._mode,
 			self._subtype.Copy(),
@@ -1653,7 +1653,7 @@ class ParameterViewSignalInterfaceItem(ParameterSignalInterfaceItem, WithSingleD
 
 		:returns: The new signal parameter declared with a mode view.
 		"""
-		return self.__class__(self._identifiers, self._subtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
 
 	def __str__(self) -> str:
 		"""
@@ -1709,7 +1709,7 @@ class ParameterFileInterfaceItem(File, ParameterInterfaceItemMixin, WithSingleDe
 
 		:returns: The new file parameter.
 		"""
-		return self.__class__(self._identifiers, self._subtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
 
 	def _SplitInParent(self) -> tuple[Self, ...]:
 		"""

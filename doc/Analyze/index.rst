@@ -428,6 +428,10 @@ they are no declared items of the package instantiation, which a user or a parse
 namespace, which resolves the actuals of the generic map aspect. A declaration without ``Copy()``, e.g. a protected
 type, is shared and reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
 
+A copy is an object of the pyVHDLModel class of its original: the copy of a ``pyGHDL.dom`` object is an object of
+the pyVHDLModel class it derives from, without IIR node; a pyVHDLModel class, e.g.
+:class:`~pyVHDLModel.Subprogram.Operator`, is kept.
+
 The references of the copies are set, when :meth:`~pyVHDLModel.Design.ResolveTypeMarks` resolves the generic map aspect,
 after the uninstantiated package was resolved (:meth:`PackageInstantiation.ResolveCopies
 <pyVHDLModel.Instantiation.PackageInstantiation.ResolveCopies>`). A copy isn't looked up again: each of its references

@@ -79,12 +79,12 @@ class SimpleRanges(Testcase):
 		self.assertEqual("7 downto 0", VHDLWriter().Format(copy))
 
 	def test_Copy_Derived(self) -> None:
-		"""A copy of a range of a derived class is an instance of that class."""
+		"""A copy of a range of a class derived outside pyVHDLModel is an instance of the pyVHDLModel class."""
 		original = _DerivedSimpleRange(IntegerLiteral(0), IntegerLiteral(7), Direction.To)
 
 		copy = original.Copy()
 
-		self.assertIs(_DerivedSimpleRange, type(copy))
+		self.assertIs(SimpleRange, type(copy))
 		self.assertEqual("0 to 7", VHDLWriter().Format(copy))
 
 

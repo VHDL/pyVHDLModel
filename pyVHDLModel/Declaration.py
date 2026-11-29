@@ -431,7 +431,7 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 			returnType = None if signature._returnType is None else signature._returnType.Copy()
 			signature =  SubprogramSignature([typeMark.Copy() for typeMark in signature._parameterTypes], returnType)
 
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifier,
 			self._name.Copy(),
 			None if self._subtype is None else self._subtype.Copy(),

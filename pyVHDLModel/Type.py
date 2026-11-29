@@ -726,7 +726,7 @@ class Subtype(BaseType):
 
 		:returns: The new subtype declaration.
 		"""
-		return self.__class__(self._identifier, self._type.Copy(), self._documentation)
+		return self._ModelClass()(self._identifier, self._type.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1226,7 +1226,7 @@ class IntegerType(RangedScalarType, NumericTypeMixin, DiscreteTypeMixin):
 
 		:returns: The new integer type.
 		"""
-		return self.__class__(self._identifier, self._range.Copy(), self._documentation)
+		return self._ModelClass()(self._identifier, self._range.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1320,7 +1320,7 @@ class RealType(RangedScalarType, NumericTypeMixin):
 
 		:returns: The new real type.
 		"""
-		return self.__class__(self._identifier, self._range.Copy(), self._documentation)
+		return self._ModelClass()(self._identifier, self._range.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1919,7 +1919,7 @@ class ArrayType(CompositeType):
 
 		:returns: The new array type.
 		"""
-		return self.__class__(
+		return self._ModelClass()(
 			self._identifier,
 			[dimension.Copy() for dimension in self._dimensions],
 			self._elementType.Copy(),
@@ -2043,7 +2043,7 @@ class RecordTypeElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityM
 
 		:returns: The new record type element.
 		"""
-		return self.__class__(self._identifiers, self._subtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
 
 	def _SplitInParent(self) -> tuple[Self, ...]:
 		"""
@@ -2316,7 +2316,7 @@ class RecordType(CompositeType):
 
 		:returns: The new record type.
 		"""
-		return self.__class__(self._identifier, [element.Copy() for element in self._elements], self._documentation)
+		return self._ModelClass()(self._identifier, [element.Copy() for element in self._elements], self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2599,7 +2599,7 @@ class AccessType(FullType):
 
 		:returns: The new access type.
 		"""
-		return self.__class__(self._identifier, self._designatedSubtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifier, self._designatedSubtype.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2828,7 +2828,7 @@ class FileType(FullType):
 
 		:returns: The new file type.
 		"""
-		return self.__class__(self._identifier, self._designatedSubtype.Copy(), self._documentation)
+		return self._ModelClass()(self._identifier, self._designatedSubtype.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

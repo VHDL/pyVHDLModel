@@ -26,6 +26,12 @@ Version 0.46.0 (2026)
      :class:`~pyVHDLModel.Sequential.CaseStatement` and of the selected signal and variable assignments. The VHDL
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
+   * A subprogram tells a subprogram declaration from a subprogram body (IEEE Std 1076-2008, 4.2 and 4.3;
+     :data:`Subprogram.IsBody <pyVHDLModel.Subprogram.Subprogram.IsBody>`, new): a subprogram with declared items or
+     statements is a body, an empty body is declared by ``isBody`` (new, before ``documentation``) of procedures,
+     functions, operators and methods. The VHDL writer writes a subprogram by it; before, it wrote every empty
+     subprogram outside a package and a protected type declaration as an empty body. Breaking change: pass
+     ``documentation``, ``parent`` and the groups by keyword.
 
    .. rubric:: Changes
 

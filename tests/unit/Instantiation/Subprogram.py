@@ -71,6 +71,7 @@ class Procedures(Testcase):
 		self.assertEqual(0, len(procedure.ParameterItems))
 		self.assertEqual(0, len(procedure.DeclaredItems))
 		self.assertEqual(0, len(procedure.Statements))
+		self.assertFalse(procedure.IsBody)
 
 	def test_WithDeclaredItemsAndStatements(self) -> None:
 		declaredItem = Procedure("nested")
@@ -81,6 +82,45 @@ class Procedures(Testcase):
 		self.assertIs(procedure, declaredItem.Parent)
 		self.assertEqual(1, len(procedure.Statements))
 		self.assertIs(procedure, statement.Parent)
+		self.assertTrue(procedure.IsBody)
+
+	def test_Body_Empty(self) -> None:
+		"""``procedure proc is begin end procedure;``"""
+		procedure = Procedure("proc", isBody=True)
+
+		self.assertTrue(procedure.IsBody)
+
+	def test_Body_DeclaredItems(self) -> None:
+		"""``procedure proc is procedure nested; begin end procedure;``: a declared item makes a body."""
+		procedure = Procedure("proc", declaredItems=[Procedure("nested")])
+
+		self.assertTrue(procedure.IsBody)
+
+	def test_Body_AddStatement(self) -> None:
+		"""A statement added to a subprogram declaration makes it a subprogram body."""
+		procedure = Procedure("proc")
+		procedure.AddStatement(NullStatement())
+
+		self.assertTrue(procedure.IsBody)
+
+	def test_Body_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			Procedure("proc", isBody=None)
+
+		self.assertEqual("Parameter 'isBody' is None.", str(context.exception))
+
+	def test_Body_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			Procedure("proc", isBody=1)
+
+		self.assertEqual("Parameter 'isBody' is not of type 'bool'.", str(context.exception))
+		self.assertListEqual(["Got type 'int'."], context.exception.__notes__)
+
+	def test_Copy_IsDeclaration(self) -> None:
+		"""A copy is the subprogram's declaration."""
+		copy = Procedure("proc", isBody=True).Copy()
+
+		self.assertFalse(copy.IsBody)
 
 	def test_WithGenericAndParameterItems(self) -> None:
 		"""A generic and a parameter are checked by their group, so they are real interface items."""
@@ -108,6 +148,11 @@ class Functions(Testcase):
 
 		self.assertFalse(function.IsPure)
 
+	def test_Body(self) -> None:
+		"""``function func return integer is begin end function;``"""
+		self.assertFalse(Function("func", _returnType()).IsBody)
+		self.assertTrue(Function("func", _returnType(), isBody=True).IsBody)
+
 	def test_NormalizedDesignator(self) -> None:
 		"""The key a namespace indexes the function by: its normalized identifier."""
 		self.assertEqual("func", Function("Func", _returnType()).NormalizedDesignator)
@@ -130,6 +175,9 @@ class Operators(Testcase):
 		self.assertEqual("AND", operator.Identifier)
 		self.assertEqual("and", operator.NormalizedIdentifier)
 		self.assertEqual("and", operator.NormalizedDesignator)
+
+	def test_Body(self) -> None:
+		self.assertTrue(Operator("and", _returnType("bit"), isBody=True).IsBody)
 
 	def test_NoOperatorSymbol(self) -> None:
 		with self.assertRaises(ValueError) as context:
@@ -202,6 +250,13 @@ class MethodMixinHosts(Testcase):
 		method = ProcedureMethod("proc")
 
 		self.assertIsNone(method.ProtectedType)
+		self.assertFalse(method.IsBody)
+
+	def test_ProcedureMethod_Body(self) -> None:
+		self.assertTrue(ProcedureMethod("proc", isBody=True).IsBody)
+
+	def test_FunctionMethod_Body(self) -> None:
+		self.assertTrue(FunctionMethod("func", _returnType(), isBody=True).IsBody)
 
 	def test_ProcedureMethod_WithProtectedType(self) -> None:
 		protectedType = ProtectedType("pt")

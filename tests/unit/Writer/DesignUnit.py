@@ -196,13 +196,17 @@ class DesignUnits(Testcase):
 			"""), VHDLWriter().Format(body))
 
 	def test_Subprograms(self) -> None:
-		"""An empty subprogram is a subprogram declaration in a package, but an empty subprogram body in a package body."""
+		"""A subprogram declaration in a package, a declaration and an empty subprogram body in a package body."""
 		package = Package("p", declaredItems=[Procedure("stub")])
-		body =    PackageBody(PackageSymbol(SimpleName("p")), declaredItems=[Procedure("stub")])
+		body =    PackageBody(
+			PackageSymbol(SimpleName("p")),
+			declaredItems=[Procedure("helper"), Procedure("stub", isBody=True)]
+		)
 
 		self.assertEqual("package p is\n  procedure stub;\nend package p;\n", VHDLWriter().Format(package))
 		self.assertEqual(dedent("""\
 			package body p is
+			  procedure helper;
 			  procedure stub is
 			  begin
 			  end procedure stub;

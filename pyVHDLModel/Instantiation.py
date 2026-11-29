@@ -188,10 +188,10 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 			parameterItems,
 			declaredItems,
 			statements,
-			documentation,
-			parent,
-			genericGroups,
-			parameterGroups
+			documentation=documentation,
+			parent=parent,
+			genericGroups=genericGroups,
+			parameterGroups=parameterGroups
 		)
 		SubprogramInstantiationMixin.__init__(self, subprogramReference, genericAssociationItems)
 
@@ -287,10 +287,10 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 			parameterItems,
 			declaredItems,
 			statements,
-			documentation,
-			parent,
-			genericGroups,
-			parameterGroups
+			documentation=documentation,
+			parent=parent,
+			genericGroups=genericGroups,
+			parameterGroups=parameterGroups
 		)
 		SubprogramInstantiationMixin.__init__(self, subprogramReference, genericAssociationItems)
 

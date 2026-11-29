@@ -27,6 +27,15 @@ Version 0.46.0 (2026)
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
 
+   .. rubric:: Changes
+
+   * Breaking change: :class:`~pyVHDLModel.Base.NamedEntityMixin` has the read-only properties
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.Identifiers` and
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifiers` (a tuple of one identifier), like
+     :class:`~pyVHDLModel.Base.MultipleNamedEntityMixin`. The functions ``identifiersOf`` and
+     ``normalizedIdentifiersOf`` of :mod:`pyVHDLModel.Base` are removed: use ``item.Identifiers`` and
+     ``item.NormalizedIdentifiers``.
+
    .. rubric:: Bug Fixes
 
    * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the

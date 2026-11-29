@@ -42,7 +42,7 @@ from pyTooling.Testing         import Testcase
 
 from pyVHDLModel               import Design, Document
 from pyVHDLModel.Association   import GenericAssociationItem
-from pyVHDLModel.Base          import Mode, normalizedIdentifiersOf
+from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Concurrent    import EntityInstantiation, ComponentInstantiation, ProcessStatement
 from pyVHDLModel.DesignUnit    import Architecture, Component, Context, Entity, Package, PackageBody, \
                                       ContextReference, LibraryClause, UseClause
@@ -144,7 +144,7 @@ def _name(element: Any) -> Any:
 	elif isinstance(element, EnumerationLiteral):
 		return f"{element.__class__.__name__} {element.NormalizedDesignator}"
 
-	return f"{element.__class__.__name__} {normalizedIdentifiersOf(element)[0]}"
+	return f"{element.__class__.__name__} {element.NormalizedIdentifiers[0]}"
 
 
 def _graph(graph: Graph) -> dict[str, Any]:

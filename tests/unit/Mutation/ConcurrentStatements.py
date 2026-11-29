@@ -423,3 +423,28 @@ class Index(Testcase):
 
 		self.assertDictEqual({}, architecture._instantiations)
 		self.assertDictEqual({}, architecture._hierarchy)
+
+	def test_Remove_Indexed_DuplicateInstantiation(self) -> None:
+		"""Removing the instantiation a duplicate label refers to, the lookup table refers to the remaining one."""
+		instance1 =    _instance("u")
+		instance2 =    _instance("u")
+		architecture = _architecture(instance1, instance2)
+		architecture.IndexStatements()
+
+		architecture.RemoveStatement(instance2)
+
+		self.assertDictEqual({"u": instance1}, architecture._instantiations)
+		self.assertListEqual([instance1], list(architecture.IterateInstantiations()))
+
+	def test_Remove_Indexed_DuplicateBlock(self) -> None:
+		"""Removing the block a duplicate label refers to, the lookup table refers to the remaining one."""
+		nested =       _instance("v")
+		block1 =       ConcurrentBlockStatement("b", statements=[nested])
+		block2 =       ConcurrentBlockStatement("b")
+		architecture = _architecture(block1, block2)
+		architecture.IndexStatements()
+
+		architecture.RemoveStatement(block2)
+
+		self.assertDictEqual({"b": block1}, architecture._hierarchy)
+		self.assertListEqual([nested], list(architecture.IterateInstantiations()))

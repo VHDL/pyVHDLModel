@@ -235,17 +235,6 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 		for statement in self._statements:
 			self._AddToLookupTable(statement)
 
-	def _UnindexStatement(self, statement: ConcurrentStatement) -> None:
-		"""
-		Remove an instantiation, a block or a generate statement from its lookup table.
-
-		:param statement: The concurrent statement of this construct.
-		"""
-		if self._instantiations.get(statement._normalizedLabel) is statement:
-			del self._instantiations[statement._normalizedLabel]
-		elif self._hierarchy.get(statement._normalizedLabel) is statement:
-			del self._hierarchy[statement._normalizedLabel]
-
 	def AddStatement(self, statement: ConcurrentStatement) -> None:
 		"""
 		Add a concurrent statement at the end of this construct.
@@ -448,9 +437,10 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 		Remove a concurrent statement from this construct.
 
 		The statement is detached: its parent is cleared. If the statements are indexed, an instantiation, a block or a
-		generate statement is removed from its lookup table. The statement itself is unchanged and can be added to another
-		construct, or inserted at another position. A removed process, block or generate statement keeps the link of its
-		namespace to this construct's namespace.
+		generate statement is removed from its lookup table; a label declared twice (e.g. by a parser) refers to the
+		remaining statement declared last. The statement itself is unchanged and can be added to another construct, or
+		inserted at another position. A removed process, block or generate statement keeps the link of its namespace to
+		this construct's namespace.
 
 		:param statement:       The concurrent statement to remove.
 		:raises ValueError:     If parameter 'statement' is ``None``.
@@ -486,11 +476,10 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 				parent=self
 			)
 
-		if self._areStatementsIndexed:
-			self._UnindexStatement(statement)
-
 		del self._statements[index]
 		statement._parent = None
+		if self._areStatementsIndexed:
+			self._FillLookupTables()
 
 	def MoveStatement(self, statement: ConcurrentStatement, index: int) -> None:
 		"""

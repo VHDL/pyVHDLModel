@@ -37,12 +37,13 @@ from pyTooling.Testing      import Testcase
 from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel            import Design, Document, VHDLVersion
-from pyVHDLModel.Base       import Direction, Mode, SimpleRange
+from pyVHDLModel.Base       import Direction, Mode, ModelEntity, SimpleRange
 from pyVHDLModel.DesignUnit import DesignUnit, Entity, LibraryClause, Package
 from pyVHDLModel.Exception  import LibraryNotFoundError, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
 from pyVHDLModel.Name       import SimpleName
+from pyVHDLModel.Namespace  import LookupResult
 from pyVHDLModel.Subprogram import Function, Operator, Procedure, PredefinedProcedure
 from pyVHDLModel.Symbol     import LibraryReferenceSymbol
 from pyVHDLModel.Type       import IntegerType, ArrayType, ScalarType, Subtype, AccessType, FileType
@@ -154,6 +155,68 @@ class Imported(Testcase):
 
 		for declaration in declarations:
 			self.assertIsNot(self._type, declaration.Parent)
+
+
+class ImportedHomographs(Testcase):
+	"""
+	An imported explicit homograph keeps an imported implicit operation from being directly visible (IEEE Std 1076-2008,
+	12.4 b)).
+
+	``package pa is type I is range 0 to 9; end package;``, ``package pb`` declares the homograph after
+	``use work.pa.all;``, the entity uses both packages.
+	"""
+
+	def _lookup(self, designator: str, explicit: ModelEntity, *useClauses: str) -> LookupResult:
+		"""Look up a designator in the entity, with the explicit declaration of ``pb``."""
+		self._type = _integerType("I")
+		entity =     Entity("e", [_use(*useClauses)])
+		packageB =   Package("pb", [_use("work.pa.all")], declaredItems=[explicit])
+		_design(Package("pa", declaredItems=[self._type]), packageB, entity)
+
+		return entity._namespace.Lookup(designator)
+
+	@staticmethod
+	def _equality(rightType: str) -> Operator:
+		"""``function "=" (L : I; R : <rightType>) return boolean;``."""
+		parameters = [
+			ParameterConstantInterfaceItem(("L", ), Mode.In, _subtypeSymbol("I")),
+			ParameterConstantInterfaceItem(("R", ), Mode.In, _subtypeSymbol(rightType))
+		]
+		return Operator("=", _subtypeSymbol("boolean"), parameterItems=parameters)
+
+	def test_Operator(self) -> None:
+		"""``function "=" (L, R : I) return boolean;`` in ``pb`` (GHDL and nvc use it)."""
+		equality = self._equality("I")
+		result =   self._lookup("=", equality, "work.pa.all", "work.pb.all")
+
+		self.assertIn(equality, result.Declarations)
+		self.assertNotIn(_operationsOf(self._type, "=")[0], result.Declarations)
+		self.assertFalse(result.HasConflicts)
+
+	def test_Operator_OtherProfile(self) -> None:
+		"""``function "=" (L : I; R : integer) return boolean;`` is no homograph: both are visible."""
+		equality = self._equality("integer")
+		result =   self._lookup("=", equality, "work.pa.all", "work.pb.all")
+
+		self.assertIn(equality, result.Declarations)
+		self.assertIn(_operationsOf(self._type, "=")[0], result.Declarations)
+
+	def test_Operator_OneUseClause(self) -> None:
+		"""Only ``use work.pa.all;``: the implicit operation is visible."""
+		result = self._lookup("=", self._equality("I"), "work.pa.all")
+
+		self.assertIn(_operationsOf(self._type, "=")[0], result.Declarations)
+
+	def test_Constant(self) -> None:
+		"""
+		``constant minimum : integer := 1;`` in ``pb``: the implicit ``minimum`` of ``I`` and of ``std.standard``'s types
+		aren't visible, the constant is (nvc uses it; GHDL reports a conflict).
+		"""
+		constant = _constant("minimum", "integer")
+		result =   self._lookup("minimum", constant, "work.pa.all", "work.pb.all")
+
+		self.assertTupleEqual((constant, ), result.Declarations)
+		self.assertFalse(result.HasConflicts)
 
 
 class Standard(Testcase):

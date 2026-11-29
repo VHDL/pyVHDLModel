@@ -26,6 +26,10 @@ Version 0.46.0 (2026)
      :class:`~pyVHDLModel.Sequential.CaseStatement` and of the selected signal and variable assignments. The VHDL
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
+   * The prefix of a type mark like ``x'subtype`` may denote an element ``m(0)``, a slice ``v(3 downto 0)``, the object
+     an access value designates ``ptr.all`` (also implicitly: ``ptr(0)``, ``ptr.f``) or a declaration of an enclosing
+     region by an expanded name ``e.x``; with VHDL-2019, ``P'designated_subtype`` denotes the designated subtype of an
+     access or a file type (:meth:`Name.Denote <pyVHDLModel.Name.Name.Denote>`).
 
    .. rubric:: Changes
 

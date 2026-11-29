@@ -2049,7 +2049,7 @@ class DeclarativeRegionMixin(
 
 			if len(searchedNamespaces) == 0:
 				WarningCollector.Raise(warningType(
-					f"Prefix '{prefix!s}' of {label.lower()} '{name!s}' isn't a visible package or an enclosing region.",
+					f"Prefix '{prefix!s}' of {label.lower()} '{symbol._name!s}' isn't a visible package or an enclosing region.",
 					symbol=symbol,
 					place=place,
 					namespaces=(namespace, )

@@ -864,7 +864,7 @@ class GHDLOracleConcurrentStatements(Testcase):
 			),
 			ConcurrentProcedureCall(None, _object("check"), [ParameterAssociationItem(None, _object("a"))]),
 			ConcurrentProcedureCall("tick", _object("tock")),
-			ConcurrentAssertStatement(_object("en"), StringLiteral("disabled"), _object("note"), "check_en"),
+			ConcurrentAssertStatement(_object("en"), StringLiteral("disabled"), _object("note"), label="check_en"),
 			ProcessStatement("p", [Variable(["v"], _integer("bit"))], sensitivityList=[SimpleName("a"), SimpleName("b")]),
 			ProcessStatement(sensitivityList=[AllName(None)]),
 		)

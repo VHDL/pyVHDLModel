@@ -2113,6 +2113,16 @@ class VHDLWriter(Visitor):
 		"""
 		self._Write(")")
 
+	def VisitOpenIndexConstraint(self, element: ConstrainedArraySubtypeSymbol | ArrayElementConstraint) -> None:
+		"""
+		Write the reserved word ``open`` in parentheses in place of an index constraint.
+
+		**Format:** ``vec_array_t(open)(7 downto 0)``
+
+		:param element: The constrained subtype symbol or the array element constraint.
+		"""
+		self._Write(f"({self._Keyword(ReservedWord.Open)})")
+
 	def VisitRecordConstraint(self, element: ConstrainedRecordSubtypeSymbol | RecordElementConstraint) -> None:
 		"""
 		Write the left parenthesis of a record constraint.

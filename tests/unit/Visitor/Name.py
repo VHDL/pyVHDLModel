@@ -283,8 +283,7 @@ class ResolutionIndications(Testcase):
 			("DepartResolutionIndication",          symbol),
 			("VisitSimpleName",                     symbol.Name),
 			("DepartSimpleName",                    symbol.Name),
-			("VisitIndexConstraint",                symbol),
-			("DepartIndexConstraint",               symbol),
+			("VisitOpenIndexConstraint",            symbol),
 			("DepartConstrainedArraySubtypeSymbol", symbol),
 		], recorder.Events)
 

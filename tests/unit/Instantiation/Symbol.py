@@ -317,6 +317,63 @@ class ConstrainedSubtypeSymbols(Testcase):
 		self.assertIs(constraint, symbol.Constraints[0])
 		self.assertIs(symbol, constraint.Parent)
 
+	def test_ArrayConstraint_ElementConstraint(self) -> None:
+		"""``signal v : vec_array_t(0 to 3)(7 downto 0);``"""
+		constraint =        SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To)
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		symbol =            ConstrainedArraySubtypeSymbol(SimpleName("vec_array_t"), [constraint], elementConstraint)
+
+		self.assertListEqual([constraint], symbol.Constraints)
+		self.assertFalse(symbol.IsOpen)
+		self.assertIs(elementConstraint, symbol.ElementConstraint)
+		self.assertIs(symbol, elementConstraint.Parent)
+
+	def test_ArrayConstraint_RecordElementConstraint(self) -> None:
+		"""``signal r : rec_array_t(0 to 1)(data(7 downto 0));``"""
+		element =           RecordElementSymbol(SimpleName("data"))
+		elementConstraint = RecordElementConstraint({
+			element: ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		})
+		symbol =            ConstrainedArraySubtypeSymbol(
+			SimpleName("rec_array_t"),
+			[SimpleRange(IntegerLiteral(0), IntegerLiteral(1), Direction.To)],
+			elementConstraint=elementConstraint
+		)
+
+		self.assertIs(elementConstraint, symbol.ElementConstraint)
+		self.assertIs(symbol, elementConstraint.Parent)
+		self.assertIs(elementConstraint, element.Parent)
+
+	def test_ArrayConstraint_Open(self) -> None:
+		"""``signal w : vec_array_t(open)(7 downto 0);``"""
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		symbol =            ConstrainedArraySubtypeSymbol(SimpleName("vec_array_t"), [], elementConstraint)
+
+		self.assertListEqual([], symbol.Constraints)
+		self.assertTrue(symbol.IsOpen)
+		self.assertIs(elementConstraint, symbol.ElementConstraint)
+
+	def test_ArrayConstraint_NoElementConstraint(self) -> None:
+		symbol = ConstrainedArraySubtypeSymbol(
+			SimpleName("bit_vector"),
+			[SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)]
+		)
+
+		self.assertFalse(symbol.IsOpen)
+		self.assertIsNone(symbol.ElementConstraint)
+
+	def test_ArrayConstraint_ElementConstraint_Type(self) -> None:
+		rng = SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)
+
+		with self.assertRaises(TypeError) as context:
+			ConstrainedArraySubtypeSymbol(SimpleName("vec_array_t"), [], rng)
+
+		self.assertEqual(
+			"Parameter 'elementConstraint' is not of type 'ArrayElementConstraint' or 'RecordElementConstraint'.",
+			str(context.exception)
+		)
+		self.assertEqual(["Got type 'pyVHDLModel.Base.SimpleRange'."], context.exception.__notes__)
+
 	def test_RecordConstraint(self) -> None:
 		element =    RecordElementSymbol(SimpleName("field"))
 		constraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
@@ -377,6 +434,59 @@ class ElementConstraints(Testcase):
 		self.assertIs(constraint, rows.Parent)
 		self.assertIs(constraint, columns.Parent)
 		self.assertEqual("(0 to 1, 0 to 7)", str(constraint))
+
+	def test_ArrayElementConstraint_ElementConstraint(self) -> None:
+		"""``signal s : rec_t(data(0 to 1)(7 downto 0));``"""
+		rng =               SimpleRange(IntegerLiteral(0), IntegerLiteral(1), Direction.To)
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		constraint =        ArrayElementConstraint([rng], elementConstraint)
+
+		self.assertListEqual([rng], constraint.Constraints)
+		self.assertFalse(constraint.IsOpen)
+		self.assertIs(elementConstraint, constraint.ElementConstraint)
+		self.assertIs(constraint, elementConstraint.Parent)
+		self.assertEqual("(0 to 1)(7 downto 0)", str(constraint))
+
+	def test_ArrayElementConstraint_Open(self) -> None:
+		"""``signal s : rec_t(data(open)(7 downto 0));``"""
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		constraint =        ArrayElementConstraint([], elementConstraint)
+
+		self.assertTrue(constraint.IsOpen)
+		self.assertIs(elementConstraint, constraint.ElementConstraint)
+		self.assertEqual("(open)(7 downto 0)", str(constraint))
+
+	def test_ArrayElementConstraint_OpenOnly(self) -> None:
+		constraint = ArrayElementConstraint([])
+
+		self.assertTrue(constraint.IsOpen)
+		self.assertIsNone(constraint.ElementConstraint)
+		self.assertEqual("(open)", str(constraint))
+
+	def test_ArrayElementConstraint_RecordElementConstraint(self) -> None:
+		"""``signal s : rec_t(list(0 to 3)(field(3 downto 0)));``"""
+		field =             RecordElementSymbol(SimpleName("field"))
+		elementConstraint = RecordElementConstraint({
+			field: ArrayElementConstraint([SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo)])
+		})
+		constraint =        ArrayElementConstraint(
+			[SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To)],
+			elementConstraint=elementConstraint
+		)
+
+		self.assertIs(elementConstraint, constraint.ElementConstraint)
+		self.assertIs(constraint, elementConstraint.Parent)
+		self.assertEqual("(0 to 3)(field(3 downto 0))", str(constraint))
+
+	def test_ArrayElementConstraint_ElementConstraint_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			ArrayElementConstraint([], SimpleName("byte"))
+
+		self.assertEqual(
+			"Parameter 'elementConstraint' is not of type 'ArrayElementConstraint' or 'RecordElementConstraint'.",
+			str(context.exception)
+		)
+		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
 
 	def test_ArrayElementConstraint_Parent(self) -> None:
 		parent =     _Element()

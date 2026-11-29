@@ -2186,61 +2186,136 @@ class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraintMixin):
 @export
 class ArrayConstraintMixin(ConstraintMixin, mixin=True):
 	"""
-	A mixin-class for an array constraint: one range per dimension.
+	A mixin-class for an array constraint: one range per dimension or ``open``, optionally followed by an element
+	constraint.
 
-	The ranges are available as :data:`Constraints`.
+	The ranges are available as :data:`Constraints`, the element constraint as :data:`ElementConstraint` (IEEE Std
+	1076-2008, 5.3.2.1: ``array_constraint ::= index_constraint [ array_element_constraint ] | ( open ) [
+	array_element_constraint ]``). An array constraint without ranges has the reserved word ``open`` in place of the
+	index constraint (:data:`IsOpen`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      signal v : vec_array_t(0 to 3)(7 downto 0);
+	      --                     ^^^^^^                <- Constraints
+	      --                            ^^^^^^^^^^^^   <- ElementConstraint
+	      variable m : matrix_t(open)(3 downto -4);
+	      --                    ^^^^                   <- IsOpen
+	      --                         ^^^^^^^^^^^^^     <- ElementConstraint
 
 	.. seealso::
 
 	   * :class:`Constrained array subtype symbol <pyVHDLModel.Symbol.ConstrainedArraySubtypeSymbol>`
 	   * :class:`Array element constraint <pyVHDLModel.Symbol.ArrayElementConstraint>`
 	"""
-	_constraints: list[Range]  #: List of all index ranges, one per dimension.
+	_constraints:       list[Range]                                                 #: List of all index ranges, one per dimension; empty for ``open``.
+	_elementConstraint: Nullable[ArrayElementConstraint | RecordElementConstraint]  #: The element constraint, or ``None`` if there is none.
 
-	def __init__(self, constraints: Iterable[Range]) -> None:
+	def __init__(
+		self,
+		constraints:       Iterable[Range],
+		elementConstraint: Nullable[ArrayElementConstraint | RecordElementConstraint]
+	) -> None:
 		"""
 		Initializes an array constraint.
 
-		:param constraints: List of all index ranges, one per dimension.
+		:param constraints:       List of all index ranges, one per dimension; empty for ``open``.
+		:param elementConstraint: The element constraint, or ``None`` if there is none.
+		:raises TypeError:        If parameter 'elementConstraint' is not of type :class:`ArrayElementConstraint` or
+		                          :class:`RecordElementConstraint`.
 		"""
+		if elementConstraint is not None and not isinstance(
+			elementConstraint,
+			(ArrayElementConstraint, RecordElementConstraint)
+		):
+			ex = TypeError(
+				"Parameter 'elementConstraint' is not of type 'ArrayElementConstraint' or 'RecordElementConstraint'."
+			)
+			ex.add_note(f"Got type '{getFullyQualifiedName(elementConstraint)}'.")
+			raise ex
+
 		self._constraints = constraintList = []
 		for constraint in constraints:
 			constraintList.append(constraint)
 			constraint.Parent = self
+
+		self._elementConstraint = elementConstraint
+		if elementConstraint is not None:
+			elementConstraint.Parent = self
 
 	@readonly
 	def Constraints(self) -> list[Range]:
 		"""
 		Read-only property to access the constraints (:attr:`_constraints`).
 
-		:returns: List of constraints.
+		:returns: List of constraints, empty for ``open``.
 		"""
 		return self._constraints
 
+	@readonly
+	def IsOpen(self) -> bool:
+		"""
+		Check if the reserved word ``open`` is in place of the index constraint (:attr:`_constraints` is empty).
+
+		:returns: ``True``, if the array constraint has no index ranges.
+		"""
+		return len(self._constraints) == 0
+
+	@readonly
+	def ElementConstraint(self) -> Nullable[ArrayElementConstraint | RecordElementConstraint]:
+		"""
+		Read-only property to access the element constraint (:attr:`_elementConstraint`).
+
+		:returns: The element constraint, or ``None`` if not set.
+		"""
+		return self._elementConstraint
+
+	def _CopyElementConstraint(self) -> Nullable[ArrayElementConstraint | RecordElementConstraint]:
+		"""
+		Create a copy of the element constraint for a copy of this array constraint.
+
+		:returns: The copy of the element constraint, or ``None`` if there is none.
+		"""
+		if self._elementConstraint is None:
+			return None
+
+		return self._elementConstraint.Copy()
+
 	def _VisitArrayConstraint(self, visitor: Visitor) -> None:
 		"""
-		Walk the index constraint, one range per dimension, with a visitor.
+		Walk the index constraint (one range per dimension) or ``open``, then the element constraint (if any), with a
+		visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
-		visitor.VisitIndexConstraint(self)
-		for index, constraint in enumerate(self._constraints):
-			if index > 0:
-				visitor.VisitElementSeparator(self)
+		if len(self._constraints) == 0:
+			visitor.VisitOpenIndexConstraint(self)
+		else:
+			visitor.VisitIndexConstraint(self)
+			for index, constraint in enumerate(self._constraints):
+				if index > 0:
+					visitor.VisitElementSeparator(self)
 
-			constraint.Visit(visitor)
+				constraint.Visit(visitor)
 
-		visitor.DepartIndexConstraint(self)
+			visitor.DepartIndexConstraint(self)
+
+		if self._elementConstraint is not None:
+			self._elementConstraint.Visit(visitor)
 
 
 @export
 class ArrayElementConstraint(ModelEntity, ArrayConstraintMixin):
 	"""
-	Represents the constraint of an array element in a record constraint: one range per dimension.
+	Represents an element constraint in the form of an array constraint: one range per dimension or ``open``, optionally
+	followed by an element constraint.
 
-	The ranges are available as :data:`Constraints`. The constraint has no type mark of its own: the element's type is
-	the subtype of the record element (IEEE Std 1076-2008, 6.3: ``element_constraint ::= array_constraint |
-	record_constraint``).
+	The ranges are available as :data:`Constraints`, the element constraint as :data:`ElementConstraint`. The constraint
+	has no type mark of its own (IEEE Std 1076-2008, 6.3: ``element_constraint ::= array_constraint |
+	record_constraint``): it constrains the subtype of a record element in a record constraint, or the element subtype of
+	an array in an array constraint.
 
 	.. admonition:: Example
 
@@ -2249,36 +2324,49 @@ class ArrayElementConstraint(ModelEntity, ArrayConstraintMixin):
 	      signal s : rec_t(data(7 downto 0), m(0 to 1, 0 to 7));
 	      --                    ^^^^^^^^^^                         <- Constraints
 	      --                                   ^^^^^^^^^^^^^^      <- Constraints
+	      signal v : vec_array_t(0 to 3)(7 downto 0);
+	      --                             ^^^^^^^^^^                <- Constraints
 
 	.. seealso::
 
 	   * :class:`Record element constraint <pyVHDLModel.Symbol.RecordElementConstraint>`
+	   * :class:`Constrained array subtype symbol <pyVHDLModel.Symbol.ConstrainedArraySubtypeSymbol>`
 	   * :class:`Constrained record subtype symbol <pyVHDLModel.Symbol.ConstrainedRecordSubtypeSymbol>`
 	"""
 
-	def __init__(self, constraints: Iterable[Range], *, parent: Nullable[ModelEntity] = None) -> None:
+	def __init__(
+		self,
+		constraints:       Iterable[Range],
+		elementConstraint: Nullable[ArrayElementConstraint | RecordElementConstraint] = None,
+		*,
+		parent:            Nullable[ModelEntity] =                                      None
+	) -> None:
 		"""
-		Initializes the constraint of an array element.
+		Initializes an element constraint in the form of an array constraint.
 
-		:param constraints: List of all index ranges, one per dimension.
-		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param constraints:       List of all index ranges, one per dimension; empty for ``open``.
+		:param elementConstraint: Optional, the element constraint. Default: ``None``, no element constraint.
+		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError:        If parameter 'elementConstraint' is not of type :class:`ArrayElementConstraint` or
+		                          :class:`RecordElementConstraint`.
 		"""
 		super().__init__(parent)
-		ArrayConstraintMixin.__init__(self, constraints)
+		ArrayConstraintMixin.__init__(self, constraints, elementConstraint)
 
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this array element constraint.
 
-		The copy has no parent. The index ranges are copied.
+		The copy has no parent. The index ranges and the element constraint are copied.
 
 		:returns: The new array element constraint.
 		"""
-		return self._ModelClass()([constraint.Copy() for constraint in self._constraints])
+		return self._ModelClass()([constraint.Copy() for constraint in self._constraints], self._CopyElementConstraint())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this array element constraint and its index constraint with a visitor.
+		Walk this array element constraint, its index constraint or ``open``, and its element constraint (if any) with a
+		visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
@@ -2290,11 +2378,19 @@ class ArrayElementConstraint(ModelEntity, ArrayConstraintMixin):
 		"""
 		Formats the array element constraint.
 
-		**Format:** ``(0 to 1, 0 to 7)``
+		**Format:** ``(0 to 1, 0 to 7)``, ``(open)(7 downto 0)``
 
 		:returns: Formatted array element constraint.
 		"""
-		return f"({', '.join(str(constraint) for constraint in self._constraints)})"
+		if len(self._constraints) == 0:
+			indexConstraint = "(open)"
+		else:
+			indexConstraint = f"({', '.join(str(constraint) for constraint in self._constraints)})"
+
+		if self._elementConstraint is None:
+			return indexConstraint
+
+		return f"{indexConstraint}{self._elementConstraint!s}"
 
 
 @export
@@ -2356,18 +2452,20 @@ class RecordConstraintMixin(ConstraintMixin, mixin=True):
 @export
 class RecordElementConstraint(ModelEntity, RecordConstraintMixin):
 	"""
-	Represents the constraint of a record element in a record constraint: a nested record constraint.
+	Represents an element constraint in the form of a record constraint: a nested record constraint.
 
-	The element constraints are available as :data:`Constraints`. The constraint has no type mark of its own: the
-	element's type is the subtype of the record element (IEEE Std 1076-2008, 6.3: ``element_constraint ::=
-	array_constraint | record_constraint``).
+	The element constraints are available as :data:`Constraints`. The constraint has no type mark of its own (IEEE Std
+	1076-2008, 6.3: ``element_constraint ::= array_constraint | record_constraint``): it constrains the subtype of a
+	record element in a record constraint, or the element subtype of an array in an array constraint.
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
 	      signal s : rec_t(inner(field(3 downto 0)));
-	      --                     ^^^^^^^^^^^^^^^^^      <- Constraints
+	      --                     ^^^^^^^^^^^^^^^^^             <- Constraints
+	      signal r : rec_array_t(0 to 1)(data(7 downto 0));
+	      --                             ^^^^^^^^^^^^^^^^      <- Constraints
 
 	.. seealso::
 
@@ -2449,7 +2547,8 @@ class ConstrainedCompositeSubtypeSymbol(SubtypeSymbol):
 @export
 class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayConstraintMixin):
 	"""
-	Represents a reference to an array subtype narrowed by index ranges.
+	Represents a reference to an array subtype narrowed by an array constraint: index ranges or ``open``, optionally
+	followed by an element constraint.
 
 	The referenced language entity is available as :data:`Reference` once resolved.
 
@@ -2458,48 +2557,58 @@ class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayCons
 	   .. code-block:: VHDL
 
 	      signal v : bit_vector(7 downto 0);
-	      --         ^^^^^^^^^^                <- Name
-	      --                    ^^^^^^^^^^     <- Constraints
+	      --         ^^^^^^^^^^                      <- Name
+	      --                    ^^^^^^^^^^           <- Constraints
+	      signal w : vec_array_t(open)(7 downto 0);
+	      --         ^^^^^^^^^^^                     <- Name
+	      --                     ^^^^                <- IsOpen
+	      --                          ^^^^^^^^^^^^   <- ElementConstraint
 	"""
 
 	def __init__(
 		self,
-		name:        Name,
-		constraints: Iterable,
+		name:              Name,
+		constraints:       Iterable[Range],
+		elementConstraint: Nullable[ArrayElementConstraint | RecordElementConstraint] = None,
 		*,
-		parent:      Nullable[ModelEntity] =               None,
-		resolution:  Nullable[ResolutionIndicationMixin] = None
+		parent:            Nullable[ModelEntity] =                                      None,
+		resolution:        Nullable[ResolutionIndicationMixin] =                        None
 	) -> None:
 		"""
-		Initializes a reference to an array subtype narrowed by index ranges.
+		Initializes a reference to an array subtype narrowed by an array constraint.
 
-		:param name:        The name to reference the language entity.
-		:param constraints: List of all index ranges, one per dimension.
-		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
-		:param resolution:  Optional, the resolution indication. Default: ``None``, no resolution indication.
-		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
+		:param name:              The name to reference the language entity.
+		:param constraints:       List of all index ranges, one per dimension; empty for ``open``.
+		:param elementConstraint: Optional, the element constraint. Default: ``None``, no element constraint.
+		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param resolution:        Optional, the resolution indication. Default: ``None``, no resolution indication.
+		:raises TypeError:        If parameter 'elementConstraint' is not of type :class:`ArrayElementConstraint` or
+		                          :class:`RecordElementConstraint`.
+		:raises TypeError:        If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
 		"""
 		super().__init__(name, parent=parent, resolution=resolution)
-		ArrayConstraintMixin.__init__(self, constraints)
+		ArrayConstraintMixin.__init__(self, constraints, elementConstraint)
 
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this constrained array subtype symbol.
 
-		The copy has no parent. The name, the index ranges and the resolution indication are copied; the reference, if
-		resolved, is the same.
+		The copy has no parent. The name, the index ranges, the element constraint and the resolution indication are
+		copied; the reference, if resolved, is the same.
 
 		:returns: The new constrained array subtype symbol.
 		"""
-		constraints =     [constraint.Copy() for constraint in self._constraints]
-		copy =            self._ModelClass()(self._name.Copy(), constraints, resolution=self._CopyResolution())
-		copy._reference = self._reference
+		constraints =       [constraint.Copy() for constraint in self._constraints]
+		elementConstraint = self._CopyElementConstraint()
+		resolution =        self._CopyResolution()
+		copy =              self._ModelClass()(self._name.Copy(), constraints, elementConstraint, resolution=resolution)
+		copy._reference =   self._reference
 		return copy
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this constrained array subtype symbol, its resolution indication (if any), its name and its index constraint
-		with a visitor.
+		Walk this constrained array subtype symbol, its resolution indication (if any), its name, its index constraint or
+		``open``, and its element constraint (if any) with a visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""

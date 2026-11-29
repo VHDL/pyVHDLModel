@@ -38,7 +38,7 @@ from pyTooling.Testing           import Testcase
 
 from pyVHDLModel                 import Symbol as SymbolModule
 from pyVHDLModel.Base            import Direction, SimpleRange, RangeFromName
-from pyVHDLModel.Expression      import IntegerLiteral, DescendingRangeExpression
+from pyVHDLModel.Expression      import IntegerLiteral, AscendingRangeExpression, DescendingRangeExpression
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
 from pyVHDLModel.Name            import SimpleName, SelectedName, AllName, AttributeName
 from pyVHDLModel.Symbol          import PossibleReference, Symbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
@@ -240,6 +240,40 @@ class ConstrainedArraySubtypeSymbols(Testcase):
 		self.assertEqual("15 downto 0", VHDLWriter().Format(copy.Constraints[0]))
 
 
+	def test_Copy_ElementConstraint(self) -> None:
+		"""The element constraint is copied, the copy is its parent."""
+		elementConstraint = ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+		original =          ConstrainedArraySubtypeSymbol(
+			SimpleName("vec_array_t"),
+			[AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(3))],
+			elementConstraint
+		)
+
+		copy = original.Copy()
+
+		self.assertIs(ArrayElementConstraint, type(copy.ElementConstraint))
+		self.assertIsNot(elementConstraint, copy.ElementConstraint)
+		self.assertIs(copy, copy.ElementConstraint.Parent)
+		self.assertIsNot(elementConstraint.Constraints[0], copy.ElementConstraint.Constraints[0])
+		self.assertEqual("vec_array_t(0 to 3)(7 downto 0)", VHDLWriter().Format(copy))
+
+	def test_Copy_Open(self) -> None:
+		"""``open`` and a record element constraint as element constraint are copied."""
+		field =    RecordElementSymbol(SimpleName("field"))
+		inner =    RecordElementConstraint({
+			field: ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(3), IntegerLiteral(0))])
+		})
+		original = ConstrainedArraySubtypeSymbol(SimpleName("rec_array_t"), [], inner)
+
+		copy = original.Copy()
+
+		self.assertTrue(copy.IsOpen)
+		self.assertIs(RecordElementConstraint, type(copy.ElementConstraint))
+		self.assertIsNot(inner, copy.ElementConstraint)
+		self.assertNotIn(field, copy.ElementConstraint.Constraints)
+		self.assertEqual("rec_array_t(open)(field(3 downto 0))", VHDLWriter().Format(copy))
+
+
 class ConstrainedRecordSubtypeSymbols(Testcase):
 	def test_Copy(self) -> None:
 		declaration =      _Element()
@@ -302,6 +336,19 @@ class ArrayElementConstraints(Testcase):
 		self.assertIs(copy, copy.Constraints[0].Parent)
 		self.assertIs(copy, copy.Constraints[1].Parent)
 		self.assertEqual("(1 downto 0, 7 downto 0)", VHDLWriter().Format(copy))
+
+	def test_Copy_ElementConstraint(self) -> None:
+		"""``open`` and the element constraint are copied."""
+		elementConstraint = ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+		original =          ArrayElementConstraint([], elementConstraint)
+
+		copy = original.Copy()
+
+		self.assertTrue(copy.IsOpen)
+		self.assertIs(ArrayElementConstraint, type(copy.ElementConstraint))
+		self.assertIsNot(elementConstraint, copy.ElementConstraint)
+		self.assertIs(copy, copy.ElementConstraint.Parent)
+		self.assertEqual("(open)(7 downto 0)", VHDLWriter().Format(copy))
 
 
 class RecordElementConstraints(Testcase):

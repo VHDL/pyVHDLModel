@@ -2,6 +2,8 @@
 
 # The extension the documentation uses: pyTooling.Sphinx with its domain 'report' and the directive 'dependency-table'
 pyTooling.Sphinx[reports] ~= 1.1
+# lxml 6.2.1 has no wheels for Python 3.15 (pulled in by pyEDAA.Reports)
+lxml != 6.2.1
 
 # Enforce latest version on ReadTheDocs
 sphinx ~= 9.2

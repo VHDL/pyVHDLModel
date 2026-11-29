@@ -28,6 +28,13 @@ Version 0.46.0 (2026)
      ``end``. A context declaration following another design unit wasn't separated by a blank line. An empty
      sensitivity list was written as ``process () is``, which isn't VHDL. It writes ``function "/" (...)`` and the
      blank line now, an empty sensitivity list raises :exc:`~pyVHDLModel.Exception.VHDLWriterError`.
+   * The lookup tables of concurrent statements (``_instantiations``, ``_hierarchy``) didn't follow the statement order
+     after :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.InsertStatement` at a position or
+     :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.MoveStatement`, so
+     :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IterateInstantiations` yielded another order than after
+     :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IndexStatements`. A label declared twice (e.g. by a
+     parser) lost its entry, when :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.RemoveStatement` removed the
+     statement declared last, and kept referring to it after a move.
 
 
 Version 0.45.0 (2026)

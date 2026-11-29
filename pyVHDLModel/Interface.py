@@ -768,16 +768,32 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 	      --                 ^^^                   <- Identifier
 	      --                     ^^^^^^^^^^^^      <- ParameterItems
 	"""
-	def __init__(self, identifier: str, documentation: Nullable[str] = None, parent: Nullable[ModelEntity] = None) -> None:
+	def __init__(
+		self,
+		identifier:      str,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		documentation:   Nullable[str] =                                   None,
+		parent:          Nullable[ModelEntity] =                           None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+	) -> None:
 		"""
 		Initializes a procedure in a generic clause.
 
-		:param identifier:    The identifier of a model entity.
-		:param documentation: Optional, the documentation comment associated with this declaration.
-		                      Default: ``None``, no documentation.
-		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param identifier:      The identifier of a model entity.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
 		"""
-		super().__init__(identifier, documentation=documentation, parent=parent)
+		super().__init__(
+			identifier,
+			parameterItems=parameterItems,
+			documentation=documentation,
+			parent=parent,
+			parameterGroups=parameterGroups
+		)
 		GenericSubprogramInterfaceItemMixin.__init__(self)
 
 	def Visit(self, visitor: Visitor) -> None:
@@ -794,15 +810,17 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 		"""
 		Create a copy of this generic procedure.
 
-		The copy has no parent. Its parameters are copies of this procedure's parameters.
+		The copy has no parent. Its parameters are copies of this procedure's parameters, grouped as these are.
 
 		:returns: The new generic procedure.
 		"""
-		copy = self._ModelClass()(self._identifier, self._documentation)
-		for parameterItem in self._parameterItems:
-			copy.AddParameterItem(parameterItem.Copy())
-
-		return copy
+		_, _, parameterItems, parameterGroups = self._CopyInterfaceLists()
+		return self._ModelClass()(
+			self._identifier,
+			parameterItems,
+			documentation=self._documentation,
+			parameterGroups=parameterGroups
+		)
 
 
 @export
@@ -821,21 +839,33 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 	"""
 	def __init__(
 		self,
-		identifier:    str,
-		returnType:    SubtypeSymbol,
-		documentation: Nullable[str] = None,
-		parent:        Nullable[ModelEntity] = None
+		identifier:      str,
+		returnType:      SubtypeSymbol,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		documentation:   Nullable[str] =                                   None,
+		parent:          Nullable[ModelEntity] =                           None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
 	) -> None:
 		"""
 		Initializes a function in a generic clause.
 
-		:param identifier:    The identifier of a model entity.
-		:param returnType:    Reference to the subtype of the function's return value.
-		:param documentation: Optional, the documentation comment associated with this declaration.
-		                      Default: ``None``, no documentation.
-		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param identifier:      The identifier of a model entity.
+		:param returnType:      Reference to the subtype of the function's return value.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
 		"""
-		super().__init__(identifier, returnType, documentation=documentation, parent=parent)
+		super().__init__(
+			identifier,
+			returnType,
+			parameterItems=parameterItems,
+			documentation=documentation,
+			parent=parent,
+			parameterGroups=parameterGroups
+		)
 		GenericSubprogramInterfaceItemMixin.__init__(self)
 
 	def Visit(self, visitor: Visitor) -> None:
@@ -854,15 +884,19 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 		"""
 		Create a copy of this generic function.
 
-		The copy has no parent. Its return type and parameters are copies of this function's return type and parameters.
+		The copy has no parent. Its return type and parameters are copies of this function's return type and parameters,
+		the parameters grouped as these are.
 
 		:returns: The new generic function.
 		"""
-		copy = self._ModelClass()(self._identifier, self._returnType.Copy(), self._documentation)
-		for parameterItem in self._parameterItems:
-			copy.AddParameterItem(parameterItem.Copy())
-
-		return copy
+		_, _, parameterItems, parameterGroups = self._CopyInterfaceLists()
+		return self._ModelClass()(
+			self._identifier,
+			self._returnType.Copy(),
+			parameterItems,
+			documentation=self._documentation,
+			parameterGroups=parameterGroups
+		)
 
 
 @export

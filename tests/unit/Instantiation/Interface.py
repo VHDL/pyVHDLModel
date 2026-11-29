@@ -214,6 +214,14 @@ class GenericInterfaceItems(Testcase):
 		self.assertEqual("proc", item.Identifier)
 		self.assertEqual("some documentation", item.Documentation)
 
+	def test_GenericProcedureInterfaceItem_Parameters(self) -> None:
+		"""``generic (procedure log(msg : string));`` (VHDL-2008)"""
+		parameter = _parameter("msg")
+		item =      GenericProcedureInterfaceItem("log", [parameter])
+
+		self.assertListEqual([parameter], item.ParameterItems)
+		self.assertIs(item, parameter.Parent)
+
 	def test_GenericProcedureInterfaceItem_Mixin(self) -> None:
 		"""A generic procedure is a generic subprogram and a generic interface item."""
 		item = GenericProcedureInterfaceItem("proc")
@@ -237,6 +245,18 @@ class GenericInterfaceItems(Testcase):
 		self.assertEqual("func", item.Identifier)
 		self.assertIs(returnType, item.ReturnType)
 		self.assertIs(item, returnType.Parent)
+
+	def test_GenericFunctionInterfaceItem_Parameters(self) -> None:
+		"""``generic (function cmp(a, b : integer) return boolean);`` (VHDL-2008)"""
+		parameter = _parameter("a", "b")
+		group =     ParameterGroup([parameter], name="operands")
+		item =      GenericFunctionInterfaceItem("cmp", _subtypeSymbol("boolean"), [parameter], parameterGroups=[group])
+
+		self.assertListEqual([parameter], item.ParameterItems)
+		self.assertEqual(2, item.ParameterCount)
+		self.assertIs(item, parameter.Parent)
+		self.assertListEqual([group], item.ParameterGroups)
+		self.assertIs(group, parameter.Group)
 
 	def test_GenericFunctionInterfaceItem_Mixin(self) -> None:
 		"""A generic function is a generic subprogram and a generic interface item."""

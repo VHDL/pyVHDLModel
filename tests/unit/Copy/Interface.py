@@ -241,8 +241,7 @@ class GenericItems(Testcase):
 
 	def test_Procedure(self) -> None:
 		parameter = ParameterConstantInterfaceItem(("msg", ), Mode.In, _subtypeSymbol("string"))
-		original = GenericProcedureInterfaceItem("log", "Documentation.", _Element())
-		original.AddParameterItem(parameter)
+		original =  GenericProcedureInterfaceItem("log", [parameter], "Documentation.", _Element())
 		original.IndexDeclaredItems()
 
 		copy = original.Copy()
@@ -261,9 +260,8 @@ class GenericItems(Testcase):
 
 	def test_Function(self) -> None:
 		returnType = _subtypeSymbol("boolean")
-		parameter = ParameterConstantInterfaceItem(("a", "b"), Mode.In, _subtypeSymbol("integer"))
-		original = GenericFunctionInterfaceItem("cmp", returnType, "Documentation.", _Element())
-		original.AddParameterItem(parameter)
+		parameter =  ParameterConstantInterfaceItem(("a", "b"), Mode.In, _subtypeSymbol("integer"))
+		original =   GenericFunctionInterfaceItem("cmp", returnType, [parameter], "Documentation.", _Element())
 
 		copy = original.Copy()
 
@@ -276,6 +274,23 @@ class GenericItems(Testcase):
 		self.assertEqual(2, copy.ParameterCount)
 		self.assertIsNot(parameter, copy.ParameterItems[0])
 		self.assertIs(copy, copy.ParameterItems[0].Parent)
+
+	def test_Function_Groups(self) -> None:
+		"""The copied parameters are grouped as the original ones, with the groups' names."""
+		first =  ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("integer"))
+		second = ParameterConstantInterfaceItem(("b", ), Mode.In, _subtypeSymbol("integer"))
+		original = GenericFunctionInterfaceItem(
+			"cmp",
+			_subtypeSymbol("boolean"),
+			[first, second],
+			parameterGroups=[ParameterGroup([first], "left"), ParameterGroup([second], "right")]
+		)
+
+		copy = original.Copy()
+
+		self.assertListEqual(["left", "right"], [group.Identifier for group in copy.ParameterGroups])
+		self.assertListEqual(copy.ParameterItems[:1], copy.ParameterGroups[0].ParameterItems)
+		self.assertIs(copy.ParameterGroups[1], copy.ParameterItems[1].Group)
 
 	def test_Function_Modify(self) -> None:
 		"""Adding a parameter to the copy leaves the original unchanged."""

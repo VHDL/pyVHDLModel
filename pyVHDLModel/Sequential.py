@@ -922,9 +922,9 @@ class SequentialSelectedVariableAssignment(
 		target: VariableSymbol,
 		expression: ExpressionUnion,
 		selectedExpressions: Iterable[SelectedExpression],
+		isMatching: bool = False,
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
-		isMatching: bool = False,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
 		"""
@@ -933,11 +933,11 @@ class SequentialSelectedVariableAssignment(
 		:param target:              Reference to the assignment's destination.
 		:param expression:          The selector expression.
 		:param selectedExpressions: All alternatives, in order.
+		:param isMatching:          Optional, ``True`` for a matching selected assignment (``select?``). Default:
+		                            ``False``, an ordinary selected assignment.
 		:param label:               Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation:       Optional, the documentation comment associated with this declaration.
 		                            Default: ``None``, no documentation.
-		:param isMatching:          Optional, ``True`` for a matching selected assignment (``select?``). Default:
-		                            ``False``, an ordinary selected assignment.
 		:param parent:              Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:         If parameter 'isMatching' is None.
 		:raises TypeError:          If parameter 'isMatching' is not of type :class:`bool`.
@@ -1002,9 +1002,9 @@ class SequentialSelectedSignalAssignment(
 		target: SignalSymbol,
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
+		isMatching: bool = False,
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
-		isMatching: bool = False,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
 		"""
@@ -1013,11 +1013,11 @@ class SequentialSelectedSignalAssignment(
 		:param target:            Reference to the assignment's destination.
 		:param expression:        The selector expression.
 		:param selectedWaveforms: All alternatives, in order.
+		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
+		                          ``False``, an ordinary selected assignment.
 		:param label:             Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
-		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
-		                          ``False``, an ordinary selected assignment.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:       If parameter 'isMatching' is None.
 		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
@@ -1916,9 +1916,9 @@ class CaseStatement(CompoundStatement, MatchingMixin):
 		self,
 		expression:    ExpressionUnion,
 		cases:         Iterable[SequentialCase],
+		isMatching:    bool = False,
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
-		isMatching:    bool = False,
 		parent:        Nullable[ModelEntity] = None
 	) -> None:
 		"""
@@ -1926,11 +1926,11 @@ class CaseStatement(CompoundStatement, MatchingMixin):
 
 		:param expression:    The expression being tested.
 		:param cases:         List of all alternatives, in the order they were written.
+		:param isMatching:    Optional, ``True`` for a matching case statement (``case?``). Default: ``False``, an
+		                      ordinary case statement.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
-		:param isMatching:    Optional, ``True`` for a matching case statement (``case?``). Default: ``False``, an
-		                      ordinary case statement.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'isMatching' is None.
 		:raises TypeError:    If parameter 'isMatching' is not of type :class:`bool`.

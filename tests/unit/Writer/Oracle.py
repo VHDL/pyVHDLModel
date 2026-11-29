@@ -1111,7 +1111,7 @@ class GHDLOracleSequentialStatements(Testcase):
 			CaseStatement(_object("d"), [
 				Case([IndexedChoice(CharacterLiteral("1"))], [increment()]),
 				OthersCase([NullStatement()])
-			], "match", isMatching=True),
+			], isMatching=True, label="match"),
 			ForLoopStatement("i", SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To), [
 				NextStatement(_object("en")),
 				increment()

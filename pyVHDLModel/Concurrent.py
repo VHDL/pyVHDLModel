@@ -2367,8 +2367,8 @@ class ConcurrentSelectedSignalAssignment(
 		target: SignalSymbol,
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
-		documentation: Nullable[str] = None,
 		isMatching: bool = False,
+		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
 		"""
@@ -2378,10 +2378,10 @@ class ConcurrentSelectedSignalAssignment(
 		:param target:            Reference to the assignment's destination.
 		:param expression:        The selector expression.
 		:param selectedWaveforms: All alternatives, in order.
-		:param documentation:     Optional, the documentation comment associated with this declaration.
-		                          Default: ``None``, no documentation.
 		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
 		                          ``False``, an ordinary selected assignment.
+		:param documentation:     Optional, the documentation comment associated with this declaration.
+		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:       If parameter 'isMatching' is None.
 		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.

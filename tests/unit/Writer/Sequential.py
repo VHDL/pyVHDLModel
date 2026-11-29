@@ -84,7 +84,7 @@ class SignalAssignments(Testcase):
 		assignment = SequentialSelectedSignalAssignment(_signalSymbol("q"), _object("sel"), [
 			SelectedWaveform([IndexedChoice(IntegerLiteral(0))], [WaveformElement(_object("a"))]),
 			OthersSelectedWaveform([WaveformElement(_object("b"))])
-		], "mux")
+		], label="mux")
 
 		self.assertEqual("mux : with sel select q <= a when 0, b when others;\n", VHDLWriter().Format(assignment))
 
@@ -278,7 +278,7 @@ class CompoundStatements(Testcase):
 		statement = CaseStatement(_object("v"), [
 			Case([IndexedChoice(StringLiteral("1-"))], [NullStatement()]),
 			OthersCase([NullStatement()])
-		], "decode", isMatching=True)
+		], isMatching=True, label="decode")
 
 		self.assertEqual(dedent("""\
 			decode : case? v is

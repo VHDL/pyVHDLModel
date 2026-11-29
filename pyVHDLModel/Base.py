@@ -45,12 +45,13 @@ from pyTooling.Decorators    import export, notimplemented, readonly
 from pyTooling.MetaClasses   import ExtendedType, abstractclass
 from pyTooling.Warning       import WarningCollector
 if TYPE_CHECKING:
-	from pyVHDLModel.DesignUnit import DesignUnit
-	from pyVHDLModel.Interface import SingleDeclarationMixin
-	from pyVHDLModel.Name      import Name
-	from pyVHDLModel.Regions   import DeclarativeRegionMixin
-	from pyVHDLModel.Symbol    import Symbol, SubtypeSymbol
-	from pyVHDLModel.Visitor   import Visitor
+	from pyVHDLModel.DesignUnit    import DesignUnit
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Interface     import SingleDeclarationMixin
+	from pyVHDLModel.Name          import Name
+	from pyVHDLModel.Regions       import DeclarativeRegionMixin
+	from pyVHDLModel.Symbol        import Symbol, SubtypeSymbol
+	from pyVHDLModel.Visitor       import Visitor
 
 
 __all__ = ["ExpressionUnion"]
@@ -291,7 +292,8 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 	available and a readonly property :attr:`Parent`.
 	"""
 
-	_parent: ModelEntity      #: Reference to a parent entity in the logical model hierarchy.
+	_parent:   ModelEntity            #: Reference to a parent entity in the logical model hierarchy.
+	_original: Nullable[ModelEntity]  #: The entity this entity is a copy of in a package instantiation, or ``None``.
 
 	def __init__(self, parent: Nullable[ModelEntity] = None) -> None:
 		"""
@@ -299,7 +301,8 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 
 		:param parent: Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		"""
-		self._parent = parent
+		self._parent =   parent
+		self._original = None
 
 	@property
 	def Parent(self) -> ModelEntity:
@@ -316,6 +319,19 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 			raise ValueError("Parameter 'parent' is None.")
 
 		self._parent = parent
+
+	@readonly
+	def Original(self) -> Nullable[ModelEntity]:
+		"""
+		Read-only property to access the original (:attr:`_original`): the declaration of an uninstantiated package, which
+		this declaration is a copy of in a package instantiation.
+
+		A package instantiation copies the generics and the declarations depending on a generic
+		(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`).
+
+		:returns: The original declaration, or ``None`` if this entity isn't a copy of a package instantiation.
+		"""
+		return self._original
 
 	def GetAncestor(self, type: Type) -> ModelEntity:
 		"""
@@ -417,6 +433,25 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		for _, _, typeMark in self.IterateTypeMarks(region):
 			typeMark._reference = None
 			typeMark.ResetResolutionFunctions()
+
+	def MapReferences(self, original: ModelEntity, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy of a declaration to what the references of its original denote in a package
+		instantiation (:meth:`PackageInstantiation.MapToInstance
+		<pyVHDLModel.Instantiation.PackageInstantiation.MapToInstance>`).
+
+		The type marks of the copy (:meth:`IterateTypeMarks`) correspond in order to the type marks of the original. An
+		alias, a subtype and a subprogram extend this method.
+
+		:param original: The declaration this declaration is a copy of, e.g. :attr:`Original`.
+		:param instance: The package instantiation owning the copy.
+		"""
+		typeMarks = zip(original.IterateTypeMarks(original._parent), self.IterateTypeMarks(self._parent))
+		for (_, _, originalTypeMark), (_, _, typeMark) in typeMarks:
+			if (reference := originalTypeMark._reference) is None:
+				typeMark._reference = None
+			else:
+				typeMark._reference = instance.MapToInstance(reference)
 
 	def DenoteBy(
 		self,

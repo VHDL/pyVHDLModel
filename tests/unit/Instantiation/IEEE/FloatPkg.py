@@ -33,12 +33,14 @@ from pyTooling.Testing         import Testcase
 from pyTooling.Warning         import WarningCollector
 
 from pyVHDLModel               import Design, VHDLVersion
+from pyVHDLModel.Declaration   import Alias
 from pyVHDLModel.Name          import SimpleName
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, IndexedObjectOrFunctionCallSymbol, \
                                       SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.DesignUnit    import LibraryClause, Package
 from pyVHDLModel.Instantiation import PackageInstantiation
+from pyVHDLModel.Subprogram    import Function
 from pyVHDLModel.IEEE          import Float_Pkg
 
 from tests.unit.Visibility     import _constant, _design, _use
@@ -141,3 +143,42 @@ class FloatPkgs(Testcase):
 				self.assertIs(fixedPkg, floatPkg.MapToInstance(interfacePackage))
 				self.assertIs(fixedPkg.Actuals["fixed_round_style"], floatPkg.MapToInstance(fixedRoundStyle))
 				self.assertEqual(8, len(floatPkg.Actuals))
+
+	def test_Copies(self) -> None:
+		"""``float_pkg`` copies the 8 generics, the 63 subprograms naming a generic and the 8 aliases naming those."""
+		for vhdlVersion in (VHDLVersion.VHDL2008, VHDLVersion.VHDL2019):
+			with self.subTest(vhdlVersion=vhdlVersion):
+				design = Design("design")
+				design.LoadStdLibrary(vhdlVersion=vhdlVersion)
+				design.LoadIEEELibrary(vhdlVersion=vhdlVersion)
+				design.LoadVITALPackages()
+				with WarningCollector() as collector:
+					design.Analyze()
+
+				self.assertListEqual([], list(collector.Warnings))
+				ieee =            design.Libraries["ieee"]
+				floatPkg =        ieee.Packages["float_pkg"]
+				fixedGenericPkg = ieee.Packages["fixed_generic_pkg"]
+				copies =          floatPkg.Copies
+				self.assertEqual(79, len(copies))
+				self.assertListEqual(ieee.Packages["float_generic_pkg"].GenericItems, list(copies)[:8])
+				for original, copy in copies.items():
+					self.assertIs(original, copy.Original)
+					self.assertIs(floatPkg, copy.Parent)
+
+				# 'use fixed_pkg.all;': the shared type of fixed_generic_pkg, which ieee.fixed_pkg shares too.
+				unresolvedUFixed = fixedGenericPkg.Types["unresolved_ufixed"]
+				toUFixed =         [
+					copies[original] for original in copies
+					if isinstance(original, Function) and original.Identifier == "to_ufixed"
+				]
+				self.assertGreater(len(toUFixed), 0)
+				for copy in toUFixed:
+					self.assertIs(unresolvedUFixed, copy.ReturnType.Reference)
+
+				# An alias of a copied designator is copied, even if the overload its signature selects is shared.
+				aliases = [(original, copies[original]) for original in copies if isinstance(original, Alias)]
+				self.assertEqual(8, len(aliases))
+				self.assertTrue(any(original.Name.Reference in copies for original, _ in aliases))
+				for original, copy in aliases:
+					self.assertIs(floatPkg.MapToInstance(original.Name.Reference), copy.Name.Reference)

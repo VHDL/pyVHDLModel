@@ -1550,8 +1550,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		4. Unlink architectures from entities and package bodies from packages: an entity's architectures, a package's
 		   body, the symbols referencing the entity or package, and the link to the parent namespace. Unlink deferred
 		   constants from their full declarations.
-		5. Unlink package instantiations from their generic package: the symbol, the components copied from it, the actuals
-		   of the generics and the references of the actuals' symbols.
+		5. Unlink package instantiations from their generic package: the symbol, the components copied from it, the copies
+		   of its generics and declarations (:attr:`PackageInstantiation.Copies
+		   <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`), the actuals of the generics and the references of the
+		   actuals' symbols.
 		6. Unbind all components: their entity and blackbox state.
 		7. Clear the symbols of entity and component instantiations.
 		"""
@@ -1624,6 +1626,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				package.ResetReferences(package, package)
 				package._packageReference._reference = None
 				package._components.clear()
+				package._copies.clear()
 
 		for packageBody in self.IterateDesignUnits(DesignUnitKind.PackageBody):  # type: PackageBody
 			packageBody._package._reference = None
@@ -3292,8 +3295,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   documents in compile order (the compile-order graph, :meth:`ComputeCompileOrder`), so a package is resolved
 		   before its users.
 		2. Resolve the references of each design unit itself (:meth:`~pyVHDLModel.Base.ModelEntity.ResolveReferences`):
-		   a package instantiation associates the generics of its uninstantiated package with their actuals
-		   (:meth:`PackageInstantiation.ResolveReferences
+		   a package instantiation associates the generics of its uninstantiated package with their actuals and resolves
+		   the references of its copies (:meth:`PackageInstantiation.ResolveReferences
 		   <pyVHDLModel.Instantiation.PackageInstantiation.ResolveReferences>`), before the design units using it resolve
 		   their type marks.
 		3. Iterate the declarative regions of each design unit, the outermost first
@@ -3382,7 +3385,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   ``std.standard`` (:meth:`~pyVHDLModel.Type.FullType.ResolveImplicitOperationTypeMarks`), and add the operations
 		   to the region's namespace (:meth:`~pyVHDLModel.Namespace.Namespace.AddImplicitOperations`). A scalar type
 		   resolves the type marks of its range record too (:data:`~pyVHDLModel.Type.ScalarType.RangeRecord`), whose
-		   operations are added with those of the type.
+		   operations are added with those of the type. A package instantiation resolves those of its copied full types
+		   (:attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`); a use clause
+		   imports their implicit operations.
 		3. Iterate them again: import the implicit operations of the full types imported into each region's namespace by
 		   a use clause (:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`), those of a scalar type's range
 		   record with the type.
@@ -3411,6 +3416,11 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		designUnits = self._DesignUnitsInAnalysisOrder()
 		for designUnit in designUnits:
+			if isinstance(designUnit, PackageInstantiation):
+				for copy in designUnit._copies.values():
+					if isinstance(copy, FullType):
+						copy.ResolveImplicitOperationTypeMarks(standard)
+
 			for region in designUnit.IterateDeclarationRegions():
 				for item in region._Declarations():
 					if isinstance(item, FullType):
@@ -3431,8 +3441,13 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		.. rubric:: Algorithm
 
-		1. Iterate the design units in the order of :meth:`ResolveTypeMarks` and their declarative regions: resolve the
-		   name of each alias declared in a region (:meth:`~pyVHDLModel.Declaration.Alias.ResolveSignature`).
+		1. Iterate the design units in the order of :meth:`ResolveTypeMarks`:
+
+		   * A package instantiation resolves the references of its copies again (:meth:`PackageInstantiation.ResolveCopies
+		     <pyVHDLModel.Instantiation.PackageInstantiation.ResolveCopies>`): the uninstantiated package precedes it, so
+		     the names of its aliases with a signature are resolved.
+		   * Iterate the declarative regions of the design unit: resolve the name of each alias declared in a region
+		     (:meth:`~pyVHDLModel.Declaration.Alias.ResolveSignature`).
 
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
@@ -3442,6 +3457,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 		"""
 		for designUnit in self._DesignUnitsInAnalysisOrder():
+			if isinstance(designUnit, PackageInstantiation):
+				designUnit.ResolveCopies()
+
 			for region in designUnit.IterateDeclarationRegions():
 				for item in region._Declarations():
 					if isinstance(item, Alias):

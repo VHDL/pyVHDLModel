@@ -53,8 +53,9 @@ from pyVHDLModel.Type        import Type
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
 
 if TYPE_CHECKING:
-	from pyVHDLModel.Regions   import DeclarativeRegionMixin
-	from pyVHDLModel.Visitor   import Visitor
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Regions       import DeclarativeRegionMixin
+	from pyVHDLModel.Visitor       import Visitor
 
 
 @export
@@ -943,6 +944,23 @@ class InterfacePackage(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, Gen
 		:returns: The package reference, or ``None`` if not set.
 		"""
 		return self._packageReference
+
+	def MapReferences(self, original: InterfacePackage, instance: PackageInstantiation) -> None:
+		"""
+		Set the reference of this copy's uninstantiated package to what the one of its original denotes in a package
+		instantiation.
+
+		:param original: The interface package this interface package is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		if self._packageReference is None:
+			return
+		elif (reference := original._packageReference._reference) is None:
+			self._packageReference._reference = None
+		else:
+			self._packageReference._reference = instance.MapToInstance(reference)
 
 	@readonly
 	def GenericMap(self) -> InterfacePackageGenericMap:

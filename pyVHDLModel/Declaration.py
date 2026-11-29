@@ -37,7 +37,7 @@ This module contains parts of an abstract document language model for VHDL.
 from __future__               import annotations
 
 from enum                     import unique, Enum
-from typing                   import TYPE_CHECKING, ClassVar, Generator, Iterable, Optional as Nullable
+from typing                   import TYPE_CHECKING, ClassVar, Generator, Iterable, Optional as Nullable, Self
 
 from pyTooling.Common         import getFullyQualifiedName
 from pyTooling.Decorators     import export, readonly
@@ -51,10 +51,11 @@ from pyVHDLModel.Name         import Name, SimpleName
 from pyVHDLModel.Symbol       import PossibleReference, Symbol, SubtypeSymbol
 
 if TYPE_CHECKING:
-	from pyVHDLModel.DesignUnit import DesignUnit
-	from pyVHDLModel.Subprogram import SubprogramSignature
-	from pyVHDLModel.Regions    import DeclarativeRegionMixin
-	from pyVHDLModel.Visitor    import Visitor
+	from pyVHDLModel.DesignUnit    import DesignUnit
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Subprogram    import SubprogramSignature
+	from pyVHDLModel.Regions       import DeclarativeRegionMixin
+	from pyVHDLModel.Visitor       import Visitor
 
 
 
@@ -415,6 +416,29 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 			if signature._returnType is not None:
 				signature._returnType.Parent = signature
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this alias declaration.
+
+		The copy has no parent. Its name, subtype indication and signature are copies of this alias' name, subtype
+		indication and signature.
+
+		:returns: The new alias declaration.
+		"""
+		from pyVHDLModel.Subprogram import SubprogramSignature
+
+		if (signature := self._signature) is not None:
+			returnType = None if signature._returnType is None else signature._returnType.Copy()
+			signature =  SubprogramSignature([typeMark.Copy() for typeMark in signature._parameterTypes], returnType)
+
+		return self.__class__(
+			self._identifier,
+			self._name.Copy(),
+			None if self._subtype is None else self._subtype.Copy(),
+			self._documentation,
+			signature=signature
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this alias declaration, its subtype (if any), its name and its signature (if any) with a visitor.
@@ -584,6 +608,23 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 			self._name._reference = None
 
 		super().ResetReferences(designUnit, region)
+
+	def MapReferences(self, original: Alias, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's type marks and name to what those of its original denote in a package
+		instantiation.
+
+		The name of an alias of a copied subprogram references the copied subprogram.
+
+		:param original: The alias this alias is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		if (reference := original._name._reference) is None:
+			self._name._reference = None
+		else:
+			self._name._reference = instance.MapToInstance(reference)
 
 	def DenoteBy(
 		self,

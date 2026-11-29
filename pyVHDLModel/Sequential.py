@@ -47,7 +47,7 @@ from pyVHDLModel.Base        import ModelEntity, ExpressionUnion, Range, BaseCho
                                     AssertStatementMixin, WaveformElement, ChoicesMixin, LabeledEntityMixin, \
                                     DocumentedEntityMixin, ReservedWord
 from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError
-from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, LoopSymbol
+from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, LoopSymbol
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, AssignmentMixin, SignalAssignmentMixin, \
                                     VariableAssignmentMixin, ConditionalWaveform, ConditionalExpression, \
                                     ConditionalWaveformsMixin, WaveformMixin, ExpressionMixin, SelectedWaveformsMixin, \
@@ -620,7 +620,7 @@ class SequentialSignalAssignment(SequentialStatement, SignalAssignmentMixin):
 	"""
 	def __init__(
 		self,
-		target:        SignalSymbol,
+		target:        SignalSymbol | AggregateSymbol,
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
@@ -628,11 +628,14 @@ class SequentialSignalAssignment(SequentialStatement, SignalAssignmentMixin):
 		"""
 		Initializes a sequential signal assignment.
 
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
@@ -660,7 +663,7 @@ class SequentialSimpleSignalAssignment(SequentialSignalAssignment, WaveformMixin
 	"""
 	def __init__(
 		self,
-		target:        SignalSymbol,
+		target:        SignalSymbol | AggregateSymbol,
 		waveform:      Iterable[WaveformElement],
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
@@ -669,12 +672,15 @@ class SequentialSimpleSignalAssignment(SequentialSignalAssignment, WaveformMixin
 		"""
 		Initializes a simple sequential signal assignment.
 
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param waveform:      List of all waveform elements, in the order they were written.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(target, label, documentation, parent)
 		WaveformMixin.__init__(self, waveform)
@@ -711,7 +717,7 @@ class SequentialVariableAssignment(SequentialStatement, VariableAssignmentMixin)
 	"""
 	def __init__(
 		self,
-		target:        VariableSymbol,
+		target:        VariableSymbol | AggregateSymbol,
 		expression:    ExpressionUnion,
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
@@ -720,12 +726,15 @@ class SequentialVariableAssignment(SequentialStatement, VariableAssignmentMixin)
 		"""
 		Initializes a simple sequential variable assignment.
 
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a variable, or an aggregate of variables.
 		:param expression:    The assigned expression.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.VariableSymbol` or
+		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, documentation, parent)
 		VariableAssignmentMixin.__init__(self, target, expression)
@@ -768,11 +777,12 @@ class SequentialConditionalVariableAssignment(SequentialStatement, AssignmentMix
 	   * :class:`Conditional expression <pyVHDLModel.Common.ConditionalExpression>`
 	"""
 
+	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (VariableSymbol, AggregateSymbol)  #: Accepted classes of the target.
 	_conditionalExpressions: list[ConditionalExpression]  #: List of all alternatives, in the order they were written.
 
 	def __init__(
 		self,
-		target: VariableSymbol,
+		target: VariableSymbol | AggregateSymbol,
 		conditionalExpressions: Iterable[ConditionalExpression],
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
@@ -781,12 +791,15 @@ class SequentialConditionalVariableAssignment(SequentialStatement, AssignmentMix
 		"""
 		Initializes a conditional sequential variable assignment.
 
-		:param target:                 Reference to the assignment's destination.
+		:param target:                 Reference to the assignment's destination: a variable, or an aggregate of variables.
 		:param conditionalExpressions: List of all alternatives, in the order they were written.
 		:param label:                  Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation:          Optional, the documentation comment associated with this declaration.
 		                               Default: ``None``, no documentation.
 		:param parent:                 Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:            If parameter 'target' is None.
+		:raises TypeError:             If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.VariableSymbol` or
+		                               :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, documentation, parent)
 		AssignmentMixin.__init__(self, target)
@@ -851,7 +864,7 @@ class SequentialConditionalSignalAssignment(SequentialStatement, SignalAssignmen
 
 	def __init__(
 		self,
-		target: SignalSymbol,
+		target: SignalSymbol | AggregateSymbol,
 		conditionalWaveforms: Iterable[ConditionalWaveform],
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
@@ -860,12 +873,15 @@ class SequentialConditionalSignalAssignment(SequentialStatement, SignalAssignmen
 		"""
 		Initializes a conditional sequential signal assignment.
 
-		:param target:               Reference to the assignment's destination.
+		:param target:               Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param conditionalWaveforms: All alternatives, in order.
 		:param label:                Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation:        Optional, the documentation comment associated with this declaration.
 		                             Default: ``None``, no documentation.
 		:param parent:               Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:          If parameter 'target' is None.
+		:raises TypeError:           If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                             :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
@@ -917,9 +933,11 @@ class SequentialSelectedVariableAssignment(
 	   * :class:`Selected expression <pyVHDLModel.Common.SelectedExpression>`
 	"""
 
+	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (VariableSymbol, AggregateSymbol)  #: Accepted classes of the target.
+
 	def __init__(
 		self,
-		target: VariableSymbol,
+		target: VariableSymbol | AggregateSymbol,
 		expression: ExpressionUnion,
 		selectedExpressions: Iterable[SelectedExpression],
 		isMatching: bool = False,
@@ -930,7 +948,7 @@ class SequentialSelectedVariableAssignment(
 		"""
 		Initializes a selected sequential variable assignment.
 
-		:param target:              Reference to the assignment's destination.
+		:param target:              Reference to the assignment's destination: a variable, or an aggregate of variables.
 		:param expression:          The selector expression.
 		:param selectedExpressions: All alternatives, in order.
 		:param isMatching:          Optional, ``True`` for a matching selected assignment (``select?``). Default:
@@ -939,6 +957,9 @@ class SequentialSelectedVariableAssignment(
 		:param documentation:       Optional, the documentation comment associated with this declaration.
 		                            Default: ``None``, no documentation.
 		:param parent:              Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:         If parameter 'target' is None.
+		:raises TypeError:          If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.VariableSymbol` or
+		                            :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		:raises ValueError:         If parameter 'isMatching' is None.
 		:raises TypeError:          If parameter 'isMatching' is not of type :class:`bool`.
 		"""
@@ -999,7 +1020,7 @@ class SequentialSelectedSignalAssignment(
 
 	def __init__(
 		self,
-		target: SignalSymbol,
+		target: SignalSymbol | AggregateSymbol,
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
 		isMatching: bool = False,
@@ -1010,7 +1031,7 @@ class SequentialSelectedSignalAssignment(
 		"""
 		Initializes a selected sequential signal assignment.
 
-		:param target:            Reference to the assignment's destination.
+		:param target:            Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param expression:        The selector expression.
 		:param selectedWaveforms: All alternatives, in order.
 		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
@@ -1019,6 +1040,9 @@ class SequentialSelectedSignalAssignment(
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:       If parameter 'target' is None.
+		:raises TypeError:        If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                          :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		:raises ValueError:       If parameter 'isMatching' is None.
 		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
 		"""
@@ -1049,7 +1073,8 @@ class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, Expressi
 	"""
 	Represents a signal force assignment.
 
-	A force assignment overrides a signal's driver until it is released.
+	A force assignment overrides a signal's driver until it is released. Its target is a signal name, never an aggregate
+	(IEEE Std 1076-2008, 10.5.2.1).
 
 	.. admonition:: Example
 
@@ -1060,6 +1085,8 @@ class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, Expressi
 	      --      ^                 <- Target
 	      --                 ^^^    <- Expression
 	"""
+
+	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (SignalSymbol, )  #: Accepted classes of the target.
 
 	def __init__(
 		self,
@@ -1072,12 +1099,14 @@ class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, Expressi
 		"""
 		Initializes a signal force assignment.
 
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a signal.
 		:param expression:    The value forced onto the signal.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
@@ -1102,7 +1131,8 @@ class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin):
 	"""
 	Represents a signal release assignment.
 
-	A release assignment ends a previously applied force.
+	A release assignment ends a previously applied force. Its target is a signal name, never an aggregate (IEEE Std
+	1076-2008, 10.5.2.1).
 
 	.. admonition:: Example
 
@@ -1112,6 +1142,8 @@ class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin):
 	      --^^^                   <- optional Label
 	      --      ^               <- Target
 	"""
+
+	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (SignalSymbol, )  #: Accepted classes of the target.
 
 	def __init__(
 		self,
@@ -1123,11 +1155,13 @@ class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin):
 		"""
 		Initializes a signal release assignment.
 
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a signal.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)

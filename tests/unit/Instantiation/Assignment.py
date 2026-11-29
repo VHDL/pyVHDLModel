@@ -32,16 +32,17 @@
 from pyTooling.Testing       import Testcase
 
 from pyVHDLModel.Name        import SimpleName
-from pyVHDLModel.Symbol      import SignalSymbol, VariableSymbol
+from pyVHDLModel.Symbol      import SignalSymbol, VariableSymbol, AggregateSymbol
 from pyVHDLModel.Base        import WaveformElement
 from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral
-from pyVHDLModel.Sequential  import IndexedChoice, SequentialVariableAssignment, \
+from pyVHDLModel.Sequential  import IndexedChoice, SequentialVariableAssignment, SequentialSimpleSignalAssignment, \
                                     SequentialConditionalVariableAssignment, SequentialConditionalSignalAssignment, \
                                     SequentialSelectedVariableAssignment, SequentialSelectedSignalAssignment, \
                                     SignalForceAssignment, SignalReleaseAssignment
 from pyVHDLModel.Common      import ConditionalWaveform, ConditionalExpression, SelectedWaveform, \
                                     OthersSelectedWaveform, SelectedExpression, OthersSelectedExpression
-from pyVHDLModel.Concurrent  import ConcurrentConditionalSignalAssignment, ConcurrentSelectedSignalAssignment
+from pyVHDLModel.Concurrent  import ConcurrentSimpleSignalAssignment, ConcurrentConditionalSignalAssignment, \
+                                    ConcurrentSelectedSignalAssignment
 
 from tests.unit              import _signalSymbol, _variableSymbol
 
@@ -50,6 +51,16 @@ if __name__ == "__main__":  # pragma: no cover
 	print("ERROR: you called a testcase declaration file as an executable module.")
 	print("Use: 'python -m unitest <testcase module>'")
 	exit(1)
+
+
+def _signals() -> AggregateSymbol:
+	"""Aggregate of two signals as assignment target: ``(a, b)``."""
+	return AggregateSymbol([_signalSymbol("a"), _signalSymbol("b")])
+
+
+def _variables() -> AggregateSymbol:
+	"""Aggregate of two variables as assignment target: ``(a, b)``."""
+	return AggregateSymbol([_variableSymbol("a"), _variableSymbol("b")])
 
 
 class ConditionalAndSelectedBuildingBlocks(Testcase):
@@ -325,3 +336,147 @@ class Documentation(Testcase):
 
 		self.assertIsNone(default.Documentation)
 		self.assertEqual("Comment.", documented.Documentation)
+
+
+class AggregateTargets(Testcase):
+	def test_ConcurrentSimpleSignalAssignment(self) -> None:
+		"""``(a, b) <= x;``"""
+		target =     _signals()
+		assignment = ConcurrentSimpleSignalAssignment(None, target, [WaveformElement(CharacterLiteral("1"))])
+
+		self.assertIs(target, assignment.Target)
+		self.assertIs(assignment, target.Parent)
+
+	def test_ConcurrentConditionalSignalAssignment(self) -> None:
+		"""``(a, b) <= x when cond else y;``"""
+		target =     _signals()
+		assignment = ConcurrentConditionalSignalAssignment(
+			None, target, [ConditionalWaveform([WaveformElement(CharacterLiteral("1"))])]
+		)
+
+		self.assertIs(target, assignment.Target)
+
+	def test_ConcurrentSelectedSignalAssignment(self) -> None:
+		"""``with sel select (a, b) <= x when others;``"""
+		target =     _signals()
+		assignment = ConcurrentSelectedSignalAssignment(
+			None, target, IntegerLiteral(0), [OthersSelectedWaveform([WaveformElement(CharacterLiteral("1"))])]
+		)
+
+		self.assertIs(target, assignment.Target)
+
+	def test_SequentialSimpleSignalAssignment(self) -> None:
+		"""``(a, b) <= x;`` (sequential form)"""
+		target =     _signals()
+		assignment = SequentialSimpleSignalAssignment(target, [WaveformElement(CharacterLiteral("1"))])
+
+		self.assertIs(target, assignment.Target)
+		self.assertIs(assignment, target.Parent)
+
+	def test_SequentialConditionalSignalAssignment(self) -> None:
+		"""``(a, b) <= x when cond else y;`` (sequential form)"""
+		target =     _signals()
+		assignment = SequentialConditionalSignalAssignment(
+			target, [ConditionalWaveform([WaveformElement(CharacterLiteral("1"))])]
+		)
+
+		self.assertIs(target, assignment.Target)
+
+	def test_SequentialSelectedSignalAssignment(self) -> None:
+		"""``with sel select (a, b) <= x when others;`` (sequential form)"""
+		target =     _signals()
+		assignment = SequentialSelectedSignalAssignment(
+			target, IntegerLiteral(0), [OthersSelectedWaveform([WaveformElement(CharacterLiteral("1"))])]
+		)
+
+		self.assertIs(target, assignment.Target)
+
+	def test_SequentialVariableAssignment(self) -> None:
+		"""``(a, b) := x;``"""
+		target =     _variables()
+		assignment = SequentialVariableAssignment(target, CharacterLiteral("1"))
+
+		self.assertIs(target, assignment.Target)
+		self.assertIs(assignment, target.Parent)
+
+	def test_SequentialConditionalVariableAssignment(self) -> None:
+		"""``(a, b) := x when cond else y;``"""
+		target =     _variables()
+		assignment = SequentialConditionalVariableAssignment(target, [ConditionalExpression(CharacterLiteral("1"))])
+
+		self.assertIs(target, assignment.Target)
+
+	def test_SequentialSelectedVariableAssignment(self) -> None:
+		"""``with sel select (a, b) := x when others;``"""
+		target =     _variables()
+		assignment = SequentialSelectedVariableAssignment(
+			target, IntegerLiteral(0), [OthersSelectedExpression(CharacterLiteral("1"))]
+		)
+
+		self.assertIs(target, assignment.Target)
+
+	def test_SignalForceAssignment(self) -> None:
+		"""``(a, b) <= force x;`` is an error (IEEE Std 1076-2008, 10.5.2.1)."""
+		with self.assertRaises(TypeError) as context:
+			SignalForceAssignment(_signals(), CharacterLiteral("1"))
+
+		self.assertEqual("Parameter 'target' is not of type 'SignalSymbol'.", str(context.exception))
+
+	def test_SignalReleaseAssignment(self) -> None:
+		"""``(a, b) <= release;`` is an error (IEEE Std 1076-2008, 10.5.2.1)."""
+		with self.assertRaises(TypeError) as context:
+			SignalReleaseAssignment(_signals())
+
+		self.assertEqual("Parameter 'target' is not of type 'SignalSymbol'.", str(context.exception))
+
+
+class Targets(Testcase):
+	def test_SignalTarget_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			SequentialSimpleSignalAssignment(None, [WaveformElement(CharacterLiteral("1"))])
+
+		self.assertEqual("Parameter 'target' is None.", str(context.exception))
+
+	def test_SignalTarget_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			ConcurrentSimpleSignalAssignment(None, _variableSymbol("v"), [WaveformElement(CharacterLiteral("1"))])
+
+		self.assertEqual(
+			"Parameter 'target' is not of type 'SignalSymbol' or 'AggregateSymbol'.",
+			str(context.exception)
+		)
+
+	def test_VariableTarget_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			SequentialVariableAssignment(None, CharacterLiteral("1"))
+
+		self.assertEqual("Parameter 'target' is None.", str(context.exception))
+
+	def test_VariableTarget_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SequentialVariableAssignment(_signalSymbol("s"), CharacterLiteral("1"))
+
+		self.assertEqual(
+			"Parameter 'target' is not of type 'VariableSymbol' or 'AggregateSymbol'.",
+			str(context.exception)
+		)
+
+	def test_ConditionalVariableTarget_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SequentialConditionalVariableAssignment(_signalSymbol("s"), [ConditionalExpression(CharacterLiteral("1"))])
+
+		self.assertEqual(
+			"Parameter 'target' is not of type 'VariableSymbol' or 'AggregateSymbol'.",
+			str(context.exception)
+		)
+
+	def test_SelectedVariableTarget_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SequentialSelectedVariableAssignment(
+				_signalSymbol("s"), IntegerLiteral(0), [OthersSelectedExpression(CharacterLiteral("1"))]
+			)
+
+		self.assertEqual(
+			"Parameter 'target' is not of type 'VariableSymbol' or 'AggregateSymbol'.",
+			str(context.exception)
+		)

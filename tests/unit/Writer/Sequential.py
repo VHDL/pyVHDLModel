@@ -72,6 +72,13 @@ class SignalAssignments(Testcase):
 
 		self.assertEqual("q <= d after 1 ns;\n", VHDLWriter().Format(assignment))
 
+	def test_AggregateTarget(self) -> None:
+		"""``(hi, lo) <= ...`` - a group of targets on the left-hand side."""
+		target =     AggregateSymbol([_signalSymbol("hi"), _signalSymbol("lo")])
+		assignment = SequentialSimpleSignalAssignment(target, [WaveformElement(_object("d"))])
+
+		self.assertEqual("(hi, lo) <= d;\n", VHDLWriter().Format(assignment))
+
 	def test_Conditional(self) -> None:
 		assignment = SequentialConditionalSignalAssignment(_signalSymbol("q"), [
 			ConditionalWaveform([WaveformElement(_object("a"))], EqualExpression(_object("sel"), CharacterLiteral("0"))),

@@ -27,6 +27,13 @@ Version 0.46.0 (2026)
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
 
+   .. rubric:: Changes
+
+   * The target of a signal or variable assignment is a name or an aggregate of names
+     (:class:`~pyVHDLModel.Symbol.AggregateSymbol`): annotations and doc-strings of all assignment classes say so, and
+     the constructors check the target (``None`` |rarr| :exc:`ValueError`, wrong class |rarr| :exc:`TypeError`). A
+     force or release assignment accepts a signal only (IEEE Std 1076-2008, 10.5.2.1).
+
    .. rubric:: Bug Fixes
 
    * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the

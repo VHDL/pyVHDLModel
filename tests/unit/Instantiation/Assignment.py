@@ -173,7 +173,7 @@ class SequentialAssignments(Testcase):
 		"""``v := '1';``"""
 		assignment = SequentialVariableAssignment(_variableSymbol("v"), CharacterLiteral("1"))
 
-		self.assertEqual("1", str(assignment.Expression))
+		self.assertEqual("'1'", str(assignment.Expression))
 
 	def test_ConditionalVariableAssignment(self) -> None:
 		"""``v := '1' when cond else '0';`` (VHDL-2008)"""
@@ -234,7 +234,7 @@ class SequentialAssignments(Testcase):
 		"""``s <= force '1';`` (VHDL-2008)"""
 		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"))
 
-		self.assertEqual("1", str(assignment.Expression))
+		self.assertEqual("'1'", str(assignment.Expression))
 
 	def test_SignalReleaseAssignment(self) -> None:
 		"""``s <= release;`` (VHDL-2008) - no expression at all."""

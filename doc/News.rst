@@ -43,6 +43,11 @@ Version 0.46.0 (2026)
      10.6.2.1). New property :data:`~pyVHDLModel.Symbol.AggregateSymbol.Elements`;
      :data:`~pyVHDLModel.Symbol.AggregateSymbol.Targets` returns a tuple of their targets.
 
+   .. rubric:: Changes
+
+   * ``str()`` renders a character literal with apostrophes (``'a'``) like a character enumeration literal; it rendered
+     the bare character (``a``) before.
+
    .. rubric:: Bug Fixes
 
    * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the

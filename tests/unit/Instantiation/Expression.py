@@ -115,7 +115,7 @@ class Literals(Testcase):
 		literal = CharacterLiteral("a")
 
 		self.assertEqual("a", literal.Value)
-		self.assertEqual("a", str(literal))
+		self.assertEqual("'a'", str(literal))
 
 	def test_StringLiteral(self) -> None:
 		literal = StringLiteral("hello")
@@ -129,7 +129,7 @@ class CharacterLiterals(Testcase):
 		literal = CharacterLiteral("'")
 
 		self.assertEqual("'", literal.Value)
-		self.assertEqual("'", str(literal))
+		self.assertEqual("'''", str(literal))
 
 	def test_Value_None(self) -> None:
 		with self.assertRaises(ValueError) as context:

@@ -814,17 +814,22 @@ class Namespace(Generic[K, O]):
 		  if one of two different ones isn't overloadable, neither is directly visible, and both are reported as conflicts
 		  (IEEE Std 1076-2008, 12.4 c)). An alias and the declaration its name denotes are two declarations, so they
 		  conflict too, as do two aliases, unless they are overloadable. The same declaration imported twice is no conflict.
+		* An imported implicit operation isn't directly visible, if an imported explicit declaration is its homograph: a
+		  declaration of the same designator, which isn't overloadable, or a subprogram of the same parameter and result
+		  type profile (:meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile`), e.g. an explicit ``"="``
+		  of another package for the type (IEEE Std 1076-2008, 12.4 b)).
 		* Imports are those of the last analysis; an import by a removed use clause is ignored.
 
-		Overloadable declarations aren't compared by their parameter and result type profiles, so a homograph doesn't hide
-		an overloadable declaration.
+		Otherwise, overloadable declarations aren't compared by their parameter and result type profiles, so a homograph
+		doesn't hide an overloadable declaration.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier or designator
 		                             (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
 		:param place:                Optional, the model entity at which the identifier is used. Default: ``None``.
 		:returns:                    The directly visible declarations, or the conflicts, and the searched namespaces.
 		"""
-		from pyVHDLModel.Type import FullType, AnonymousType
+		from pyVHDLModel.Subprogram import PredefinedSubprogramMixin, Subprogram
+		from pyVHDLModel.Type       import FullType, AnonymousType
 
 		declarations =       []
 		imports =            []
@@ -879,6 +884,27 @@ class Namespace(Generic[K, O]):
 		for imported in imports:
 			if not any(existing._element is imported._element for existing in distinctImports):
 				distinctImports.append(imported)
+
+		# An implicit operation isn't made directly visible beside an explicit homograph (IEEE Std 1076-2008, 12.4 b)).
+		explicitImports = [
+			imported for imported in distinctImports if not isinstance(imported._element, PredefinedSubprogramMixin)
+		]
+		if 0 < len(explicitImports) < len(distinctImports):
+			if any(not imported._element.IsOverloadable for imported in explicitImports):
+				distinctImports = explicitImports
+			else:
+				typeProfiles = set()
+				for imported in explicitImports:
+					explicit = imported._element
+					if isinstance(explicit, Subprogram) and (typeProfile := explicit.Signature._TypeProfile()) is not None:
+						typeProfiles.add(typeProfile)
+
+				if len(typeProfiles) > 0:
+					distinctImports = [
+						imported for imported in distinctImports
+						if not isinstance(imported._element, PredefinedSubprogramMixin)
+						or imported._element.Signature._TypeProfile() not in typeProfiles
+					]
 
 		if len(declarations) > 0:
 			# Declared overloadable declarations hide imported declarations, which aren't overloadable.

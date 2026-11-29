@@ -26,6 +26,15 @@ Version 0.46.0 (2026)
      :class:`~pyVHDLModel.Sequential.CaseStatement` and of the selected signal and variable assignments. The VHDL
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
+   * Postponed concurrent statements (IEEE Std 1076-2008, 11.3 to 11.6): a process, a concurrent procedure call, a
+     concurrent assertion and a concurrent signal assignment take ``isPostponed``
+     (:data:`PostponableMixin.IsPostponed <pyVHDLModel.Concurrent.PostponableMixin.IsPostponed>`). A block statement
+     takes a guard condition (``guardCondition``,
+     :data:`~pyVHDLModel.Concurrent.ConcurrentBlockStatement.GuardCondition`), walked between the new visitor events
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitGuardCondition` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.DepartGuardCondition`. The VHDL writer writes both. Breaking change: both
+     parameters precede ``label`` (assertion) resp. ``documentation``; pass ``label``, ``documentation`` and ``parent``
+     by keyword.
 
    .. rubric:: Changes
 

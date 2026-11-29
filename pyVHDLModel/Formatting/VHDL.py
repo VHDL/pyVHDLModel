@@ -60,7 +60,7 @@ from pyVHDLModel.Concurrent    import ProcessStatement, ConcurrentProcedureCall,
                                       ConfigurationInstantiation, ConcurrentBlockStatement, GenerateBranch, \
                                       IfGenerateBranch, ElsifGenerateBranch, ElseGenerateBranch, IfGenerateStatement, \
                                       IndexedGenerateChoice, ConcurrentCase, GenerateCase, OthersGenerateCase, \
-                                      CaseGenerateStatement, ForGenerateStatement
+                                      CaseGenerateStatement, ForGenerateStatement, PostponableMixin
 from pyVHDLModel.Configuration import EntityAspectEntity, EntityAspectConfiguration, EntityAspectOpen, \
                                       BindingIndication, AllInstantiationList, OthersInstantiationList, \
                                       ComponentConfiguration, BlockConfiguration
@@ -3493,6 +3493,7 @@ class VHDLWriter(Visitor):
 		:param process: The process.
 		"""
 		self._WriteStatementStart(process)
+		self._WritePostponed(process)
 		self._Write(self._Keyword(ReservedWord.Process))
 
 	def _WriteStatementStart(self, statement: Statement) -> None:
@@ -3505,6 +3506,15 @@ class VHDLWriter(Visitor):
 		if statement.Label is not None:
 			self._Write(f"{statement.Label} : ")
 
+	def _WritePostponed(self, statement: PostponableMixin) -> None:
+		"""
+		Write the reserved word ``postponed``, if the concurrent statement is postponed.
+
+		:param statement: The concurrent statement.
+		"""
+		if statement.IsPostponed:
+			self._Write(f"{self._Keyword(ReservedWord.Postponed)} ")
+
 	def VisitConcurrentProcedureCall(self, call: ConcurrentProcedureCall) -> None:
 		"""
 		Write the label, if any, of a concurrent procedure call.
@@ -3514,6 +3524,7 @@ class VHDLWriter(Visitor):
 		:param call: The procedure call.
 		"""
 		self._WriteStatementStart(call)
+		self._WritePostponed(call)
 
 	def VisitConcurrentSimpleSignalAssignment(self, assignment: ConcurrentSimpleSignalAssignment) -> None:
 		"""
@@ -3524,6 +3535,7 @@ class VHDLWriter(Visitor):
 		:param assignment: The signal assignment.
 		"""
 		self._WriteStatementStart(assignment)
+		self._WritePostponed(assignment)
 
 	def VisitConcurrentSelectedSignalAssignment(self, assignment: ConcurrentSelectedSignalAssignment) -> None:
 		"""
@@ -3534,6 +3546,7 @@ class VHDLWriter(Visitor):
 		:param assignment: The signal assignment.
 		"""
 		self._WriteStatementStart(assignment)
+		self._WritePostponed(assignment)
 		self._Write(f"{self._Keyword(ReservedWord.With)} ")
 		self._minimum = OperatorPrecedence.Range
 
@@ -3546,6 +3559,7 @@ class VHDLWriter(Visitor):
 		:param assignment: The signal assignment.
 		"""
 		self._WriteStatementStart(assignment)
+		self._WritePostponed(assignment)
 
 	def VisitConcurrentAssertStatement(self, assertion: ConcurrentAssertStatement) -> None:
 		"""
@@ -3556,6 +3570,7 @@ class VHDLWriter(Visitor):
 		:param assertion: The assertion.
 		"""
 		self._WriteStatementStart(assertion)
+		self._WritePostponed(assertion)
 		self._Write(f"{self._Keyword(ReservedWord.Assert)} ")
 		self._minimum = OperatorPrecedence.Range
 
@@ -3631,6 +3646,8 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``inner : block`` ... ``begin`` ... ``end block inner;``
 
+		A guard condition follows the reserved word ``block`` (:meth:`VisitGuardCondition`).
+
 		:param block:            The block statement.
 		:raises VHDLWriterError: If the block statement has no label.
 		"""
@@ -3638,7 +3655,29 @@ class VHDLWriter(Visitor):
 			raise VHDLWriterError("Block statement has no label.", block)
 
 		self._WriteStatementStart(block)
-		self._Write(f"{self._Keyword(ReservedWord.Block)}\n")
+		self._Write(self._Keyword(ReservedWord.Block))
+		if block.GuardCondition is None:
+			self._Write("\n")
+			self._indentation += 1
+
+	def VisitGuardCondition(self, block: ConcurrentBlockStatement) -> None:
+		"""
+		Write the left parenthesis of the guard condition of a block statement.
+
+		**Format:** ``inner : block (enable = '1')``
+
+		:param block: The block statement.
+		"""
+		self._Write(" (")
+		self._minimum = OperatorPrecedence.Range
+
+	def DepartGuardCondition(self, block: ConcurrentBlockStatement) -> None:
+		"""
+		Write the right parenthesis of the guard condition of a block statement; its header and declarations are indented.
+
+		:param block: The block statement.
+		"""
+		self._Write(")\n")
 		self._indentation += 1
 
 	def VisitIfGenerateStatement(self, statement: IfGenerateStatement) -> None:

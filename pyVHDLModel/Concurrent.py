@@ -2338,18 +2338,24 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin, Pos
 	"""
 	Represents the base-class of all concurrent signal assignments.
 
-	A concurrent signal assignment may be postponed (:data:`IsPostponed`).
+	A concurrent signal assignment may be postponed (:data:`IsPostponed`) and guarded (:data:`IsGuarded`): a guarded
+	assignment is controlled by the signal ``GUARD`` of the enclosing block (IEEE Std 1076-2008, 11.6).
 
 	.. seealso::
 
 	   * :class:`Concurrent simple signal assignment <pyVHDLModel.Concurrent.ConcurrentSimpleSignalAssignment>`
 	   * :class:`Concurrent selected signal assignment <pyVHDLModel.Concurrent.ConcurrentSelectedSignalAssignment>`
-	   * :class:`Conditional signal assignment <pyVHDLModel.Concurrent.ConcurrentConditionalSignalAssignment>`	"""
+	   * :class:`Conditional signal assignment <pyVHDLModel.Concurrent.ConcurrentConditionalSignalAssignment>`
+	"""
+
+	_isGuarded: bool  #: ``True`` if the signal assignment was declared guarded.
+
 	def __init__(
 		self,
 		label:         Nullable[str],
 		target:        SignalTargetSymbols,
 		isPostponed:   bool = False,
+		isGuarded:     bool = False,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
 	) -> None:
@@ -2359,6 +2365,7 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin, Pos
 		:param label:         The label of a model entity.
 		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param isPostponed:   Optional, ``True`` if the signal assignment was declared postponed. Default: ``False``.
+		:param isGuarded:     Optional, ``True`` if the signal assignment was declared guarded. Default: ``False``.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2367,10 +2374,30 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin, Pos
 		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		:raises ValueError:   If parameter 'isPostponed' is ``None``.
 		:raises TypeError:    If parameter 'isPostponed' is not of type :class:`bool`.
+		:raises ValueError:   If parameter 'isGuarded' is ``None``.
+		:raises TypeError:    If parameter 'isGuarded' is not of type :class:`bool`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
 		PostponableMixin.__init__(self, isPostponed)
+
+		if isGuarded is None:
+			raise ValueError("Parameter 'isGuarded' is None.")
+		elif not isinstance(isGuarded, bool):
+			ex = TypeError("Parameter 'isGuarded' is not of type 'bool'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(isGuarded)}'.")
+			raise ex
+
+		self._isGuarded = isGuarded
+
+	@readonly
+	def IsGuarded(self) -> bool:
+		"""
+		Check if the signal assignment is guarded (:attr:`_isGuarded`).
+
+		:returns: ``True``, if the signal assignment is guarded.
+		"""
+		return self._isGuarded
 
 
 @export
@@ -2399,6 +2426,7 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		target: SignalTargetSymbols,
 		waveform: Iterable[WaveformElement],
 		isPostponed: bool = False,
+		isGuarded:   bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -2409,6 +2437,7 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param waveform:      List of all waveform elements, in the order they were written.
 		:param isPostponed:   Optional, ``True`` if the signal assignment was declared postponed. Default: ``False``.
+		:param isGuarded:     Optional, ``True`` if the signal assignment was declared guarded. Default: ``False``.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2417,8 +2446,10 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		:raises ValueError:   If parameter 'isPostponed' is ``None``.
 		:raises TypeError:    If parameter 'isPostponed' is not of type :class:`bool`.
+		:raises ValueError:   If parameter 'isGuarded' is ``None``.
+		:raises TypeError:    If parameter 'isGuarded' is not of type :class:`bool`.
 		"""
-		super().__init__(label, target, isPostponed, documentation, parent)
+		super().__init__(label, target, isPostponed, isGuarded, documentation, parent)
 		WaveformMixin.__init__(self, waveform)
 
 	def Visit(self, visitor: Visitor) -> None:
@@ -2475,6 +2506,7 @@ class ConcurrentSelectedSignalAssignment(
 		selectedWaveforms: Iterable[SelectedWaveform],
 		isMatching: bool = False,
 		isPostponed: bool = False,
+		isGuarded:   bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -2489,6 +2521,7 @@ class ConcurrentSelectedSignalAssignment(
 		                          ``False``, an ordinary selected assignment.
 		:param isPostponed:       Optional, ``True`` if the signal assignment was declared postponed.
 		                          Default: ``False``.
+		:param isGuarded:         Optional, ``True`` if the signal assignment was declared guarded. Default: ``False``.
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2499,8 +2532,10 @@ class ConcurrentSelectedSignalAssignment(
 		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
 		:raises ValueError:       If parameter 'isPostponed' is ``None``.
 		:raises TypeError:        If parameter 'isPostponed' is not of type :class:`bool`.
+		:raises ValueError:       If parameter 'isGuarded' is ``None``.
+		:raises TypeError:        If parameter 'isGuarded' is not of type :class:`bool`.
 		"""
-		super().__init__(label, target, isPostponed, documentation, parent)
+		super().__init__(label, target, isPostponed, isGuarded, documentation, parent)
 		ExpressionMixin.__init__(self, expression)
 		SelectedWaveformsMixin.__init__(self, selectedWaveforms)
 		MatchingMixin.__init__(self, isMatching)
@@ -2552,6 +2587,7 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		target: SignalTargetSymbols,
 		conditionalWaveforms: Iterable[ConditionalWaveform],
 		isPostponed: bool = False,
+		isGuarded:   bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -2563,6 +2599,7 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		:param conditionalWaveforms: All alternatives, in order.
 		:param isPostponed:          Optional, ``True`` if the signal assignment was declared postponed.
 		                             Default: ``False``.
+		:param isGuarded:            Optional, ``True`` if the signal assignment was declared guarded. Default: ``False``.
 		:param documentation:        Optional, the documentation comment associated with this declaration.
 		                             Default: ``None``, no documentation.
 		:param parent:               Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2571,8 +2608,10 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		                             :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		:raises ValueError:          If parameter 'isPostponed' is ``None``.
 		:raises TypeError:           If parameter 'isPostponed' is not of type :class:`bool`.
+		:raises ValueError:          If parameter 'isGuarded' is ``None``.
+		:raises TypeError:           If parameter 'isGuarded' is not of type :class:`bool`.
 		"""
-		super().__init__(label, target, isPostponed, documentation, parent)
+		super().__init__(label, target, isPostponed, isGuarded, documentation, parent)
 		ConditionalWaveformsMixin.__init__(self, conditionalWaveforms)
 
 	def Visit(self, visitor: Visitor) -> None:

@@ -60,7 +60,8 @@ from pyVHDLModel.Concurrent    import ProcessStatement, ConcurrentProcedureCall,
                                       ConfigurationInstantiation, ConcurrentBlockStatement, GenerateBranch, \
                                       IfGenerateBranch, ElsifGenerateBranch, ElseGenerateBranch, IfGenerateStatement, \
                                       IndexedGenerateChoice, ConcurrentCase, GenerateCase, OthersGenerateCase, \
-                                      CaseGenerateStatement, ForGenerateStatement, PostponableMixin
+                                      CaseGenerateStatement, ForGenerateStatement, PostponableMixin, \
+                                      ConcurrentSignalAssignment
 from pyVHDLModel.Configuration import EntityAspectEntity, EntityAspectConfiguration, EntityAspectOpen, \
                                       BindingIndication, AllInstantiationList, OthersInstantiationList, \
                                       ComponentConfiguration, BlockConfiguration
@@ -3348,14 +3349,23 @@ class VHDLWriter(Visitor):
 		"""
 		Write the signal assignment delimiter (``<=``) between the target and the waveform of a signal assignment.
 
-		In a force assignment, the reserved word ``force`` follows, in a release assignment the reserved word ``release``.
+		In a force assignment, the reserved word ``force`` follows, in a release assignment the reserved word ``release``,
+		each with the force mode, if any. In a guarded concurrent signal assignment, the reserved word ``guarded`` follows.
+
+		**Format:** ``q <= force in '1'``, ``q <= release out`` or ``q <= guarded d``
 
 		:param element: The signal assignment.
 		"""
 		if isinstance(element, SignalForceAssignment):
 			self._Write(f" <= {self._Keyword(ReservedWord.Force)} ")
+			if (forceMode := element.ForceMode.ReservedWord) is not None:
+				self._Write(f"{self._Keyword(forceMode)} ")
 		elif isinstance(element, SignalReleaseAssignment):
 			self._Write(f" <= {self._Keyword(ReservedWord.Release)}")
+			if (forceMode := element.ForceMode.ReservedWord) is not None:
+				self._Write(f" {self._Keyword(forceMode)}")
+		elif isinstance(element, ConcurrentSignalAssignment) and element.IsGuarded:
+			self._Write(f" <= {self._Keyword(ReservedWord.Guarded)} ")
 		else:
 			self._Write(" <= ")
 

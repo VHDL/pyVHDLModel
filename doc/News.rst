@@ -35,6 +35,12 @@ Version 0.46.0 (2026)
      :meth:`~pyVHDLModel.Visitor.Visitor.DepartGuardCondition`. The VHDL writer writes both. Breaking change: both
      parameters precede ``label`` (assertion) resp. ``documentation``; pass ``label``, ``documentation`` and ``parent``
      by keyword.
+   * Signal assignment options (IEEE Std 1076-2008, 10.5.2.1 and 11.6), written by the VHDL writer: a concurrent signal
+     assignment may be guarded (``isGuarded`` after ``isPostponed``;
+     :data:`~pyVHDLModel.Concurrent.ConcurrentSignalAssignment.IsGuarded`), a force or release assignment names a force
+     mode (``forceMode`` before ``label``, ``Mode.In`` or ``Mode.Out``; new
+     :class:`~pyVHDLModel.Sequential.ForceModeMixin`). Breaking change: pass ``label``, ``documentation`` and ``parent``
+     by keyword.
 
    .. rubric:: Changes
 

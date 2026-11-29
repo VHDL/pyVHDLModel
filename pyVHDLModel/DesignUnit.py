@@ -1095,27 +1095,31 @@ class Package(
 
 	def FindDependentDeclarations(self) -> tuple[ModelEntity, ...]:
 		"""
-		Return the declared items of this generic package, which depend on a generic.
+		Return the declared items of this generic package and of its package body, which depend on a generic.
 
-		A package instantiation copies them and shares the others with the uninstantiated package
+		A package instantiation copies them and shares the others with the uninstantiated package and its package body
 		(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`). The names
 		aren't resolved yet, so the rule works on the designators an item names (:class:`DesignatorCollector`), in its
-		type marks, subtype indications, default expressions, signatures and constraints alike. A designator is dependent,
-		if it's the identifier of a generic, or of a dependent declared item. An algorithm and an example are in
-		:ref:`analyze/genericcopies`.
+		type marks, subtype indications, default expressions, signatures and constraints alike, and in the declared items
+		and statements of a subprogram body. A designator is dependent, if it's the identifier of a generic, or of a
+		dependent declared item. An algorithm and an example are in :ref:`analyze/genericcopies`.
 
 		.. rubric:: Algorithm
 
 		1. Collect the identifiers of the generics as dependent designators.
-		2. Iterate the declared items in declaration order, until no item is added: an item naming a dependent designator
-		   is dependent, its identifiers become dependent designators. A later declaration naming an earlier one is found
-		   in the same pass, an access type naming the full type of an incomplete type in the next one.
-		3. A dependent use clause (``use fixed_pkg.all;`` of a generic package ``fixed_pkg``) makes the dependent
+		2. Iterate the declared items of the package, then those of its package body (:attr:`PackageBody`), in declaration
+		   order, until no item is added: an item naming a dependent designator is dependent, its identifiers become
+		   dependent designators. A later declaration naming an earlier one is found in the same pass, an access type
+		   naming the full type of an incomplete type in the next one.
+		3. A dependent declared item of the package body completes the declarations of the package with its identifier,
+		   e.g. a subprogram body its subprogram declaration, a constant its deferred constant: these are dependent too.
+		4. A dependent use clause (``use fixed_pkg.all;`` of a generic package ``fixed_pkg``) makes the dependent
 		   designators of the generic package's uninstantiated package potentially visible: its generics and its dependent
 		   declarations become dependent designators. If the uninstantiated package isn't found, each later declared item
 		   naming anything is dependent.
 
-		:returns: Tuple of dependent declared items in declaration order, without use clauses.
+		:returns: Tuple of dependent declared items in declaration order, the package's first, then its package body's,
+		          without use clauses.
 		"""
 		from pyVHDLModel import Library
 
@@ -1146,19 +1150,27 @@ class Package(
 		for genericItem in self._genericItems:
 			dependentDesignators.update(normalizedIdentifiersOf(genericItem))
 
+		bodyItems =     () if self._packageBody is None else tuple(self._packageBody._declaredItems)
+		items =         (*self._declaredItems, *bodyItems)
 		designatorsOf = {}
-		for item in self._declaredItems:
+		for item in items:
 			collector = DesignatorCollector()
 			item.Visit(collector)
 			designatorsOf[item] = collector._designators
 
-		dependents =       {}
-		opaqueUseClauses = set()
-		isChanged =        True
+		completableIdentifiersOf = {
+			item: normalizedIdentifiersOf(item) for item in self._declaredItems
+			if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin))
+		}
+
+		dependents =           {}
+		completedDesignators = set()
+		opaqueUseClauses =     set()
+		isChanged =            True
 		while isChanged:
 			isChanged =             False
 			isEverythingDependent = False
-			for item in self._declaredItems:
+			for item in items:
 				if item in opaqueUseClauses:
 					isEverythingDependent = True
 					continue
@@ -1169,7 +1181,9 @@ class Package(
 				if isEverythingDependent:
 					if len(designators) == 0:
 						continue
-				elif dependentDesignators.isdisjoint(designators):
+				elif dependentDesignators.isdisjoint(designators) and (
+					item not in completableIdentifiersOf or completedDesignators.isdisjoint(completableIdentifiersOf[item])
+				):
 					continue
 
 				dependents[item] = None
@@ -1177,6 +1191,8 @@ class Package(
 				if not isinstance(item, UseClause):
 					if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin)):
 						dependentDesignators.update(normalizedIdentifiersOf(item))
+						if item._parent is not self:
+							completedDesignators.update(normalizedIdentifiersOf(item))
 
 					continue
 
@@ -1196,13 +1212,16 @@ class Package(
 						dependentDesignators.update(normalizedIdentifiersOf(genericItem))
 
 					for declaration in uninstantiatedPackage.FindDependentDeclarations():
-						if isinstance(declaration, (NamedEntityMixin, MultipleNamedEntityMixin)):
+						if (
+							declaration._parent is uninstantiatedPackage
+							and isinstance(declaration, (NamedEntityMixin, MultipleNamedEntityMixin))
+						):
 							dependentDesignators.update(normalizedIdentifiersOf(declaration))
 
 				if item in opaqueUseClauses:
 					isEverythingDependent = True
 
-		return tuple(item for item in self._declaredItems if item in dependents and not isinstance(item, UseClause))
+		return tuple(item for item in items if item in dependents and not isinstance(item, UseClause))
 
 	def DenoteBy(
 		self,

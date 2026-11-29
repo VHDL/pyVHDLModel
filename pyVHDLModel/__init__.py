@@ -1550,8 +1550,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		4. Unlink architectures from entities and package bodies from packages: an entity's architectures, a package's
 		   body, the symbols referencing the entity or package, and the link to the parent namespace. Unlink deferred
 		   constants from their full declarations.
-		5. Unlink package instantiations from their generic package: the symbol, the components copied from it, the copies
-		   of its generics and declarations (:attr:`PackageInstantiation.Copies
+		5. Unlink package instantiations from their generic package: the symbol, the package body, the components copied
+		   from it, the copies of its generics and declarations (:attr:`PackageInstantiation.Copies
 		   <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`), the actuals of the generics and the references of the
 		   actuals' symbols.
 		6. Unbind all components: their entity and blackbox state.
@@ -3879,13 +3879,14 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		1. Iterate all package instances.
 
-		   .. todo::
-
-		      * Check if package body symbol's name exists as a package in this library.
-		      * Add package body to package :attr:`pyVHDLModel.DesignUnit.Package._packageBody`.
-		      * Assign found package to package body's package symbol :attr:`pyVHDLModel.DesignUnit.PackageBody._package`
-		      * Set parent namespace of package body's namespace to the package's namespace.
-		      * Add an edge in the dependency graph from the package body's corresponding dependency vertex to the package's corresponding dependency vertex.
+		   * Find the generic package the package instance's name ``lib.pkg`` denotes (``work`` is this library).
+		   * Assign the generic package to the package instance's package symbol
+		     :attr:`pyVHDLModel.Instantiation.PackageInstantiation._packageReference`.
+		   * Add an edge in the dependency graph from the package instance's dependency vertex to the generic package's
+		     dependency vertex, and, if the generic package has a package body, to the package body's dependency vertex:
+		     the package body is analyzed before the package instance.
+		   * Copy the declarations depending on a generic into the package instance.
+		     |rarr| :meth:`pyVHDLModel.Instantiation.PackageInstantiation.Instantiate`
 
 		:raises PackageInstantiationLibraryNotFoundError:   If the library of the generic package doesn't exist in the
 		                                                    design.
@@ -3957,6 +3958,11 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 				dependency = packageInstance._dependencyVertex.EdgeToVertex(package._dependencyVertex)  # , edgeValue=packageReference)
 				dependency["kind"] = DependencyGraphEdgeKind.PackageInstantiation
+
+				# add "package instance -> package body" relation in dependency graph
+				if (packageBody := package._packageBody) is not None:
+					dependency =         packageInstance._dependencyVertex.EdgeToVertex(packageBody._dependencyVertex)
+					dependency["kind"] = DependencyGraphEdgeKind.PackageInstantiation
 
 				packageInstance.Instantiate()
 

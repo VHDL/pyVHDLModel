@@ -31,11 +31,13 @@
 """Tests for pyVHDLModel.Name."""
 from pyTooling.Testing       import Testcase
 
-from pyVHDLModel.Expression  import IntegerLiteral
+from pyVHDLModel.Base        import Direction, SimpleRange, RangeFromName
+from pyVHDLModel.Expression  import IntegerLiteral, DescendingRangeExpression
 from pyVHDLModel.Association import GenericAssociationItem
 from pyVHDLModel.Name        import Name, SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
                                     AttributeName, AllName, OpenName, PredefinedAttribute
 from pyVHDLModel.Subprogram  import SubprogramSignature
+from pyVHDLModel.Symbol      import RangeAttributeSymbol
 
 from tests.unit              import _Element, _subtypeSymbol
 
@@ -97,6 +99,13 @@ class Names(Testcase):
 
 		self.assertIs(parent, name.Parent)
 
+	def test_Prefix_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			_Name("member", "pkg")
+
+		self.assertEqual("Parameter 'prefix' is not of type 'Name'.", str(context.exception))
+		self.assertEqual(["Got type 'str'."], context.exception.__notes__)
+
 
 class SimpleNames(Testcase):
 	def test_Construction(self) -> None:
@@ -145,10 +154,60 @@ class IndexedNames(Testcase):
 
 class SlicedNames(Testcase):
 	def test_Construction(self) -> None:
+		"""``v(3 downto 0)``."""
 		prefix = SimpleName("v")
-		name = SlicedName("", prefix)
+		rng =    SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo)
+		name =   SlicedName(prefix, rng)
 
+		self.assertEqual("", name.Identifier)
 		self.assertIs(prefix, name.Prefix)
+		self.assertIs(prefix, name.Root)
+		self.assertIs(name, prefix.Parent)
+		self.assertIs(rng, name.Range)
+		self.assertIs(name, rng.Parent)
+		self.assertIsNone(name.Parent)
+		self.assertEqual("v(3 downto 0)", str(name))
+
+	def test_RangeFromName(self) -> None:
+		"""``v(r'range)``."""
+		rng =  RangeFromName(RangeAttributeSymbol(AttributeName("range", SimpleName("r"))))
+		name = SlicedName(SimpleName("v"), rng)
+
+		self.assertIs(rng, name.Range)
+		self.assertIs(name, rng.Parent)
+
+	def test_WithParent(self) -> None:
+		parent = _Element()
+		name =   SlicedName(SimpleName("v"), SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To), parent)
+
+		self.assertIs(parent, name.Parent)
+
+	def test_Prefix_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			SlicedName(None, SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo))
+
+		self.assertEqual("Parameter 'prefix' is None.", str(context.exception))
+
+	def test_Prefix_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SlicedName("v", SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo))
+
+		self.assertEqual("Parameter 'prefix' is not of type 'Name'.", str(context.exception))
+		self.assertEqual(["Got type 'str'."], context.exception.__notes__)
+
+	def test_Range_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			SlicedName(SimpleName("v"), None)
+
+		self.assertEqual("Parameter 'rng' is None.", str(context.exception))
+
+	def test_Range_Type(self) -> None:
+		"""A range expression is an expression, no range."""
+		with self.assertRaises(TypeError) as context:
+			SlicedName(SimpleName("v"), DescendingRangeExpression(IntegerLiteral(3), IntegerLiteral(0)))
+
+		self.assertEqual("Parameter 'rng' is not of type 'Range'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Expression.DescendingRangeExpression'."], context.exception.__notes__)
 
 
 class SelectedNames(Testcase):

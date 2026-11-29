@@ -416,6 +416,13 @@ Version 0.45.0 (2026)
    * The declarations of ``std.standard`` had no parent; their parent is the package.
    * :data:`Subtype.Range <pyVHDLModel.Type.Subtype.Range>` was always ``None`` for a subtype read by pyGHDL: it
      returned a field no constructor parameter set. It returns the range constraint of the subtype indication now.
+   * :class:`~pyVHDLModel.Name.SlicedName` had no range: the discrete range of a slice like ``v(3 downto 0)`` or
+     ``v(r'range)`` was lost, the VHDL writer rejected the name. A sliced name keeps its discrete range as a child
+     (:data:`SlicedName.Range <pyVHDLModel.Name.SlicedName.Range>`, a :class:`~pyVHDLModel.Base.SimpleRange` or a
+     :class:`~pyVHDLModel.Base.RangeFromName`), the VHDL writer writes ``v(3 downto 0)``. Breaking change: the
+     constructor is ``SlicedName(prefix, rng, parent)`` like :class:`~pyVHDLModel.Name.IndexedName` (was
+     ``SlicedName(identifier, prefix, parent)``). A prefix, which isn't a :class:`~pyVHDLModel.Name.Name`, raises a
+     ``TypeError`` for every name.
 
    .. rubric:: Documentation
 

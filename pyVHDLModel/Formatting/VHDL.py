@@ -935,13 +935,13 @@ class VHDLWriter(Visitor):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
 	) -> None:
 		"""
-		Write the left parenthesis enclosing the operand of a type conversion, an architecture name or the parameter
-		expression of an attribute name.
+		Write the left parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
+		expression of an attribute name or the discrete range of a sliced name.
 
-		**Format:** ``integer(r)``, ``entity work.counter(rtl)`` or ``m'range(2)``
+		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)`` or ``v(3 downto 0)``
 
 		:param element: The element enclosing the item.
 		"""
@@ -1987,18 +1987,6 @@ class VHDLWriter(Visitor):
 			return f"\n{self._Indentation(writtenList._indentation)})"
 
 		return ")"
-
-	def VisitSlicedName(self, name: SlicedName) -> None:
-		"""
-		Reject a sliced name, because it carries no discrete range.
-
-		:param name:             The sliced name.
-		:raises VHDLWriterError: Always, because a sliced name carries no discrete range. |br|
-		                         Use a :class:`~pyVHDLModel.Name.ParenthesisName` with a range expression as association.
-		"""
-		ex = VHDLWriterError("Sliced name carries no discrete range.", name)
-		ex.add_note("Use a 'ParenthesisName' with a range expression as association.")
-		raise ex
 
 	def VisitOpenName(self, name: OpenName) -> None:
 		"""
@@ -3530,11 +3518,11 @@ class VHDLWriter(Visitor):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
 	) -> None:
 		"""
-		Write the right parenthesis enclosing the operand of a type conversion, an architecture name or the parameter
-		expression of an attribute name.
+		Write the right parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
+		expression of an attribute name or the discrete range of a sliced name.
 
 		:param element: The element enclosing the item.
 		"""

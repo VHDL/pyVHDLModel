@@ -153,3 +153,11 @@ class AttributeSpecifications(Testcase):
 
 		self.assertIs(expression, specification.Expression)
 		self.assertIs(specification, expression.Parent)
+
+	def test_ToString(self) -> None:
+		"""``attribute bits of byte, word : subtype is 8;``"""
+		specification = AttributeSpecification(
+			[SimpleName("byte"), SimpleName("word")], SimpleName("bits"), EntityClass.Subtype, IntegerLiteral(8)
+		)
+
+		self.assertEqual("attribute bits of byte, word : subtype is 8", str(specification))

@@ -42,8 +42,9 @@ from pyTooling.Testing      import Testcase
 
 from pyVHDLModel.Base       import Mode
 from pyVHDLModel.Exception  import BlackboxWarning, VHDLModelWarning
-from pyVHDLModel.Name       import SimpleName, SelectedName
-from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, LibraryReferenceSymbol, SimpleSubtypeSymbol
+from pyVHDLModel.Name       import SimpleName, SelectedName, AllName
+from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, LibraryReferenceSymbol, SimpleSubtypeSymbol, \
+                                   PackageMemberReferenceSymbol, ContextReferenceSymbol
 from pyVHDLModel.Object     import Constant, Signal, Variable, SharedVariable, File, DeferredConstant
 from pyVHDLModel.Type       import FullType, Subtype
 from pyVHDLModel.Subprogram import Function, Procedure
@@ -80,6 +81,23 @@ class References(Testcase):
 		reference = ContextReference([])
 
 		self.assertIsInstance(reference, Reference)
+
+	def test_ToString(self) -> None:
+		"""
+		``library std, ieee;``, ``use ieee.numeric_std.all;``, ``context ieee.ieee_std_context;``.
+
+		The names render, not the symbols: unresolved symbols render without ``?``.
+		"""
+		std =              LibraryReferenceSymbol(SimpleName("std"))
+		ieee =             LibraryReferenceSymbol(SimpleName("ieee"))
+		libraryClause =    LibraryClause([std, ieee])
+		numericStd =       PackageMemberReferenceSymbol(AllName(SelectedName("numeric_std", SimpleName("ieee"))))
+		useClause =        UseClause([numericStd])
+		contextReference = ContextReference([ContextReferenceSymbol(SelectedName("ieee_std_context", SimpleName("ieee")))])
+
+		self.assertEqual("library std, ieee", str(libraryClause))
+		self.assertEqual("use ieee.numeric_std.all", str(useClause))
+		self.assertEqual("context ieee.ieee_std_context", str(contextReference))
 
 
 class _ConcreteDesignUnit(DesignUnit):

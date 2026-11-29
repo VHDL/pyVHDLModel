@@ -312,6 +312,17 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 		"""
 		return self._expression
 
+	def __str__(self) -> str:
+		"""
+		Formats the attribute specification.
+
+		**Format:** ``attribute TotalBits of BusType : subtype is 32``
+
+		:returns: Formatted attribute specification.
+		"""
+		names = ", ".join(str(name) for name in self._identifiers)
+		return f"attribute {self._attribute!s} of {names} : {self._entityClass.ReservedWord!s} is {self._expression!s}"
+
 
 # TODO: move somewhere else
 @export

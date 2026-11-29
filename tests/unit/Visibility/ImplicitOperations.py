@@ -346,7 +346,7 @@ class PredefinedTypeMarks(Testcase):
 
 	def test_Standard(self) -> None:
 		"""Every type mark of the implicit operations of the types of ``std.standard`` and ``ieee`` is resolved."""
-		design = _design(Package("p"))
+		design = _design(Package("p"), ieee=True)
 
 		for library in (design.Libraries["std"], design.Libraries["ieee"]):
 			for package in library.Packages.values():
@@ -666,7 +666,7 @@ class Hidden(Testcase):
 		"""``ieee.numeric_std`` declares ``"="`` of ``unresolved_unsigned``: the implicit one isn't imported."""
 		library =    LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))])
 		entity =     Entity("e", [library, _use("ieee.numeric_std.all")])
-		design =     _design(entity)
+		design =     _design(entity, ieee=True)
 		numericStd = design.Libraries["ieee"].Packages["numeric_std"]
 		unsigned =   numericStd.Types["unresolved_unsigned"]
 		implicit =   [operation for operation in unsigned.ImplicitOperations if operation.NormalizedDesignator == "="]

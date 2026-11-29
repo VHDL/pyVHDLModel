@@ -320,7 +320,7 @@ class StdULogics(Testcase):
 	def test_VectorMatchingOperators(self) -> None:
 		"""After the analysis, ``std_ulogic_vector`` declares ``"?="`` and ``"?/="`` returning ``std_ulogic``."""
 		entity = Entity("e", [LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))]), _use("ieee.std_logic_1164.all")])
-		design = _design(entity)
+		design = _design(entity, ieee=True)
 		vector = design.GetPackage("ieee", "std_logic_1164").Types["std_ulogic_vector"]
 
 		for operatorSymbol in ("?=", "?/="):

@@ -278,7 +278,11 @@ class GenericPackages(Testcase):
 		)
 		instantiation =    _instantiation("p", "gp", _association("fixed_pkg", _name("IEEE.fixed_pkg")))
 		instantiation.AddContextItem(_libraryClause("ieee"))
-		design =           _design(Package("gp", [_libraryClause("ieee")], genericItems=[interfacePackage]), instantiation)
+		design =           _design(
+			Package("gp", [_libraryClause("ieee")], genericItems=[interfacePackage]),
+			instantiation,
+			ieee=True
+		)
 
 		self.assertIs(design.Libraries["ieee"].Packages["fixed_pkg"], instantiation.Actuals["fixed_pkg"])
 

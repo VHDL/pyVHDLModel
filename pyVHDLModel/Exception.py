@@ -58,6 +58,7 @@ if TYPE_CHECKING:  # pragma: no cover
 	from pyVHDLModel.Expression    import Literal as _Literal
 	from pyVHDLModel.Instantiation import PackageInstantiation as _PackageInstantiation
 	from pyVHDLModel.Namespace     import Namespace as _Namespace, Import as _Import
+	from pyVHDLModel.Object        import DeferredConstant as _DeferredConstant
 
 
 ElementType = TypeVar("ElementType", bound="ModelEntity")  #: Type of the model entity to remove, which is still in use.
@@ -437,6 +438,55 @@ class GenericMapWarning(VHDLModelCriticalWarning):
 		"""
 		return self._association
 
+
+@export
+class DeferredConstantWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when a deferred constant has no full declaration (IEEE Std 1076-2008, 4.8).
+
+	The analysis reports it (:meth:`Design.LinkDeferredConstants <pyVHDLModel.Design.LinkDeferredConstants>`), e.g. for
+	a package without package body or a package body without a constant declaration of the deferred constant's
+	identifier. The deferred constant isn't linked then
+	(:data:`DeferredConstant.ConstantReference <pyVHDLModel.Object.DeferredConstant.ConstantReference>`).
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_deferredConstant: _DeferredConstant  #: The deferred constant.
+	_identifier:       str                #: The identifier without full declaration.
+
+	def __init__(self, message: str, /, *, deferredConstant: _DeferredConstant, identifier: str) -> None:
+		"""
+		Initializes the warning with the deferred constant and its identifier without full declaration.
+
+		:param message:          The warning's message.
+		:param deferredConstant: The deferred constant.
+		:param identifier:       The identifier without full declaration.
+		"""
+		super().__init__(message)
+		self._deferredConstant = deferredConstant
+		self._identifier =       identifier
+
+	@readonly
+	def DeferredConstant(self) -> _DeferredConstant:
+		"""
+		Read-only property to access the deferred constant (:attr:`_deferredConstant`).
+
+		:returns: The deferred constant.
+		"""
+		return self._deferredConstant
+
+	@readonly
+	def Identifier(self) -> str:
+		"""
+		Read-only property to access the identifier without full declaration (:attr:`_identifier`).
+
+		:returns: The identifier, as written in the deferred constant declaration.
+		"""
+		return self._identifier
 
 @export
 class BlackboxWarning(VHDLModelWarning):

@@ -300,6 +300,11 @@ Version 0.45.0 (2026)
      instantiation. A generic map aspect, which doesn't fit the generics, is a
      :exc:`~pyVHDLModel.Exception.GenericMapWarning` (new). The actuals of
      generic subprograms aren't resolved yet (:exc:`~pyVHDLModel.Exception.NotImplementedWarning`).
+   * The analysis links each deferred constant to its full declaration in the package body (IEEE Std 1076-2008, 4.8;
+     :meth:`~pyVHDLModel.Design.LinkDeferredConstants`, new, after
+     :meth:`~pyVHDLModel.Design.IndexPackageBodies`): :data:`DeferredConstant.ConstantReference
+     <pyVHDLModel.Object.DeferredConstant.ConstantReference>` references it. An identifier without full declaration,
+     also in a package without package body, is a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` (new).
    * The predefined package bodies declare the full constants of their packages' deferred constants:
      ``VitalDefDelay01`` and ``VitalDefDelay01Z`` of ``ieee.VITAL_Primitives`` (``VitalZeroDelay01``,
      ``VitalZeroDelay01Z``), ``fphdlsynth_or_real`` of ``ieee.float_generic_pkg`` (``true``) and, with VHDL-2019,

@@ -90,6 +90,28 @@ class Blocks(Testcase):
 			[event[0] for event in recorder.Events]
 		)
 
+	def test_Block_GuardCondition(self) -> None:
+		"""The guard condition is enclosed by its events, before the declared items."""
+		condition = SimpleObjectOrFunctionCallSymbol(SimpleName("en"))
+		block =     ConcurrentBlockStatement("b", guardCondition=condition)
+		recorder =  FullRecorder()
+
+		block.Visit(recorder)
+
+		self.assertEqual([
+			("VisitConcurrentBlockStatement",  block),
+			("VisitGuardCondition",            block),
+			("VisitSymbol",                    condition),
+			("VisitSimpleName",                condition.Name),
+			("DepartSimpleName",               condition.Name),
+			("DepartSymbol",                   condition),
+			("DepartGuardCondition",           block),
+			("VisitBegin",                     block),
+			("VisitEnd",                       block),
+			("VisitTerminator",                block),
+			("DepartConcurrentBlockStatement", block),
+		], recorder.Events)
+
 
 class Generates(Testcase):
 	def test_If(self) -> None:

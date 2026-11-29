@@ -643,6 +643,50 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 
 
 @export
+class PostponableMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A mixin-class for concurrent statements, which can be postponed (IEEE Std 1076-2008, 11.3 to 11.6).
+
+	A postponed process runs in the last delta cycle of a simulation cycle (:data:`IsPostponed`); a postponed concurrent
+	procedure call, assertion or signal assignment is equivalent to a postponed process.
+
+	.. seealso::
+
+	   * :class:`Process statement <pyVHDLModel.Concurrent.ProcessStatement>`
+	   * :class:`Concurrent procedure call <pyVHDLModel.Concurrent.ConcurrentProcedureCall>`
+	   * :class:`Concurrent signal assignment <pyVHDLModel.Concurrent.ConcurrentSignalAssignment>`
+	   * :class:`Concurrent assert statement <pyVHDLModel.Concurrent.ConcurrentAssertStatement>`
+	"""
+	_isPostponed: bool  #: ``True`` if the statement was declared postponed.
+
+	def __init__(self, isPostponed: bool) -> None:
+		"""
+		Initializes a concurrent statement, which can be postponed.
+
+		:param isPostponed: ``True`` if the statement was declared postponed.
+		:raises ValueError: If parameter 'isPostponed' is ``None``.
+		:raises TypeError:  If parameter 'isPostponed' is not of type :class:`bool`.
+		"""
+		if isPostponed is None:
+			raise ValueError("Parameter 'isPostponed' is None.")
+		elif not isinstance(isPostponed, bool):
+			ex = TypeError("Parameter 'isPostponed' is not of type 'bool'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(isPostponed)}'.")
+			raise ex
+
+		self._isPostponed = isPostponed
+
+	@readonly
+	def IsPostponed(self) -> bool:
+		"""
+		Check if the statement is postponed (:attr:`_isPostponed`).
+
+		:returns: ``True``, if the statement is postponed.
+		"""
+		return self._isPostponed
+
+
+@export
 @abstractclass
 class Instantiation(ConcurrentStatement, GenericMapAspectMixin, PortMapAspectMixin):
 	"""
@@ -918,26 +962,33 @@ class ConfigurationInstantiation(Instantiation):
 
 
 @export
-class ProcessStatement(ConcurrentStatement, SequentialDeclarationRegionMixin, SequentialStatementsMixin):
+class ProcessStatement(
+	ConcurrentStatement,
+	SequentialDeclarationRegionMixin,
+	SequentialStatementsMixin,
+	PostponableMixin
+):
 	"""
 	Represents a process statement.
 
 	A process declares its own items (:data:`DeclaredItems`) and groups sequential statements
-	(:data:`Statements`). It may name a sensitivity list (:data:`SensitivityList`).
+	(:data:`Statements`). It may name a sensitivity list (:data:`SensitivityList`) and be postponed
+	(:data:`IsPostponed`).
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
-	        proc : process (clock)
-	      --^^^^                     <- optional Label
-	      --                ^^^^^    <- optional SensitivityList
+	        proc : postponed process (clock)
+	      --^^^^                               <- optional Label
+	      --       ^^^^^^^^^                   <- optional IsPostponed
+	      --                          ^^^^^    <- optional SensitivityList
 	          variable v : bit;
-	      --  ^^^^^^^^^^^^^^^^^      <- DeclaredItems
+	      --  ^^^^^^^^^^^^^^^^^                <- DeclaredItems
 	        begin
 	          v := '1';
-	      --  ^^^^^^^^^              <- Statements
-	        end process;
+	      --  ^^^^^^^^^                        <- Statements
+	        end postponed process;
 	"""
 
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Process,)  #: Reserved words after ``end``.
@@ -952,6 +1003,7 @@ class ProcessStatement(ConcurrentStatement, SequentialDeclarationRegionMixin, Se
 		declaredItems: Nullable[Iterable] = None,
 		statements: Nullable[Iterable[SequentialStatement]] = None,
 		sensitivityList: Nullable[Iterable[Name]] = None,
+		isPostponed: bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -965,13 +1017,17 @@ class ProcessStatement(ConcurrentStatement, SequentialDeclarationRegionMixin, Se
 		                        Default: ``None``, no statements.
 		:param sensitivityList: Optional, list of all signal names in the sensitivity list.
 		                        Default: ``None``, no sensitivity list.
+		:param isPostponed:     Optional, ``True`` if the process was declared postponed. Default: ``False``.
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:     If parameter 'isPostponed' is ``None``.
+		:raises TypeError:      If parameter 'isPostponed' is not of type :class:`bool`.
 		"""
 		super().__init__(label, documentation, parent)
 		SequentialDeclarationRegionMixin.__init__(self, self._normalizedLabel, declaredItems)
 		SequentialStatementsMixin.__init__(self, statements)
+		PostponableMixin.__init__(self, isPostponed)
 
 		if sensitivityList is None:
 			self._sensitivityList = None
@@ -1033,19 +1089,21 @@ class ProcessStatement(ConcurrentStatement, SequentialDeclarationRegionMixin, Se
 
 
 @export
-class ConcurrentProcedureCall(ConcurrentStatement, ProcedureCallMixin):
+class ConcurrentProcedureCall(ConcurrentStatement, ProcedureCallMixin, PostponableMixin):
 	"""
 	Represents a concurrent procedure call.
 
-	Like every concurrent statement, it can carry an optional label (:data:`Label`).
+	Like every concurrent statement, it can carry an optional label (:data:`Label`). It may be postponed
+	(:data:`IsPostponed`).
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
-	        proc_lbl : proc(clock, open);
-	      --^^^^^^^^                        <- optional Label
-	      --           ^^^^^^^^^^^^^^^^^    <- the call
+	        proc_lbl : postponed proc(clock, open);
+	      --^^^^^^^^                                  <- optional Label
+	      --           ^^^^^^^^^                      <- optional IsPostponed
+	      --                     ^^^^^^^^^^^^^^^^^    <- the call
 
 	.. seealso::
 
@@ -1056,6 +1114,7 @@ class ConcurrentProcedureCall(ConcurrentStatement, ProcedureCallMixin):
 		label: Nullable[str],
 		procedureName: Symbol,
 		parameterAssociationItems: Nullable[Iterable[ParameterAssociationItem]] = None,
+		isPostponed: bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -1066,12 +1125,17 @@ class ConcurrentProcedureCall(ConcurrentStatement, ProcedureCallMixin):
 		:param procedureName:             Reference to the called procedure.
 		:param parameterAssociationItems: Optional, list of all parameter associations of the call.
 		                                  Default: ``None``, no parameter associations.
+		:param isPostponed:               Optional, ``True`` if the procedure call was declared postponed.
+		                                  Default: ``False``.
 		:param documentation:             Optional, the documentation comment associated with this declaration.
 		                                  Default: ``None``, no documentation.
 		:param parent:                    Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:               If parameter 'isPostponed' is ``None``.
+		:raises TypeError:                If parameter 'isPostponed' is not of type :class:`bool`.
 		"""
 		super().__init__(label, documentation, parent)
 		ProcedureCallMixin.__init__(self, procedureName, parameterAssociationItems)
+		PostponableMixin.__init__(self, isPostponed)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1103,16 +1167,17 @@ class ConcurrentBlockStatement(
 
 	A block groups concurrent statements (:data:`Statements`) and may declare its own items
 	(:data:`DeclaredItems`). It always forms a hierarchy level; independently of that, it may also have
-	a block header: a generic clause (:data:`GenericItems`) with its generic map aspect
-	(:data:`GenericAssociationItems`), and a port clause (:data:`PortItems`) with its port map aspect
+	a guard condition (:data:`GuardCondition`) and a block header: a generic clause (:data:`GenericItems`) with its
+	generic map aspect (:data:`GenericAssociationItems`), and a port clause (:data:`PortItems`) with its port map aspect
 	(:data:`PortAssociationItems`).
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
-	        blk : block
+	        blk : block (enable = '1')
 	      --^^^                              <- Label
+	      --             ^^^^^^^^^^^^        <- optional GuardCondition
 	          generic (G : positive := 1);
 	      --          ^^^^^^^^^^^^^^^^^^     <- GenericItems
 	          generic map (G => 2);
@@ -1135,6 +1200,9 @@ class ConcurrentBlockStatement(
 
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Block,)  #: Reserved words after ``end``.
 	_END_KEYWORDS_OPTIONAL: ClassVar[bool] =                     False                  #: The reserved words after ``end`` are optional.
+
+	_guardCondition: Nullable[ExpressionUnion]  #: The guard condition, or ``None`` if the block has none.
+
 	def __init__(
 		self,
 		label:                   str,
@@ -1144,6 +1212,7 @@ class ConcurrentBlockStatement(
 		portAssociationItems:    Nullable[Iterable[PortAssociationItem]] = None,
 		declaredItems:           Nullable[Iterable] = None,
 		statements:              Iterable[ConcurrentStatement] = None,
+		guardCondition:          Nullable[ExpressionUnion] = None,
 		documentation:           Nullable[str] = None,
 		allowBlackbox:           Nullable[bool] = None,
 		parent:                  Nullable[ModelEntity] = None,
@@ -1165,6 +1234,7 @@ class ConcurrentBlockStatement(
 		                                Default: ``None``, no declared items.
 		:param statements:              Optional, list of all concurrent statements in this construct.
 		                                Default: ``None``, no statements.
+		:param guardCondition:          Optional, the guard condition. Default: ``None``, no guard condition.
 		:param documentation:           Optional, the documentation comment associated with this declaration.
 		                                Default: ``None``, no documentation.
 		:param allowBlackbox:           Optional, allow blackboxes for components in language entity.
@@ -1190,13 +1260,23 @@ class ConcurrentBlockStatement(
 		ConcurrentStatementsMixin.__init__(self, statements)
 		AllowBlackboxMixin.__init__(self, allowBlackbox)
 
+		self._guardCondition = guardCondition
+		if guardCondition is not None:
+			guardCondition.Parent = self
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this block, its block header, its declared items and its statements with a visitor.
+		Walk this block, its guard condition (if any), its block header, its declared items and its statements with a
+		visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
 		visitor.VisitConcurrentBlockStatement(self)
+		if self._guardCondition is not None:
+			visitor.VisitGuardCondition(self)
+			self._guardCondition.Visit(visitor)
+			visitor.DepartGuardCondition(self)
+
 		self._VisitGenericClause(visitor)
 		self._VisitGenericMapAspect(visitor)
 		self._VisitPortClause(visitor)
@@ -1214,6 +1294,14 @@ class ConcurrentBlockStatement(
 
 		self._namespace.ParentNamespace = parent._namespace
 
+	@readonly
+	def GuardCondition(self) -> Nullable[ExpressionUnion]:
+		"""
+		Read-only property to access the guard condition (:attr:`_guardCondition`).
+
+		:returns: The guard condition, or ``None`` if not set.
+		"""
+		return self._guardCondition
 
 	def IndexDeclaredItems(self) -> None:
 		"""
@@ -2246,9 +2334,11 @@ class ForGenerateStatement(GenerateStatement, ConcurrentDeclarationRegionMixin, 
 
 @export
 @abstractclass
-class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin):
+class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin, PostponableMixin):
 	"""
 	Represents the base-class of all concurrent signal assignments.
+
+	A concurrent signal assignment may be postponed (:data:`IsPostponed`).
 
 	.. seealso::
 
@@ -2259,6 +2349,7 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin):
 		self,
 		label:         Nullable[str],
 		target:        SignalTargetSymbols,
+		isPostponed:   bool = False,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
 	) -> None:
@@ -2267,15 +2358,19 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin):
 
 		:param label:         The label of a model entity.
 		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
+		:param isPostponed:   Optional, ``True`` if the signal assignment was declared postponed. Default: ``False``.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'target' is None.
 		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
 		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
+		:raises ValueError:   If parameter 'isPostponed' is ``None``.
+		:raises TypeError:    If parameter 'isPostponed' is not of type :class:`bool`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
+		PostponableMixin.__init__(self, isPostponed)
 
 
 @export
@@ -2303,6 +2398,7 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		label: Nullable[str],
 		target: SignalTargetSymbols,
 		waveform: Iterable[WaveformElement],
+		isPostponed: bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -2312,14 +2408,17 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		:param label:         The label of a model entity.
 		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param waveform:      List of all waveform elements, in the order they were written.
+		:param isPostponed:   Optional, ``True`` if the signal assignment was declared postponed. Default: ``False``.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'target' is None.
 		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
 		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
+		:raises ValueError:   If parameter 'isPostponed' is ``None``.
+		:raises TypeError:    If parameter 'isPostponed' is not of type :class:`bool`.
 		"""
-		super().__init__(label, target, documentation, parent)
+		super().__init__(label, target, isPostponed, documentation, parent)
 		WaveformMixin.__init__(self, waveform)
 
 	def Visit(self, visitor: Visitor) -> None:
@@ -2375,6 +2474,7 @@ class ConcurrentSelectedSignalAssignment(
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
 		isMatching: bool = False,
+		isPostponed: bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -2387,6 +2487,8 @@ class ConcurrentSelectedSignalAssignment(
 		:param selectedWaveforms: All alternatives, in order.
 		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
 		                          ``False``, an ordinary selected assignment.
+		:param isPostponed:       Optional, ``True`` if the signal assignment was declared postponed.
+		                          Default: ``False``.
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2395,8 +2497,10 @@ class ConcurrentSelectedSignalAssignment(
 		                          :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		:raises ValueError:       If parameter 'isMatching' is None.
 		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
+		:raises ValueError:       If parameter 'isPostponed' is ``None``.
+		:raises TypeError:        If parameter 'isPostponed' is not of type :class:`bool`.
 		"""
-		super().__init__(label, target, documentation, parent)
+		super().__init__(label, target, isPostponed, documentation, parent)
 		ExpressionMixin.__init__(self, expression)
 		SelectedWaveformsMixin.__init__(self, selectedWaveforms)
 		MatchingMixin.__init__(self, isMatching)
@@ -2447,6 +2551,7 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		label: Nullable[str],
 		target: SignalTargetSymbols,
 		conditionalWaveforms: Iterable[ConditionalWaveform],
+		isPostponed: bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -2456,14 +2561,18 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		:param label:                The label of a model entity.
 		:param target:               Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param conditionalWaveforms: All alternatives, in order.
+		:param isPostponed:          Optional, ``True`` if the signal assignment was declared postponed.
+		                             Default: ``False``.
 		:param documentation:        Optional, the documentation comment associated with this declaration.
 		                             Default: ``None``, no documentation.
 		:param parent:               Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:          If parameter 'target' is None.
 		:raises TypeError:           If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
 		                             :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
+		:raises ValueError:          If parameter 'isPostponed' is ``None``.
+		:raises TypeError:           If parameter 'isPostponed' is not of type :class:`bool`.
 		"""
-		super().__init__(label, target, documentation, parent)
+		super().__init__(label, target, isPostponed, documentation, parent)
 		ConditionalWaveformsMixin.__init__(self, conditionalWaveforms)
 
 	def Visit(self, visitor: Visitor) -> None:
@@ -2481,22 +2590,23 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 
 
 @export
-class ConcurrentAssertStatement(ConcurrentStatement, AssertStatementMixin):
+class ConcurrentAssertStatement(ConcurrentStatement, AssertStatementMixin, PostponableMixin):
 	"""
 	Represents a concurrent assertion statement.
 
 	The checked condition is available as :data:`Condition`, the optional report string as
-	:data:`Message` and the optional severity as :data:`Severity`.
+	:data:`Message` and the optional severity as :data:`Severity`. It may be postponed (:data:`IsPostponed`).
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
-	        lbl : assert cond report "bad" severity note;
-	      --^^^                                             <- optional Label
-	      --             ^^^^                               <- Condition
-	      --                         ^^^^^                  <- optional Message
-	      --                                        ^^^^    <- optional Severity
+	        lbl : postponed assert cond report "bad" severity note;
+	      --^^^                                                       <- optional Label
+	      --      ^^^^^^^^^                                           <- optional IsPostponed
+	      --                       ^^^^                               <- Condition
+	      --                                   ^^^^^                  <- optional Message
+	      --                                                  ^^^^    <- optional Severity
 
 	.. seealso::
 
@@ -2507,6 +2617,7 @@ class ConcurrentAssertStatement(ConcurrentStatement, AssertStatementMixin):
 		condition: ExpressionUnion,
 		message: Nullable[ExpressionUnion] = None,
 		severity: Nullable[ExpressionUnion] = None,
+		isPostponed: bool = False,
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -2517,13 +2628,17 @@ class ConcurrentAssertStatement(ConcurrentStatement, AssertStatementMixin):
 		:param condition:     The condition guarding this statement.
 		:param message:       Optional, the reported message. Default: ``None``, no message.
 		:param severity:      Optional, the reported severity level. Default: ``None``, no severity level.
+		:param isPostponed:   Optional, ``True`` if the assertion was declared postponed. Default: ``False``.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'isPostponed' is ``None``.
+		:raises TypeError:    If parameter 'isPostponed' is not of type :class:`bool`.
 		"""
 		super().__init__(label, documentation, parent)
 		AssertStatementMixin.__init__(self, condition, message, severity)
+		PostponableMixin.__init__(self, isPostponed)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

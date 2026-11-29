@@ -2591,7 +2591,7 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitConcurrentBlockStatement(self, block: ConcurrentBlockStatement) -> None:
 		"""
-		Visit a block statement, before its generic clause.
+		Visit a block statement, before its guard condition and its generic clause.
 
 		:param block: The block statement.
 		"""
@@ -2599,6 +2599,20 @@ class Visitor(metaclass=ExtendedType, slots=True):
 	def DepartConcurrentBlockStatement(self, block: ConcurrentBlockStatement) -> None:
 		"""
 		Depart from a block statement, after its last statement.
+
+		:param block: The block statement.
+		"""
+
+	def VisitGuardCondition(self, block: ConcurrentBlockStatement) -> None:
+		"""
+		Visit the guard condition of a block statement, before its expression.
+
+		:param block: The block statement.
+		"""
+
+	def DepartGuardCondition(self, block: ConcurrentBlockStatement) -> None:
+		"""
+		Depart from the guard condition of a block statement, after its expression.
 
 		:param block: The block statement.
 		"""

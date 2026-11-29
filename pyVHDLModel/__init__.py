@@ -70,7 +70,7 @@ from pyTooling.Warning         import WarningCollector
 from pyVHDLModel.Exception     import VHDLModelException, NotImplementedWarning, BlackboxWarning, \
                                       DuplicateDeclarationWarning, UnresolvedNameWarning, LibraryExistsInDesignError, \
                                       LibraryRegisteredToForeignDesignError, LibraryNotRegisteredError, \
-                                      EntityExistsInLibraryError, \
+                                      EntityExistsInLibraryError, VHDLVersionWarning, \
                                       ArchitectureExistsInLibraryError, PackageExistsInLibraryError, \
                                       PackageBodyExistsError, ConfigurationExistsInLibraryError, \
                                       ContextExistsInLibraryError, ReferencedLibraryNotExistingError, \
@@ -1447,9 +1447,11 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		1. Reset a previous analysis. |br|
 		   |rarr| :meth:`ResetAnalysis`
-		2. Analyze dependencies of design units. |br|
+		2. Check the VHDL versions of the documents against the predefined library ``std``. |br|
+		   |rarr| :meth:`CheckVHDLVersions`
+		3. Analyze dependencies of design units. |br|
 		   This will also yield the design hierarchy and the compiler order.
-		3. Analyze the types and objects of the design. |br|
+		4. Analyze the types and objects of the design. |br|
 		   |rarr| :meth:`AnalyzeObjects`
 
 		A design, which can't be resolved completely, reports what is missing as critical warnings: the analysis isn't
@@ -1486,13 +1488,44 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                       of its uninstantiated package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		:raises UnhandledCriticalWarningError: If a document's VHDL version differs from the one of the predefined
+		                                       library ``std``, and no :class:`~pyTooling.Warning.WarningCollector`
+		                                       collects the :exc:`~pyVHDLModel.Exception.VHDLVersionWarning`.
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
 		"""
 		self.ResetAnalysis()
+		self.CheckVHDLVersions()
 		self.AnalyzeDependencies()
 		self.AnalyzeObjects()
+
+	def CheckVHDLVersions(self) -> None:
+		"""
+		Check the VHDL version of each document against the VHDL version of the predefined library ``std``.
+
+		Documents of different VHDL versions aren't analyzed together: the predefined libraries declare the declarations
+		of one VHDL version, e.g. a file type of a VHDL-2019 document declares operations using ``std.standard``'s
+		``file_origin_kind``, which the VHDL-2008 library ``std`` doesn't declare. A design without the predefined library
+		``std`` (:attr:`Library.IsPredefined`) isn't checked.
+
+		:raises UnhandledCriticalWarningError: If a document's VHDL version differs from the one of the predefined
+		                                       library ``std``, and no :class:`~pyTooling.Warning.WarningCollector`
+		                                       collects the :exc:`~pyVHDLModel.Exception.VHDLVersionWarning`.
+		"""
+		if (std := self._libraries.get("std")) is None or not std.IsPredefined:
+			return
+
+		for document in self._documents:
+			if document._vhdlVersion is not std._vhdlVersion:
+				warning = VHDLVersionWarning(
+					f"Document '{document._path}' has VHDL version {document._vhdlVersion}, the predefined library 'std' "
+					f"{std._vhdlVersion}.",
+					document=document,
+					library=std
+				)
+				warning.add_note("Load the predefined libraries with the VHDL version of the documents.")
+				WarningCollector.Raise(warning)
 
 	def ResetAnalysis(self) -> None:
 		"""

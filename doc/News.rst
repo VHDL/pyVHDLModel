@@ -311,6 +311,10 @@ Version 0.45.0 (2026)
      :meth:`~pyVHDLModel.Design.IndexPackageBodies`): :data:`DeferredConstant.ConstantReference
      <pyVHDLModel.Object.DeferredConstant.ConstantReference>` references it. An identifier without full declaration,
      also in a package without package body, is a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` (new).
+   * The analysis reports a document, whose VHDL version differs from the one of the predefined library ``std``, as
+     :exc:`~pyVHDLModel.Exception.VHDLVersionWarning` (new; :meth:`~pyVHDLModel.Design.CheckVHDLVersions`, new, the
+     second step of :meth:`~pyVHDLModel.Design.Analyze`): documents of different VHDL versions aren't analyzed
+     together.
    * The predefined package bodies declare the full constants of their packages' deferred constants:
      ``VitalDefDelay01`` and ``VitalDefDelay01Z`` of ``ieee.VITAL_Primitives`` (``VitalZeroDelay01``,
      ``VitalZeroDelay01Z``), ``fphdlsynth_or_real`` of ``ieee.float_generic_pkg`` (``true``) and, with VHDL-2019,

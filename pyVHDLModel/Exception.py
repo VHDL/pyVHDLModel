@@ -488,6 +488,55 @@ class DeferredConstantWarning(VHDLModelCriticalWarning):
 		"""
 		return self._identifier
 
+
+@export
+class VHDLVersionWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when a document's VHDL version differs from the VHDL version of the predefined library ``std``.
+
+	The analysis reports it once per document (:meth:`Design.CheckVHDLVersions <pyVHDLModel.Design.CheckVHDLVersions>`):
+	documents of different VHDL versions aren't analyzed together, e.g. a VHDL-2019 document with the VHDL-2008 library
+	``std`` lacks declarations its implicit operations use.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_document: Document  #: The document.
+	_library:  Library   #: The predefined library ``std``.
+
+	def __init__(self, message: str, /, *, document: Document, library: Library) -> None:
+		"""
+		Initializes the warning with the document and the predefined library ``std``.
+
+		:param message:  The warning's message.
+		:param document: The document.
+		:param library:  The predefined library ``std``.
+		"""
+		super().__init__(message)
+		self._document = document
+		self._library =  library
+
+	@readonly
+	def Document(self) -> Document:
+		"""
+		Read-only property to access the document (:attr:`_document`).
+
+		:returns: The document.
+		"""
+		return self._document
+
+	@readonly
+	def Library(self) -> Library:
+		"""
+		Read-only property to access the predefined library ``std`` (:attr:`_library`).
+
+		:returns: The predefined library.
+		"""
+		return self._library
+
 @export
 class BlackboxWarning(VHDLModelWarning):
 	"""

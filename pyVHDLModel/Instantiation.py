@@ -45,7 +45,7 @@ from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError, GenericMapWarning, NotImplementedWarning, \
                                     UnresolvedNameWarning
-from pyVHDLModel.Base        import ModelEntity, identifiersOf, normalizedIdentifiersOf
+from pyVHDLModel.Base        import ModelEntity, CopyMixin, identifiersOf, normalizedIdentifiersOf
 from pyVHDLModel.Name        import OpenName, SimpleName
 from pyVHDLModel.DesignUnit  import DesignUnit, Package, ContextUnion
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
@@ -508,8 +508,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		3. Copy each declared item of the generic package and its package body depending on a generic
 		   (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`); the
 		   other declared items are shared. A subprogram body is copied with its declared items and statements. A declared
-		   item, which can't be copied yet (it has no ``Copy()``, e.g. a protected type, or it declares such an item, e.g.
-		   a subprogram declaring an attribute), is shared and reported as
+		   item, which can't be copied yet (it isn't a :class:`~pyVHDLModel.Base.CopyMixin`, e.g. an attribute, or it
+		   declares such an item, e.g. a subprogram declaring an attribute), is shared and reported as
 		   :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
 		4. A copy's parent is this package instantiation, its original the copied declaration
 		   (:attr:`~pyVHDLModel.Base.CopyMixin.Original`). The declared items of a copied subprogram are copies of the
@@ -519,13 +519,13 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		"""
 		def uncopyableItemsOf(item: ModelEntity) -> tuple[ModelEntity, ...]:
 			"""
-			Nested function for recursion, returning the items, which can't be copied: the item itself, if it has no
-			``Copy()``, else the uncopyable items among the declared items of a declarative part.
+			Nested function for recursion, returning the items, which can't be copied: the item itself, if it isn't a
+			:class:`~pyVHDLModel.Base.CopyMixin`, else the uncopyable items among the declared items of a declarative part.
 
 			:param item: The declared item to copy.
 			:returns:    Tuple of uncopyable items, empty if the item can be copied.
 			"""
-			if not hasattr(item, "Copy"):
+			if not isinstance(item, CopyMixin):
 				return (item, )
 			elif not isinstance(item, DeclarativePartMixin):
 				return ()

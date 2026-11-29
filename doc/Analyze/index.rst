@@ -431,9 +431,11 @@ package, by the ``Copy()`` method of each declaration. A copy's parent is the pa
 original (:attr:`CopyMixin.Original <pyVHDLModel.Base.CopyMixin.Original>`). The copies are kept in
 :attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`, indexed by the original;
 they are no declared items of the package instantiation, which a user or a parser builds, and they aren't indexed in its
-namespace, which resolves the actuals of the generic map aspect. A declaration without ``Copy()``, e.g. a protected
-type, is shared and reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`, and so is a subprogram body
-declaring such a declaration, e.g. an attribute.
+namespace, which resolves the actuals of the generic map aspect. Every declaration class with
+:class:`~pyVHDLModel.Base.CopyMixin` has a ``Copy()``: objects, types and subtypes (protected types and their bodies
+too), subprograms, aliases and interface packages. Any other declaration, e.g. an attribute declaration, is shared and
+reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`, and so is a subprogram or protected type body declaring
+one.
 
 The package body of the package instantiation (:attr:`Package.PackageBody <pyVHDLModel.DesignUnit.Package.PackageBody>`)
 is the package body of the uninstantiated package: its shared declarations are the declarations of the generic-mapped

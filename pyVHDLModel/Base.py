@@ -912,9 +912,9 @@ class CopyMixin(metaclass=ExtendedType, mixin=True):
 	original.
 
 	A package instantiation copies the generics and the declarations depending on a generic
-	(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`). A protected
-	variable :attr:`_original` is available to derived classes as well as a readonly property :attr:`Original` for
-	public access.
+	(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`) by their
+	``Copy()``, which every class with this mixin has. A protected variable :attr:`_original` is available to derived
+	classes as well as a readonly property :attr:`Original` for public access.
 
 	.. seealso::
 

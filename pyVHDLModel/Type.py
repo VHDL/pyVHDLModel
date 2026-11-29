@@ -200,6 +200,16 @@ class AnonymousType(Type):
 			incompleteType=self
 		))
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this incomplete type declaration.
+
+		The copy has no parent.
+
+		:returns: The new incomplete type declaration.
+		"""
+		return self._ModelClass()(self._identifier, self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this incomplete type declaration with a visitor.
@@ -248,6 +258,16 @@ class FullType(BaseType):
 		super().__init__(identifier, documentation, parent)
 
 		self._implicitOperations = None
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this type declaration.
+
+		The copy has no parent.
+
+		:returns: The new type declaration.
+		"""
+		return self._ModelClass()(self._identifier, self._documentation)
 
 	@readonly
 	def ImplicitOperations(self) -> tuple[PredefinedOperation, ...]:
@@ -1128,6 +1148,16 @@ class EnumeratedType(ScalarType, DiscreteTypeMixin):
 		yield from self._literals
 		yield from super().IterateImplicitDeclarations()
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this enumerated type.
+
+		The copy has no parent. Its enumeration literals are copies of this type's enumeration literals.
+
+		:returns: The new enumerated type.
+		"""
+		return self._ModelClass()(self._identifier, [literal.Copy() for literal in self._literals], self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this enumerated type and its literals with a visitor.
@@ -1394,6 +1424,17 @@ class PhysicalUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		if value is not None:
 			value.Parent = self
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this unit declaration.
+
+		The copy has no parent. Its value is a copy of this unit's value.
+
+		:returns: The new unit declaration.
+		"""
+		value = None if self._value is None else self._value.Copy()
+		return self._ModelClass()(self._identifier, value, documentation=self._documentation)
+
 	@readonly
 	def NormalizedDesignator(self) -> str:
 		"""
@@ -1429,6 +1470,7 @@ class PhysicalUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 			return self._identifier
 
 		return f"{self._identifier} = {self._value}"
+
 
 
 @export
@@ -1598,6 +1640,22 @@ class PhysicalType(RangedScalarType, NumericTypeMixin):
 		yield self._primaryUnit
 		yield from self._secondaryUnits
 		yield from super().IterateImplicitDeclarations()
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this physical type.
+
+		The copy has no parent. Its range and its units are copies of this type's range and units.
+
+		:returns: The new physical type.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			self._range.Copy(),
+			self._primaryUnit.Copy(),
+			[unit.Copy() for unit in self._secondaryUnits],
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2405,6 +2463,16 @@ class ProtectedType(FullType, ProtectedTypeDeclarationRegionMixin, WithoutStatem
 		"""
 		return []
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this protected type declaration.
+
+		The copy has no parent. Its methods are copies of this protected type's methods.
+
+		:returns: The new protected type declaration.
+		"""
+		return self._ModelClass()(self._identifier, [item.Copy() for item in self._declaredItems], self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this protected type declaration and its methods with a visitor.
@@ -2491,6 +2559,16 @@ class ProtectedTypeBody(FullType, SequentialDeclarationRegionMixin, WithoutState
 		:returns: An empty list.
 		"""
 		return []
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this protected type body.
+
+		The copy has no parent. Its declared items are copies of this body's declared items.
+
+		:returns: The new protected type body.
+		"""
+		return self._ModelClass()(self._identifier, [item.Copy() for item in self._declaredItems], self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

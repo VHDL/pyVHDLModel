@@ -80,7 +80,8 @@ class Reference(ModelEntity):
 	   * :class:`Context reference <pyVHDLModel.DesignUnit.ContextReference>`
 	"""
 
-	_symbols:       list[Symbol]  #: List of all symbols referenced by this clause.
+	_RESERVED_WORD: ClassVar[ReservedWord]  #: The reserved word introducing the clause.
+	_symbols:       list[Symbol]            #: List of all symbols referenced by this clause.
 
 	def __init__(self, symbols: Iterable[Symbol], parent: Nullable[ModelEntity] = None) -> None:
 		"""
@@ -114,6 +115,17 @@ class Reference(ModelEntity):
 
 			symbol.Visit(visitor)
 
+	def __str__(self) -> str:
+		"""
+		Formats the reference with the names of its symbols.
+
+		**Format:** ``use ieee.std_logic_1164.all, ieee.numeric_std.all``
+
+		:returns: Formatted reference.
+		"""
+		names = ", ".join(str(symbol._name) for symbol in self._symbols)
+		return f"{self._RESERVED_WORD} {names}"
+
 
 @export
 class LibraryClause(Reference):
@@ -126,6 +138,8 @@ class LibraryClause(Reference):
 
 	      library std, ieee;
 	"""
+
+	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Library  #: The reserved word introducing the clause.
 
 	@readonly
 	def Symbols(self) -> list[LibraryReferenceSymbol]:
@@ -169,6 +183,8 @@ class UseClause(Reference):
 	      use std.text_io.all, ieee.numeric_std.all;
 	"""
 
+	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Use  #: The reserved word introducing the clause.
+
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
 		Reset the references of this use clause's symbols, which :meth:`~pyVHDLModel.Design.Analyze` linked.
@@ -206,6 +222,8 @@ class ContextReference(Reference):
 
 	      context ieee.ieee_std_context;
 	"""
+
+	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Context  #: The reserved word introducing the clause.
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

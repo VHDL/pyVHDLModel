@@ -219,8 +219,8 @@ class Bodies(Testcase):
 			"""), VHDLWriter().Format(procedure))
 
 	def test_Empty_InBody(self) -> None:
-		"""A subprogram without declared items and statements in a body is an empty subprogram body."""
-		body = ProtectedTypeBody("counter", [ProcedureMethod("stub")])
+		"""A subprogram declared as body without declared items and statements is an empty subprogram body."""
+		body = ProtectedTypeBody("counter", [ProcedureMethod("stub", isBody=True)])
 
 		self.assertEqual(dedent("""\
 			type counter is protected body
@@ -230,8 +230,18 @@ class Bodies(Testcase):
 			end protected body counter;
 			"""), VHDLWriter().Format(body))
 
+	def test_Declaration_InBody(self) -> None:
+		"""A subprogram declaration in a body stays a subprogram declaration."""
+		body = ProtectedTypeBody("counter", [ProcedureMethod("stub")])
+
+		self.assertEqual(dedent("""\
+			type counter is protected body
+			  procedure stub;
+			end protected body counter;
+			"""), VHDLWriter().Format(body))
+
 	def test_Empty_InSubprogram(self) -> None:
-		procedure = Procedure("outer", declaredItems=[Procedure("inner")])
+		procedure = Procedure("outer", declaredItems=[Procedure("inner", isBody=True)])
 
 		self.assertEqual(dedent("""\
 			procedure outer is

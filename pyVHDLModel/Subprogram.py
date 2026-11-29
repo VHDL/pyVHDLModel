@@ -388,7 +388,8 @@ class Subprogram(
 
 	A subprogram is a named entity (:data:`Identifier`) with an optional generic clause
 	(:data:`GenericItems`), a parameter list (:data:`ParameterItems`), its own declarative part
-	(:data:`DeclaredItems`) and a sequence of statements (:data:`Statements`).
+	(:data:`DeclaredItems`) and a sequence of statements (:data:`Statements`). It is a subprogram declaration or a
+	subprogram body (:data:`IsBody`).
 
 	.. seealso::
 
@@ -397,6 +398,7 @@ class Subprogram(
 	"""
 	_SUBPROGRAM_KEYWORD: ClassVar[str] = "subprogram"   #: The VHDL keyword introducing this subprogram kind.
 	_isPure:             bool                           #: ``True`` if the subprogram was declared pure.
+	_isBody:             bool                           #: ``True`` if the subprogram was declared as a subprogram body.
 	_signature:          Nullable[SubprogramSignature]  #: The kept signature, or ``None`` until computed.
 
 	def __init__(
@@ -407,6 +409,7 @@ class Subprogram(
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		declaredItems:   Nullable[Iterable] =                              None,
 		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		isBody:          bool =                                            False,
 		documentation:   Nullable[str] =                                   None,
 		parent:          Nullable[ModelEntity] =                           None,
 		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
@@ -423,6 +426,9 @@ class Subprogram(
 		                        Default: ``None``, no declared items.
 		:param statements:      Optional, list of all sequential statements in the subprogram's body.
 		                        Default: ``None``, no statements.
+		:param isBody:          Optional, ``True`` if the subprogram was declared as a subprogram body, also one without
+		                        declared items and statements. Default: ``False``, a subprogram body only with declared
+		                        items or statements (:data:`~pyVHDLModel.Subprogram.Subprogram.IsBody`).
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -430,6 +436,8 @@ class Subprogram(
 		                        Default: ``None``, one unnamed generic group.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
+		:raises ValueError:     If parameter 'isBody' is ``None``.
+		:raises TypeError:      If parameter 'isBody' is not of type :class:`bool`.
 		"""
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
@@ -440,7 +448,15 @@ class Subprogram(
 		SequentialStatementsMixin.__init__(self, statements)
 		CopyMixin.__init__(self)
 
+		if isBody is None:
+			raise ValueError("Parameter 'isBody' is None.")
+		elif not isinstance(isBody, bool):
+			ex = TypeError("Parameter 'isBody' is not of type 'bool'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(isBody)}'.")
+			raise ex
+
 		self._isPure =    isPure
+		self._isBody =    isBody
 		self._signature = None
 
 	@ModelEntity.Parent.setter
@@ -521,6 +537,19 @@ class Subprogram(
 		:returns: ``True``, if the subprogram is pure.
 		"""
 		return self._isPure
+
+	@readonly
+	def IsBody(self) -> bool:
+		"""
+		Check if the subprogram is a subprogram body (:attr:`_isBody`), else a subprogram declaration (IEEE Std 1076-2008,
+		4.2 and 4.3).
+
+		A subprogram with declared items or statements is a subprogram body. A subprogram body without both is declared as
+		such (``isBody``), e.g. ``procedure p is begin end procedure;``.
+
+		:returns: ``True``, if the subprogram is a subprogram body.
+		"""
+		return self._isBody or len(self._declaredItems) > 0 or len(self._statements) > 0
 
 	@readonly
 	def Signature(self) -> SubprogramSignature:
@@ -641,6 +670,7 @@ class Procedure(Subprogram):
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		declaredItems:   Nullable[Iterable] =                              None,
 		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		isBody:          bool =                                            False,
 		documentation:   Nullable[str] =                                   None,
 		parent:          Nullable[ModelEntity] =                           None,
 		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
@@ -656,6 +686,9 @@ class Procedure(Subprogram):
 		                        Default: ``None``, no declared items.
 		:param statements:      Optional, list of all sequential statements in the subprogram's body.
 		                        Default: ``None``, no statements.
+		:param isBody:          Optional, ``True`` if the subprogram was declared as a subprogram body, also one without
+		                        declared items and statements. Default: ``False``, a subprogram body only with declared
+		                        items or statements (:data:`~pyVHDLModel.Subprogram.Subprogram.IsBody`).
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -663,6 +696,8 @@ class Procedure(Subprogram):
 		                        Default: ``None``, one unnamed generic group.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
+		:raises ValueError:     If parameter 'isBody' is ``None``.
+		:raises TypeError:      If parameter 'isBody' is not of type :class:`bool`.
 		"""
 		super().__init__(
 			identifier,
@@ -671,6 +706,7 @@ class Procedure(Subprogram):
 			parameterItems,
 			declaredItems,
 			statements,
+			isBody,
 			documentation,
 			parent,
 			genericGroups,
@@ -759,6 +795,7 @@ class Function(Subprogram):
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		declaredItems:   Nullable[Iterable] =                              None,
 		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		isBody:          bool =                                            False,
 		documentation:   Nullable[str] =                                   None,
 		parent:          Nullable[ModelEntity] =                           None,
 		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
@@ -776,6 +813,9 @@ class Function(Subprogram):
 		                        Default: ``None``, no declared items.
 		:param statements:      Optional, list of all sequential statements in the subprogram's body.
 		                        Default: ``None``, no statements.
+		:param isBody:          Optional, ``True`` if the subprogram was declared as a subprogram body, also one without
+		                        declared items and statements. Default: ``False``, a subprogram body only with declared
+		                        items or statements (:data:`~pyVHDLModel.Subprogram.Subprogram.IsBody`).
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -783,6 +823,8 @@ class Function(Subprogram):
 		                        Default: ``None``, one unnamed generic group.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
+		:raises ValueError:     If parameter 'isBody' is ``None``.
+		:raises TypeError:      If parameter 'isBody' is not of type :class:`bool`.
 		"""
 		super().__init__(
 			identifier,
@@ -791,6 +833,7 @@ class Function(Subprogram):
 			parameterItems,
 			declaredItems,
 			statements,
+			isBody,
 			documentation,
 			parent,
 			genericGroups,
@@ -962,6 +1005,7 @@ class Operator(Function):
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		declaredItems:   Nullable[Iterable] =                              None,
 		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		isBody:          bool =                                            False,
 		documentation:   Nullable[str] =                                   None,
 		parent:          Nullable[ModelEntity] =                           None,
 		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
@@ -979,6 +1023,9 @@ class Operator(Function):
 		                        Default: ``None``, no declared items.
 		:param statements:      Optional, list of all sequential statements in the subprogram's body.
 		                        Default: ``None``, no statements.
+		:param isBody:          Optional, ``True`` if the subprogram was declared as a subprogram body, also one without
+		                        declared items and statements. Default: ``False``, a subprogram body only with declared
+		                        items or statements (:data:`~pyVHDLModel.Subprogram.Subprogram.IsBody`).
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -987,6 +1034,8 @@ class Operator(Function):
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
 		:raises ValueError:     If parameter ``operatorSymbol`` isn't an operator symbol of VHDL.
+		:raises ValueError:     If parameter 'isBody' is ``None``.
+		:raises TypeError:      If parameter 'isBody' is not of type :class:`bool`.
 		"""
 		super().__init__(
 			operatorSymbol,
@@ -996,6 +1045,7 @@ class Operator(Function):
 			parameterItems,
 			declaredItems,
 			statements,
+			isBody,
 			documentation,
 			parent,
 			genericGroups,
@@ -1205,6 +1255,7 @@ class ProcedureMethod(Procedure, MethodMixin):
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		declaredItems:   Nullable[Iterable] =                              None,
 		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		isBody:          bool =                                            False,
 		documentation:   Nullable[str] =                                   None,
 		protectedType:   Nullable[ProtectedType] =                         None,
 		parent:          Nullable[ModelEntity] =                           None,
@@ -1221,6 +1272,9 @@ class ProcedureMethod(Procedure, MethodMixin):
 		                        Default: ``None``, no declared items.
 		:param statements:      Optional, list of all sequential statements in the subprogram's body.
 		                        Default: ``None``, no statements.
+		:param isBody:          Optional, ``True`` if the subprogram was declared as a subprogram body, also one without
+		                        declared items and statements. Default: ``False``, a subprogram body only with declared
+		                        items or statements (:data:`~pyVHDLModel.Subprogram.Subprogram.IsBody`).
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param protectedType:   Optional, reference to the protected type this method belongs to. Default: ``None``.
@@ -1229,6 +1283,8 @@ class ProcedureMethod(Procedure, MethodMixin):
 		                        Default: ``None``, one unnamed generic group.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
+		:raises ValueError:     If parameter 'isBody' is ``None``.
+		:raises TypeError:      If parameter 'isBody' is not of type :class:`bool`.
 		"""
 		super().__init__(
 			identifier,
@@ -1236,6 +1292,7 @@ class ProcedureMethod(Procedure, MethodMixin):
 			parameterItems,
 			declaredItems,
 			statements,
+			isBody,
 			documentation,
 			parent,
 			genericGroups,
@@ -1264,6 +1321,7 @@ class FunctionMethod(Function, MethodMixin):
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		declaredItems:   Nullable[Iterable] =                              None,
 		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		isBody:          bool =                                            False,
 		documentation:   Nullable[str] =                                   None,
 		protectedType:   Nullable[ProtectedType] =                         None,
 		parent:          Nullable[ModelEntity] =                           None,
@@ -1282,6 +1340,9 @@ class FunctionMethod(Function, MethodMixin):
 		                        Default: ``None``, no declared items.
 		:param statements:      Optional, list of all sequential statements in the subprogram's body.
 		                        Default: ``None``, no statements.
+		:param isBody:          Optional, ``True`` if the subprogram was declared as a subprogram body, also one without
+		                        declared items and statements. Default: ``False``, a subprogram body only with declared
+		                        items or statements (:data:`~pyVHDLModel.Subprogram.Subprogram.IsBody`).
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param protectedType:   Optional, reference to the protected type this method belongs to. Default: ``None``.
@@ -1290,6 +1351,8 @@ class FunctionMethod(Function, MethodMixin):
 		                        Default: ``None``, one unnamed generic group.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
+		:raises ValueError:     If parameter 'isBody' is ``None``.
+		:raises TypeError:      If parameter 'isBody' is not of type :class:`bool`.
 		"""
 		super().__init__(
 			identifier,
@@ -1299,6 +1362,7 @@ class FunctionMethod(Function, MethodMixin):
 			parameterItems,
 			declaredItems,
 			statements,
+			isBody,
 			documentation,
 			parent,
 			genericGroups,

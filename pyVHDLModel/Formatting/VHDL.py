@@ -2063,15 +2063,15 @@ class VHDLWriter(Visitor):
 		Write the reserved word ``is`` ending the header of a declaration; its body is indented.
 
 		In an alias declaration, an attribute specification and a file declaration, the name, the expression or the file
-		logical name follows on the same line. A subprogram without declared items and statements is a subprogram
-		declaration, which has no ``is``.
+		logical name follows on the same line. A subprogram declaration
+		(:data:`Subprogram.IsBody <pyVHDLModel.Subprogram.Subprogram.IsBody>`) has no ``is``.
 
 		:param element: The declaration.
 		"""
 		if isinstance(element, (Alias, AttributeSpecification, File)):
 			self._Write(f" {self._Keyword(ReservedWord.Is)} ")
 			self._minimum = OperatorPrecedence.Range
-		elif isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
+		elif isinstance(element, Subprogram) and not element.IsBody:
 			return
 		else:
 			self._Write(f" {self._Keyword(ReservedWord.Is)}\n")
@@ -2466,7 +2466,7 @@ class VHDLWriter(Visitor):
 
 		:param element: The element closed by ``end``.
 		"""
-		if isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
+		if isinstance(element, Subprogram) and not element.IsBody:
 			return
 		elif isinstance(element, ComponentConfiguration):
 			self._Write("\n")
@@ -2838,7 +2838,7 @@ class VHDLWriter(Visitor):
 
 		:param element: The element with a statement part.
 		"""
-		if isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
+		if isinstance(element, Subprogram) and not element.IsBody:
 			return
 		elif isinstance(element, Entity) and len(element.Statements) == 0:
 			return
@@ -2850,22 +2850,6 @@ class VHDLWriter(Visitor):
 		self._WriteIndentation()
 		self._Write(f"{self._Keyword(ReservedWord.Begin)}\n")
 		self._indentation += 1
-
-	@staticmethod
-	def _IsSubprogramBody(subprogram: Subprogram) -> bool:
-		"""
-		Check if a subprogram is written as a subprogram body.
-
-		A subprogram is a body, if it has declared items or statements, or if its parent is neither a package declaration
-		nor a protected type declaration (e.g. a package body or an architecture).
-
-		:param subprogram: The subprogram.
-		:returns:          ``True``, if the subprogram is written as a subprogram body.
-		"""
-		if len(subprogram.DeclaredItems) > 0 or len(subprogram.Statements) > 0:
-			return True
-
-		return subprogram.Parent is not None and not isinstance(subprogram.Parent, (Package, ProtectedType))
 
 	def VisitReturn(self, function: Function | GenericFunctionInterfaceItem | SubprogramSignature) -> None:
 		"""

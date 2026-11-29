@@ -1455,6 +1455,17 @@ class WaveformElement(ModelEntity):
 		if after is not None:
 			after.Parent = self
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this waveform element.
+
+		The copy has no parent. Its value and its delay are copies of this element's value and delay.
+
+		:returns: The new waveform element.
+		"""
+		after = None if self._after is None else self._after.Copy()
+		return self._ModelClass()(self._expression.Copy(), after)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this waveform element, its value and its delay (if any) with a visitor.

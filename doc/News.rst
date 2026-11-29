@@ -27,6 +27,14 @@ Version 0.46.0 (2026)
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
 
+   .. rubric:: Changes
+
+   * ``str()`` renders an attribute specification (``attribute bits of byte : subtype is 8``), the context items
+     (``library std, ieee``, ``use ieee.numeric_std.all``, ``context ieee.ieee_std_context``) and the parts of a
+     configuration (:class:`~pyVHDLModel.Configuration.ComponentConfiguration`,
+     :class:`~pyVHDLModel.Configuration.BindingIndication`, ...) in VHDL syntax, e.g.
+     ``for U1 : comp use entity work.sub(behav)``; they rendered as ``<... object at 0x...>`` before.
+
    .. rubric:: Bug Fixes
 
    * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the

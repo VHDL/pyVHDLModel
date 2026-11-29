@@ -230,8 +230,7 @@ class Fixed_Generic_Pkg(PredefinedPackage):
 			self._TypeMark("string"),
 			StringLiteral(copyrightText)
 		)
-		self._constants[notice._normalizedIdentifiers[0]] = notice
-		self.AddDeclaredItem(notice)
+		self._DeclareItem(notice, self._constants)
 
 		unresolvedUfixed = ArrayType(ufixedType, (self._TypeMark("integer"), ), self._TypeMark("std_ulogic"))
 		unresolvedSfixed = ArrayType(sfixedType, (self._TypeMark("integer"), ), self._TypeMark("std_ulogic"))

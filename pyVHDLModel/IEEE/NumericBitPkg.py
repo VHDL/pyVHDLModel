@@ -174,8 +174,7 @@ class Numeric_Bit(PredefinedPackage):
 			self._TypeMark("string"),
 			StringLiteral("Copyright \u00a9 2008 IEEE. All rights reserved.")
 		)
-		self._constants[notice._normalizedIdentifiers[0]] = notice
-		self.AddDeclaredItem(notice)
+		self._DeclareItem(notice, self._constants)
 
 		unsigned = ArrayType(unsignedType, (self._TypeMark("natural"), ), self._TypeMark("bit"))
 		signed =   ArrayType(signedType, (self._TypeMark("natural"), ), self._TypeMark("bit"))

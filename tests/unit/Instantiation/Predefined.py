@@ -28,12 +28,15 @@
 # SPDX-License-Identifier: Apache-2.0                                                                                  #
 # ==================================================================================================================== #
 """Tests for pyVHDLModel.Predefined."""
+from pyTooling.MetaClasses   import UnfulfilledExpectationError
 from pyTooling.Testing       import Testcase
 from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel             import Design, VHDLVersion, IEEEFlavor
-from pyVHDLModel.STD         import Std, Standard_Body
-from pyVHDLModel.IEEE        import Ieee, Numeric_Std, Std_Logic_Arith_Synopsys
+from pyVHDLModel.Expression  import IntegerLiteral
+from pyVHDLModel.Object      import Constant
+from pyVHDLModel.STD         import Std, Standard_Body, Env_Body
+from pyVHDLModel.IEEE        import Ieee, Numeric_Std, Std_Logic_Arith_Synopsys, Ieee_Std_Context
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -180,3 +183,35 @@ class VHDLVersions(Testcase):
 
 		self.assertEqual(0, len(design.Libraries))
 		self.assertEqual(0, len(design.Documents))
+
+
+class DeclareItem(Testcase):
+	"""Declarations added by ``_DeclareItem`` of the predefined packages and package bodies."""
+
+	def test_Package(self) -> None:
+		"""A constant with two identifiers is entered once per identifier into the lookup table."""
+		package =  Numeric_Std(VHDLVersion.VHDL2008)
+		constant = Constant(("c1", "C2"), package._TypeMark("integer"), IntegerLiteral(0))
+		package._DeclareItem(constant, package._constants)
+
+		self.assertIs(constant, package.Constants["c1"])
+		self.assertIs(constant, package.Constants["c2"])
+		self.assertIs(constant, package.DeclaredItems[-1])
+		self.assertIs(package, constant.Parent)
+
+	def test_PackageBody(self) -> None:
+		"""A package body declares a constant like a package."""
+		packageBody = Env_Body(VHDLVersion.VHDL2008)
+		constant =    Constant(("c1", ), packageBody._TypeMark("integer"), IntegerLiteral(0))
+		packageBody._DeclareItem(constant, packageBody._constants)
+
+		self.assertIs(constant, packageBody.Constants["c1"])
+		self.assertIs(constant, packageBody.DeclaredItems[-1])
+		self.assertIs(packageBody, constant.Parent)
+
+	def test_Context(self) -> None:
+		"""A context has no declarative part."""
+		context =  Ieee_Std_Context(VHDLVersion.VHDL2008)
+		constant = Constant(("c1", ), context._TypeMark("integer"), IntegerLiteral(0))
+		with self.assertRaises(UnfulfilledExpectationError):
+			context._DeclareItem(constant, {})

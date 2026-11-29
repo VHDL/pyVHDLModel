@@ -51,7 +51,8 @@ from pyVHDLModel.Regions     import ConcurrentDeclarationRegionMixin, Declarativ
                                     SequentialDeclarationRegionMixin, WithGenericsMixin, WithPortsMixin
 from pyVHDLModel.Name        import Name
 from pyVHDLModel.Symbol      import ComponentInstantiationSymbol, EntityInstantiationSymbol, ArchitectureSymbol, \
-                                    ConfigurationInstantiationSymbol, Symbol, SignalSymbol
+                                    ConfigurationInstantiationSymbol, Symbol, SignalSymbol, AggregateSymbol, \
+                                    SignalTargetSymbols
 from pyVHDLModel.Association import ParameterAssociationItem, GenericAssociationItem, PortAssociationItem, \
                                     GenericMapAspectMixin, PortMapAspectMixin
 from pyVHDLModel.Interface   import PortInterfaceItemMixin, GenericInterfaceItemMixin, GenericGroup, PortGroup
@@ -2257,7 +2258,7 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin):
 	def __init__(
 		self,
 		label:         Nullable[str],
-		target:        SignalSymbol,
+		target:        SignalTargetSymbols,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
 	) -> None:
@@ -2265,10 +2266,13 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin):
 		Initializes a concurrent signal assignment.
 
 		:param label:         The label of a model entity.
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
@@ -2297,7 +2301,7 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol,
+		target: SignalTargetSymbols,
 		waveform: Iterable[WaveformElement],
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -2306,11 +2310,14 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		Initializes a simple concurrent signal assignment.
 
 		:param label:         The label of a model entity.
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param waveform:      List of all waveform elements, in the order they were written.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, target, documentation, parent)
 		WaveformMixin.__init__(self, waveform)
@@ -2364,7 +2371,7 @@ class ConcurrentSelectedSignalAssignment(
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol,
+		target: SignalTargetSymbols,
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
 		isMatching: bool = False,
@@ -2375,7 +2382,7 @@ class ConcurrentSelectedSignalAssignment(
 		Initializes a selected concurrent signal assignment.
 
 		:param label:             The label of a model entity.
-		:param target:            Reference to the assignment's destination.
+		:param target:            Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param expression:        The selector expression.
 		:param selectedWaveforms: All alternatives, in order.
 		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
@@ -2383,6 +2390,9 @@ class ConcurrentSelectedSignalAssignment(
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:       If parameter 'target' is None.
+		:raises TypeError:        If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                          :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		:raises ValueError:       If parameter 'isMatching' is None.
 		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
 		"""
@@ -2435,7 +2445,7 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol,
+		target: SignalTargetSymbols,
 		conditionalWaveforms: Iterable[ConditionalWaveform],
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -2444,11 +2454,14 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		Initializes a conditional concurrent signal assignment.
 
 		:param label:                The label of a model entity.
-		:param target:               Reference to the assignment's destination.
+		:param target:               Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param conditionalWaveforms: All alternatives, in order.
 		:param documentation:        Optional, the documentation comment associated with this declaration.
 		                             Default: ``None``, no documentation.
 		:param parent:               Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:          If parameter 'target' is None.
+		:raises TypeError:           If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                             :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, target, documentation, parent)
 		ConditionalWaveformsMixin.__init__(self, conditionalWaveforms)

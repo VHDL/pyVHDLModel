@@ -46,6 +46,7 @@ from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
 from pyVHDLModel.Name            import SimpleName, AllName
 from pyVHDLModel.Object          import Variable
 from pyVHDLModel.Sequential      import IndexedChoice, RangedChoice, NullStatement
+from pyVHDLModel.Symbol          import AggregateSymbol
 
 from tests.unit                  import _signalSymbol, _subtypeSymbol
 from tests.unit.Writer           import _object
@@ -62,6 +63,13 @@ class SignalAssignments(Testcase):
 		assignment = ConcurrentSimpleSignalAssignment(None, _signalSymbol("q"), [WaveformElement(_object("d"))])
 
 		self.assertEqual("q <= d;\n", VHDLWriter().Format(assignment))
+
+	def test_Simple_AggregateTarget(self) -> None:
+		"""``(hi, lo) <= ...`` - a group of targets on the left-hand side."""
+		target =     AggregateSymbol([_signalSymbol("hi"), _signalSymbol("lo")])
+		assignment = ConcurrentSimpleSignalAssignment(None, target, [WaveformElement(_object("d"))])
+
+		self.assertEqual("(hi, lo) <= d;\n", VHDLWriter().Format(assignment))
 
 	def test_Simple_Waveform(self) -> None:
 		assignment = ConcurrentSimpleSignalAssignment("drive", _signalSymbol("q"), [

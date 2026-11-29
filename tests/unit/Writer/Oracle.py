@@ -102,7 +102,7 @@ from pyVHDLModel.Symbol          import RecordElementSymbol, SimpleSubtypeSymbol
                                         PackageReferenceSymbol, ComponentInstantiationSymbol, SignalSymbol, \
                                         EntityInstantiationSymbol, ConfigurationInstantiationSymbol, \
                                         ConfigurationSymbol, VariableSymbol, ArrayElementConstraint, \
-                                        RecordElementConstraint
+                                        RecordElementConstraint, AggregateSymbol
 from pyVHDLModel.Type            import AnonymousType, Subtype, EnumeratedType, IntegerType, RealType, PhysicalType, \
                                         PhysicalUnit, ArrayType, RecordTypeElement, RecordType, AccessType, FileType, \
                                         ProtectedType, ProtectedTypeBody
@@ -857,6 +857,9 @@ class GHDLOracleConcurrentStatements(Testcase):
 				SelectedWaveform([IndexedChoice(CharacterLiteral("1"))], waveform("b")),
 				OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
 			], isMatching=True),
+			ConcurrentSimpleSignalAssignment(None, AggregateSymbol([target("q5"), target("q6")]), [
+				WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))
+			]),
 			ConcurrentProcedureCall(None, _object("check"), [ParameterAssociationItem(None, _object("a"))]),
 			ConcurrentProcedureCall("tick", _object("tock")),
 			ConcurrentAssertStatement(_object("en"), StringLiteral("disabled"), _object("note"), "check_en"),
@@ -864,7 +867,7 @@ class GHDLOracleConcurrentStatements(Testcase):
 			ProcessStatement(sensitivityList=[AllName(None)]),
 		)
 		architecture = Architecture("rtl", EntitySymbol(SimpleName("e")), declaredItems=[
-			Signal(["a", "b", "q1", "q2", "q3", "q4"], _integer("bit")),
+			Signal(["a", "b", "q1", "q2", "q3", "q4", "q5", "q6"], _integer("bit")),
 			Signal(["en"], _integer("boolean"), EnumerationLiteral("true")),
 			Signal(["sel"], _integer("natural"), IntegerLiteral(0)),
 		], statements=statements)
@@ -1045,6 +1048,9 @@ class GHDLOracleSequentialStatements(Testcase):
 				SelectedWaveform([IndexedChoice(CharacterLiteral("1"))], [WaveformElement(CharacterLiteral("0"))]),
 				OthersSelectedWaveform([WaveformElement(CharacterLiteral("1"))])
 			], isMatching=True),
+			SequentialSimpleSignalAssignment(AggregateSymbol([signal("d"), signal("q")]), [
+				WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))
+			]),
 			SignalForceAssignment(signal("q"), CharacterLiteral("1")),
 			SignalReleaseAssignment(signal("q")),
 			SequentialProcedureCall(_object("check"), [ParameterAssociationItem(None, _object("v"))]),

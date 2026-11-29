@@ -36,7 +36,7 @@ Common definitions and Mixins are used by many classes in the model as base-clas
 """
 from __future__              import annotations
 
-from typing                  import TYPE_CHECKING, Iterable, Union, Optional as Nullable
+from typing                  import TYPE_CHECKING, ClassVar, Iterable, Union, Optional as Nullable
 
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
@@ -47,7 +47,8 @@ from pyVHDLModel.Base        import ExpressionUnion, ModelEntity, LabeledEntityM
 from pyVHDLModel.Exception   import AlreadyInDesignError, NotAChildError, AssociationOrderError, \
                                     DuplicateParameterAssociationError
 from pyVHDLModel.Name        import SimpleName
-from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol
+from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, SignalTargetSymbols, \
+                                    VariableTargetSymbols
 from pyVHDLModel.Association import ParameterAssociationItem
 
 if TYPE_CHECKING:
@@ -398,6 +399,9 @@ class AssignmentMixin(metaclass=ExtendedType, mixin=True):
 	"""
 	A mixin-class for all assignment statements.
 
+	The target is a name or an aggregate of names (``target ::= name | aggregate``, IEEE Std 1076-2008, 10.5.2.1 and
+	10.6.2.1). Each host class declares the accepted classes of the target in :attr:`_TARGET_TYPES`.
+
 	.. seealso::
 
 	   * :class:`Signal assignment mixin <pyVHDLModel.Common.SignalAssignmentMixin>`
@@ -406,14 +410,25 @@ class AssignmentMixin(metaclass=ExtendedType, mixin=True):
 	   * :class:`Sequential selected variable assignment <pyVHDLModel.Sequential.SequentialSelectedVariableAssignment>`
 	"""
 
-	_target: Symbol  #: Reference to the assignment's destination.
+	_TARGET_TYPES: ClassVar[tuple[type, ...]]  #: Accepted classes of the target.
+	_target:       Symbol                      #: Reference to the assignment's destination.
 
 	def __init__(self, target: Symbol) -> None:
 		"""
 		Initializes an assignment.
 
-		:param target: Reference to the assignment's destination.
+		:param target:      Reference to the assignment's destination.
+		:raises ValueError: If parameter 'target' is None.
+		:raises TypeError:  If parameter 'target' is not of a class this assignment accepts (:attr:`_TARGET_TYPES`).
 		"""
+		if target is None:
+			raise ValueError("Parameter 'target' is None.")
+		elif not isinstance(target, self._TARGET_TYPES):
+			typeNames = " or ".join(f"'{targetType.__name__}'" for targetType in self._TARGET_TYPES)
+			ex =        TypeError(f"Parameter 'target' is not of type {typeNames}.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(target)}'.")
+			raise ex
+
 		self._target = target
 		target.Parent = self
 
@@ -442,12 +457,14 @@ class SignalAssignmentMixin(AssignmentMixin, mixin=True):
 	   * :class:`Signal release assignment <pyVHDLModel.Sequential.SignalReleaseAssignment>`
 	"""
 
+	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (SignalSymbol, AggregateSymbol)  #: Accepted classes of the target.
+
 	@readonly
-	def Target(self) -> SignalSymbol:
+	def Target(self) -> SignalTargetSymbols:
 		"""
 		Read-only property to access the target (:attr:`_target`).
 
-		:returns: The target.
+		:returns: The target: a signal, or an aggregate of signals.
 		"""
 		return self._target
 
@@ -462,15 +479,19 @@ class VariableAssignmentMixin(AssignmentMixin, mixin=True):
 	   * :class:`Sequential variable assignment <pyVHDLModel.Sequential.SequentialVariableAssignment>`
 	"""
 
+	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (VariableSymbol, AggregateSymbol)  #: Accepted classes of the target.
 	# FIXME: move to sequential?
 	_expression: ExpressionUnion  #: The assigned expression.
 
-	def __init__(self, target: VariableSymbol, expression: ExpressionUnion) -> None:
+	def __init__(self, target: VariableTargetSymbols, expression: ExpressionUnion) -> None:
 		"""
 		Initializes a variable assignment.
 
-		:param target:     Reference to the assignment's destination.
-		:param expression: The assigned expression.
+		:param target:      Reference to the assignment's destination: a variable, or an aggregate of variables.
+		:param expression:  The assigned expression.
+		:raises ValueError: If parameter 'target' is None.
+		:raises TypeError:  If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.VariableSymbol` or
+		                    :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(target)
 
@@ -478,11 +499,11 @@ class VariableAssignmentMixin(AssignmentMixin, mixin=True):
 		expression.Parent = self
 
 	@readonly
-	def Target(self) -> VariableSymbol:
+	def Target(self) -> VariableTargetSymbols:
 		"""
 		Read-only property to access the target (:attr:`_target`).
 
-		:returns: The target.
+		:returns: The target: a variable, or an aggregate of variables.
 		"""
 		return self._target
 

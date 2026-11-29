@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Regions    import DeclarativeRegionMixin
 	from pyVHDLModel.Subprogram import SubprogramSignature
 	from pyVHDLModel.Symbol     import Symbol
-	from pyVHDLModel.Type       import ArrayType
+	from pyVHDLModel.Type       import ArrayType, BaseType
 	from pyVHDLModel.Visitor    import Visitor
 
 
@@ -232,6 +232,8 @@ class Name(ModelEntity):
 	   * :class:`Open name <pyVHDLModel.Name.OpenName>`
 	"""
 
+	_DENOTES_OBJECT: ClassVar[bool] = False  #: ``True``, if :meth:`Denote` returns the subtype of the denoted object.
+
 	_identifier: str            #: The name's identifier.
 	_normalizedIdentifier: str  #: The normalized (lower case) identifier.
 	# TODO: seams to be unused. There is no reverse linking, or?
@@ -361,8 +363,9 @@ class Name(ModelEntity):
 		Determine the model entity this name denotes as a part of a type mark, which is an attribute name.
 
 		The type mark is an attribute name like ``rec.f'subtype``. A name resolves its prefix first and applies itself to
-		the entity the prefix denotes, which must be of a kind the name can be applied to. A kind of name, which denotes no
-		declaration (e.g. an indexed name ``m(0)`` or ``ptr.all``), isn't supported and is reported.
+		the entity the prefix denotes, which must be of a kind the name can be applied to. A name denoting an object without
+		a declaration (e.g. the element ``m(0)``) returns the subtype of that object (:attr:`_DENOTES_OBJECT`). A kind of
+		name, which can't be a part of a type mark (e.g. ``open``), is reported.
 
 		:param region:                         The declarative region containing the type mark.
 		:param place:                          The declaration containing the type mark.
@@ -382,6 +385,49 @@ class Name(ModelEntity):
 			namespaces=(region._namespace, )
 		))
 		return None
+
+	def _TypeOfObject(self, entity: ModelEntity) -> Nullable[BaseType]:
+		"""
+		Return the base type of the object, which this name denotes as a part of a type mark.
+
+		An object is an object declaration, a record element, an object alias (an alias with a subtype indication), or an
+		object without a declaration, whose subtype a name like ``m(0)`` returns (:attr:`_DENOTES_OBJECT`).
+
+		:param entity: The model entity this name denotes (:meth:`Denote`).
+		:returns:      The base type, or ``None`` if the entity isn't an object, or its subtype isn't resolved.
+		"""
+		from pyVHDLModel.Declaration import Alias
+		from pyVHDLModel.Object      import Obj
+		from pyVHDLModel.Type        import RecordTypeElement
+
+		if self._DENOTES_OBJECT:
+			return entity.BaseType
+		elif isinstance(entity, (Obj, RecordTypeElement, Alias)) and (subtype := entity._subtype._reference) is not None:
+			return subtype.BaseType
+
+		return None
+
+	def _AppropriateType(self, entity: ModelEntity) -> Nullable[BaseType]:
+		"""
+		Return the base type, for which the object this name denotes as a part of a type mark is appropriate (IEEE Std
+		1076-2008, 8.1).
+
+		It's the base type of the object (:meth:`_TypeOfObject`), or, for an object of an access type, the base type of the
+		designated subtype: the prefix of an indexed, a slice or a selected name dereferences an access value implicitly,
+		e.g. ``ptr(0)`` is ``ptr.all(0)``.
+
+		:param entity: The model entity this name denotes (:meth:`Denote`).
+		:returns:      The base type, or ``None`` if the entity isn't an object, or a subtype isn't resolved.
+		"""
+		from pyVHDLModel.Type import AccessType
+
+		if isinstance(baseType := self._TypeOfObject(entity), AccessType):
+			if (designatedSubtype := baseType._designatedSubtype._reference) is None:
+				return None
+
+			return designatedSubtype.BaseType
+
+		return baseType
 
 	def ResetKinds(self) -> None:
 		"""
@@ -479,6 +525,8 @@ class ParenthesisName(Name):
 
 	Used where indexing and a function call are indistinguishable before resolution.
 	"""
+	_DENOTES_OBJECT: ClassVar[bool] = True  #: An element or a slice of an array object.
+
 	_associations: list  #: List of all associations in the parenthesis.
 
 	def __init__(self, prefix: Name, associations: Iterable, parent: Nullable[ModelEntity] = None) -> None:
@@ -514,6 +562,95 @@ class ParenthesisName(Name):
 		:returns: The new parenthesis name.
 		"""
 		return self._ModelClass()(self._prefix.Copy(), [association.Copy() for association in self._associations])
+
+	def Denote(
+		self,
+		region: DeclarativeRegionMixin,
+		place:  ModelEntity,
+		symbol: Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Determine the subtype of the array element or slice this parenthesis name denotes as a part of a type mark.
+
+		The type mark is an attribute name like ``m(0)'subtype`` or ``v(3 downto 0)'subtype``. The prefix denotes an array
+		object, or an access object designating an array (:meth:`_AppropriateType`). A single association, which is a range
+		(a range expression, or a ``'range`` or ``'reverse_range`` attribute name), selects a slice of a one-dimensional
+		array (IEEE Std 1076-2008, 8.5): this name denotes the base type of the array type, the type of the slice.
+		Otherwise, the associations are index values (8.4), one per dimension: this name denotes the element subtype of the
+		array type. A function call or a type conversion denotes a value, not an object, and is reported.
+
+		:param region:                         The declarative region containing the type mark.
+		:param place:                          The declaration containing the type mark.
+		:param symbol:                         The type mark.
+		:returns:                              The subtype of the denoted element or slice, or ``None`` if it can't be
+		                                       resolved (reported as a warning).
+		:raises UnhandledCriticalWarningError: If the prefix isn't an array object, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the prefix of a slice isn't a one-dimensional array, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the number of index values differs from the array's number of
+		                                       dimensions, and no :class:`~pyTooling.Warning.WarningCollector` collects
+		                                       the :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the array's element type isn't resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		from pyVHDLModel.Exception  import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Expression import RangeExpression
+		from pyVHDLModel.Symbol     import Symbol
+		from pyVHDLModel.Type       import ArrayType
+
+		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
+			return None
+		elif not isinstance(arrayType := self._prefix._AppropriateType(prefix), ArrayType):
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't an array object.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+			return None
+
+		associations = self._associations
+		dimensions =   arrayType._dimensions
+		if len(associations) == 1 and (
+			isinstance(association := associations[0], (Range, RangeExpression)) or (
+				isinstance(association, Symbol) and isinstance(rangeName := association._name, AttributeName) and (
+					rangeName._predefinedAttribute is PredefinedAttribute.Range
+					or rangeName._predefinedAttribute is PredefinedAttribute.ReverseRange
+				)
+			)
+		):
+			if len(dimensions) == 1:
+				return arrayType
+
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{self._prefix!s}' of slice '{self!s}' in type mark '{symbol._name!s}' isn't a one-dimensional array.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		elif len(associations) != len(dimensions):
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Name '{self!s}' of type mark '{symbol._name!s}' doesn't have one index value per dimension of array type "
+				f"'{arrayType._identifier}'.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		elif (elementType := arrayType._elementType._reference) is None:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Element type of prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't resolved.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		else:
+			return elementType
+
+		return None
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -556,6 +693,8 @@ class IndexedName(Name):
 	      s <= v(0);
 	      --   ^^^^    <- the indexed name
 	"""
+	_DENOTES_OBJECT: ClassVar[bool] = True  #: An element of an array object.
+
 	_indices: list[ExpressionUnion]  #: List of all index expressions, one per dimension.
 
 	def __init__(self, prefix: Name, indices: Iterable[ExpressionUnion], parent: Nullable[ModelEntity] = None) -> None:
@@ -591,6 +730,67 @@ class IndexedName(Name):
 		:returns: The new indexed name.
 		"""
 		return self._ModelClass()(self._prefix.Copy(), [index.Copy() for index in self._indices])
+
+	def Denote(
+		self,
+		region: DeclarativeRegionMixin,
+		place:  ModelEntity,
+		symbol: Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Determine the subtype of the array element this indexed name denotes as a part of a type mark (IEEE Std 1076-2008,
+		8.4).
+
+		The type mark is an attribute name like ``m(0)'subtype``. The prefix denotes an array object, or an access object
+		designating an array (:meth:`_AppropriateType`); this name denotes the element subtype of the array type. The index
+		expressions aren't evaluated, there is one per dimension of the array.
+
+		:param region:                         The declarative region containing the type mark.
+		:param place:                          The declaration containing the type mark.
+		:param symbol:                         The type mark.
+		:returns:                              The element subtype, or ``None`` if it can't be resolved (reported as a
+		                                       warning).
+		:raises UnhandledCriticalWarningError: If the prefix isn't an array object, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the number of indices differs from the array's number of dimensions, and
+		                                       no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the array's element type isn't resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Type      import ArrayType
+
+		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
+			return None
+		elif not isinstance(arrayType := self._prefix._AppropriateType(prefix), ArrayType):
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't an array object.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		elif len(self._indices) != len(arrayType._dimensions):
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Name '{self!s}' of type mark '{symbol._name!s}' doesn't have one index value per dimension of array type "
+				f"'{arrayType._identifier}'.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		elif (elementType := arrayType._elementType._reference) is None:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Element type of prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't resolved.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		else:
+			return elementType
+
+		return None
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -638,6 +838,8 @@ class SlicedName(Name):
 	      --      ^^^^^^^^^^^^^    <- the sliced name
 	      --        ^^^^^^^^^^     <- Range
 	"""
+	_DENOTES_OBJECT: ClassVar[bool] = True  #: A slice of an array object.
+
 	_range: Range  #: The discrete range selecting the slice.
 
 	def __init__(self, prefix: Name, rng: Range, parent: Nullable[ModelEntity] = None) -> None:
@@ -686,6 +888,55 @@ class SlicedName(Name):
 		:returns: The new sliced name.
 		"""
 		return self._ModelClass()(self._prefix.Copy(), self._range.Copy())
+
+	def Denote(
+		self,
+		region: DeclarativeRegionMixin,
+		place:  ModelEntity,
+		symbol: Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Determine the type of the slice this sliced name denotes as a part of a type mark (IEEE Std 1076-2008, 8.5).
+
+		The type mark is an attribute name like ``v(3 downto 0)'subtype``. The prefix denotes a one-dimensional array
+		object, or an access object designating one (:meth:`_AppropriateType`); this name denotes the base type of the
+		array type, the type of the slice. The index constraint of the slice (:attr:`Range`) isn't represented.
+
+		:param region:                         The declarative region containing the type mark.
+		:param place:                          The declaration containing the type mark.
+		:param symbol:                         The type mark.
+		:returns:                              The array type, or ``None`` if it can't be resolved (reported as a
+		                                       warning).
+		:raises UnhandledCriticalWarningError: If the prefix isn't an array object, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the prefix isn't a one-dimensional array, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Type      import ArrayType
+
+		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
+			return None
+		elif not isinstance(arrayType := self._prefix._AppropriateType(prefix), ArrayType):
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't an array object.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		elif len(arrayType._dimensions) != 1:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{self._prefix!s}' of slice '{self!s}' in type mark '{symbol._name!s}' isn't a one-dimensional array.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		else:
+			return arrayType
+
+		return None
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -770,14 +1021,23 @@ class SelectedName(Name):
 		* a package: the declaration of this name in the package
 		  (:meth:`~pyVHDLModel.DesignUnit.Package.FindMemberDeclarations`); the declaration says what it denotes
 		  (:meth:`~pyVHDLModel.Base.ModelEntity.DenoteBy`).
-		* an object of a record type: the record element of this name
-		  (:attr:`~pyVHDLModel.Type.RecordType.ElementsByIdentifier`).
+		* an object of a record type, or an access object designating a record (:meth:`_AppropriateType`): the record
+		  element of this name (:attr:`~pyVHDLModel.Type.RecordType.ElementsByIdentifier`).
+
+		A simple name as prefix, which denotes neither a library nor a visible declaration, makes this name an expanded name
+		of an enclosing declarative region (IEEE Std 1076-2008, 8.3), e.g. ``e.x'subtype`` of a port ``x`` of the entity
+		``e`` or ``proc.v'subtype`` of a variable ``v`` of the process ``proc``: the name is looked up by the region
+		(:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.LookupName`) and the declaration says what it denotes.
 
 		:param region:                         The declarative region containing the type mark.
 		:param place:                          The declaration containing the type mark.
 		:param symbol:                         The type mark.
 		:returns:                              The denoted model entity, or ``None`` if it can't be resolved (reported as a
 		                                       warning).
+		:raises UnhandledCriticalWarningError: If the prefix is neither visible nor an enclosing region, or the region
+		                                       declares nothing of this name, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the library has no package of this name, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
@@ -788,14 +1048,24 @@ class SelectedName(Name):
 		                                       name, and no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel             import Library
-		from pyVHDLModel.Declaration import Alias
-		from pyVHDLModel.DesignUnit  import Package
-		from pyVHDLModel.Exception   import UnresolvedTypeMarkWarning
-		from pyVHDLModel.Object      import Obj
-		from pyVHDLModel.Type        import RecordType, RecordTypeElement
+		from pyVHDLModel            import Library
+		from pyVHDLModel.DesignUnit import DesignUnit, Package
+		from pyVHDLModel.Exception  import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Type       import RecordType
 
-		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
+		if isinstance(prefixName := self._prefix, SimpleName):
+			normalizedIdentifier = prefixName._normalizedIdentifier
+			result =               region._namespace.Lookup(normalizedIdentifier, place)
+			if (
+				len(result._declarations) == 0 and not result.HasConflicts and normalizedIdentifier != "work"
+				and not place.GetAncestor(DesignUnit).IsLibraryVisible(normalizedIdentifier)
+			):
+				if len(declarations := region.LookupName(place, symbol, self, UnresolvedTypeMarkWarning)) == 0:
+					return None
+
+				return declarations[0].DenoteBy(self, region, place, symbol)
+
+		if (prefix := prefixName.Denote(region, place, symbol)) is None:
 			return None
 
 		if isinstance(prefix, Library):
@@ -820,10 +1090,7 @@ class SelectedName(Name):
 				namespaces=(prefix._namespace, )
 			))
 			return None
-		elif (
-			isinstance(prefix, (Obj, RecordTypeElement, Alias)) and (subtype := prefix._subtype._reference) is not None
-			and isinstance(recordType := subtype.BaseType, RecordType)
-		):
+		elif isinstance(recordType := prefixName._AppropriateType(prefix), RecordType):
 			if (element := recordType._elementsByIdentifier.get(self._normalizedIdentifier)) is not None:
 				return element
 
@@ -1012,6 +1279,8 @@ class AttributeName(Name):
 		* ``'element``: the element subtype of the array type or subtype, or of the array object, its prefix denotes.
 		* ``'index``: the index subtype of the dimension its parameter selects (:attr:`Parameter`, default: ``1``) of the
 		  array type or subtype, or of the array object, its prefix denotes (IEEE Std 1076-2019, 16.2.3).
+		* ``'designated_subtype``: the designated subtype of the access or file type or subtype, or of the object of such a
+		  type, its prefix denotes (IEEE Std 1076-2019, 16.2.2).
 		* ``'base``: the base type of the type or subtype its prefix denotes; only allowed as the prefix of another
 		  attribute.
 		* ``'record``: the range record (:attr:`~pyVHDLModel.Type.ScalarType.RangeRecord`) of the base type of the range
@@ -1019,8 +1288,9 @@ class AttributeName(Name):
 		  or of an object of a scalar subtype; or of the index subtype of the dimension the range attribute's parameter
 		  selects of an array type or subtype, or of an array object.
 
-		An object is an object declaration, a record element or an object alias (an alias with a subtype indication); a type
-		is a type or subtype declaration. The constraint of a subtype indication isn't represented: ``s'subtype`` of
+		An object is an object declaration, a record element, an object alias (an alias with a subtype indication), or an
+		object without a declaration, whose subtype a name like ``m(0)`` or ``ptr.all`` denotes; a type is a type or subtype
+		declaration. The constraint of a subtype indication isn't represented: ``s'subtype`` of
 		``signal s : bit_vector(3 downto 0)`` denotes ``bit_vector``, ``s'index`` denotes the index subtype ``natural``
 		of ``bit_vector``. The parameter selecting a dimension is an integer literal.
 
@@ -1037,6 +1307,10 @@ class AttributeName(Name):
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix of ``'element`` or ``'index`` isn't an array, or the array's
 		                                       element type isn't resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the prefix of ``'designated_subtype`` isn't of an access or a file type,
+		                                       or the designated subtype isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the parameter of ``'index`` or of the range attribute of ``'record``
@@ -1060,7 +1334,7 @@ class AttributeName(Name):
 		from pyVHDLModel.Declaration import Alias
 		from pyVHDLModel.Exception   import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Object      import Obj
-		from pyVHDLModel.Type        import ArrayType, BaseType, RecordTypeElement, ScalarType
+		from pyVHDLModel.Type        import AccessType, ArrayType, BaseType, FileType, RecordTypeElement, ScalarType
 
 		self._kind = None
 		attribute =  self._predefinedAttribute
@@ -1126,7 +1400,10 @@ class AttributeName(Name):
 			return None
 
 		if attribute is PredefinedAttribute.Subtype:
-			if not isinstance(prefix, (Obj, RecordTypeElement, Alias)):
+			if self._prefix._DENOTES_OBJECT:
+				self._kind = AttributeKind.Subtype
+				return prefix
+			elif not isinstance(prefix, (Obj, RecordTypeElement, Alias)):
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
 					f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't an object.",
 					symbol=symbol,
@@ -1143,21 +1420,36 @@ class AttributeName(Name):
 			else:
 				self._kind = AttributeKind.Subtype
 				return subtype
-		elif attribute is PredefinedAttribute.Element or attribute is PredefinedAttribute.Index:
+		elif (
+			attribute is PredefinedAttribute.Element or attribute is PredefinedAttribute.Index
+			or attribute is PredefinedAttribute.DesignatedSubtype
+		):
 			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
 				prefixType = prefix._subtype._reference
 			elif isinstance(prefix, BaseType):
 				prefixType = prefix
 			else:
-				WarningCollector.Raise(UnresolvedTypeMarkWarning(
-					f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't an array.",
-					symbol=symbol,
-					place=place,
-					namespaces=(region._namespace, )
-				))
-				return None
+				prefixType = None
 
-			if prefixType is None or not isinstance(arrayType := prefixType.BaseType, ArrayType):
+			if attribute is PredefinedAttribute.DesignatedSubtype:
+				if prefixType is None or not isinstance(accessType := prefixType.BaseType, (AccessType, FileType)):
+					WarningCollector.Raise(UnresolvedTypeMarkWarning(
+						f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't of an access or a file type.",
+						symbol=symbol,
+						place=place,
+						namespaces=(region._namespace, )
+					))
+				elif (designatedSubtype := accessType._designatedSubtype._reference) is None:
+					WarningCollector.Raise(UnresolvedTypeMarkWarning(
+						f"Designated subtype of prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't resolved.",
+						symbol=symbol,
+						place=place,
+						namespaces=(region._namespace, )
+					))
+				else:
+					self._kind = AttributeKind.Subtype
+					return designatedSubtype
+			elif prefixType is None or not isinstance(arrayType := prefixType.BaseType, ArrayType):
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
 					f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't an array.",
 					symbol=symbol,
@@ -1187,7 +1479,7 @@ class AttributeName(Name):
 					place=place,
 					namespaces=(region._namespace, )
 				))
-			elif not isinstance(prefix, BaseType):
+			elif self._prefix._DENOTES_OBJECT or not isinstance(prefix, BaseType):
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
 					f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't a type.",
 					symbol=symbol,
@@ -1332,6 +1624,8 @@ class AllName(SelectedName):
 
 	Most likely this name is used in use-statements.
 	"""
+	_DENOTES_OBJECT: ClassVar[bool] = True  #: The object an access value designates.
+
 	def __init__(self, prefix: Name, parent: Nullable[ModelEntity] = None) -> None:
 		"""
 		Initializes an ``all`` name.
@@ -1367,26 +1661,47 @@ class AllName(SelectedName):
 		symbol: Symbol
 	) -> Nullable[ModelEntity]:
 		"""
-		Report an ``all`` name as a part of a type mark as unsupported.
+		Determine the designated subtype of the object this ``all`` name denotes as a part of a type mark (IEEE Std
+		1076-2008, 8.3).
 
-		The type mark is an attribute name like ``ptr.all'subtype``: ``ptr.all`` denotes the object an access value
-		designates, which has no declaration.
+		The type mark is an attribute name like ``ptr.all'subtype``. The prefix denotes an object of an access type
+		(:meth:`_TypeOfObject`); this name denotes the object the access value designates, an object without a declaration
+		represented by the designated subtype of the access type.
 
 		:param region:                         The declarative region containing the type mark.
 		:param place:                          The declaration containing the type mark.
 		:param symbol:                         The type mark.
-		:returns:                              ``None``, as the name isn't supported (reported as a warning).
-		:raises UnhandledCriticalWarningError: Always, if no :class:`~pyTooling.Warning.WarningCollector` collects the
+		:returns:                              The designated subtype, or ``None`` if it can't be resolved (reported as a
+		                                       warning).
+		:raises UnhandledCriticalWarningError: If the prefix isn't an object of an access type, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the designated subtype isn't resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Type      import AccessType
 
-		WarningCollector.Raise(UnresolvedTypeMarkWarning(
-			f"Prefix '{self!s}' of type mark '{symbol._name!s}' isn't supported: {self.__class__.__name__}.",
-			symbol=symbol,
-			place=place,
-			namespaces=(region._namespace, )
-		))
+		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
+			return None
+		elif not isinstance(accessType := self._prefix._TypeOfObject(prefix), AccessType):
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't an object of an access type.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		elif (designatedSubtype := accessType._designatedSubtype._reference) is None:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Designated subtype of prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't resolved.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+		else:
+			return designatedSubtype
+
 		return None
 
 	def Visit(self, visitor: Visitor) -> None:

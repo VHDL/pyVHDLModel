@@ -32,7 +32,8 @@
 Type attributes (IEEE Std 1076-2008, 16.2): ``x'subtype``, ``A'element`` and ``T'base`` as type marks, and
 ``T'range'record`` (IEEE Std 1076-2019, 16.2.6).
 
-``A'range(N)'record`` and ``A'index(N)`` (IEEE Std 1076-2019, 16.2.3) select a dimension of an array.
+``A'range(N)'record`` and ``A'index(N)`` (IEEE Std 1076-2019, 16.2.3) select a dimension of an array;
+``P'designated_subtype`` (16.2.2) denotes the designated subtype of an access or a file type.
 """
 from pyTooling.Testing       import Testcase
 
@@ -43,11 +44,10 @@ from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.DesignUnit  import Architecture, Entity, Package
 from pyVHDLModel.Expression  import AdditionExpression, AscendingRangeExpression, IntegerLiteral
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
-from pyVHDLModel.Name        import AttributeName, ParenthesisName, SelectedName, SimpleName, AllName, IndexedName, \
-                                    AttributeKind
+from pyVHDLModel.Name        import AttributeName, OpenName, SelectedName, SimpleName, AttributeKind
 from pyVHDLModel.Object      import Signal, Variable
 from pyVHDLModel.Symbol      import SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
-from pyVHDLModel.Type        import AccessType, ArrayType, RecordType, RecordTypeElement, Subtype
+from pyVHDLModel.Type        import AccessType, ArrayType, FileType, RecordType, RecordTypeElement, Subtype
 
 from tests.unit              import _entitySymbol, _signal, _subtypeSymbol
 from tests.unit.Resolution   import _resolve
@@ -414,6 +414,67 @@ class Indices(Testcase):
 		self.assertEqual("Index range 1 of array type 'CA' of type mark 'CA'index' isn't a type mark.", str(warnings[0]))
 
 
+class DesignatedSubtypes(Testcase):
+	"""``P'designated_subtype``: the designated subtype of an access or a file type (IEEE Std 1076-2019, 16.2.2)."""
+
+	def setUp(self) -> None:
+		self._type =   _enumeration("T", "a", "b")
+		self._array =  ArrayType("AT", [_subtypeSymbol("natural")], _subtypeSymbol("T"))
+		self._access = AccessType("A", _subtypeSymbol("AT"))
+
+	def _resolve(self, *declaredItems, statements=()) -> list:
+		"""Resolve an architecture with ``T``, ``AT``, ``A``, the declared items and the statements (VHDL-2019)."""
+		architecture = Architecture(
+			"rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, self._access, *declaredItems],
+			statements=statements
+		)
+		return _resolve(_design(Entity("e"), architecture, analyze=False, vhdlVersion=VHDLVersion.VHDL2019))
+
+	def test_AccessType(self) -> None:
+		"""``subtype D is A'designated_subtype;``."""
+		subtype = Subtype("D", _attribute("A", "designated_subtype"))
+
+		self.assertListEqual([], self._resolve(subtype))
+		self.assertIs(self._array, subtype.Type.Reference)
+		self.assertIs(AttributeKind.Subtype, subtype.Type.Name.Kind)
+
+	def test_AccessObject(self) -> None:
+		"""``variable v : ptr'designated_subtype;``."""
+		pointer =  Variable(("ptr", ), _subtypeSymbol("A"))
+		variable = Variable(("v", ), _attribute("ptr", "designated_subtype"))
+		process =  ProcessStatement("proc", declaredItems=[pointer, variable])
+
+		self.assertListEqual([], self._resolve(statements=[process]))
+		self.assertIs(self._array, variable.Subtype.Reference)
+
+	def test_FileType(self) -> None:
+		"""``type F is file of T; subtype D is F'designated_subtype;``."""
+		file =    FileType("F", _subtypeSymbol("T"))
+		subtype = Subtype("D", _attribute("F", "designated_subtype"))
+
+		self.assertListEqual([], self._resolve(file, subtype))
+		self.assertIs(self._type, subtype.Type.Reference)
+
+	def test_Element(self) -> None:
+		"""``subtype E is A'designated_subtype'element;``."""
+		subtype = Subtype("E", _attribute("A", "designated_subtype", "element"))
+
+		self.assertListEqual([], self._resolve(subtype))
+		self.assertIs(self._type, subtype.Type.Reference)
+
+	def test_NotAnAccess(self) -> None:
+		"""``AT'designated_subtype`` is illegal: ``AT`` is an array type."""
+		subtype =  Subtype("D", _attribute("AT", "designated_subtype"))
+		warnings = self._resolve(subtype)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Prefix 'AT' of type mark 'AT'designated_subtype' isn't of an access or a file type.",
+			str(warnings[0])
+		)
+		self.assertIsNone(subtype.Type.Name.Kind)
+
+
 class Kinds(Testcase):
 	"""The kind of an attribute name of a type mark (:attr:`~pyVHDLModel.Name.AttributeName.Kind`)."""
 
@@ -611,7 +672,7 @@ class LibrariesAndPackages(Testcase):
 
 
 class OtherPrefixes(Testcase):
-	"""Subprograms, unresolved aliases and names without a declaration (unsupported) as prefixes."""
+	"""Subprograms, unresolved aliases and ``open`` (unsupported) as prefixes."""
 
 	def setUp(self) -> None:
 		self._type =  _enumeration("T", "a", "b")
@@ -624,29 +685,13 @@ class OtherPrefixes(Testcase):
 		)
 		return _resolve(_design(Entity("e"), architecture, analyze=False))
 
-	def test_AllName(self) -> None:
-		"""``ptr.all'subtype`` isn't supported: ``ptr.all`` denotes an object without a declaration."""
-		access =   AccessType("A", _subtypeSymbol("AT"))
-		pointer =  Variable(("ptr", ), _subtypeSymbol("A"))
-		variable = Variable(("v", ), SimpleSubtypeSymbol(AttributeName("subtype", AllName(SimpleName("ptr")))))
-		process =  ProcessStatement("proc", declaredItems=[pointer, variable])
-		warnings = self._resolve(access, statements=[process])
+	def test_OpenName(self) -> None:
+		"""``open'subtype`` isn't supported: ``open`` is no part of a type mark."""
+		other =    Signal(("s2", ), SimpleSubtypeSymbol(AttributeName("subtype", OpenName())))
+		warnings = self._resolve(other)
 
 		self.assertEqual(1, len(warnings))
-		self.assertEqual("Prefix 'ptr.all' of type mark 'ptr.all'subtype' isn't supported: AllName.", str(warnings[0]))
-
-	def test_ParenthesisName(self) -> None:
-		"""``m(0)'subtype`` isn't supported: ``m(0)`` denotes an object without a declaration."""
-		signal =   _signal("m", "AT")
-		indexed =  ParenthesisName(SimpleName("m"), [IntegerLiteral(0)])
-		other =    Signal(("s2", ), SimpleSubtypeSymbol(AttributeName("subtype", indexed)))
-		warnings = self._resolve(signal, other)
-
-		self.assertEqual(1, len(warnings))
-		self.assertEqual(
-			"Prefix 'm(0)' of type mark 'm(0)'subtype' isn't supported: ParenthesisName.",
-			str(warnings[0])
-		)
+		self.assertEqual("Prefix 'open' of type mark 'open'subtype' isn't supported: OpenName.", str(warnings[0]))
 
 	def test_Function(self) -> None:
 		"""``f'subtype`` with a function ``f``."""
@@ -659,16 +704,6 @@ class OtherPrefixes(Testcase):
 			"Prefix 'f' of type mark 'f'subtype' is neither an object, a type nor a package: Function.",
 			str(warnings[0])
 		)
-
-	def test_IndexedName(self) -> None:
-		"""``m(0)'subtype`` with an indexed name isn't supported."""
-		signal =   _signal("m", "AT")
-		indexed =  IndexedName(SimpleName("m"), [IntegerLiteral(0)])
-		other =    Signal(("s2", ), SimpleSubtypeSymbol(AttributeName("subtype", indexed)))
-		warnings = self._resolve(signal, other)
-
-		self.assertEqual(1, len(warnings))
-		self.assertEqual("Prefix 'm(0)' of type mark 'm(0)'subtype' isn't supported: IndexedName.", str(warnings[0]))
 
 	def test_Alias_Unresolved(self) -> None:
 		"""``alias al is x; signal s2 : al'subtype;``: the alias' name isn't resolved."""

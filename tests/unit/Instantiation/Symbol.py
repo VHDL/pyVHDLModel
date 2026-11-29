@@ -114,9 +114,13 @@ class SymbolBase(Testcase):
 			symbol.Undeclared = 1
 
 	def test_Resolved(self) -> None:
-		"""Resolution is exposed through each subclass's own named property (see
-		``SimpleReferenceSymbols`` below); the base class only exposes the generic, readonly
-		``Reference``/``IsResolved``/``__bool__``/``__str__`` machinery every subclass inherits."""
+		"""
+		A resolved symbol exposes its reference.
+
+		Resolution is exposed through each subclass's own named property (see ``SimpleReferenceSymbols`` below); the base
+		class only exposes the generic, readonly ``Reference``/``IsResolved``/``__bool__``/``__str__`` machinery every
+		subclass inherits.
+		"""
 		symbol = LibraryReferenceSymbol(SimpleName("ieee"))
 		library = object()
 		symbol.Library = library

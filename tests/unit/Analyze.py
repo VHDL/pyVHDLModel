@@ -784,8 +784,9 @@ class CompileOrderGraph(Testcase):
 class TopLevel(Testcase):
 	def test_SingleEntityWithoutArchitecture_IsNotMistakenForUncomputedHierarchy(self) -> None:
 		"""
-		A design consisting of a single entity without any (yet analyzed) architecture produces a hierarchy graph with
-		exactly one vertex and zero edges. This must not be mistaken for "hierarchy not yet computed".
+		A single entity without architecture is a computed hierarchy graph of one vertex.
+
+		The graph has exactly one vertex and zero edges. This must not be mistaken for "hierarchy not yet computed".
 		"""
 		design = Design("example")
 		library = design.GetLibrary("lib_1")
@@ -876,6 +877,8 @@ class IndexDeclaredItems(Testcase):
 
 	def test_DoesNotCrash_WhenNoCollectorIsInScope(self) -> None:
 		"""
+		A non-critical ``NotImplementedWarning`` without a collector in scope is dropped.
+
 		Previously raised ``TypeError: category must be a Warning subclass, not 'type'`` due to a broken
 		``warnings.warn(...)`` call. Must not raise here at all, since ``NotImplementedWarning`` is a *non-critical*
 		``pyTooling.Warning.Warning`` and is silently dropped when unhandled - exactly like every other

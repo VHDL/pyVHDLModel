@@ -360,8 +360,10 @@ class PredefinedTypeMarks(Testcase):
 
 	def test_Standard_VITAL(self) -> None:
 		"""
-		The analysis of ``std``, ``ieee`` and the VITAL packages raises no warning and resolves every type mark of the
-		implicit operations, also those of the procedures; no operation of ``std.standard`` and ``std.textio`` is hidden.
+		The analysis of ``std``, ``ieee`` and the VITAL packages resolves every type mark of the implicit operations.
+
+		It raises no warning and resolves the type marks of the procedures too; no operation of ``std.standard`` and
+		``std.textio`` is hidden.
 		"""
 		design = Design("design")
 		design.LoadStdLibrary()
@@ -545,9 +547,10 @@ class FileAndAccessTypes(Testcase):
 
 	def test_VersionMismatch(self) -> None:
 		"""
+		Type marks of VHDL-2019 file operations, which the VHDL-2008 ``std.standard`` doesn't declare, are reported.
+
 		A file type of a VHDL-2019 document analyzed with the VHDL-2008 library ``std``: the type marks of
-		``FILE_SEEK``, ``FILE_TRUNCATE``, ``FILE_STATE`` and ``FILE_POSITION``, which ``std.standard`` doesn't declare, are
-		reported.
+		``FILE_SEEK``, ``FILE_TRUNCATE``, ``FILE_STATE`` and ``FILE_POSITION`` are reported.
 		"""
 		fileType = FileType("ft", _subtypeSymbol("integer"))
 		design =   Design("design")
@@ -726,8 +729,10 @@ class RangeRecords(Testcase):
 
 	def test_Reset(self) -> None:
 		"""
-		Resetting the analysis keeps the range record of a user type, the namespace's implicit declaration, but forgets the
-		reference of ``Direction`` and the record's operations; ``std.standard`` keeps everything.
+		Resetting the analysis keeps the range record of a user type and forgets its resolved references.
+
+		The range record stays the namespace's implicit declaration; the reference of ``Direction`` and the record's
+		operations are forgotten. ``std.standard`` keeps everything.
 		"""
 		design =      _design(self._package, vhdlVersion=VHDLVersion.VHDL2019)
 		integer =     design.Libraries["std"].Packages["standard"].Types["integer"]

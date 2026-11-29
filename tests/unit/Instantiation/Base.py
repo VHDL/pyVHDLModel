@@ -157,9 +157,12 @@ class ModelEntities(Testcase):
 		self.assertIs(parent, entity.Parent)
 
 	def test_ParentSetter_RejectsNone(self) -> None:
-		"""Unlike the constructor (where omitting ``parent`` is normal for a not-yet-attached root), the
-		``Parent`` setter rejects ``None`` outright - it's only ever used to attach an entity to a real
-		parent after the fact."""
+		"""
+		The ``Parent`` setter rejects ``None``.
+
+		Unlike the constructor (where omitting ``parent`` is normal for a not-yet-attached root), the ``Parent`` setter
+		rejects ``None`` outright - it's only ever used to attach an entity to a real parent after the fact.
+		"""
 		entity = _Element(parent=_Element())
 
 		with self.assertRaises(ValueError):

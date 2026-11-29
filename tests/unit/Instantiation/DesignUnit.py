@@ -220,9 +220,12 @@ class Packages(Testcase):
 		self.assertIsNone(package.PackageBody)
 
 	def test_IndexDeferredConstant(self) -> None:
-		"""``Package`` overrides ``_IndexOtherDeclaredItem`` to additionally index deferred constants
-		and components - not covered by the generic ``IndexDeclaredItems`` in Regions.py, so tested
-		here specifically."""
+		"""
+		``Package`` indexes deferred constants and components.
+
+		``Package`` overrides ``_IndexOtherDeclaredItem`` to additionally index deferred constants and components - not
+		covered by the generic ``IndexDeclaredItems`` in Regions.py, so tested here specifically.
+		"""
 		deferredConstant = DeferredConstant(["BITS"], SimpleSubtypeSymbol(SimpleName("positive")))
 		package = Package("pkg", declaredItems=[deferredConstant])
 		package.IndexDeclaredItems()
@@ -307,25 +310,32 @@ class Architectures(Testcase):
 		self.assertIs(procedure, architecture.Procedures["p_proc"][0])
 
 	def test_IndexDeclaredItems_VariablesAreNotYetIndexed(self) -> None:
-		"""Still-open gap (documented in Regions.py's own TODO): variables declared directly in a
-		concurrent declaration region raise a warning instead of being indexed anywhere - locked in as
-		current behaviour, not a regression."""
+		"""
+		Variables in a concurrent declaration region raise a warning instead of being indexed.
+
+		Still-open gap (documented in Regions.py's own TODO): variables declared directly in a concurrent declaration
+		region raise a warning instead of being indexed anywhere - locked in as current behaviour, not a regression.
+		"""
 		variable = Variable(["v"], SimpleSubtypeSymbol(SimpleName("natural")))
 		architecture = Architecture("rtl", _entitySymbol("ent"), declaredItems=[variable])
 
 		architecture.IndexDeclaredItems()  # must not raise, only warn
 
 	def test_IndexDeclaredItems_Overloads(self) -> None:
-		"""Regression test: two overloads sharing a name used to silently collide into one entry (a
-		flat ``dict[str, Function]``) - the second always overwrote the first, with no error or
-		warning. Fixed by collecting overloads into a list per name instead.
+		"""
+		Two overloads sharing a name are both indexed.
+
+		Regression test: two overloads sharing a name used to silently collide into one entry (a flat
+		``dict[str, Function]``) - the second always overwrote the first, with no error or warning. Fixed by collecting
+		overloads into a list per name instead.
 
 		FIXME: this only *avoids the collision* - it doesn't actually resolve overloads by signature
 		(matching call-site argument types against each candidate's parameter/return types). A real
 		textual-signature-based attempt was tried and rejected as unreliable (aliased/case-differing
 		subtype names would be misjudged as distinct, and symbol resolution happening after indexing
 		could change the comparison basis). For now, ``Functions``/``Procedures`` just return every
-		overload found under a given name, unresolved."""
+		overload found under a given name, unresolved.
+		"""
 		overload1 = Function("f", SimpleSubtypeSymbol(SimpleName("integer")))
 		overload2 = Function("f", SimpleSubtypeSymbol(SimpleName("boolean")))
 		architecture = Architecture("rtl", _entitySymbol("ent"), declaredItems=[overload1, overload2])

@@ -224,9 +224,10 @@ class NumericBits(Testcase):
 
 	def test_AnalyzeAliases(self) -> None:
 		"""
-		The analysis resolves the name of each alias to the subprogram of the signature's type profile, e.g.
-		``TO_BSTRING [UNSIGNED return STRING]`` to the implicit ``TO_STRING`` of ``UNSIGNED``, ``RISING_EDGE`` to the
-		implicit ``RISING_EDGE`` of ``STD.STANDARD.BIT``.
+		The analysis resolves the name of each alias to the subprogram of the signature's type profile.
+
+		E.g. ``TO_BSTRING [UNSIGNED return STRING]`` resolves to the implicit ``TO_STRING`` of ``UNSIGNED``,
+		``RISING_EDGE`` to the implicit ``RISING_EDGE`` of ``STD.STANDARD.BIT``.
 		"""
 		design = Design("design")
 		design.LoadStdLibrary()

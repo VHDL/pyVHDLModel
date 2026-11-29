@@ -697,9 +697,13 @@ class UnaryExpressionFormats(Testcase):
 				self.assertEqual(expected, str(expressionClass(IntegerLiteral(1))))
 
 	def test_SubExpression_IsAlsoAParenthesisExpression(self) -> None:
-		"""``SubExpression`` mixes in ``ParenthesisExpression``, whose own ``Operand`` hardcodes
-		``return None`` - but MRO puts ``UnaryExpression`` first, so the real operand wins and
-		``ParenthesisExpression.Operand`` is never actually reached through this class."""
+		"""
+		``SubExpression.Operand`` returns the operand, not the ``None`` of ``ParenthesisExpression.Operand``.
+
+		``SubExpression`` mixes in ``ParenthesisExpression``, whose own ``Operand`` hardcodes ``return None`` - but MRO
+		puts ``UnaryExpression`` first, so the real operand wins and ``ParenthesisExpression.Operand`` is never actually
+		reached through this class.
+		"""
 		operand = IntegerLiteral(1)
 		expression = SubExpression(operand)
 

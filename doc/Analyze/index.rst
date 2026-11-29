@@ -509,3 +509,29 @@ expression naming it is resolved.
 
 A shared declaration is one declaration in all instances of a package: two use clauses importing ``bits`` from two
 instances import the same declaration, which is no conflict in the model, while VHDL declares one type per instance.
+
+
+Loop Control Statements
+***********************
+
+:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>` runs last. It links each next
+and exit statement of a process or subprogram to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12;
+:data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>`):
+
+.. code-block:: VHDL
+
+   outer : for i in 0 to 3 loop
+     inner : loop
+       next outer when i = 1;  -- controls loop 'outer'
+       exit;                   -- controls loop 'inner', the innermost enclosing loop
+     end loop;
+   end loop;
+
+* A loop label denotes an enclosing loop statement of that label; the loop symbol references it too
+  (:data:`LoopSymbol.Loop <pyVHDLModel.Symbol.LoopSymbol.Loop>`). A loop label naming another statement, a loop
+  statement not enclosing the next or exit statement, or no statement at all is reported as
+  :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+* A statement without loop label controls the innermost enclosing loop statement. Outside of every loop statement, it's
+  reported as :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+* The search ends at the process or subprogram containing the statement: a procedure declared in a process can't leave
+  a loop of the process.

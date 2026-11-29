@@ -41,12 +41,13 @@ from typing                  import TYPE_CHECKING, ClassVar, Generator, Iterable
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
 from pyTooling.MetaClasses   import ExtendedType, abstractclass
+from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Base        import ModelEntity, ExpressionUnion, Range, BaseChoice, BaseCase, ConditionalMixin, \
                                     IfBranchMixin, ElsifBranchMixin, ElseBranchMixin, ReportStatementMixin, \
                                     AssertStatementMixin, WaveformElement, ChoicesMixin, LabeledEntityMixin, \
                                     DocumentedEntityMixin, ReservedWord
-from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError
+from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError, LoopControlWarning
 from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, LoopSymbol
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, AssignmentMixin, SignalAssignmentMixin, \
                                     VariableAssignmentMixin, ConditionalWaveform, ConditionalExpression, \
@@ -159,6 +160,28 @@ class SequentialStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_L
 				labels.extend(case._Labels())
 
 		return tuple(labels)
+
+	def IterateLoopControlStatements(self) -> Generator[LoopControlStatement, None, None]:
+		"""
+		Iterate the next and exit statements of this construct, including the statements nested in compound statements.
+
+		:returns: A generator to iterate the next and exit statements, depth-first in statement order.
+		"""
+		for statement in self._statements:
+			if isinstance(statement, LoopControlStatement):
+				yield statement
+			elif isinstance(statement, SequentialStatementsMixin):
+				yield from statement.IterateLoopControlStatements()
+			elif isinstance(statement, IfStatement):
+				yield from statement._ifBranch.IterateLoopControlStatements()
+				for branch in statement._elsifBranches:
+					yield from branch.IterateLoopControlStatements()
+
+				if statement._elseBranch is not None:
+					yield from statement._elseBranch.IterateLoopControlStatements()
+			elif isinstance(statement, CaseStatement):
+				for case in statement._cases:
+					yield from case.IterateLoopControlStatements()
 
 	def AddStatement(self, statement: SequentialStatement) -> None:
 		"""
@@ -2223,7 +2246,8 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 	"""
 	Represents the base-class of the loop control statements ``next`` and ``exit``.
 
-	An optional loop label (:data:`LoopReference`) selects which enclosing loop is affected.
+	An optional loop label (:data:`LoopReference`) selects which enclosing loop is affected. The analysis links the
+	statement to the loop statement it controls (:data:`Loop`).
 
 	.. seealso::
 
@@ -2231,7 +2255,8 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 	   * :class:`Exit statement <pyVHDLModel.Sequential.ExitStatement>`
 	"""
 
-	_loopReference: Nullable[LoopSymbol]  #: Reference to the controlled loop, or ``None`` for the innermost loop.
+	_loopReference: Nullable[LoopSymbol]     #: Reference to the controlled loop, or ``None`` for the innermost loop.
+	_loop:          Nullable[LoopStatement]  #: The controlled loop statement, or ``None`` if not linked (yet).
 
 	def __init__(
 		self,
@@ -2266,6 +2291,8 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 		if loopLabel is not None:
 			loopLabel.Parent = self
 
+		self._loop = None
+
 	@readonly
 	def LoopReference(self) -> Nullable[LoopSymbol]:
 		"""
@@ -2274,6 +2301,63 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 		:returns: The reference to the controlled loop, or ``None`` if not set (the innermost loop).
 		"""
 		return self._loopReference
+
+	@readonly
+	def Loop(self) -> Nullable[LoopStatement]:
+		"""
+		Read-only property to access the controlled loop statement (:attr:`_loop`).
+
+		The analysis links it (:meth:`LinkLoop`): the enclosing loop statement denoted by the loop label, or the innermost
+		enclosing loop statement, if the statement has no loop label.
+
+		:returns: The controlled loop statement, or ``None`` if not linked (yet).
+		"""
+		return self._loop
+
+	def LinkLoop(self) -> None:
+		"""
+		Link this statement to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12).
+
+		A statement with a loop label controls the enclosing loop statement of that label: the loop symbol
+		(:data:`LoopReference`) references it too. A statement without loop label controls the innermost enclosing loop
+		statement. The enclosing loop statements are searched up to the process or subprogram containing the statement.
+
+		:raises UnhandledCriticalWarningError: If the loop label doesn't denote an enclosing loop statement, or the
+		                                       statement without loop label isn't inside a loop statement, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		"""
+		label =           None if self._loopReference is None else self._loopReference._name._normalizedIdentifier
+		enclosingLabels = []
+		node =            self._parent
+		while isinstance(node, (SequentialStatement, Branch, SequentialCase)):
+			if isinstance(node, LoopStatement):
+				if label is None or node._normalizedLabel == label:
+					self._loop = node
+					if self._loopReference is not None:
+						self._loopReference._reference = node
+
+					return
+
+				if node._label is not None:
+					enclosingLabels.append(f"'{node._label}'")
+
+			node = node._parent
+
+		if label is None:
+			warning = LoopControlWarning(f"{getTypeName(self)} isn't inside a loop statement.", statement=self)
+		else:
+			warning = LoopControlWarning(
+				f"Loop label '{self._loopReference._name._identifier}' of {getTypeName(self)} doesn't denote an enclosing loop "
+				"statement.",
+				statement=self
+			)
+			if len(enclosingLabels) == 0:
+				warning.add_note("No enclosing loop statement has a label.")
+			else:
+				warning.add_note(f"Labels of the enclosing loop statements: {', '.join(enclosingLabels)}.")
+
+		WarningCollector.Raise(warning)
 
 
 @export

@@ -70,7 +70,7 @@ from pyTooling.Warning         import WarningCollector
 from pyVHDLModel.Exception     import VHDLModelException, NotImplementedWarning, BlackboxWarning, \
                                       DuplicateDeclarationWarning, UnresolvedNameWarning, LibraryExistsInDesignError, \
                                       LibraryRegisteredToForeignDesignError, LibraryNotRegisteredError, \
-                                      EntityExistsInLibraryError, VHDLVersionWarning, \
+                                      EntityExistsInLibraryError, VHDLVersionWarning, LoopControlWarning, \
                                       ArchitectureExistsInLibraryError, PackageExistsInLibraryError, \
                                       PackageBodyExistsError, ConfigurationExistsInLibraryError, \
                                       ContextExistsInLibraryError, ReferencedLibraryNotExistingError, \
@@ -111,6 +111,7 @@ from pyVHDLModel.Configuration import ComponentConfiguration
 from pyVHDLModel.Declaration   import Alias, Attribute, AttributeSpecification
 from pyVHDLModel.Interface     import ModeViewDeclaration, InterfacePackage
 from pyVHDLModel.Subprogram    import Subprogram
+from pyVHDLModel.Sequential    import SequentialStatementsMixin
 
 if TYPE_CHECKING:
 	from pyVHDLModel.Visitor     import Visitor
@@ -1453,6 +1454,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   This will also yield the design hierarchy and the compiler order.
 		4. Analyze the types and objects of the design. |br|
 		   |rarr| :meth:`AnalyzeObjects`
+		5. Link the next and exit statements to the loop statements they control. |br|
+		   |rarr| :meth:`LinkLoopControlStatements`
 
 		A design, which can't be resolved completely, reports what is missing as critical warnings: the analysis isn't
 		aborted, but the model isn't silently incomplete either. Collect them with a
@@ -1468,6 +1471,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		   :meth:`AnalyzeObjects`
 		     Analyze the types and objects of the design.
+
+		   :meth:`LinkLoopControlStatements`
+		     Link the next and exit statements to their loop statements.
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
@@ -1494,11 +1500,16 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
+		                                       loop statement, or a next or exit statement without loop label isn't
+		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
+		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
 		"""
 		self.ResetAnalysis()
 		self.CheckVHDLVersions()
 		self.AnalyzeDependencies()
 		self.AnalyzeObjects()
+		self.LinkLoopControlStatements()
 
 	def CheckVHDLVersions(self) -> None:
 		"""
@@ -1546,7 +1557,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   (:meth:`ResolveTypeMarks`), of resolution function names (:meth:`ResolveResolutionFunctions`) and the base types
 		   of subtypes; a subtype of a predefined library (:attr:`Library.IsPredefined`) keeps its base type. The implicit
 		   operations are removed from the namespaces (:meth:`IndexImplicitOperations`); a type, which isn't predefined,
-		   creates them again on the next access.
+		   creates them again on the next access. The next and exit statements of processes and subprograms are unlinked
+		   from their loop statements (:meth:`LinkLoopControlStatements`).
 		4. Unlink architectures from entities and package bodies from packages: an entity's architectures, a package's
 		   body, the symbols referencing the entity or package, and the link to the parent namespace. Unlink deferred
 		   constants from their full declarations.
@@ -1598,6 +1610,12 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				region._namespace.ClearImplicitOperations()
 				for item in region._Declarations():
 					item.ResetReferences(designUnit, region)
+
+				if isinstance(region, SequentialStatementsMixin):
+					for statement in region.IterateLoopControlStatements():
+						statement._loop = None
+						if statement._loopReference is not None:
+							statement._loopReference._reference = None
 
 		for entity in self.IterateDesignUnits(DesignUnitKind.Entity):  # type: Entity
 			for architecture in entity._architectures.values():
@@ -3504,6 +3522,42 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				for item in region._Declarations():
 					for typeMarkRegion, place, typeMark in item.IterateTypeMarks(region):
 						typeMark.ResolveResolutionFunctions(typeMarkRegion, place)
+
+	def LinkLoopControlStatements(self) -> None:
+		"""
+		Link the next and exit statements of all processes and subprograms to the loop statements they control (IEEE Std
+		1076-2008, 10.11 and 10.12).
+
+		It's the last step of :meth:`Analyze`. A loop label is a label of the process or subprogram containing the
+		statement, so the link needs no other design unit.
+
+		.. rubric:: Algorithm
+
+		1. Iterate the design units having declared items, their declarative regions and the next and exit statements of
+		   the processes and subprograms among them
+		   (:meth:`~pyVHDLModel.Sequential.SequentialStatementsMixin.IterateLoopControlStatements`); link each statement
+		   to its loop statement
+		   (:meth:`LoopControlStatement.LinkLoop <pyVHDLModel.Sequential.LoopControlStatement.LinkLoop>`):
+
+		   * A statement with a loop label references the enclosing loop statement of that label
+		     (:data:`LoopSymbol.Loop <pyVHDLModel.Symbol.LoopSymbol.Loop>`).
+		   * A statement without loop label controls the innermost enclosing loop statement.
+
+		.. seealso::
+
+		   :meth:`ResetAnalysis`
+		     Reset everything an analysis derived, including the links of next and exit statements.
+
+		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
+		                                       loop statement, or a next or exit statement without loop label isn't
+		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
+		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		"""
+		for designUnit in self.IterateDesignUnits(DesignUnitKind.WithDeclaredItems):
+			for region in designUnit.IterateDeclarationRegions():
+				if isinstance(region, SequentialStatementsMixin):
+					for statement in region.IterateLoopControlStatements():
+						statement.LinkLoop()
 
 	def IterateDocumentsInCompileOrder(self) -> Generator[Document, None, None]:
 		"""

@@ -2956,34 +2956,6 @@ class AmbiguousTopLevelError(VHDLModelException, AmbiguousError):
 
 
 @export
-class UnprefixedEntityInstantiationError(VHDLModelException):
-	"""
-	This exception is raised, when a direct entity instantiation names its entity without a library prefix.
-	"""
-
-	_instantiation: EntityInstantiation  #: The direct entity instantiation without a library prefix.
-
-	def __init__(self, message: str, /, *, instantiation: EntityInstantiation) -> None:
-		"""
-		Initializes the exception with a message and the direct entity instantiation without a library prefix.
-
-		:param message:       The exception message.
-		:param instantiation: The direct entity instantiation without a library prefix.
-		"""
-		super().__init__(message)
-		self._instantiation = instantiation
-
-	@readonly
-	def Instantiation(self) -> EntityInstantiation:
-		"""
-		Read-only property to access the direct entity instantiation (:attr:`_instantiation`).
-
-		:returns: The direct entity instantiation without a library prefix.
-		"""
-		return self._instantiation
-
-
-@export
 class NotAGenericPackageError(VHDLModelException):
 	"""
 	This exception is raised, when a package instantiation references a package, which isn't a generic package.

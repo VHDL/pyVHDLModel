@@ -26,6 +26,11 @@ Version 0.46.0 (2026)
      :class:`~pyVHDLModel.Sequential.CaseStatement` and of the selected signal and variable assignments. The VHDL
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
+   * A direct entity instantiation without library prefix (``inst: entity counter;``) references the entity directly
+     visible at the instantiation, e.g. made visible by ``use work.all;`` or ``use lib.counter;`` (IEEE Std 1076-2008,
+     12.4). A name, which isn't visible or doesn't denote an entity, is an
+     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`. Breaking change: ``UnprefixedEntityInstantiationError`` is
+     removed.
 
    .. rubric:: Bug Fixes
 

@@ -33,6 +33,11 @@ Version 0.46.0 (2026)
      (:class:`~pyVHDLModel.Symbol.AggregateSymbol`): annotations and doc-strings of all assignment classes say so, and
      the constructors check the target (``None`` |rarr| :exc:`ValueError`, wrong class |rarr| :exc:`TypeError`). A
      force or release assignment accepts a signal only (IEEE Std 1076-2008, 10.5.2.1).
+   * :class:`~pyVHDLModel.Symbol.AggregateSymbol` takes element associations
+     (:class:`~pyVHDLModel.Expression.AggregateElement`) instead of targets: positional, or with an index, a discrete
+     range or a record element name as choice, e.g. ``(re => x, im => y) := z;`` (IEEE Std 1076-2008, 10.5.2.1,
+     10.6.2.1). New property :data:`~pyVHDLModel.Symbol.AggregateSymbol.Elements`;
+     :data:`~pyVHDLModel.Symbol.AggregateSymbol.Targets` returns a tuple of their targets.
 
    .. rubric:: Bug Fixes
 

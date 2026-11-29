@@ -47,6 +47,7 @@ from pyTooling.Warning        import WarningCollector
 from pyVHDLModel.Base         import ModelEntity, Range
 from pyVHDLModel.Name         import Name, AllName
 if TYPE_CHECKING:
+	from pyVHDLModel.Expression import AggregateElement
 	from pyVHDLModel.Regions    import DeclarativeRegionMixin
 	from pyVHDLModel.Subprogram import Function
 	from pyVHDLModel.Type       import BaseType, RecordType
@@ -590,9 +591,11 @@ class AggregateSymbol(Symbol):
 	Represents a group of targets written as an aggregate on the left-hand side of an assignment.
 
 	VHDL's grammar calls it an aggregate (``target ::= name | aggregate``), but it decomposes the assigned value into its
-	targets: each element is a target itself, e.g. a variable or a signal, never a constant. The group has no name of its
-	own (:attr:`~pyVHDLModel.Symbol.Symbol.Name` is ``None``); its targets are available as :data:`Targets`, the group
-	is their parent.
+	targets: each element association names a target, e.g. a variable or a signal, never a constant. The group has no
+	name of its own (:attr:`~pyVHDLModel.Symbol.Symbol.Name` is ``None``). Its element associations are available as
+	:data:`Elements`, aggregate elements (:class:`~pyVHDLModel.Expression.AggregateElement`) whose expression is the
+	target; the group is their parent. An element association is positional or has a choice: an index, a discrete range
+	or a record element name, never ``others`` (IEEE Std 1076-2008, 10.5.2.1, 10.6.2.1).
 
 	.. admonition:: Example
 
@@ -601,59 +604,87 @@ class AggregateSymbol(Symbol):
 	      assign: (carry, sum) := add(a, b);
 	      --      ^^^^^^^^^^^^    <- the aggregate symbol
 	      --       ^^^^^  ^^^     <- Targets
-	"""
-	_targets: list[Symbol]  #: List of the targets, in source order.
 
-	def __init__(self, targets: Iterable[Symbol], *, parent: Nullable[ModelEntity] = None) -> None:
+	      split: (re => x, im => y) := z;
+	      --      ^^^^^^^  ^^^^^^^    <- Elements
+	"""
+	_elements: list[AggregateElement]  #: List of the element associations, in source order.
+
+	def __init__(self, elements: Iterable[AggregateElement], *, parent: Nullable[ModelEntity] = None) -> None:
 		"""
 		Initializes a group of targets.
 
-		:param targets:     The targets, in source order.
+		:param elements:    The element associations, in source order; the expression of each is a target.
 		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
-		:raises ValueError: If parameter 'targets' is None.
-		:raises TypeError:  If parameter 'targets' is not iterable.
-		:raises TypeError:  If a target in parameter 'targets' is not a :class:`Symbol`.
-		:raises ValueError: If parameter 'targets' has fewer than two targets (one would read as parentheses). |br|
+		:raises ValueError: If parameter 'elements' is None.
+		:raises TypeError:  If parameter 'elements' is not iterable.
+		:raises TypeError:  If an element in parameter 'elements' is not an
+		                    :class:`~pyVHDLModel.Expression.AggregateElement`.
+		:raises ValueError: If an element in parameter 'elements' is an ``others`` element association. |br|
+		                    An aggregate target has no others choice (IEEE Std 1076-2008, 10.5.2.1, 10.6.2.1).
+		:raises TypeError:  If the target of an element in parameter 'elements' is not a :class:`Symbol`.
+		:raises ValueError: If parameter 'elements' is empty.
+		:raises ValueError: If parameter 'elements' has a single positional element (it would read as parentheses). |br|
 		                    A single target in parentheses is no aggregate; use the target's symbol.
 		"""
 		super().__init__(None, PossibleReference.Unknown, parent=parent)
 
-		if targets is None:
-			raise ValueError("Parameter 'targets' is None.")
-		elif not isinstance(targets, Iterable):
-			ex = TypeError("Parameter 'targets' is not iterable.")
-			ex.add_note(f"Got type '{getFullyQualifiedName(targets)}'.")
+		from pyVHDLModel.Expression import AggregateElement, SimpleAggregateElement, OthersAggregateElement
+
+		if elements is None:
+			raise ValueError("Parameter 'elements' is None.")
+		elif not isinstance(elements, Iterable):
+			ex = TypeError("Parameter 'elements' is not iterable.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(elements)}'.")
 			raise ex
 
-		self._targets = targetList = []
+		self._elements =     elementList = []
 		possibleReferences = PossibleReference.Unknown
-		for target in targets:
-			if not isinstance(target, Symbol):
-				ex = TypeError("Target in parameter 'targets' is not of type 'Symbol'.")
-				ex.add_note(f"Got type '{getFullyQualifiedName(target)}'.")
+		for element in elements:
+			if not isinstance(element, AggregateElement):
+				ex = TypeError("Element in parameter 'elements' is not of type 'AggregateElement'.")
+				ex.add_note(f"Got type '{getFullyQualifiedName(element)}'.")
+				raise ex
+			elif isinstance(element, OthersAggregateElement):
+				ex = ValueError("Element in parameter 'elements' is an others element association.")
+				ex.add_note("An aggregate target has no others choice (IEEE Std 1076-2008, 10.5.2.1, 10.6.2.1).")
+				raise ex
+			elif not isinstance(element._expression, Symbol):
+				ex = TypeError("Target of an element in parameter 'elements' is not of type 'Symbol'.")
+				ex.add_note(f"Got type '{getFullyQualifiedName(element._expression)}'.")
 				raise ex
 
-			targetList.append(target)
-			possibleReferences |= target._possibleReferences
+			elementList.append(element)
+			possibleReferences |= element._expression._possibleReferences
 
-		if len(targetList) < 2:
-			ex = ValueError("Parameter 'targets' has fewer than two targets.")
-			ex.add_note(f"Got {len(targetList)} target(s).")
+		if len(elementList) == 0:
+			raise ValueError("Parameter 'elements' is empty.")
+		elif len(elementList) == 1 and isinstance(elementList[0], SimpleAggregateElement):
+			ex = ValueError("Parameter 'elements' has a single positional element.")
 			ex.add_note("A single target in parentheses is no aggregate; use the target's symbol.")
 			raise ex
 
 		self._possibleReferences = possibleReferences
-		for target in targetList:
-			target.Parent = self
+		for element in elementList:
+			element.Parent = self
 
 	@readonly
-	def Targets(self) -> list[Symbol]:
+	def Elements(self) -> list[AggregateElement]:
 		"""
-		Read-only property to access the targets (:attr:`_targets`).
+		Read-only property to access the element associations (:attr:`_elements`).
 
-		:returns: List of the targets, in source order.
+		:returns: List of the element associations, in source order.
 		"""
-		return self._targets
+		return self._elements
+
+	@readonly
+	def Targets(self) -> tuple[Symbol, ...]:
+		"""
+		Read-only property to return the targets, the expressions of the element associations (:attr:`_elements`).
+
+		:returns: Tuple of the targets, in source order.
+		"""
+		return tuple(element._expression for element in self._elements)
 
 	@readonly
 	def IsResolved(self) -> bool:
@@ -662,7 +693,7 @@ class AggregateSymbol(Symbol):
 
 		:returns: ``True``, if every target is resolved.
 		"""
-		return all(target.IsResolved for target in self._targets)
+		return all(element._expression.IsResolved for element in self._elements)
 
 	def __bool__(self) -> bool:
 		"""
@@ -676,24 +707,24 @@ class AggregateSymbol(Symbol):
 		"""
 		Create a copy of this group of targets.
 
-		The copy has no parent. Its targets are copies of this group's targets.
+		The copy has no parent. Its element associations are copies of this group's element associations.
 
 		:returns: The new group of targets.
 		"""
-		return self._ModelClass()([target.Copy() for target in self._targets])
+		return self._ModelClass()([element.Copy() for element in self._elements])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this group of targets and its targets with a visitor.
+		Walk this group of targets and its element associations with a visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
 		visitor.VisitAggregateSymbol(self)
-		for index, target in enumerate(self._targets):
+		for index, element in enumerate(self._elements):
 			if index > 0:
 				visitor.VisitElementSeparator(self)
 
-			target.Visit(visitor)
+			element.Visit(visitor)
 
 		visitor.DepartAggregateSymbol(self)
 
@@ -705,17 +736,17 @@ class AggregateSymbol(Symbol):
 
 		:returns: String representation of the group of targets.
 		"""
-		return f"{getTypeName(self)}: ({', '.join(repr(target) for target in self._targets)})"
+		return f"{getTypeName(self)}: ({', '.join(repr(element._expression) for element in self._elements)})"
 
 	def __str__(self) -> str:
 		"""
 		Formats the group of targets.
 
-		**Format:** ``(carry?, sum?)``
+		**Format:** ``(carry?, sum?)`` or ``(re => x?, im => y?)``
 
 		:returns: Formatted group of targets.
 		"""
-		return f"({', '.join(str(target) for target in self._targets)})"
+		return f"({', '.join(str(element) for element in self._elements)})"
 
 
 @export

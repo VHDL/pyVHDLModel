@@ -857,9 +857,11 @@ class GHDLOracleConcurrentStatements(Testcase):
 				SelectedWaveform([IndexedChoice(CharacterLiteral("1"))], waveform("b")),
 				OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
 			], isMatching=True),
-			ConcurrentSimpleSignalAssignment(None, AggregateSymbol([target("q5"), target("q6")]), [
-				WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))
-			]),
+			ConcurrentSimpleSignalAssignment(
+				None,
+				AggregateSymbol([SimpleAggregateElement(target("q5")), SimpleAggregateElement(target("q6"))]),
+				[WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))]
+			),
 			ConcurrentProcedureCall(None, _object("check"), [ParameterAssociationItem(None, _object("a"))]),
 			ConcurrentProcedureCall("tick", _object("tock")),
 			ConcurrentAssertStatement(_object("en"), StringLiteral("disabled"), _object("note"), "check_en"),
@@ -1048,9 +1050,24 @@ class GHDLOracleSequentialStatements(Testcase):
 				SelectedWaveform([IndexedChoice(CharacterLiteral("1"))], [WaveformElement(CharacterLiteral("0"))]),
 				OthersSelectedWaveform([WaveformElement(CharacterLiteral("1"))])
 			], isMatching=True),
-			SequentialSimpleSignalAssignment(AggregateSymbol([signal("d"), signal("q")]), [
-				WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))
-			]),
+			SequentialSimpleSignalAssignment(
+				AggregateSymbol([SimpleAggregateElement(signal("d")), SimpleAggregateElement(signal("q"))]),
+				[WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))]
+			),
+			SequentialSimpleSignalAssignment(
+				AggregateSymbol([
+					IndexedAggregateElement(IntegerLiteral(1), signal("d")),
+					IndexedAggregateElement(IntegerLiteral(0), signal("q"))
+				]),
+				[WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))]
+			),
+			SequentialVariableAssignment(
+				AggregateSymbol([
+					NamedAggregateElement(RecordElementSymbol(SimpleName("re")), variable("x")),
+					NamedAggregateElement(RecordElementSymbol(SimpleName("im")), variable("y"))
+				]),
+				_object("z")
+			),
 			SignalForceAssignment(signal("q"), CharacterLiteral("1")),
 			SignalReleaseAssignment(signal("q")),
 			SequentialProcedureCall(_object("check"), [ParameterAssociationItem(None, _object("v"))]),
@@ -1064,7 +1081,11 @@ class GHDLOracleSequentialStatements(Testcase):
 			),
 			WaitStatement(),
 		]
-		process = ProcessStatement("p", [Variable(["v"], _integer("natural"), IntegerLiteral(0))], statements)
+		process = ProcessStatement("p", [
+			Variable(["v"], _integer("natural"), IntegerLiteral(0)),
+			Variable(["x", "y"], _integer("integer")),
+			Variable(["z"], _integer("pair"))
+		], statements)
 		check =   Procedure(
 			"check",
 			parameterItems=[ParameterConstantInterfaceItem(["x"], Mode.In, _integer("natural"))],
@@ -1077,6 +1098,7 @@ class GHDLOracleSequentialStatements(Testcase):
 			statements=[ReturnStatement(MultiplyExpression(_object("x"), IntegerLiteral(2)))]
 		)
 		architecture = Architecture("sim", EntitySymbol(SimpleName("tb")), declaredItems=[
+			RecordType("pair", [RecordTypeElement(["re", "im"], _integer("integer"))]),
 			Signal(["d", "q"], _integer("bit")),
 			Signal(["en"], _integer("boolean"), EnumerationLiteral("true")),
 			check,

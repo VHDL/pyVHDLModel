@@ -39,7 +39,8 @@ from pyVHDLModel.Common          import ConditionalWaveform, SelectedWaveform, O
                                         ConditionalExpression, SelectedExpression, OthersSelectedExpression
 from pyVHDLModel.Concurrent      import ProcessStatement
 from pyVHDLModel.Expression      import IntegerLiteral, CharacterLiteral, StringLiteral, PhysicalIntegerLiteral, \
-                                        AdditionExpression, EqualExpression, LessThanExpression
+                                        AdditionExpression, EqualExpression, LessThanExpression, \
+                                        SimpleAggregateElement, IndexedAggregateElement, NamedAggregateElement
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
 from pyVHDLModel.Name            import SimpleName
 from pyVHDLModel.Sequential      import IndexedChoice, SequentialProcedureCall, SequentialSimpleSignalAssignment, \
@@ -52,7 +53,7 @@ from pyVHDLModel.Sequential      import IndexedChoice, SequentialProcedureCall, 
                                         EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \
                                         ExitStatement
 from pyVHDLModel.Subprogram      import Function
-from pyVHDLModel.Symbol          import AggregateSymbol, LoopSymbol
+from pyVHDLModel.Symbol          import AggregateSymbol, LoopSymbol, RecordElementSymbol
 
 from tests.unit                  import _signalSymbol, _subtypeSymbol, _variableSymbol
 from tests.unit.Writer           import _object
@@ -74,7 +75,10 @@ class SignalAssignments(Testcase):
 
 	def test_AggregateTarget(self) -> None:
 		"""``(hi, lo) <= ...`` - a group of targets on the left-hand side."""
-		target =     AggregateSymbol([_signalSymbol("hi"), _signalSymbol("lo")])
+		target =     AggregateSymbol([
+			SimpleAggregateElement(_signalSymbol("hi")),
+			SimpleAggregateElement(_signalSymbol("lo"))
+		])
 		assignment = SequentialSimpleSignalAssignment(target, [WaveformElement(_object("d"))])
 
 		self.assertEqual("(hi, lo) <= d;\n", VHDLWriter().Format(assignment))
@@ -124,10 +128,33 @@ class VariableAssignments(Testcase):
 
 	def test_AggregateTarget(self) -> None:
 		"""``(carry, sum) := ...`` - a group of targets on the left-hand side."""
-		target =     AggregateSymbol([_variableSymbol("carry"), _variableSymbol("sum")])
+		target =     AggregateSymbol([
+			SimpleAggregateElement(_variableSymbol("carry")),
+			SimpleAggregateElement(_variableSymbol("sum"))
+		])
 		assignment = SequentialVariableAssignment(target, _object("result"))
 
 		self.assertEqual("(carry, sum) := result;\n", VHDLWriter().Format(assignment))
+
+	def test_AggregateTarget_Named(self) -> None:
+		"""``(re => x, im => y) := ...`` - a record aggregate target."""
+		target =     AggregateSymbol([
+			NamedAggregateElement(RecordElementSymbol(SimpleName("re")), _variableSymbol("x")),
+			NamedAggregateElement(RecordElementSymbol(SimpleName("im")), _variableSymbol("y"))
+		])
+		assignment = SequentialVariableAssignment(target, _object("z"))
+
+		self.assertEqual("(re => x, im => y) := z;\n", VHDLWriter().Format(assignment))
+
+	def test_AggregateTarget_Indexed(self) -> None:
+		"""``(1 => hi, 0 => lo) := ...`` - an array aggregate target with index choices."""
+		target =     AggregateSymbol([
+			IndexedAggregateElement(IntegerLiteral(1), _variableSymbol("hi")),
+			IndexedAggregateElement(IntegerLiteral(0), _variableSymbol("lo"))
+		])
+		assignment = SequentialVariableAssignment(target, _object("pair"))
+
+		self.assertEqual("(1 => hi, 0 => lo) := pair;\n", VHDLWriter().Format(assignment))
 
 	def test_Conditional(self) -> None:
 		assignment = SequentialConditionalVariableAssignment(_variableSymbol("v"), [

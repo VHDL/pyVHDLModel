@@ -41,7 +41,8 @@ from pyTooling.Testing      import Testcase
 
 from pyVHDLModel.Base   import ModelEntity, Direction, SimpleRange, RangeFromName
 from pyVHDLModel.Name   import SimpleName, SelectedName, AllName, AttributeName
-from pyVHDLModel.Expression import IntegerLiteral
+from pyVHDLModel.Expression import IntegerLiteral, SimpleAggregateElement, IndexedAggregateElement, \
+                                   RangedAggregateElement, NamedAggregateElement, OthersAggregateElement
 from pyVHDLModel.Symbol import PossibleReference, Symbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
                                ModeViewSymbol, SubprogramReferenceSymbol, ConfigurationSymbol, VariableSymbol, \
                                SignalSymbol, ContextReferenceSymbol, PackageMemberReferenceSymbol, \
@@ -544,9 +545,12 @@ class AggregateSymbols(Testcase):
 	def test_Construction(self) -> None:
 		carry =  VariableSymbol(SimpleName("carry"))
 		sum =    VariableSymbol(SimpleName("sum"))
-		symbol = AggregateSymbol([carry, sum])
+		first =  SimpleAggregateElement(carry)
+		second = SimpleAggregateElement(sum)
+		symbol = AggregateSymbol([first, second])
 
-		self.assertListEqual([carry, sum], symbol.Targets)
+		self.assertListEqual([first, second], symbol.Elements)
+		self.assertTupleEqual((carry, sum), symbol.Targets)
 		self.assertIsNone(symbol.Name)
 		self.assertIs(PossibleReference.Variable, symbol._possibleReferences)
 		self.assertFalse(symbol.IsResolved)
@@ -556,26 +560,79 @@ class AggregateSymbols(Testcase):
 			repr(symbol)
 		)
 
+	def test_Named(self) -> None:
+		"""``(re => x, im => y)`` - a record aggregate target."""
+		x = VariableSymbol(SimpleName("x"))
+		y = VariableSymbol(SimpleName("y"))
+		symbol = AggregateSymbol([
+			NamedAggregateElement(RecordElementSymbol(SimpleName("re")), x),
+			NamedAggregateElement(RecordElementSymbol(SimpleName("im")), y)
+		])
+
+		self.assertTupleEqual((x, y), symbol.Targets)
+		self.assertEqual("(re? => x?, im? => y?)", str(symbol))
+
+	def test_Indexed(self) -> None:
+		"""``(1 => hi, 0 => lo)`` - an array aggregate target with index choices."""
+		hi = SignalSymbol(SimpleName("hi"))
+		lo = SignalSymbol(SimpleName("lo"))
+		symbol = AggregateSymbol([
+			IndexedAggregateElement(IntegerLiteral(1), hi),
+			IndexedAggregateElement(IntegerLiteral(0), lo)
+		])
+
+		self.assertTupleEqual((hi, lo), symbol.Targets)
+		self.assertEqual("(1 => hi?, 0 => lo?)", str(symbol))
+
+	def test_Ranged(self) -> None:
+		"""``(0 to 1 => low, 2 => high)`` - a range choice names a slice of the aggregate's type."""
+		low =    SignalSymbol(SimpleName("low"))
+		high =   SignalSymbol(SimpleName("high"))
+		rng =    SimpleRange(IntegerLiteral(0), IntegerLiteral(1), Direction.To)
+		symbol = AggregateSymbol([RangedAggregateElement(rng, low), IndexedAggregateElement(IntegerLiteral(2), high)])
+
+		self.assertTupleEqual((low, high), symbol.Targets)
+
+	def test_Named_Single(self) -> None:
+		"""``(re => x)`` - a single element association is named (IEEE Std 1076-2008, 9.3.3.1)."""
+		x =      VariableSymbol(SimpleName("x"))
+		symbol = AggregateSymbol([NamedAggregateElement(RecordElementSymbol(SimpleName("re")), x)])
+
+		self.assertTupleEqual((x, ), symbol.Targets)
+
 	def test_Parent(self) -> None:
-		"""The group is the parent of its targets."""
+		"""The group is the parent of its element associations; each is the parent of its target."""
 		parent = _Element()
 		carry =  VariableSymbol(SimpleName("carry"))
 		sum =    VariableSymbol(SimpleName("sum"))
-		symbol = AggregateSymbol([carry, sum], parent=parent)
+		first =  SimpleAggregateElement(carry)
+		second = SimpleAggregateElement(sum)
+		symbol = AggregateSymbol([first, second], parent=parent)
 
 		self.assertIs(parent, symbol.Parent)
-		self.assertIs(symbol, carry.Parent)
-		self.assertIs(symbol, sum.Parent)
+		self.assertIs(symbol, first.Parent)
+		self.assertIs(symbol, second.Parent)
+		self.assertIs(first, carry.Parent)
+		self.assertIs(second, sum.Parent)
 
 	def test_PossibleReferences(self) -> None:
 		"""The group can reference what any of its targets can reference."""
-		symbol = AggregateSymbol([VariableSymbol(SimpleName("v")), SignalSymbol(SimpleName("s"))])
+		symbol = AggregateSymbol([
+			SimpleAggregateElement(VariableSymbol(SimpleName("v"))),
+			SimpleAggregateElement(SignalSymbol(SimpleName("s")))
+		])
 
 		self.assertIs(PossibleReference.Variable | PossibleReference.Signal, symbol._possibleReferences)
 
 	def test_Nested(self) -> None:
-		inner =  AggregateSymbol([VariableSymbol(SimpleName("b")), VariableSymbol(SimpleName("c"))])
-		symbol = AggregateSymbol([VariableSymbol(SimpleName("a")), inner])
+		inner =  AggregateSymbol([
+			SimpleAggregateElement(VariableSymbol(SimpleName("b"))),
+			SimpleAggregateElement(VariableSymbol(SimpleName("c")))
+		])
+		symbol = AggregateSymbol([
+			SimpleAggregateElement(VariableSymbol(SimpleName("a"))),
+			SimpleAggregateElement(inner)
+		])
 
 		self.assertEqual("(a?, (b?, c?))", str(symbol))
 
@@ -583,7 +640,7 @@ class AggregateSymbols(Testcase):
 		"""Resolved once every target is resolved."""
 		carry =  VariableSymbol(SimpleName("carry"))
 		sum =    VariableSymbol(SimpleName("sum"))
-		symbol = AggregateSymbol([carry, sum])
+		symbol = AggregateSymbol([SimpleAggregateElement(carry), SimpleAggregateElement(sum)])
 
 		carry._reference = object()
 		self.assertFalse(symbol.IsResolved)
@@ -592,33 +649,58 @@ class AggregateSymbols(Testcase):
 		self.assertTrue(symbol.IsResolved)
 		self.assertTrue(bool(symbol))
 
-	def test_Targets_None(self) -> None:
+	def test_Elements_None(self) -> None:
 		with self.assertRaises(ValueError) as context:
 			AggregateSymbol(None)
 
-		self.assertEqual("Parameter 'targets' is None.", str(context.exception))
+		self.assertEqual("Parameter 'elements' is None.", str(context.exception))
 
-	def test_Targets_NotIterable(self) -> None:
+	def test_Elements_NotIterable(self) -> None:
 		with self.assertRaises(TypeError) as context:
 			AggregateSymbol(5)
 
-		self.assertEqual("Parameter 'targets' is not iterable.", str(context.exception))
+		self.assertEqual("Parameter 'elements' is not iterable.", str(context.exception))
 		self.assertEqual(["Got type 'int'."], context.exception.__notes__)
 
-	def test_Targets_NoSymbol(self) -> None:
+	def test_Elements_NoElement(self) -> None:
 		with self.assertRaises(TypeError) as context:
-			AggregateSymbol([VariableSymbol(SimpleName("a")), 5])
+			AggregateSymbol([SimpleAggregateElement(VariableSymbol(SimpleName("a"))), VariableSymbol(SimpleName("b"))])
 
-		self.assertEqual("Target in parameter 'targets' is not of type 'Symbol'.", str(context.exception))
-		self.assertEqual(["Got type 'int'."], context.exception.__notes__)
+		self.assertEqual("Element in parameter 'elements' is not of type 'AggregateElement'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Symbol.VariableSymbol'."], context.exception.__notes__)
 
-	def test_Targets_Single(self) -> None:
+	def test_Elements_Others(self) -> None:
 		with self.assertRaises(ValueError) as context:
-			AggregateSymbol([VariableSymbol(SimpleName("a"))])
+			AggregateSymbol([
+				SimpleAggregateElement(VariableSymbol(SimpleName("a"))),
+				OthersAggregateElement(VariableSymbol(SimpleName("b")))
+			])
 
-		self.assertEqual("Parameter 'targets' has fewer than two targets.", str(context.exception))
+		self.assertEqual("Element in parameter 'elements' is an others element association.", str(context.exception))
+
+	def test_Elements_NoSymbol(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AggregateSymbol([
+				SimpleAggregateElement(VariableSymbol(SimpleName("a"))),
+				SimpleAggregateElement(IntegerLiteral(5))
+			])
+
+		self.assertEqual("Target of an element in parameter 'elements' is not of type 'Symbol'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Expression.IntegerLiteral'."], context.exception.__notes__)
+
+	def test_Elements_Empty(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			AggregateSymbol([])
+
+		self.assertEqual("Parameter 'elements' is empty.", str(context.exception))
+
+	def test_Elements_SinglePositional(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			AggregateSymbol([SimpleAggregateElement(VariableSymbol(SimpleName("a")))])
+
+		self.assertEqual("Parameter 'elements' has a single positional element.", str(context.exception))
 		self.assertEqual(
-			["Got 1 target(s).", "A single target in parentheses is no aggregate; use the target's symbol."],
+			["A single target in parentheses is no aggregate; use the target's symbol."],
 			context.exception.__notes__
 		)
 

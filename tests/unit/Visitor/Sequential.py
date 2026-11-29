@@ -34,7 +34,7 @@ from pyTooling.Testing      import Testcase
 from pyVHDLModel.Base       import Direction, SimpleRange
 from pyVHDLModel.Common     import ConditionalExpression, SelectedExpression, OthersSelectedExpression
 from pyVHDLModel.Concurrent import ProcessStatement
-from pyVHDLModel.Expression import IntegerLiteral, StringLiteral
+from pyVHDLModel.Expression import IntegerLiteral, StringLiteral, SimpleAggregateElement
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Sequential import IndexedChoice, SequentialVariableAssignment, \
                                    SequentialConditionalVariableAssignment, SequentialSelectedVariableAssignment, \
@@ -79,7 +79,9 @@ class Assignments(Testcase):
 	def test_Variable_AggregateTarget(self) -> None:
 		carry =      VariableSymbol(SimpleName("carry"))
 		sum =        VariableSymbol(SimpleName("sum"))
-		target =     AggregateSymbol([carry, sum])
+		first =      SimpleAggregateElement(carry)
+		second =     SimpleAggregateElement(sum)
+		target =     AggregateSymbol([first, second])
 		value =      IntegerLiteral(0)
 		assignment = SequentialVariableAssignment(target, value)
 		recorder =   FullRecorder()
@@ -89,15 +91,19 @@ class Assignments(Testcase):
 		self.assertEqual([
 			("VisitSequentialVariableAssignment",  assignment),
 			("VisitAggregateSymbol",               target),
+			("VisitSimpleAggregateElement",        first),
 			("VisitSymbol",                        carry),
 			("VisitSimpleName",                    carry.Name),
 			("DepartSimpleName",                   carry.Name),
 			("DepartSymbol",                       carry),
+			("DepartSimpleAggregateElement",       first),
 			("VisitElementSeparator",              target),
+			("VisitSimpleAggregateElement",        second),
 			("VisitSymbol",                        sum),
 			("VisitSimpleName",                    sum.Name),
 			("DepartSimpleName",                   sum.Name),
 			("DepartSymbol",                       sum),
+			("DepartSimpleAggregateElement",       second),
 			("DepartAggregateSymbol",              target),
 			("VisitVariableAssignment",            assignment),
 			("VisitIntegerLiteral",                value),

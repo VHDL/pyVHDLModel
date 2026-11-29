@@ -762,14 +762,14 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitAggregateSymbol(self, symbol: AggregateSymbol) -> None:
 		"""
-		Visit a group of targets written as an aggregate, before its targets.
+		Visit a group of targets written as an aggregate, before its element associations.
 
 		:param symbol: The group of targets.
 		"""
 
 	def DepartAggregateSymbol(self, symbol: AggregateSymbol) -> None:
 		"""
-		Depart from a group of targets written as an aggregate, after its targets.
+		Depart from a group of targets written as an aggregate, after its element associations.
 
 		:param symbol: The group of targets.
 		"""

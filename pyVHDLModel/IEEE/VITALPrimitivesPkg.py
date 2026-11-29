@@ -214,8 +214,7 @@ class VITAL_Primitives(PredefinedPackage):
 
 		for suffix in ("01", "01Z"):
 			defaultDelay = DeferredConstant((f"VitalDefDelay{suffix}", ), self._TypeMark(f"VitalDelayType{suffix}"))
-			self._deferredConstants[defaultDelay._normalizedIdentifiers[0]] = defaultDelay
-			self.AddDeclaredItem(defaultDelay)
+			self._DeclareItem(defaultDelay, self._deferredConstants)
 
 		# Gates of a vector and of 2, 3 and 4 inputs
 		gates = ("AND", "OR", "XOR", "NAND", "NOR", "XNOR")
@@ -414,5 +413,4 @@ class VITAL_Primitives_Body(PredefinedPackageBody):
 				self._TypeMark(f"VitalDelayType{suffix}"),
 				SimpleObjectOrFunctionCallSymbol(SimpleName(f"VitalZeroDelay{suffix}"))
 			)
-			self._constants[defaultDelay._normalizedIdentifiers[0]] = defaultDelay
-			self.AddDeclaredItem(defaultDelay)
+			self._DeclareItem(defaultDelay, self._constants)

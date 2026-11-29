@@ -245,8 +245,7 @@ class Float_Generic_Pkg(PredefinedPackage):
 			self._TypeMark("string"),
 			StringLiteral(copyrightText)
 		)
-		self._constants[notice._normalizedIdentifiers[0]] = notice
-		self.AddDeclaredItem(notice)
+		self._DeclareItem(notice, self._constants)
 
 		self.AddDeclaredItem(UseClause([AllPackageMembersReferenceSymbol(AllName(SimpleName("fixed_pkg")))]))
 
@@ -304,8 +303,7 @@ class Float_Generic_Pkg(PredefinedPackage):
 		)]), self._types)
 
 		synthesisFlag = DeferredConstant(("fphdlsynth_or_real", ), self._TypeMark("boolean"))
-		self._deferredConstants[synthesisFlag._normalizedIdentifiers[0]] = synthesisFlag
-		self.AddDeclaredItem(synthesisFlag)
+		self._DeclareItem(synthesisFlag, self._deferredConstants)
 
 		# classfp, arithmetic operators and functions
 		function(
@@ -691,5 +689,4 @@ class Float_Generic_Pkg_Body(PredefinedPackageBody):
 			self._TypeMark("boolean"),
 			SimpleObjectOrFunctionCallSymbol(SimpleName("true"))
 		)
-		self._constants[synthesisFlag._normalizedIdentifiers[0]] = synthesisFlag
-		self.AddDeclaredItem(synthesisFlag)
+		self._DeclareItem(synthesisFlag, self._constants)

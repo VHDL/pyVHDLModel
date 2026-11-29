@@ -105,8 +105,7 @@ class TextIO(PredefinedPackage):
 				openKind=SimpleObjectOrFunctionCallSymbol(SimpleName(openKind)),
 				logicalName=StringLiteral(logicalName)
 			)
-			self._files[identifier] = file
-			self.AddDeclaredItem(file)
+			self._DeclareItem(file, self._files)
 
 		self._DeclareSubprogram(
 			Procedure("readline", parameterItems=(

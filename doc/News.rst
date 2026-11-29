@@ -27,6 +27,13 @@ Version 0.46.0 (2026)
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
 
+   .. rubric:: Changes
+
+   * The predefined packages and package bodies declare their constants and files with the shared helper
+     ``_DeclareItem`` (moved to :class:`~pyVHDLModel.Predefined.PredefinedPackageMixin`), which enters a declaration
+     with several identifiers once per identifier; ``ieee.math_real`` and ``ieee.math_complex`` create their parameters
+     with the shared helpers ``_InParameter`` and ``_OutParameter``. The declarations are unchanged.
+
    .. rubric:: Bug Fixes
 
    * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the

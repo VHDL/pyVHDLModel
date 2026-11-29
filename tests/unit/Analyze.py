@@ -32,7 +32,7 @@
 """Analysis tests for the language model."""
 from pathlib import Path
 
-from pyVHDLModel import DependencyGraphVertexKind, Design, Document, VHDLModelException
+from pyVHDLModel import DependencyGraphEdgeKind, DependencyGraphVertexKind, Design, Document, VHDLModelException
 from pyVHDLModel.Name import Name, SimpleName, SelectedName, AllName
 from pyVHDLModel.Symbol import LibraryReferenceSymbol, PackageReferenceSymbol, AllPackageMembersReferenceSymbol, \
                                ContextReferenceSymbol, EntitySymbol, PackageSymbol, EntityInstantiationSymbol, \
@@ -221,9 +221,31 @@ class VHDLLibrary(Testcase):
 		design.IndexArchitectures()
 
 	def test_LinkInstantiations(self) -> None:
+		"""Both entity instantiations, ``work.entity_A`` and ``lib_1.entity_A``, link to ``entity_A``."""
 		design = self.CreateDesign()
 
+		design.CreateDependencyGraph()
+		design.LinkArchitectures()
+		design.LinkPackageBodies()
+		design.LinkLibraryReferences()
+		design.IndexArchitectures()
 		design.LinkInstantiations()
+
+		library =      design.Libraries["lib_1"]
+		entity =       library.Entities["entity_a"]
+		architecture = library.Architectures["entity_b"]["arch_b"]
+		instances =    list(architecture.IterateInstantiations())
+		self.assertListEqual(["instWork", "instLib"], [instance.Label for instance in instances])
+		for instance in instances:
+			self.assertIs(entity, instance.Entity.Entity)
+
+		edges = [
+			edge for edge in architecture.DependencyVertex.IterateOutboundEdges()
+			if edge["kind"] is DependencyGraphEdgeKind.EntityInstantiation
+		]
+		self.assertListEqual(instances, [edge.Value for edge in edges])
+		for edge in edges:
+			self.assertIs(entity.DependencyVertex, edge.Destination)
 
 	def test_CreateHierarchyGraph(self) -> None:
 		design = self.CreateDesign()

@@ -51,6 +51,11 @@ Version 0.46.0 (2026)
      ``parameterItems`` (after the identifier, resp. the return type) and ``parameterGroups`` (before ``parent``), a
      copy keeps the parameter groups. Breaking change: ``documentation`` follows ``parameterItems``, ``parent`` is the
      last parameter.
+   * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
+     region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
+     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
+     12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
+     ``constant minimum``. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
 
 
 Version 0.45.0 (2026)

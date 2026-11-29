@@ -626,8 +626,8 @@ class OtherPrefixes(Testcase):
 
 	def test_AllName(self) -> None:
 		"""``ptr.all'subtype`` isn't supported: ``ptr.all`` denotes an object without a declaration."""
-		access =   AccessType("A", _subtypeSymbol("AT"))
-		pointer =  Variable(("ptr", ), _subtypeSymbol("A"))
+		access =   AccessType("AP", _subtypeSymbol("AT"))
+		pointer =  Variable(("ptr", ), _subtypeSymbol("AP"))
 		variable = Variable(("v", ), SimpleSubtypeSymbol(AttributeName("subtype", AllName(SimpleName("ptr")))))
 		process =  ProcessStatement("proc", declaredItems=[pointer, variable])
 		warnings = self._resolve(access, statements=[process])

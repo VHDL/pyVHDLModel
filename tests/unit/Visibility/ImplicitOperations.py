@@ -662,6 +662,36 @@ class Hidden(Testcase):
 		self.assertSetEqual(set(), package._namespace.HiddenOperations)
 		self.assertIn(_operationsOf(accessType, "deallocate")[0], package._namespace.Lookup("deallocate").Declarations)
 
+	def test_Constant(self) -> None:
+		"""``type I is range 0 to 9; constant minimum : integer := 1;``: a homograph, which isn't overloadable, hides.
+
+		A use clause imports the constant, but not the hidden operations.
+		"""
+		integerType = _integerType("I")
+		constant =    _constant("minimum", "integer")
+		package =     Package("p", declaredItems=[integerType, constant])
+		entity =      Entity("e", [_use("work.p.all")])
+		design =      _design(package, entity, analyze=False)
+
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertListEqual([], collector.Warnings)
+		self.assertSetEqual(set(_operationsOf(integerType, "minimum")), package._namespace.HiddenOperations)
+		self.assertTupleEqual((constant, ), package._namespace.Lookup("minimum").Declarations)
+		importedElements = [imported.Element for imported in entity._namespace.Imports["minimum"]]
+		self.assertIn(constant, importedElements)
+		for operation in _operationsOf(integerType, "minimum"):
+			self.assertNotIn(operation, importedElements)
+
+	def test_Constant_Preceded(self) -> None:
+		"""``constant minimum : integer := 1; type I is range 0 to 9;``: hidden regardless of the order."""
+		integerType = _integerType("I")
+		package =     Package("p", declaredItems=[_constant("minimum", "integer"), integerType])
+		_design(package)
+
+		self.assertSetEqual(set(_operationsOf(integerType, "minimum")), package._namespace.HiddenOperations)
+
 	def test_NumericStd(self) -> None:
 		"""``ieee.numeric_std`` declares ``"="`` of ``unresolved_unsigned``: the implicit one isn't imported."""
 		library =    LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))])

@@ -88,7 +88,8 @@ from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement
                                       ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                       ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
                                       ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
-                                      GenericFunctionInterfaceItem
+                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin, \
+                                      InterfaceSubprogramDefault
 from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 from pyVHDLModel.Object        import Obj, WithDefaultExpressionMixin, Constant, DeferredConstant, Variable, \
                                       SharedVariable, Signal, File
@@ -3020,6 +3021,19 @@ class VHDLWriter(Visitor):
 		:param item: The generic function.
 		"""
 		self._WriteFunctionDesignator(item)
+
+	def VisitInterfaceSubprogramDefault(self, item: GenericSubprogramInterfaceItemMixin) -> None:
+		"""
+		Write the reserved word ``is`` and, for a box, ``<>`` of the interface subprogram default of a generic subprogram;
+		the name of a default subprogram follows.
+
+		**Format:** ``procedure log (`` ... ``) is <>`` or ``function compare (`` ... ``) return boolean is less``
+
+		:param item: The generic subprogram.
+		"""
+		self._Write(f" {self._Keyword(ReservedWord.Is)} ")
+		if item.Default is InterfaceSubprogramDefault.Box:
+			self._Write("<>")
 
 	def VisitProcedureInstantiation(self, instantiation: ProcedureInstantiation) -> None:
 		"""

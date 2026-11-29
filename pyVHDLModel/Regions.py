@@ -2689,8 +2689,6 @@ class DeclarativePartMixin(
 			ex.add_note(f"Existing declaration is of type '{getFullyQualifiedName(clashes[0])}'.")
 			raise ex
 
-		sharingItems = self._DeclaredItemsSharingIdentifiers(declaredItem)
-
 		if (byName := self._declaredItemsByName) is not None:
 			if index == len(self._declaredItems):
 				for name in normalizedDeclaredNamesOf(declaredItem):
@@ -3441,7 +3439,7 @@ class ConcurrentDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		   :meth:`pyVHDLModel.Library.IndexPackages`
 		     Iterate all packages in the library and index declared items.
 		   :meth:`pyVHDLModel.DesignUnit.Package._IndexOtherDeclaredItem`
-		     Index the deferred constants and components of a package.
+		     Index the deferred constants of a package.
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the

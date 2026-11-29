@@ -6,6 +6,18 @@ News
 See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail release notes on every release.
 
 
+Version 0.46.0 (2026)
+*********************
+
+.. topic:: :gh:`v0.46.0 - unreleased <VHDL/pyVHDLModel/releases/v0.46.0>`
+
+   .. rubric:: Bug Fixes
+
+   * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the
+     designator of a function, a function instantiation or an alias declaration (``function / (...)``), also after
+     ``end``. It's written in quotation marks (``function "/" (...)``).
+
+
 Version 0.45.0 (2026)
 *********************
 

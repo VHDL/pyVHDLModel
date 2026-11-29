@@ -92,7 +92,8 @@ from pyVHDLModel.Sequential      import IndexedChoice, RangedChoice, SequentialP
                                         ElseBranch, IfStatement, Case, OthersCase, CaseStatement, \
                                         EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \
                                         ExitStatement
-from pyVHDLModel.Subprogram      import Procedure, Function, ProcedureMethod, FunctionMethod
+from pyVHDLModel.Subprogram      import Procedure, Function, Operator, ProcedureMethod, FunctionMethod, \
+                                        SubprogramSignature
 from pyVHDLModel.Symbol          import RecordElementSymbol, SimpleSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                         ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                         ConstrainedRecordSubtypeSymbol, ModeViewSymbol, SubprogramReferenceSymbol, \
@@ -540,6 +541,11 @@ class GHDLOracleDeclarations(Testcase):
 				EnumerationLiteral("true")
 			),
 			AttributeSpecification([SimpleName("byte")], SimpleName("bits"), EntityClass.Subtype, IntegerLiteral(8)),
+			Alias(
+				"or",
+				SubprogramReferenceSymbol(SelectedName('"or"', SelectedName("standard", SimpleName("std")))),
+				signature=SubprogramSignature([_integer("bit"), _integer("bit")], _integer("bit"))
+			),
 		)
 		source =       dedent("""\
 			package declarations is
@@ -591,6 +597,10 @@ class GHDLOracleDeclarations(Testcase):
 
 			return subprogram
 
+		def operands() -> list:
+			"""Nested function returning two constant parameters of type ``bit_vector``."""
+			return [ParameterConstantInterfaceItem(["l", "r"], Mode.Default, _integer("bit_vector"))]
+
 		def reporter() -> Procedure:
 			"""Nested function returning a procedure with a generic procedure."""
 			logger = GenericProcedureInterfaceItem("log")
@@ -607,6 +617,7 @@ class GHDLOracleDeclarations(Testcase):
 			genericProcedure(),
 			genericFunction(),
 			reporter(),
+			Operator("and", _integer("bit_vector"), parameterItems=operands()),
 			ProtectedType("counter", [ProcedureMethod("increment"), FunctionMethod("count", _integer("natural"), False)]),
 		)
 		bodies = (
@@ -621,11 +632,16 @@ class GHDLOracleDeclarations(Testcase):
 			withBody(genericProcedure()),
 			withBody(genericFunction()),
 			withBody(reporter()),
+			Operator("and", _integer("bit_vector"), parameterItems=operands(), declaredItems=body()),
 			ProcedureInstantiation("tick_8", SubprogramReferenceSymbol(SimpleName("tick")), [
 				GenericAssociationItem(SimpleName("N"), IntegerLiteral(8))
 			]),
 			FunctionInstantiation("largest_int", SubprogramReferenceSymbol(SimpleName("largest")), genericAssociationItems=[
 				GenericAssociationItem(SimpleName("T"), _integer("integer")),
+				GenericAssociationItem(SimpleName("greater"), _object('">"'))
+			]),
+			FunctionInstantiation("-", SubprogramReferenceSymbol(SimpleName("largest")), genericAssociationItems=[
+				GenericAssociationItem(SimpleName("T"), _integer("bit")),
 				GenericAssociationItem(SimpleName("greater"), _object('">"'))
 			]),
 			ProtectedTypeBody("counter", [

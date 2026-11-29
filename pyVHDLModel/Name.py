@@ -119,7 +119,18 @@ class PredefinedAttribute(StringEnum):
 
 		An attribute of kind range, subtype or signal may have one, e.g. ``A'range(2)`` or ``S'delayed(5 ns)``. For an
 		attribute of kind function, a parenthesized expression following the attribute designator is part of a function
-		call (9.3.4), e.g. ``A'length(2)`` or ``T'image(x)``.
+		call (9.3.4), e.g. ``A'length(2)`` or ``T'image(x)``. The predefined attributes taking a parameter:
+
+		===============================================================  =============  ====================
+		Attribute                                                        Kind (16.2)    Parameter written as
+		===============================================================  =============  ====================
+		``A'LEFT``, ``A'RIGHT``, ``A'HIGH``, ``A'LOW`` with ``[(N)]``    Function       function call
+		``A'LENGTH [(N)]``, ``A'ASCENDING [(N)]``                        Function       function call
+		``T'IMAGE(X)``, ``T'VALUE(X)``, ``T'POS(X)``, ``T'VAL(X)``, ...  Pure function  function call
+		``A'RANGE [(N)]``, ``A'REVERSE_RANGE [(N)]``                     Range          parameter expression
+		``A'INDEX [(N)]``                                                Subtype        parameter expression
+		``S'DELAYED [(T)]``, ``S'STABLE [(T)]``, ``S'QUIET [(T)]``       Signal         parameter expression
+		===============================================================  =============  ====================
 
 		:returns: ``True``, if an attribute name of this attribute may have a parameter expression.
 		"""

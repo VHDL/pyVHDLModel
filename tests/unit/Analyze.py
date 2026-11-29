@@ -726,6 +726,40 @@ class CompileOrderGraph(Testcase):
 		self.assertIsInstance(context.exception, NotComputedError)
 		self.assertIsInstance(context.exception, VHDLModelException)
 
+	def test_CompileOrder_IndependentDocuments(self) -> None:
+		"""Two documents without dependencies between them: no compile-order edges, both are iterated (issue #118)."""
+		design =    Design("example")
+		library =   design.GetLibrary("lib_1")
+		documents = []
+		for name in ("a", "b"):
+			document = Document(Path(f"{name}.vhdl"), parent=None)
+			document._AddDesignUnit(Entity(f"entity_{name}", parent=None))
+			design.AddDocument(document, library)
+			documents.append(document)
+
+		design.CreateDependencyGraph()
+		design.CreateCompileOrderGraph()
+		design.ComputeCompileOrder()
+
+		self.assertEqual(0, design.CompileOrderGraph.EdgeCount)
+		self.assertSetEqual(set(documents), set(design.IterateDocumentsInCompileOrder()))
+
+	def test_CompileOrderNotComputed_Reset(self) -> None:
+		"""After ``ResetAnalysis()``, the compile order isn't computed."""
+		design =   Design("example")
+		document = Document(Path("a.vhdl"), parent=None)
+		document._AddDesignUnit(Entity("entity_a", parent=None))
+		design.AddDocument(document, design.GetLibrary("lib_1"))
+
+		design.CreateDependencyGraph()
+		design.CreateCompileOrderGraph()
+		design.ComputeCompileOrder()
+		self.assertListEqual([document], list(design.IterateDocumentsInCompileOrder()))
+
+		design.ResetAnalysis()
+		with self.assertRaises(CompileOrderNotComputedError):
+			list(design.IterateDocumentsInCompileOrder())
+
 
 class TopLevel(Testcase):
 	def test_SingleEntityWithoutArchitecture_IsNotMistakenForUncomputedHierarchy(self) -> None:

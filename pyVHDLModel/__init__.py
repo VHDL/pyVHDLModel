@@ -3124,6 +3124,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   compile-order graph (:data:`CompileOrderGraph`), unless both are the same document or the edge exists.
 		3. Add the same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of
 		   the dependency graph (:data:`DependencyGraph`).
+		4. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
+		   them have no edges; they may be compiled in any order.
 		"""
 		def predicate(edge: Edge) -> bool:
 			return (
@@ -3152,6 +3154,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 			e = sourceVertex["dependencyVertex"].EdgeToVertex(destinationVertex["dependencyVertex"])
 			e["kind"] = DependencyGraphEdgeKind.CompileOrder
+
+		self._compileOrderGraph["computed"] = True
 
 	def AnalyzeObjects(self) -> None:
 		"""
@@ -3418,7 +3422,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		.. rubric:: Algorithm
 
-		* Check if compile-order graph was populated with vertices and its vertices are linked by edges.
+		* Check if the compile order was computed (:meth:`ComputeCompileOrder`).
 
 		1. Iterate compile-order graph in topological order. |br|
 		   :meth:`pyTooling.Graph.Graph.IterateTopologically`
@@ -3436,7 +3440,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		      :meth:`pyVHDLModel.Design.ComputeCompileOrder`
 
 		"""
-		if self._compileOrderGraph.EdgeCount < self._compileOrderGraph.VertexCount - 1:
+		if "computed" not in self._compileOrderGraph:
 			ex = CompileOrderNotComputedError("Compile order is not yet computed from dependency graph.")
 			ex.add_note("Call 'Analyze()' or 'AnalyzeDependencies()' before 'IterateDocumentsInCompileOrder()'.")
 			raise ex

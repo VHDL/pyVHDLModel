@@ -849,8 +849,8 @@ class Function(Subprogram):
 		The return type is looked up in the function's own region, before the function's declared items: at its first
 		declared item, or at the function itself. The function's parameters are declarations of its own region.
 
-		:param region:  The declarative region declaring this function.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the return type.
+		:param region: The declarative region declaring this function.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the return type.
 		"""
 		place = self._declaredItems[0] if len(self._declaredItems) > 0 else self
 		yield self, place, self._returnType

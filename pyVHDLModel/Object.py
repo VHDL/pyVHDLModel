@@ -149,8 +149,8 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		"""
 		Iterate the type marks of this object: the type mark of its subtype indication.
 
-		:param region:  The declarative region declaring this object.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the object's subtype indication.
+		:param region: The declarative region declaring this object.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the object's subtype indication.
 		"""
 		if isinstance(self._subtype, SubtypeSymbol):
 			yield region, self, self._subtype

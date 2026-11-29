@@ -667,8 +667,8 @@ class Subtype(BaseType):
 		"""
 		Iterate the type marks of this subtype declaration: the type mark it is derived from.
 
-		:param region:  The declarative region declaring this subtype.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the subtype's type mark.
+		:param region: The declarative region declaring this subtype.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the subtype's type mark.
 		"""
 		if isinstance(self._type, SubtypeSymbol):
 			yield region, self, self._type
@@ -1728,8 +1728,8 @@ class ArrayType(CompositeType):
 		"""
 		Iterate the type marks of this array type: its index subtypes, then its element subtype.
 
-		:param region:  The declarative region declaring this type.
-		:returns:       A generator to iterate (region, place, type mark) tuples, in declaration order.
+		:param region: The declarative region declaring this type.
+		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order.
 		"""
 		for dimension in self._dimensions:
 			if isinstance(dimension, SubtypeSymbol):
@@ -2224,8 +2224,8 @@ class RecordType(CompositeType):
 		"""
 		Iterate the type marks of this record type: the element subtypes.
 
-		:param region:  The declarative region declaring this type.
-		:returns:       A generator to iterate (region, place, type mark) tuples, in declaration order.
+		:param region: The declarative region declaring this type.
+		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order.
 		"""
 		for element in self._elements:
 			if isinstance(element._subtype, SubtypeSymbol):
@@ -2570,8 +2570,8 @@ class AccessType(FullType):
 		"""
 		Iterate the type marks of this access type: the subtype its values designate.
 
-		:param region:  The declarative region declaring this type.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the designated subtype.
+		:param region: The declarative region declaring this type.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the designated subtype.
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
@@ -2676,8 +2676,8 @@ class FileType(FullType):
 		"""
 		Iterate the type marks of this file type: the subtype of its values.
 
-		:param region:  The declarative region declaring this type.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the designated subtype.
+		:param region: The declarative region declaring this type.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the designated subtype.
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype

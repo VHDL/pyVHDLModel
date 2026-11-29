@@ -146,10 +146,13 @@ class Visitor(metaclass=ExtendedType, slots=True):
 	:mod:`pyVHDLModel.Visitor`.
 	"""
 
-	def VisitLeftParenthesis(self, element: TypeConversion | EntityAspectEntity | EntityInstantiation) -> None:
+	def VisitLeftParenthesis(
+		self,
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName
+	) -> None:
 		"""
-		Visit the left parenthesis enclosing a single item, which is no list: the operand of a type conversion or the
-		architecture name of an entity aspect or entity instantiation.
+		Visit the left parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
+		architecture name of an entity aspect or entity instantiation, or the parameter expression of an attribute name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -400,10 +403,13 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param element: The assertion or report.
 		"""
 
-	def VisitRightParenthesis(self, element: TypeConversion | EntityAspectEntity | EntityInstantiation) -> None:
+	def VisitRightParenthesis(
+		self,
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName
+	) -> None:
 		"""
-		Visit the right parenthesis enclosing a single item, which is no list: the operand of a type conversion or the
-		architecture name of an entity aspect or entity instantiation.
+		Visit the right parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
+		architecture name of an entity aspect or entity instantiation, or the parameter expression of an attribute name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -639,9 +645,17 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param name: The attribute name.
 		"""
 
+	def VisitAttributeDesignator(self, name: AttributeName) -> None:
+		"""
+		Visit the apostrophe and the attribute designator of an attribute name, after its prefix and its signature, before
+		its parameter expression.
+
+		:param name: The attribute name.
+		"""
+
 	def DepartAttributeName(self, name: AttributeName) -> None:
 		"""
-		Depart from an attribute name, after its prefix.
+		Depart from an attribute name, after its prefix, its signature and its parameter expression.
 
 		:param name: The attribute name.
 		"""

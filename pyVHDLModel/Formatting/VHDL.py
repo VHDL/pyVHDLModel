@@ -933,11 +933,15 @@ class VHDLWriter(Visitor):
 
 				buffer[last] = self._RightParenthesis(writtenList)
 
-	def VisitLeftParenthesis(self, element: TypeConversion | EntityAspectEntity | EntityInstantiation) -> None:
+	def VisitLeftParenthesis(
+		self,
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName
+	) -> None:
 		"""
-		Write the left parenthesis enclosing the operand of a type conversion or an architecture name.
+		Write the left parenthesis enclosing the operand of a type conversion, an architecture name or the parameter
+		expression of an attribute name.
 
-		**Format:** ``integer(r)`` or ``entity work.counter(rtl)``
+		**Format:** ``integer(r)``, ``entity work.counter(rtl)`` or ``m'range(2)``
 
 		:param element: The element enclosing the item.
 		"""
@@ -1859,11 +1863,11 @@ class VHDLWriter(Visitor):
 		else:
 			self._Write(f".{self._Keyword(ReservedWord.All)}")
 
-	def DepartAttributeName(self, name: AttributeName) -> None:
+	def VisitAttributeDesignator(self, name: AttributeName) -> None:
 		"""
-		Write the attribute designator of an attribute name after its prefix.
+		Write the apostrophe and the attribute designator of an attribute name after its prefix and its signature.
 
-		**Format:** ``v'range``
+		**Format:** ``v'range`` or ``f[integer return bit]'path_name``
 
 		:param name: The attribute name.
 		"""
@@ -2757,13 +2761,17 @@ class VHDLWriter(Visitor):
 
 	def VisitSubprogramSignature(self, signature: SubprogramSignature) -> None:
 		"""
-		Write the left bracket of a signature, after the name of an alias declaration.
+		Write the left bracket of a signature, after the name of an alias declaration or the prefix of an attribute name.
 
-		**Format:** ``alias to_slv is to_stdlogicvector [bit_vector return std_logic_vector];``
+		**Format:** ``alias to_slv is to_stdlogicvector [bit_vector return std_logic_vector];`` or
+		``f[integer return bit]'path_name``
 
 		:param signature: The signature.
 		"""
-		self._Write(" [")
+		if isinstance(signature.Parent, AttributeName):
+			self._Write("[")
+		else:
+			self._Write(" [")
 
 	def DepartSubprogramSignature(self, signature: SubprogramSignature) -> None:
 		"""
@@ -3520,9 +3528,13 @@ class VHDLWriter(Visitor):
 		self._Write(f"{self._Keyword(ReservedWord.Assert)} ")
 		self._minimum = OperatorPrecedence.Range
 
-	def VisitRightParenthesis(self, element: TypeConversion | EntityAspectEntity | EntityInstantiation) -> None:
+	def VisitRightParenthesis(
+		self,
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName
+	) -> None:
 		"""
-		Write the right parenthesis enclosing the operand of a type conversion or an architecture name.
+		Write the right parenthesis enclosing the operand of a type conversion, an architecture name or the parameter
+		expression of an attribute name.
 
 		:param element: The element enclosing the item.
 		"""

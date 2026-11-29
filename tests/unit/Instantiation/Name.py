@@ -35,8 +35,9 @@ from pyVHDLModel.Expression  import IntegerLiteral
 from pyVHDLModel.Association import GenericAssociationItem
 from pyVHDLModel.Name        import Name, SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
                                     AttributeName, AllName, OpenName, PredefinedAttribute
+from pyVHDLModel.Subprogram  import SubprogramSignature
 
-from tests.unit              import _Element
+from tests.unit              import _Element, _subtypeSymbol
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -187,6 +188,83 @@ class AttributeNames(Testcase):
 		name = AttributeName("pin_number", SimpleName("sig"))
 
 		self.assertIsNone(name.PredefinedAttribute)
+
+	def test_AcceptsParameter(self) -> None:
+		"""Attributes of kind range, subtype or signal accept a parameter; for a function, it's a function call."""
+		for attribute in (
+			PredefinedAttribute.Range,
+			PredefinedAttribute.ReverseRange,
+			PredefinedAttribute.Index,
+			PredefinedAttribute.Delayed,
+			PredefinedAttribute.Stable,
+			PredefinedAttribute.Quiet
+		):
+			with self.subTest(attribute=attribute):
+				self.assertTrue(attribute.AcceptsParameter)
+
+		for attribute in (
+			PredefinedAttribute.Length,
+			PredefinedAttribute.High,
+			PredefinedAttribute.Image,
+			PredefinedAttribute.Element,
+			PredefinedAttribute.Record
+		):
+			with self.subTest(attribute=attribute):
+				self.assertFalse(attribute.AcceptsParameter)
+
+	def test_NoSignatureNoParameter(self) -> None:
+		name = AttributeName("range", SimpleName("sig"))
+
+		self.assertIsNone(name.Signature)
+		self.assertIsNone(name.Parameter)
+
+	def test_Parameter(self) -> None:
+		"""``m'range(2)``."""
+		prefix =    SimpleName("m")
+		parameter = IntegerLiteral(2)
+		name =      AttributeName("range", prefix, parameter=parameter)
+
+		self.assertIs(parameter, name.Parameter)
+		self.assertIs(name, parameter.Parent)
+		self.assertIs(name, prefix.Parent)
+		self.assertIsNone(name.Signature)
+		self.assertEqual("m'range(2)", str(name))
+
+	def test_Signature(self) -> None:
+		"""``f[integer return bit]'path_name``."""
+		parameterType = _subtypeSymbol("integer")
+		returnType =    _subtypeSymbol("bit")
+		signature =     SubprogramSignature([parameterType], returnType)
+		name =          AttributeName("path_name", SimpleName("f"), signature=signature)
+
+		self.assertIs(signature, name.Signature)
+		self.assertIs(name, signature.Parent)
+		self.assertIs(signature, parameterType.Parent)
+		self.assertIs(signature, returnType.Parent)
+		self.assertIsNone(name.Parameter)
+		self.assertEqual("f[integer return bit]'path_name", str(name))
+
+	def test_SignatureAndParameter(self) -> None:
+		"""``f[bit]'user(1)``: the model keeps both, whatever the attribute."""
+		name = AttributeName(
+			"user", SimpleName("f"), signature=SubprogramSignature([_subtypeSymbol("bit")]), parameter=IntegerLiteral(1)
+		)
+
+		self.assertEqual("f[bit]'user(1)", str(name))
+
+	def test_Signature_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AttributeName("path_name", SimpleName("f"), signature=_subtypeSymbol("integer"))
+
+		self.assertEqual("Parameter 'signature' is not of type 'SubprogramSignature'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Symbol.SimpleSubtypeSymbol'."], context.exception.__notes__)
+
+	def test_Parameter_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AttributeName("range", SimpleName("m"), parameter=2)
+
+		self.assertEqual("Parameter 'parameter' is not an expression.", str(context.exception))
+		self.assertEqual(["Got type 'int'."], context.exception.__notes__)
 
 
 class AllNames(Testcase):

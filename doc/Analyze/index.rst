@@ -128,7 +128,10 @@ Type Attributes
 ---------------
 
 A type mark can be an attribute name denoting a type: ``x'subtype``, ``A'element``, ``T'range'record`` (VHDL-2019), or
-``T'base`` as the prefix of another attribute. Such a name is a chain of names: the attribute name's prefix is a
+``T'base`` as the prefix of another attribute. With VHDL-2019, the parameter of an attribute name
+(:attr:`AttributeName.Parameter <pyVHDLModel.Name.AttributeName.Parameter>`) selects a dimension of an array ``A``:
+``A'index(2)`` denotes the index subtype of the second dimension, ``A'range(2)'record`` the range record of its base
+type; without a parameter, it's the first dimension. Such a name is a chain of names: the attribute name's prefix is a
 selected name, whose prefix is a simple name. Each name resolves its prefix first
 (:meth:`Name.Denote <pyVHDLModel.Name.Name.Denote>`, a method called on the name instance) and applies itself to the
 declaration the prefix references. Only the type mark's symbol keeps a reference; the references of the parts aren't

@@ -33,8 +33,9 @@ from pyTooling.MetaClasses   import AbstractClassError
 from pyTooling.Testing       import Testcase
 
 from pyVHDLModel.Association import ParameterAssociationItem
+from pyVHDLModel.Base        import Direction, SimpleRange
 from pyVHDLModel.Expression  import FunctionCall, IntegerLiteral
-from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName
+from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName, SlicedName
 from pyVHDLModel.Subprogram  import SubprogramSignature
 from pyVHDLModel.Symbol      import ConstrainedCompositeSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                     SimpleSubtypeSymbol, ConstrainedArraySubtypeSymbol, RecordElementSymbol, \
@@ -172,6 +173,33 @@ class Walks(Testcase):
 			("DepartIntegerLiteral",      parameter),
 			("VisitRightParenthesis",     name),
 			("DepartAttributeName",       name),
+		], recorder.Events)
+
+	def test_SlicedName(self) -> None:
+		"""Prefix, then the discrete range in parentheses."""
+		prefix =   SimpleName("v")
+		left =     IntegerLiteral(3)
+		right =    IntegerLiteral(0)
+		rng =      SimpleRange(left, right, Direction.DownTo)
+		name =     SlicedName(prefix, rng)
+		recorder = FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitSlicedName",       name),
+			("VisitSimpleName",       prefix),
+			("DepartSimpleName",      prefix),
+			("VisitLeftParenthesis",  name),
+			("VisitSimpleRange",      rng),
+			("VisitIntegerLiteral",   left),
+			("DepartIntegerLiteral",  left),
+			("VisitDirection",        rng),
+			("VisitIntegerLiteral",   right),
+			("DepartIntegerLiteral",  right),
+			("DepartSimpleRange",     rng),
+			("VisitRightParenthesis", name),
+			("DepartSlicedName",      name),
 		], recorder.Events)
 
 	def test_ParserSubclass(self) -> None:

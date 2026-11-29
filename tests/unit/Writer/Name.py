@@ -32,12 +32,13 @@
 from pyTooling.Testing           import Testcase
 
 from pyVHDLModel.Association     import ParameterAssociationItem
-from pyVHDLModel.Exception       import VHDLWriterError
-from pyVHDLModel.Expression      import DescendingRangeExpression, IntegerLiteral
+from pyVHDLModel.Base            import Direction, SimpleRange, RangeFromName
+from pyVHDLModel.Expression      import AdditionExpression, DescendingRangeExpression, IntegerLiteral
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
                                         AttributeName, AllName, OpenName
 from pyVHDLModel.Subprogram      import SubprogramSignature
+from pyVHDLModel.Symbol          import RangeAttributeSymbol
 
 from tests.unit                  import _subtypeSymbol
 from tests.unit.Writer           import _object
@@ -109,16 +110,22 @@ class Names(Testcase):
 		self.assertEqual("open", VHDLWriter().Format(OpenName()))
 
 	def test_SlicedName(self) -> None:
-		name = SlicedName("v")
+		name = SlicedName(SimpleName("v"), SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo))
 
-		with self.assertRaises(VHDLWriterError) as context:
-			VHDLWriter().Format(name)
+		self.assertEqual("v(3 downto 0)", VHDLWriter().Format(name))
 
-		self.assertEqual("Sliced name carries no discrete range.", str(context.exception))
-		self.assertEqual(
-			["Use a 'ParenthesisName' with a range expression as association."],
-			context.exception.__notes__
-		)
+	def test_SlicedName_Bounds(self) -> None:
+		"""``v(i + 3 downto i)``: the bounds are simple expressions."""
+		leftBound = AdditionExpression(_object("i"), IntegerLiteral(3))
+		name =      SlicedName(SimpleName("v"), SimpleRange(leftBound, _object("i"), Direction.DownTo))
+
+		self.assertEqual("v(i + 3 downto i)", VHDLWriter().Format(name))
+
+	def test_SlicedName_RangeFromName(self) -> None:
+		rng =  RangeFromName(RangeAttributeSymbol(AttributeName("range", SimpleName("m"), parameter=IntegerLiteral(2))))
+		name = SlicedName(SimpleName("v"), rng)
+
+		self.assertEqual("v(m'range(2))", VHDLWriter().Format(name))
 
 
 class ParenthesisNames(Testcase):

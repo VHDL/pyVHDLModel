@@ -272,8 +272,9 @@ Each list reports the separator between two of its items by an event named after
 The parentheses of a list are written at the events of its element or part, e.g. ``VisitIndexList`` and
 ``DepartIndexList`` around the indices of an indexed name, ``VisitAssociationList`` and ``DepartAssociationList`` around
 the associations of a parenthesis name, or ``VisitGenericClause`` and ``DepartGenericClause``. ``VisitLeftParenthesis``
-and ``VisitRightParenthesis`` enclose a single item, which is no list: the operand of a type conversion or the
-architecture name of an entity aspect.
+and ``VisitRightParenthesis`` enclose a single item, which is no list: the operand of a type conversion, the
+architecture name of an entity aspect, the parameter expression of an attribute name or the discrete range of a sliced
+name.
 
 
 .. _WRITER/ends:

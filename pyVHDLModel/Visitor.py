@@ -148,11 +148,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
 	) -> None:
 		"""
 		Visit the left parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
-		architecture name of an entity aspect or entity instantiation, or the parameter expression of an attribute name.
+		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, or
+		the discrete range of a sliced name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -405,11 +406,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
 	) -> None:
 		"""
 		Visit the right parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
-		architecture name of an entity aspect or entity instantiation, or the parameter expression of an attribute name.
+		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, or
+		the discrete range of a sliced name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -725,7 +727,7 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def DepartSlicedName(self, name: SlicedName) -> None:
 		"""
-		Depart from a sliced name, after its prefix.
+		Depart from a sliced name, after its discrete range.
 
 		:param name: The sliced name.
 		"""

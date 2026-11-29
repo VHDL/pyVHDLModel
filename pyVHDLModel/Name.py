@@ -45,7 +45,7 @@ from pyTooling.Decorators  import export, readonly
 from pyTooling.MetaClasses import abstractclass
 from pyTooling.Warning     import WarningCollector
 
-from pyVHDLModel.Base      import ModelEntity, ExpressionUnion
+from pyVHDLModel.Base      import ModelEntity, ExpressionUnion, Range
 if TYPE_CHECKING:
 	from pyVHDLModel.Regions    import DeclarativeRegionMixin
 	from pyVHDLModel.Subprogram import SubprogramSignature
@@ -156,6 +156,7 @@ class Name(ModelEntity):
 		:param identifier: The name's identifier.
 		:param prefix:     Optional, reference to the name's prefix. Default: ``None``, a simple name.
 		:param parent:     Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError: If parameter 'prefix' is not of type :class:`Name`.
 		"""
 		super().__init__(parent)
 
@@ -165,6 +166,10 @@ class Name(ModelEntity):
 		if prefix is None:
 			self._prefix = None
 			self._root = self
+		elif not isinstance(prefix, Name):
+			ex = TypeError("Parameter 'prefix' is not of type 'Name'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(prefix)}'.")
+			raise ex
 		else:
 			self._prefix =  prefix
 			self._root =    prefix._root
@@ -522,7 +527,11 @@ class IndexedName(Name):
 @export
 class SlicedName(Name):
 	"""
-	Represents a name selecting a slice of an array.
+	Represents a name selecting a slice of an array by a discrete range.
+
+	The discrete range is available as :data:`Range`: a range given by its bounds
+	(:class:`~pyVHDLModel.Base.SimpleRange`) or a range denoted by a name (:class:`~pyVHDLModel.Base.RangeFromName`),
+	e.g. ``v(r'range)``.
 
 	.. admonition:: Example
 
@@ -530,18 +539,79 @@ class SlicedName(Name):
 
 	      vres := v(3 downto 0);
 	      --      ^^^^^^^^^^^^^    <- the sliced name
+	      --        ^^^^^^^^^^     <- Range
 	"""
+	_range: Range  #: The discrete range selecting the slice.
+
+	def __init__(self, prefix: Name, rng: Range, parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes a name selecting a slice of an array by a discrete range.
+
+		:param prefix:      Reference to the name's prefix, which denotes the array.
+		:param rng:         The discrete range selecting the slice. |br|
+		                    The range becomes a child of this name.
+		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError: If parameter 'prefix' is None.
+		:raises TypeError:  If parameter 'prefix' is not of type :class:`Name`.
+		:raises ValueError: If parameter 'rng' is None.
+		:raises TypeError:  If parameter 'rng' is not of type :class:`~pyVHDLModel.Base.Range`.
+		"""
+		super().__init__("", prefix, parent)
+
+		if prefix is None:
+			raise ValueError("Parameter 'prefix' is None.")
+
+		if rng is None:
+			raise ValueError("Parameter 'rng' is None.")
+		elif not isinstance(rng, Range):
+			ex = TypeError("Parameter 'rng' is not of type 'Range'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(rng)}'.")
+			raise ex
+
+		self._range = rng
+		rng.Parent =  self
+
+	@readonly
+	def Range(self) -> Range:
+		"""
+		Read-only property to access the discrete range selecting the slice (:attr:`_range`).
+
+		:returns: The discrete range.
+		"""
+		return self._range
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this sliced name.
+
+		The copy has no parent. Its prefix and range are copies of this name's prefix and range.
+
+		:returns: The new sliced name.
+		"""
+		return self.__class__(self._prefix.Copy(), self._range.Copy())
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this sliced name and its prefix with a visitor.
+		Walk this sliced name, its prefix and its range in parentheses with a visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
 		visitor.VisitSlicedName(self)
-		if self._prefix is not None:
-			self._prefix.Visit(visitor)
-
+		self._prefix.Visit(visitor)
+		visitor.VisitLeftParenthesis(self)
+		self._range.Visit(visitor)
+		visitor.VisitRightParenthesis(self)
 		visitor.DepartSlicedName(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the sliced name.
+
+		**Format:** ``v(3 downto 0)``
+
+		:returns: Formatted sliced name.
+		"""
+		return f"{self._prefix!s}({self._range!s})"
 
 
 @export

@@ -501,7 +501,7 @@ class Writers(Testcase):
 			"ArrayElementConstraint", "RecordElementConstraint", "RecordElementResolution",
 			"WaveformElement", "ConditionalWaveform", "SelectedWaveform", "RangedChoice", "RangedGenerateChoice",
 			"ConditionalExpression", "SelectedExpression", "IndexedName", "ParenthesisName", "TypeConversion",
-			"AttributeName"
+			"AttributeName", "SlicedName"
 		}
 		for className in classNames - writtenByChildren:
 			with self.subTest(className=className):

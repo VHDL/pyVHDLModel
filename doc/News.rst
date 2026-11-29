@@ -22,7 +22,7 @@ Version 0.46.0 (2026)
      ``VisitOpenIndexConstraint``) and the VHDL writer include both.
    * Matching case statements (``case? ... end case?``, IEEE Std 1076-2008, 10.9) and matching selected assignments
      (``with ... select?``, 10.5.4, 10.6.4, 11.6): new :class:`~pyVHDLModel.Common.MatchingMixin` with
-     :data:`~pyVHDLModel.Common.MatchingMixin.IsMatching`, set by the keyword parameter ``isMatching`` of
+     :data:`~pyVHDLModel.Common.MatchingMixin.IsMatching`, set by the parameter ``isMatching`` (before ``parent``) of
      :class:`~pyVHDLModel.Sequential.CaseStatement` and of the selected signal and variable assignments. The VHDL
      writer writes ``case?``, ``end case?`` and ``select?``.
 

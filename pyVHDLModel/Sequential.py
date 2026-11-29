@@ -924,9 +924,8 @@ class SequentialSelectedVariableAssignment(
 		selectedExpressions: Iterable[SelectedExpression],
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
-		parent: Nullable[ModelEntity] = None,
-		*,
-		isMatching: bool = False
+		isMatching: bool = False,
+		parent: Nullable[ModelEntity] = None
 	) -> None:
 		"""
 		Initializes a selected sequential variable assignment.
@@ -937,9 +936,9 @@ class SequentialSelectedVariableAssignment(
 		:param label:               Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation:       Optional, the documentation comment associated with this declaration.
 		                            Default: ``None``, no documentation.
-		:param parent:              Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param isMatching:          Optional, ``True`` for a matching selected assignment (``select?``). Default:
 		                            ``False``, an ordinary selected assignment.
+		:param parent:              Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:         If parameter 'isMatching' is None.
 		:raises TypeError:          If parameter 'isMatching' is not of type :class:`bool`.
 		"""
@@ -1005,9 +1004,8 @@ class SequentialSelectedSignalAssignment(
 		selectedWaveforms: Iterable[SelectedWaveform],
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
-		parent: Nullable[ModelEntity] = None,
-		*,
-		isMatching: bool = False
+		isMatching: bool = False,
+		parent: Nullable[ModelEntity] = None
 	) -> None:
 		"""
 		Initializes a selected sequential signal assignment.
@@ -1018,9 +1016,9 @@ class SequentialSelectedSignalAssignment(
 		:param label:             Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
-		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
 		                          ``False``, an ordinary selected assignment.
+		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:       If parameter 'isMatching' is None.
 		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
 		"""
@@ -1920,9 +1918,8 @@ class CaseStatement(CompoundStatement, MatchingMixin):
 		cases:         Iterable[SequentialCase],
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
-		parent:        Nullable[ModelEntity] = None,
-		*,
-		isMatching:    bool = False
+		isMatching:    bool = False,
+		parent:        Nullable[ModelEntity] = None
 	) -> None:
 		"""
 		Initializes a case statement.
@@ -1932,9 +1929,9 @@ class CaseStatement(CompoundStatement, MatchingMixin):
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
-		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param isMatching:    Optional, ``True`` for a matching case statement (``case?``). Default: ``False``, an
 		                      ordinary case statement.
+		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'isMatching' is None.
 		:raises TypeError:    If parameter 'isMatching' is not of type :class:`bool`.
 		"""

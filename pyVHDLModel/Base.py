@@ -428,8 +428,9 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
-		Reset the references :meth:`ResolveReferences` derived: the references of this declaration's type marks, and those
-		of their resolution indications (:meth:`~pyVHDLModel.Design.ResolveResolutionFunctions`).
+		Reset the references :meth:`ResolveReferences` derived: the references of this declaration's type marks, the kinds
+		of their attribute names (:meth:`Name.ResetKinds <pyVHDLModel.Name.Name.ResetKinds>`), and the references of their
+		resolution indications (:meth:`~pyVHDLModel.Design.ResolveResolutionFunctions`).
 
 		A use clause, an alias and a subtype extend this method.
 
@@ -438,6 +439,7 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		"""
 		for _, _, typeMark in self.IterateTypeMarks(region):
 			typeMark._reference = None
+			typeMark._name.ResetKinds()
 			typeMark.ResetResolutionFunctions()
 
 	def MapReferences(self, original: ModelEntity, instance: PackageInstantiation) -> None:

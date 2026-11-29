@@ -54,7 +54,7 @@ from pyVHDLModel.Interface     import CompositeModeViewElement, GenericConstantI
                                       GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
                                       GenericTypeInterfaceItem, InterfacePackage, ParameterConstantInterfaceItem, \
                                       SimpleModeViewElement
-from pyVHDLModel.Name          import AttributeName, OpenName, SelectedName, SimpleName
+from pyVHDLModel.Name          import AttributeKind, AttributeName, OpenName, SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant, Obj
 from pyVHDLModel.Subprogram    import Function, Subprogram, SubprogramSignature
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, \
@@ -183,6 +183,19 @@ class GenericTypes(Testcase):
 		_design(Package("types", declaredItems=[state]), self._genericPackage, instantiation)
 
 		self.assertIs(state, instantiation.Actuals["t"])
+
+	def test_AttributeName(self) -> None:
+		"""``generic map (T => bit_vector'element)``: the kind of the attribute name is reset with the analysis."""
+		actual =        SimpleObjectOrFunctionCallSymbol(AttributeName("element", SimpleName("bit_vector")))
+		instantiation = _instantiation("p", "gp", _association("T", actual))
+		design =        _design(self._genericPackage, instantiation)
+
+		self.assertIs(design.Libraries["std"].Packages["standard"].Types["bit"], instantiation.Actuals["t"])
+		self.assertIs(AttributeKind.Subtype, actual.Name.Kind)
+
+		design.ResetAnalysis()
+
+		self.assertIsNone(actual.Name.Kind)
 
 
 class GenericConstants(Testcase):

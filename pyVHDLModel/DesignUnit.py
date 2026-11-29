@@ -48,7 +48,7 @@ from pyVHDLModel.Common        import AllowBlackboxMixin
 from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError, DeferredConstantWarning, \
                                       NotImplementedWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
-                                      normalizedIdentifiersOf, ReservedWord
+                                      ReservedWord
 from pyVHDLModel.Name          import Name
 from pyVHDLModel.Namespace     import Namespace
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, ConcurrentDeclarationRegionMixin, WithGenericsMixin, \
@@ -1018,7 +1018,7 @@ class Package(
 		Iterate the declarations of this package a use clause can make potentially visible.
 
 		These are the declared items; an incomplete type is completed by its full type declaration, so it's skipped. Each
-		declaration is visible by its normalized identifiers (:func:`~pyVHDLModel.Base.normalizedIdentifiersOf`) and brings
+		declaration is visible by its normalized identifiers (``NormalizedIdentifiers``) and brings
 		the declarations it implies along (:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. the
 		enumeration literals of a type (:meth:`~pyVHDLModel.Namespace.Namespace.AddImports`).
 
@@ -1044,7 +1044,7 @@ class Package(
 		:returns:                A generator to iterate the declarations, in declaration order.
 		"""
 		for declaration in self.IterateDeclarations():
-			if memberIdentifier in normalizedIdentifiersOf(declaration):
+			if memberIdentifier in declaration.NormalizedIdentifiers:
 				yield declaration
 
 			for implicitDeclaration in declaration.IterateImplicitDeclarations():
@@ -1144,7 +1144,7 @@ class Package(
 
 		dependentDesignators = set()
 		for genericItem in self._genericItems:
-			dependentDesignators.update(normalizedIdentifiersOf(genericItem))
+			dependentDesignators.update(genericItem.NormalizedIdentifiers)
 
 		designatorsOf = {}
 		for item in self._declaredItems:
@@ -1176,7 +1176,7 @@ class Package(
 				isChanged =        True
 				if not isinstance(item, UseClause):
 					if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin)):
-						dependentDesignators.update(normalizedIdentifiersOf(item))
+						dependentDesignators.update(item.NormalizedIdentifiers)
 
 					continue
 
@@ -1193,11 +1193,11 @@ class Package(
 						break
 
 					for genericItem in uninstantiatedPackage._genericItems:
-						dependentDesignators.update(normalizedIdentifiersOf(genericItem))
+						dependentDesignators.update(genericItem.NormalizedIdentifiers)
 
 					for declaration in uninstantiatedPackage.FindDependentDeclarations():
 						if isinstance(declaration, (NamedEntityMixin, MultipleNamedEntityMixin)):
-							dependentDesignators.update(normalizedIdentifiersOf(declaration))
+							dependentDesignators.update(declaration.NormalizedIdentifiers)
 
 				if item in opaqueUseClauses:
 					isEverythingDependent = True

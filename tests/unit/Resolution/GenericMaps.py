@@ -49,7 +49,7 @@ from pyVHDLModel.Declaration   import Alias, Attribute
 from pyVHDLModel.DesignUnit    import LibraryClause, Package, PackageBody
 from pyVHDLModel.Exception     import GenericMapWarning, NotImplementedWarning, PackageInstantiationNotLinkedError, \
                                       UnresolvedNameWarning, UnresolvedTypeMarkWarning
-from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, SubtractionExpression
+from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, PhysicalIntegerLiteral, SubtractionExpression
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import CompositeModeViewElement, GenericConstantInterfaceItem, \
                                       GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
@@ -62,8 +62,9 @@ from pyVHDLModel.Subprogram    import Function, Subprogram, SubprogramSignature
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, PackageSymbol, \
                                       SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
                                       ConstrainedArraySubtypeSymbol, VariableSymbol
-from pyVHDLModel.Type          import AccessType, AnonymousType, ArrayType, BaseType, ProtectedType, RecordType, \
-                                      RecordTypeElement, Subtype
+from pyVHDLModel.Type          import AccessType, AnonymousType, ArrayType, BaseType, EnumeratedType, PhysicalType, \
+                                      PhysicalUnit, ProtectedType, ProtectedTypeBody, RecordType, RecordTypeElement, \
+                                      Subtype
 
 from tests.unit                import _subtypeSymbol
 from tests.unit.Visibility     import _constant, _design, _enumeration, _use
@@ -512,8 +513,11 @@ class CopyMixins(Testcase):
 				self.assertTrue(issubclass(cls, CopyMixin))
 
 	def test_Copyable(self) -> None:
-		"""Every declaration class with ``Copy()`` has the mixin, except the elements of a record type or a mode view."""
-		parts = (RecordTypeElement, SimpleModeViewElement, CompositeModeViewElement)
+		"""
+		Every declaration class with ``Copy()`` has the mixin, except the elements of a record type or a mode view and the
+		units of a physical type.
+		"""
+		parts = (RecordTypeElement, SimpleModeViewElement, CompositeModeViewElement, PhysicalUnit)
 		for moduleName in ("Object", "Interface", "Declaration", "Type", "Subprogram", "Instantiation"):
 			module = import_module(f"pyVHDLModel.{moduleName}")
 			for cls in vars(module).values():
@@ -611,21 +615,21 @@ class Copies(Testcase):
 		self.assertIs(integer, self._instance.MapToInstance(copies[self._items["T"]]))
 
 	def test_NotCopyable(self) -> None:
-		"""A protected type depending on ``T`` can't be copied yet: it's shared, a non-critical warning."""
-		protectedType =  ProtectedType("pt", [_function("get", "T")])
-		genericPackage = Package("gq", genericItems=[GenericTypeInterfaceItem("T")], declaredItems=[protectedType])
+		"""An attribute declaration depending on ``T`` can't be copied yet: it's shared, a non-critical warning."""
+		attribute =      Attribute("width", _subtypeSymbol("T"))
+		genericPackage = Package("gq", genericItems=[GenericTypeInterfaceItem("T")], declaredItems=[attribute])
 		instantiation =  _instantiation("p", "gq", _association("T", _name("integer")))
 		warnings =       _analyze(genericPackage, instantiation)
 
 		self.assertEqual(1, len(warnings))
 		self.assertIsInstance(warnings[0], NotImplementedWarning)
 		self.assertEqual(
-			"Declared item 'type pt' of package 'gq' depends on a generic, but can't be copied yet: package instantiation "
-			"'p' shares it.",
+			"Declared item 'attribute width: T?' of package 'gq' depends on a generic, but can't be copied yet: package "
+			"instantiation 'p' shares it.",
 			str(warnings[0])
 		)
-		self.assertIs(protectedType, warnings[0].Item)
-		self.assertNotIn(protectedType, instantiation.Copies)
+		self.assertIs(attribute, warnings[0].Item)
+		self.assertNotIn(attribute, instantiation.Copies)
 
 	def test_ResetAnalysis(self) -> None:
 		"""The reset removes the copies; a new analysis copies the same declarations again."""
@@ -890,6 +894,133 @@ class BodyCopies(Testcase):
 		self.assertIs(self._packageBody, self._instance.PackageBody)
 		self.assertListEqual(list(first), list(copies))
 		self.assertIs(copies[self._items["store"]], copies[self._items["v"]].Subtype.Reference)
+
+
+def _genericPackageWithTypes() -> tuple[Package, PackageBody, dict]:
+	"""
+	``package gt is generic (type T; constant N : natural := 8); ... end package;`` and its package body.
+
+	Dependent: the protected type ``pt`` (its method ``get`` returns ``T``) and its body (declares ``value : T``), the
+	physical type ``distance`` (its range names ``N``) and the function ``f`` (its body declares the enumerated type
+	``state`` and returns ``T``).
+	"""
+	items = {
+		"T":        GenericTypeInterfaceItem("T"),
+		"N":        _constantGeneric(("N", ), 8),
+		"get":      Function("get", _subtypeSymbol("T")),
+		"distance": PhysicalType(
+			"distance",
+			SimpleRange(IntegerLiteral(0), _name("N"), Direction.To),
+			PhysicalUnit("um"),
+			[PhysicalUnit("mm", PhysicalIntegerLiteral(1000, "um"))]
+		),
+		"f":        _function("f", "T"),
+		"value":    Variable(("value", ), _subtypeSymbol("T")),
+		"get body": Function("get", _subtypeSymbol("T"), statements=[ReturnStatement(_name("value"))]),
+		"state":    _enumeration("state", "idle", "busy")
+	}
+	items["pt"] =      ProtectedType("pt", [items["get"]])
+	items["pt body"] = ProtectedTypeBody("pt", [items["value"], items["get body"]])
+	items["f body"] =  Function(
+		"f",
+		_subtypeSymbol("T"),
+		parameterItems=[ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("T"))],
+		declaredItems=[items["state"]],
+		statements=[ReturnStatement(_name("a"))]
+	)
+	genericPackage = Package(
+		"gt",
+		genericItems=[items["T"], items["N"]],
+		declaredItems=[items[key] for key in ("pt", "distance", "f")]
+	)
+	packageBody = PackageBody(PackageSymbol(SimpleName("gt")), declaredItems=[items["pt body"], items["f body"]])
+	return genericPackage, packageBody, items
+
+
+class TypeCopies(Testcase):
+	"""Protected types and their bodies, physical and enumerated types are copied, no longer shared."""
+
+	def setUp(self) -> None:
+		self._genericPackage, self._packageBody, self._items = _genericPackageWithTypes()
+		self._instance = _instantiation("p", "gt", _association("T", _name("integer")))
+
+	def test_Copies(self) -> None:
+		"""The dependent types, each followed by the copies of its declared items."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		self.assertListEqual(
+			[
+				self._items[key]
+				for key in ("T", "N", "pt", "get", "distance", "f", "pt body", "value", "get body", "f body", "state")
+			],
+			list(self._instance.Copies)
+		)
+
+	def test_Warnings(self) -> None:
+		"""Every dependent declared item can be copied: no warning."""
+		self.assertListEqual([], _analyze(self._genericPackage, self._packageBody, self._instance))
+
+	def test_ProtectedType(self) -> None:
+		"""The copy of ``pt`` declares the copy of ``get``, returning the actual."""
+		design = _design(self._genericPackage, self._packageBody, self._instance)
+
+		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
+		copies =  self._instance.Copies
+		copy =    copies[self._items["pt"]]
+		self.assertIs(ProtectedType, type(copy))
+		self.assertIs(self._instance, copy.Parent)
+		self.assertListEqual([copies[self._items["get"]]], copy.Methods)
+		self.assertIs(copy, copies[self._items["get"]].Parent)
+		self.assertIs(integer, copies[self._items["get"]].ReturnType.Reference)
+
+	def test_ProtectedTypeBody(self) -> None:
+		"""The copy of the body of ``pt`` declares the copies of ``value`` and of the body of ``get``."""
+		design = _design(self._genericPackage, self._packageBody, self._instance)
+
+		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
+		copies =  self._instance.Copies
+		copy =    copies[self._items["pt body"]]
+		self.assertIs(ProtectedTypeBody, type(copy))
+		self.assertListEqual([copies[self._items["value"]], copies[self._items["get body"]]], copy.DeclaredItems)
+		self.assertIs(integer, copies[self._items["value"]].Subtype.Reference)
+		self.assertIs(integer, copies[self._items["get body"]].ReturnType.Reference)
+		self.assertEqual(1, len(copies[self._items["get body"]].Statements))
+
+	def test_PhysicalType(self) -> None:
+		"""The copy of ``distance`` has copies of its range and units; its implicit operations operate on the copy."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		original = self._items["distance"]
+		copy =     self._instance.Copies[original]
+		self.assertIs(PhysicalType, type(copy))
+		self.assertIsNot(original.Range, copy.Range)
+		self.assertIsNot(original.PrimaryUnit, copy.PrimaryUnit)
+		self.assertIs(copy, copy.PrimaryUnit.Parent)
+		self.assertEqual("mm", copy.SecondaryUnits[0].Identifier)
+		self.assertIs(copy, copy.SecondaryUnits[0].Parent)
+		addition = next(operation for operation in copy.ImplicitOperations if operation.Identifier == "+")
+		self.assertIs(copy, addition.ParameterItems[0].Subtype.Reference)
+
+	def test_EnumeratedType(self) -> None:
+		"""The enumerated type ``state`` of the copied body of ``f`` is a copy, with copies of its literals."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		original = self._items["state"]
+		copy =     self._instance.Copies[original]
+		self.assertIs(EnumeratedType, type(copy))
+		self.assertIs(self._instance.Copies[self._items["f body"]], copy.Parent)
+		for originalLiteral, literal in zip(original.Literals, copy.Literals):
+			self.assertIsNot(originalLiteral, literal)
+			self.assertIs(copy, literal.Parent)
+
+	def test_UseClause(self) -> None:
+		"""``use work.p.all;`` imports the copy of ``distance`` and the copies of its units."""
+		user = Package("user", contextItems=[_use("work.p.all")])
+		_design(self._genericPackage, self._packageBody, self._instance, user)
+
+		copy = self._instance.Copies[self._items["distance"]]
+		self.assertTupleEqual((copy, ), user._namespace.Lookup("distance").Declarations)
+		self.assertTupleEqual((copy.SecondaryUnits[0], ), user._namespace.Lookup("mm").Declarations)
 
 
 class InstanceVisibility(Testcase):

@@ -80,6 +80,21 @@ class EntityAspects(Testcase):
 
 		self.assertIsInstance(aspect, EntityAspect)
 
+	def test_ToString(self) -> None:
+		"""``entity work.sub(behav)``, ``entity work.sub``, ``configuration work.cfg``, ``open``."""
+		entity =        EntityAspectEntity(
+			EntitySymbol(SelectedName("sub", SimpleName("work"))),
+			ArchitectureSymbol(SimpleName("behav"))
+		)
+		entityOnly =    EntityAspectEntity(EntitySymbol(SelectedName("sub", SimpleName("work"))))
+		configuration = EntityAspectConfiguration(ConfigurationSymbol(SelectedName("cfg", SimpleName("work"))))
+		openAspect =    EntityAspectOpen()
+
+		self.assertEqual("entity work.sub(behav)", str(entity))
+		self.assertEqual("entity work.sub", str(entityOnly))
+		self.assertEqual("configuration work.cfg", str(configuration))
+		self.assertEqual("open", str(openAspect))
+
 
 class BindingIndications(Testcase):
 	def test_Full(self) -> None:
@@ -101,6 +116,24 @@ class BindingIndications(Testcase):
 		self.assertIsNone(binding.EntityAspect)
 		self.assertEqual(0, len(binding.GenericAssociationItems))
 		self.assertEqual(0, len(binding.PortAssociationItems))
+
+	def test_ToString(self) -> None:
+		"""``use entity work.sub(behav) generic map (G => 1) port map (p => s)``, each part only if given."""
+		aspect =      EntityAspectEntity(
+			EntitySymbol(SelectedName("sub", SimpleName("work"))),
+			ArchitectureSymbol(SimpleName("behav"))
+		)
+		full =        BindingIndication(
+			aspect,
+			[GenericAssociationItem(SimpleName("G"), IntegerLiteral(1))],
+			[PortAssociationItem(SimpleName("p"), SimpleName("s"))]
+		)
+		aspectOnly =  BindingIndication(EntityAspectOpen())
+		portMapOnly = BindingIndication(portAssociationItems=[PortAssociationItem(SimpleName("p"), SimpleName("s"))])
+
+		self.assertEqual("use entity work.sub(behav) generic map (G => 1) port map (p => s)", str(full))
+		self.assertEqual("use open", str(aspectOnly))
+		self.assertEqual("port map (p => s)", str(portMapOnly))
 
 
 class ComponentConfigurations(Testcase):
@@ -136,6 +169,22 @@ class ComponentConfigurations(Testcase):
 
 		self.assertIsNone(config.BindingIndication)
 
+	def test_ToString(self) -> None:
+		"""``for U1, U2 : comp use open``, ``for all : c``, ``for others : c``."""
+		labels =          ComponentConfiguration(
+			[SimpleName("U1"), SimpleName("U2")],
+			ComponentInstantiationSymbol(SimpleName("comp")),
+			BindingIndication(EntityAspectOpen())
+		)
+		allInstances =    ComponentConfiguration(AllInstantiationList(), ComponentInstantiationSymbol(SimpleName("c")))
+		othersInstances = ComponentConfiguration(OthersInstantiationList(), ComponentInstantiationSymbol(SimpleName("c")))
+
+		self.assertEqual("all", str(allInstances.InstantiationList))
+		self.assertEqual("others", str(othersInstances.InstantiationList))
+		self.assertEqual("for U1, U2 : comp use open", str(labels))
+		self.assertEqual("for all : c", str(allInstances))
+		self.assertEqual("for others : c", str(othersInstances))
+
 
 class BlockConfigurations(Testcase):
 	def test_Empty(self) -> None:
@@ -145,6 +194,14 @@ class BlockConfigurations(Testcase):
 
 		self.assertIs(blockSpec, block.BlockSpecification)
 		self.assertEqual(0, len(block.Items))
+
+	def test_ToString(self) -> None:
+		"""``for rtl``: the nested configurations aren't rendered."""
+		inner = BlockConfiguration(Symbol(SimpleName("gen_label"), PossibleReference.Label))
+		outer = BlockConfiguration(Symbol(SimpleName("rtl"), PossibleReference.Architecture), [inner])
+
+		self.assertEqual("for rtl", str(outer))
+		self.assertEqual("for gen_label", str(inner))
 
 	def test_WithComponentConfiguration(self) -> None:
 		"""``for rtl for U1 : comp use entity work.sub(behav); end for; end for;``"""

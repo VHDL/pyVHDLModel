@@ -533,7 +533,7 @@ class Groups(Testcase):
 	once: ``port (p1, p2 : in bit);``). ``PortGroup``/``ParameterGroup.__str__`` crashed for
 	essentially any realistic content, and ``GenericGroup.__str__`` crashed the moment a
 	``GenericConstantInterfaceItem`` was included or a group mixed both item shapes. Fixed via the
-	shared ``_identifiersOf()`` helper, which flattens either shape into a plain tuple of names.
+	``Identifiers`` property of both name mixins, a tuple of names for either shape.
 	"""
 
 	def test_GenericGroup(self) -> None:

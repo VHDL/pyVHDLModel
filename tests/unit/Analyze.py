@@ -761,6 +761,47 @@ class CompileOrderGraph(Testcase):
 			list(design.IterateDocumentsInCompileOrder())
 
 
+class PredefinedVertices(Testcase):
+	def test_PredefinedLibrary(self) -> None:
+		"""The vertices of a library built by pyVHDLModel and of its design units are predefined, the others aren't."""
+		design =   Design("example")
+		document = Document(Path("a.vhdl"), parent=None)
+		document._AddDesignUnit(Entity("entity_a", parent=None))
+		design.AddDocument(document, design.GetLibrary("lib_1"))
+		std = design.LoadStdLibrary()
+
+		design.CreateDependencyGraph()
+
+		self.assertTrue(std.DependencyVertex["predefined"])
+		self.assertTrue(std.Packages["standard"].DependencyVertex["predefined"])
+		self.assertTrue(std.PackageBodies["standard"].DependencyVertex["predefined"])
+		self.assertFalse(design.Libraries["lib_1"].DependencyVertex["predefined"])
+		self.assertFalse(design.Libraries["lib_1"].Entities["entity_a"].DependencyVertex["predefined"])
+
+	def test_LibraryIeeeFromSource(self) -> None:
+		"""A library ``ieee`` read from a source file isn't predefined: its document precedes its user in compile order."""
+		design =       Design("example")
+		ieeeDocument = Document(Path("ieee.vhdl"), parent=None)
+		ieeeDocument._AddDesignUnit(Package("pkg", parent=None))
+		design.AddDocument(ieeeDocument, design.GetLibrary("ieee"))
+
+		userDocument = Document(Path("user.vhdl"), parent=None)
+		userDocument._AddDesignUnit(Entity("entity_a", [
+			LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))]),
+			UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName("pkg", SimpleName("ieee"))))])
+		], parent=None))
+		design.AddDocument(userDocument, design.GetLibrary("lib_1"))
+		design.LoadStdLibrary()
+
+		design.AnalyzeDependencies()
+
+		ieee = design.Libraries["ieee"]
+		self.assertFalse(ieee.DependencyVertex["predefined"])
+		self.assertFalse(ieee.Packages["pkg"].DependencyVertex["predefined"])
+		documents = list(design.IterateDocumentsInCompileOrder())
+		self.assertLess(documents.index(ieeeDocument), documents.index(userDocument))
+
+
 class TopLevel(Testcase):
 	def test_SingleEntityWithoutArchitecture_IsNotMistakenForUncomputedHierarchy(self) -> None:
 		"""

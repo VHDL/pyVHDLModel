@@ -45,7 +45,7 @@ from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError, GenericMapWarning, NotImplementedWarning, \
                                     UnresolvedNameWarning
-from pyVHDLModel.Base        import ModelEntity, identifiersOf, normalizedIdentifiersOf
+from pyVHDLModel.Base        import ModelEntity
 from pyVHDLModel.Name        import OpenName, SimpleName
 from pyVHDLModel.DesignUnit  import DesignUnit, Package, ContextUnion
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
@@ -479,7 +479,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		declarations =         []
 		implicitDeclarations = []
 		for declaration in self.IterateDeclarations():
-			if normalizedIdentifier in normalizedIdentifiersOf(declaration):
+			if normalizedIdentifier in declaration.NormalizedIdentifiers:
 				declarations.append(declaration)
 
 			for implicitDeclaration in declaration.IterateImplicitDeclarations():
@@ -590,7 +590,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		formals =     {}
 		identifiers = {}
 		for genericItem in genericPackage._genericItems:
-			for identifier, normalizedIdentifier in zip(identifiersOf(genericItem), normalizedIdentifiersOf(genericItem)):
+			for identifier, normalizedIdentifier in zip(genericItem.Identifiers, genericItem.NormalizedIdentifiers):
 				formals[normalizedIdentifier] =     genericItem
 				identifiers[normalizedIdentifier] = identifier
 
@@ -836,7 +836,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 			normalizedIdentifier = entity._normalizedIdentifier
 		elif isinstance(entity, GenericInterfaceItemMixin):
 			owner =                entity._parent
-			normalizedIdentifier = normalizedIdentifiersOf(entity)[0]
+			normalizedIdentifier = entity.NormalizedIdentifiers[0]
 		else:
 			owner =                entity._parent
 			normalizedIdentifier = None

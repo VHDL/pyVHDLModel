@@ -35,6 +35,10 @@ Version 0.46.0 (2026)
      :class:`~pyVHDLModel.Base.MultipleNamedEntityMixin`. The functions ``identifiersOf`` and
      ``normalizedIdentifiersOf`` of :mod:`pyVHDLModel.Base` are removed: use ``item.Identifiers`` and
      ``item.NormalizedIdentifiers``.
+   * The key-value-pair ``predefined`` of the dependency graph's vertices is
+     :data:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>` of the library (was: the library is named ``std``
+     or ``ieee``). A library ``std`` or ``ieee`` read from source files is ordered in the compile order like any other
+     library.
 
    .. rubric:: Bug Fixes
 

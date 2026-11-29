@@ -50,8 +50,9 @@ from pyVHDLModel.Name      import Name
 from pyVHDLModel.Symbol    import Symbol, SubtypeSymbol
 
 if TYPE_CHECKING:
-	from pyVHDLModel.Regions import DeclarativeRegionMixin
-	from pyVHDLModel.Visitor import Visitor
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Regions       import DeclarativeRegionMixin
+	from pyVHDLModel.Visitor       import Visitor
 
 
 @export
@@ -367,6 +368,24 @@ class DeferredConstant(BaseConstant):
 		super().__init__(identifiers, subtype, documentation, parent)
 
 		self._constantReference = None
+
+	def MapReferences(self, original: DeferredConstant, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's type mark and full constant declaration to what those of its original denote in
+		a package instantiation.
+
+		The copy of a deferred constant, whose full constant declaration is copied, references the copied full constant
+		declaration.
+
+		:param original: The deferred constant this deferred constant is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		if (reference := original._constantReference) is None:
+			self._constantReference = None
+		else:
+			self._constantReference = instance.MapToInstance(reference)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

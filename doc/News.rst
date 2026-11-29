@@ -26,6 +26,13 @@ Version 0.46.0 (2026)
      :class:`~pyVHDLModel.Sequential.CaseStatement` and of the selected signal and variable assignments. The VHDL
      writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
      parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
+   * The analysis links each next and exit statement to the loop statement it controls (IEEE Std 1076-2008, 10.11 and
+     10.12; :meth:`~pyVHDLModel.Design.LinkLoopControlStatements`, new, the last step of
+     :meth:`~pyVHDLModel.Design.Analyze`): :data:`LoopControlStatement.Loop
+     <pyVHDLModel.Sequential.LoopControlStatement.Loop>` (new) references the enclosing loop statement denoted by the
+     loop label, which the loop symbol references too, or the innermost enclosing loop statement. A loop label, which
+     doesn't denote an enclosing loop statement, and a statement without loop label outside of every loop statement are
+     a :exc:`~pyVHDLModel.Exception.LoopControlWarning` (new).
 
    .. rubric:: Bug Fixes
 

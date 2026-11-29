@@ -251,12 +251,14 @@ class LoopControlStatements(Testcase):
 
 		self.assertIs(condition, statement.Condition)
 		self.assertIsNone(statement.LoopReference)
+		self.assertIsNone(statement.Loop)
 
 	def test_ExitStatement(self) -> None:
 		statement = ExitStatement()
 
 		self.assertIsNone(statement.Condition)
 		self.assertIsNone(statement.LoopReference)
+		self.assertIsNone(statement.Loop)
 
 	def test_NextStatement_Parent(self) -> None:
 		parent = _Element()

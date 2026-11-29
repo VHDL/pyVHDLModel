@@ -59,6 +59,7 @@ if TYPE_CHECKING:  # pragma: no cover
 	from pyVHDLModel.Instantiation import PackageInstantiation as _PackageInstantiation
 	from pyVHDLModel.Namespace     import Namespace as _Namespace, Import as _Import
 	from pyVHDLModel.Object        import DeferredConstant as _DeferredConstant
+	from pyVHDLModel.Sequential    import LoopControlStatement
 
 
 ElementType = TypeVar("ElementType", bound="ModelEntity")  #: Type of the model entity to remove, which is still in use.
@@ -536,6 +537,46 @@ class VHDLVersionWarning(VHDLModelCriticalWarning):
 		:returns: The predefined library.
 		"""
 		return self._library
+
+
+@export
+class LoopControlWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when a next or exit statement isn't inside the loop statement it controls (IEEE Std 1076-2008, 10.11 and
+	10.12).
+
+	The analysis reports it (:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>`)
+	for a loop label, which doesn't denote an enclosing loop statement, and for a statement without loop label outside of
+	every loop statement. The statement isn't linked then
+	(:data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>`).
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_statement: LoopControlStatement  #: The next or exit statement.
+
+	def __init__(self, message: str, /, *, statement: LoopControlStatement) -> None:
+		"""
+		Initializes the warning with the next or exit statement.
+
+		:param message:   The warning's message.
+		:param statement: The next or exit statement.
+		"""
+		super().__init__(message)
+		self._statement = statement
+
+	@readonly
+	def Statement(self) -> LoopControlStatement:
+		"""
+		Read-only property to access the next or exit statement (:attr:`_statement`).
+
+		:returns: The next or exit statement.
+		"""
+		return self._statement
+
 
 @export
 class BlackboxWarning(VHDLModelWarning):

@@ -15,7 +15,8 @@ Version 0.46.0 (2026)
 
    * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the
      designator of a function, a function instantiation or an alias declaration (``function / (...)``), also after
-     ``end``. It's written in quotation marks (``function "/" (...)``).
+     ``end``. A context declaration following another design unit wasn't separated by a blank line. It writes
+     ``function "/" (...)`` and the blank line now.
 
 
 Version 0.45.0 (2026)

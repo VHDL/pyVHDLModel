@@ -3130,12 +3130,16 @@ class VHDLWriter(Visitor):
 
 	def VisitContext(self, context: Context) -> None:
 		"""
-		Write the header of a context declaration; its context items are indented.
+		Write the header of a context declaration, separated by a blank line from the text written before it; its context
+		items are indented.
 
 		**Format:** ``context project is`` ... ``end context project;``
 
 		:param context: The context declaration.
 		"""
+		if len(self._buffer) > 0:
+			self._Write("\n")
+
 		self._WriteUnitHeader((ReservedWord.Context,), context.Identifier)
 
 	def _WriteUnitHeader(self, keywords: tuple[ReservedWord, ...], identifier: str) -> None:

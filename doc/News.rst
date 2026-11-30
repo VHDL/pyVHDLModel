@@ -51,6 +51,9 @@ Version 0.46.0 (2026)
      range or a record element name as choice, e.g. ``(re => x, im => y) := z;`` (IEEE Std 1076-2008, 10.5.2.1,
      10.6.2.1). New property :data:`~pyVHDLModel.Symbol.AggregateSymbol.Elements`;
      :data:`~pyVHDLModel.Symbol.AggregateSymbol.Targets` returns a tuple of their targets.
+   * ``str()`` of a resolved :class:`~pyVHDLModel.Symbol.Symbol` renders its name (``s``); before, it rendered the
+     referenced declaration (``signal s : bit``), so an expression containing it wasn't VHDL any more after the
+     analysis. An unresolved symbol renders ``s?`` as before; ``repr()`` still shows the reference.
 
    .. rubric:: Bug Fixes
 

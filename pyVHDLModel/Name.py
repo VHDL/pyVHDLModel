@@ -1791,17 +1791,25 @@ class PathName(ModelEntity):
 	_DELIMITER: ClassVar[str]  #: The delimiter between this path name and the path name right of it.
 
 	_prefix: Nullable[PathName]  #: Reference to the path name left of this path name, or ``None`` for the leftmost one.
+	_root:   PathName            #: Reference to the leftmost path name of the chain.
 
 	def __init__(self, prefix: Nullable[PathName] = None, parent: Nullable[ModelEntity] = None) -> None:
 		"""
 		Initializes a path name.
 
-		:param prefix: Optional, reference to the path name left of this path name. Default: ``None``, no prefix.
-		:param parent: Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param prefix:     Optional, reference to the path name left of this path name. Default: ``None``, no prefix.
+		:param parent:     Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError: If parameter 'prefix' is not of type :class:`PathName`.
 		"""
 		super().__init__(parent)
 
+		if prefix is not None and not isinstance(prefix, PathName):
+			ex = TypeError("Parameter 'prefix' is not of type 'PathName'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(prefix)}'.")
+			raise ex
+
 		self._prefix = prefix
+		self._root =   self if prefix is None else prefix._root
 
 	@readonly
 	def Prefix(self) -> Nullable[PathName]:
@@ -1815,17 +1823,13 @@ class PathName(ModelEntity):
 	@readonly
 	def Root(self) -> PathName:
 		"""
-		Read-only property to return the leftmost path name of the chain.
+		Read-only property to access the leftmost path name of the chain (:attr:`_root`).
 
 		For the leftmost path name, which has no prefix, the root is the path name itself.
 
 		:returns: The leftmost path name.
 		"""
-		root = self
-		while (prefix := root._prefix) is not None:
-			root = prefix
-
-		return root
+		return self._root
 
 
 @export
@@ -2095,11 +2099,6 @@ class SimplePathName(PathName, PathNameIdentifierMixin):
 		super().__init__(prefix, parent)
 		PathNameIdentifierMixin.__init__(self, identifier)
 
-		if prefix is not None and not isinstance(prefix, PathName):
-			ex = TypeError("Parameter 'prefix' is not of type 'PathName'.")
-			ex.add_note(f"Got type '{getFullyQualifiedName(prefix)}'.")
-			raise ex
-
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this simple path name.
@@ -2187,11 +2186,6 @@ class IndexedPathName(PathName, PathNameIdentifierMixin):
 		elif not isinstance(index, (BaseExpression, Symbol)):
 			ex = TypeError("Parameter 'index' is not an expression.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(index)}'.")
-			raise ex
-
-		if prefix is not None and not isinstance(prefix, PathName):
-			ex = TypeError("Parameter 'prefix' is not of type 'PathName'.")
-			ex.add_note(f"Got type '{getFullyQualifiedName(prefix)}'.")
 			raise ex
 
 		self._index =  index

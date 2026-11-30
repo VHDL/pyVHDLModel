@@ -81,9 +81,9 @@ from pyVHDLModel.Expression    import OperatorPrecedence, NullLiteral, Enumerati
                                       OthersAggregateElement, Aggregate, CharacterEnumerationLiteral, \
                                       ConditionExpression
 from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                      AttributeName, AllName, OpenName, PathnameElement, AbsolutePathname, \
-                                      RelativePathname, PackagePathname, ExternalName, ExternalConstantName, \
-                                      ExternalSignalName, ExternalVariableName
+                                      AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
+                                      RelativeUpPathName, SimplePathName, IndexedPathName, ExternalName, \
+                                      ExternalConstantName, ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
                                       GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                       PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
@@ -937,11 +937,11 @@ class VHDLWriter(Visitor):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | PathnameElement
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
 	) -> None:
 		"""
 		Write the left parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name, the discrete range of a sliced name or the index of a pathname element.
+		expression of an attribute name, the discrete range of a sliced name or the index of an indexed path name.
 
 		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)``, ``v(3 downto 0)`` or ``gen(3)``
 
@@ -2087,77 +2087,61 @@ class VHDLWriter(Visitor):
 		"""
 		self._Write(" : ")
 
-	def VisitAbsolutePathname(self, pathname: AbsolutePathname) -> None:
+	def VisitDesignRootPathName(self, pathName: DesignRootPathName) -> None:
 		"""
-		Write the dot starting an absolute pathname.
+		Write the dot of the root of the design hierarchy, which starts an absolute pathname.
 
 		**Format:** ``.tb.dut.s``
 
-		:param pathname: The pathname.
+		:param pathName: The path name.
 		"""
 		self._Write(".")
 
-	def DepartAbsolutePathname(self, pathname: AbsolutePathname) -> None:
+	def VisitLibraryRootPathName(self, pathName: LibraryRootPathName) -> None:
 		"""
-		Write the object simple name of an absolute pathname after its pathname elements.
-
-		:param pathname: The pathname.
-		"""
-		self._Write(pathname.ObjectIdentifier)
-
-	def VisitRelativePathname(self, pathname: RelativePathname) -> None:
-		"""
-		Write the circumflex accents, each followed by a dot, starting a relative pathname.
-
-		**Format:** ``^.^.dut.s``
-
-		:param pathname: The pathname.
-		"""
-		self._Write("^." * pathname.ParentCount)
-
-	def DepartRelativePathname(self, pathname: RelativePathname) -> None:
-		"""
-		Write the object simple name of a relative pathname after its pathname elements.
-
-		:param pathname: The pathname.
-		"""
-		self._Write(pathname.ObjectIdentifier)
-
-	def VisitPackagePathname(self, pathname: PackagePathname) -> None:
-		"""
-		Write the commercial at, the library logical name and a dot starting a package pathname.
+		Write the commercial at and the library logical name, which start a package pathname.
 
 		**Format:** ``@lib.pkg.c``
 
-		:param pathname: The pathname.
+		:param pathName: The path name.
 		"""
-		self._Write(f"@{pathname.LibraryIdentifier}.")
+		self._Write(f"@{pathName.Identifier}")
 
-	def DepartPackagePathname(self, pathname: PackagePathname) -> None:
+	def VisitRelativeUpPathName(self, pathName: RelativeUpPathName) -> None:
 		"""
-		Write the object simple name of a package pathname after its package simple names.
+		Write a circumflex accent followed by a dot of a relative pathname.
 
-		:param pathname: The pathname.
+		**Format:** ``^.^.dut.s``
+
+		:param pathName: The path name.
 		"""
-		self._Write(pathname.ObjectIdentifier)
+		self._Write("^.")
 
-	def VisitPathnameElement(self, element: PathnameElement) -> None:
+	def VisitSimplePathName(self, pathName: SimplePathName) -> None:
 		"""
-		Write the simple name or label of a pathname element.
+		Write the delimiter after the prefix (if any) and the simple name or label of an external pathname.
 
-		**Format:** ``dut`` or ``gen(3)``
+		**Format:** ``.tb.dut.s``
 
-		:param element: The pathname element.
+		:param pathName: The path name.
 		"""
-		self._Write(element.Identifier)
+		if (prefix := pathName.Prefix) is None:
+			self._Write(pathName.Identifier)
+		else:
+			self._Write(f"{prefix._DELIMITER}{pathName.Identifier}")
 
-	def DepartPathnameElement(self, element: PathnameElement) -> None:
+	def VisitIndexedPathName(self, pathName: IndexedPathName) -> None:
 		"""
-		Write the dot following a pathname element.
+		Write the delimiter after the prefix (if any) and the generate statement label of an external pathname.
 
-		:param element: The pathname element.
+		**Format:** ``.tb.gen(3).s``
+
+		:param pathName: The path name.
 		"""
-		self._Write(".")
+		if (prefix := pathName.Prefix) is None:
+			self._Write(pathName.Identifier)
+		else:
+			self._Write(f"{prefix._DELIMITER}{pathName.Identifier}")
 
 	def VisitAssociationItem(self, item: AssociationItem) -> None:
 		"""
@@ -3705,11 +3689,11 @@ class VHDLWriter(Visitor):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | PathnameElement
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
 	) -> None:
 		"""
 		Write the right parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name, the discrete range of a sliced name or the index of a pathname element.
+		expression of an attribute name, the discrete range of a sliced name or the index of an indexed path name.
 
 		:param element: The element enclosing the item.
 		"""

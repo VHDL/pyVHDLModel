@@ -45,7 +45,7 @@ from pyVHDLModel.DesignUnit  import Architecture, Entity, Package
 from pyVHDLModel.Expression  import AdditionExpression, AscendingRangeExpression, IntegerLiteral
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name        import AttributeName, OpenName, SelectedName, SimpleName, AttributeKind, \
-                                    ExternalSignalName, AbsolutePathname, PathnameElement
+                                    ExternalSignalName, DesignRootPathName, SimplePathName
 from pyVHDLModel.Object      import Signal, Variable
 from pyVHDLModel.Symbol      import SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
 from pyVHDLModel.Type        import AccessType, ArrayType, FileType, RecordType, RecordTypeElement, Subtype
@@ -696,7 +696,8 @@ class OtherPrefixes(Testcase):
 
 	def test_ExternalName(self) -> None:
 		"""``<<signal .tb.s : bit>>'subtype`` isn't supported: the analysis doesn't resolve the pathname."""
-		external = ExternalSignalName(AbsolutePathname([PathnameElement("tb")], "s"), _subtypeSymbol("bit"))
+		pathname = SimplePathName("s", SimplePathName("tb", DesignRootPathName()))
+		external = ExternalSignalName(pathname, _subtypeSymbol("bit"))
 		other =    Signal(("s2", ), SimpleSubtypeSymbol(AttributeName("subtype", external)))
 		warnings = self._resolve(other)
 

@@ -36,8 +36,8 @@ from pyVHDLModel.Association import ParameterAssociationItem
 from pyVHDLModel.Base        import Direction, SimpleRange
 from pyVHDLModel.Expression  import FunctionCall, IntegerLiteral
 from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName, SlicedName, \
-                                    PathnameElement, AbsolutePathname, RelativePathname, PackagePathname, \
-                                    ExternalConstantName, ExternalSignalName, ExternalVariableName
+                                    DesignRootPathName, LibraryRootPathName, RelativeUpPathName, SimplePathName, \
+                                    IndexedPathName, ExternalConstantName, ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Subprogram  import SubprogramSignature
 from pyVHDLModel.Symbol      import ConstrainedCompositeSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                     SimpleSubtypeSymbol, ConstrainedArraySubtypeSymbol, RecordElementSymbol, \
@@ -205,11 +205,12 @@ class Walks(Testcase):
 		], recorder.Events)
 
 	def test_ExternalSignalName(self) -> None:
-		"""``<<signal .tb.gen(1).s : bit>>``: pathname elements, index in parentheses, colon, subtype indication."""
-		first =    PathnameElement("tb")
+		"""``<<signal .tb.gen(1).s : bit>>``: path names, index in parentheses, colon, subtype indication."""
+		root =     DesignRootPathName()
+		first =    SimplePathName("tb", root)
 		index =    IntegerLiteral(1)
-		second =   PathnameElement("gen", index)
-		pathname = AbsolutePathname([first, second], "s")
+		second =   IndexedPathName("gen", index, first)
+		pathname = SimplePathName("s", second)
 		subtype =  SimpleSubtypeSymbol(SimpleName("bit"))
 		name =     ExternalSignalName(pathname, subtype)
 		recorder = FullRecorder()
@@ -218,16 +219,18 @@ class Walks(Testcase):
 
 		self.assertEqual([
 			("VisitExternalSignalName",  name),
-			("VisitAbsolutePathname",    pathname),
-			("VisitPathnameElement",     first),
-			("DepartPathnameElement",    first),
-			("VisitPathnameElement",     second),
+			("VisitDesignRootPathName",  root),
+			("DepartDesignRootPathName", root),
+			("VisitSimplePathName",      first),
+			("DepartSimplePathName",     first),
+			("VisitIndexedPathName",     second),
 			("VisitLeftParenthesis",     second),
 			("VisitIntegerLiteral",      index),
 			("DepartIntegerLiteral",     index),
 			("VisitRightParenthesis",    second),
-			("DepartPathnameElement",    second),
-			("DepartAbsolutePathname",   pathname),
+			("DepartIndexedPathName",    second),
+			("VisitSimplePathName",      pathname),
+			("DepartSimplePathName",     pathname),
 			("VisitColon",               name),
 			("VisitSymbol",              subtype),
 			("VisitSimpleName",          subtype.Name),
@@ -238,8 +241,9 @@ class Walks(Testcase):
 
 	def test_ExternalConstantName(self) -> None:
 		"""``<<constant @lib.pkg.c : natural>>``: a package pathname."""
-		package =  PathnameElement("pkg")
-		pathname = PackagePathname("lib", [package], "c")
+		root =     LibraryRootPathName("lib")
+		package =  SimplePathName("pkg", root)
+		pathname = SimplePathName("c", package)
 		subtype =  SimpleSubtypeSymbol(SimpleName("natural"))
 		name =     ExternalConstantName(pathname, subtype)
 		recorder = FullRecorder()
@@ -248,10 +252,12 @@ class Walks(Testcase):
 
 		self.assertEqual([
 			("VisitExternalConstantName",  name),
-			("VisitPackagePathname",       pathname),
-			("VisitPathnameElement",       package),
-			("DepartPathnameElement",      package),
-			("DepartPackagePathname",      pathname),
+			("VisitLibraryRootPathName",   root),
+			("DepartLibraryRootPathName",  root),
+			("VisitSimplePathName",        package),
+			("DepartSimplePathName",       package),
+			("VisitSimplePathName",        pathname),
+			("DepartSimplePathName",       pathname),
 			("VisitColon",                 name),
 			("VisitSymbol",                subtype),
 			("VisitSimpleName",            subtype.Name),
@@ -261,8 +267,10 @@ class Walks(Testcase):
 		], recorder.Events)
 
 	def test_ExternalVariableName(self) -> None:
-		"""``<<variable ^.v : integer>>``: a relative pathname without pathname elements."""
-		pathname = RelativePathname(1, [], "v")
+		"""``<<variable ^.^.v : integer>>``: a relative pathname with two steps up."""
+		first =    RelativeUpPathName()
+		second =   RelativeUpPathName(first)
+		pathname = SimplePathName("v", second)
 		subtype =  SimpleSubtypeSymbol(SimpleName("integer"))
 		name =     ExternalVariableName(pathname, subtype)
 		recorder = FullRecorder()
@@ -271,8 +279,12 @@ class Walks(Testcase):
 
 		self.assertEqual([
 			("VisitExternalVariableName",  name),
-			("VisitRelativePathname",      pathname),
-			("DepartRelativePathname",     pathname),
+			("VisitRelativeUpPathName",    first),
+			("DepartRelativeUpPathName",   first),
+			("VisitRelativeUpPathName",    second),
+			("DepartRelativeUpPathName",   second),
+			("VisitSimplePathName",        pathname),
+			("DepartSimplePathName",       pathname),
 			("VisitColon",                 name),
 			("VisitSymbol",                subtype),
 			("VisitSimpleName",            subtype.Name),

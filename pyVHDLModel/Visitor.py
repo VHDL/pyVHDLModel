@@ -112,9 +112,9 @@ if TYPE_CHECKING:
 	                                      GenericFunctionInterfaceItem
 	from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 	from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-	                                      AttributeName, AllName, OpenName, PathnameElement, AbsolutePathname, \
-	                                      RelativePathname, PackagePathname, ExternalName, ExternalConstantName, \
-	                                      ExternalSignalName, ExternalVariableName
+	                                      AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
+	                                      RelativeUpPathName, SimplePathName, IndexedPathName, ExternalName, \
+	                                      ExternalConstantName, ExternalSignalName, ExternalVariableName
 	from pyVHDLModel.Object        import WithDefaultExpressionMixin, Constant, DeferredConstant, Variable, \
 	                                      SharedVariable, Signal, File
 	from pyVHDLModel.Regions       import WithGenericsMixin, WithPortsMixin, WithParametersMixin
@@ -150,12 +150,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | PathnameElement
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
 	) -> None:
 		"""
 		Visit the left parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
 		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
-		discrete range of a sliced name, or the index of a pathname element.
+		discrete range of a sliced name, or the index of an indexed path name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -408,12 +408,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | PathnameElement
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
 	) -> None:
 		"""
 		Visit the right parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
 		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
-		discrete range of a sliced name, or the index of a pathname element.
+		discrete range of a sliced name, or the index of an indexed path name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -797,60 +797,74 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param name: The external name.
 		"""
 
-	def VisitAbsolutePathname(self, pathname: AbsolutePathname) -> None:
+	def VisitDesignRootPathName(self, pathName: DesignRootPathName) -> None:
 		"""
-		Visit an absolute pathname, before its first pathname element.
+		Visit the root of the design hierarchy, which starts an absolute pathname.
 
-		:param pathname: The pathname.
-		"""
-
-	def DepartAbsolutePathname(self, pathname: AbsolutePathname) -> None:
-		"""
-		Depart from an absolute pathname, after its last pathname element.
-
-		:param pathname: The pathname.
+		:param pathName: The path name.
 		"""
 
-	def VisitRelativePathname(self, pathname: RelativePathname) -> None:
+	def DepartDesignRootPathName(self, pathName: DesignRootPathName) -> None:
 		"""
-		Visit a relative pathname, before its first pathname element.
+		Depart from the root of the design hierarchy.
 
-		:param pathname: The pathname.
-		"""
-
-	def DepartRelativePathname(self, pathname: RelativePathname) -> None:
-		"""
-		Depart from a relative pathname, after its last pathname element.
-
-		:param pathname: The pathname.
+		:param pathName: The path name.
 		"""
 
-	def VisitPackagePathname(self, pathname: PackagePathname) -> None:
+	def VisitLibraryRootPathName(self, pathName: LibraryRootPathName) -> None:
 		"""
-		Visit a package pathname, before its first pathname element.
+		Visit the library logical name, which starts a package pathname.
 
-		:param pathname: The pathname.
-		"""
-
-	def DepartPackagePathname(self, pathname: PackagePathname) -> None:
-		"""
-		Depart from a package pathname, after its last pathname element.
-
-		:param pathname: The pathname.
+		:param pathName: The path name.
 		"""
 
-	def VisitPathnameElement(self, element: PathnameElement) -> None:
+	def DepartLibraryRootPathName(self, pathName: LibraryRootPathName) -> None:
 		"""
-		Visit a pathname element of an external pathname, before its index.
+		Depart from the library logical name of a package pathname.
 
-		:param element: The pathname element.
+		:param pathName: The path name.
 		"""
 
-	def DepartPathnameElement(self, element: PathnameElement) -> None:
+	def VisitRelativeUpPathName(self, pathName: RelativeUpPathName) -> None:
 		"""
-		Depart from a pathname element of an external pathname, after its index.
+		Visit a step up of a relative pathname, after its prefix.
 
-		:param element: The pathname element.
+		:param pathName: The path name.
+		"""
+
+	def DepartRelativeUpPathName(self, pathName: RelativeUpPathName) -> None:
+		"""
+		Depart from a step up of a relative pathname.
+
+		:param pathName: The path name.
+		"""
+
+	def VisitSimplePathName(self, pathName: SimplePathName) -> None:
+		"""
+		Visit a simple name or label of an external pathname, after its prefix.
+
+		:param pathName: The path name.
+		"""
+
+	def DepartSimplePathName(self, pathName: SimplePathName) -> None:
+		"""
+		Depart from a simple name or label of an external pathname.
+
+		:param pathName: The path name.
+		"""
+
+	def VisitIndexedPathName(self, pathName: IndexedPathName) -> None:
+		"""
+		Visit a generate statement label with an index of an external pathname, after its prefix, before its index.
+
+		:param pathName: The path name.
+		"""
+
+	def DepartIndexedPathName(self, pathName: IndexedPathName) -> None:
+		"""
+		Depart from a generate statement label with an index of an external pathname, after its index.
+
+		:param pathName: The path name.
 		"""
 
 	def VisitSymbol(self, symbol: Symbol) -> None:

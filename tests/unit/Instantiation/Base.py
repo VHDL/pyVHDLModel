@@ -48,7 +48,7 @@ from pyTooling.Testing       import Testcase
 
 from pyVHDLModel.Base        import Direction, Mode, ModelEntity, Range, RangeFromName, ReservedWord, SimpleRange, \
                                     WaveformElement
-from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral
+from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral, PhysicalIntegerLiteral
 from pyVHDLModel.Interface   import InterfaceGroup
 from pyVHDLModel.Sequential  import IfBranch, ElsifBranch, ElseBranch, SequentialReportStatement, \
                                     SequentialAssertStatement, SequentialCase
@@ -386,3 +386,10 @@ class WaveformElements(Testcase):
 		self.assertIs(after, element.After)
 		self.assertIs(element, expression.Parent)
 		self.assertIs(element, after.Parent)
+
+	def test_ToString(self) -> None:
+		withoutDelay = WaveformElement(CharacterLiteral("1"))
+		withDelay =    WaveformElement(CharacterLiteral("1"), PhysicalIntegerLiteral(5, "ns"))
+
+		self.assertEqual("'1'", str(withoutDelay))
+		self.assertEqual("'1' after 5 ns", str(withDelay))

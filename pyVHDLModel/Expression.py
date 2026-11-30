@@ -728,11 +728,11 @@ class CharacterLiteral(Literal):
 		"""
 		Formats the character literal.
 
-		**Format:** ``a``
+		**Format:** ``'a'``
 
 		:returns: Formatted character literal.
 		"""
-		return str(self._value)
+		return f"'{self._value}'"
 
 
 @export

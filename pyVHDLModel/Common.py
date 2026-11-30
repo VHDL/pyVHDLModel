@@ -557,6 +557,14 @@ class WaveformMixin(metaclass=ExtendedType, mixin=True):
 
 			element.Visit(visitor)
 
+	def _FormatWaveform(self) -> str:
+		"""
+		Format the waveform elements, separated by commas.
+
+		:returns: Formatted waveform.
+		"""
+		return ", ".join(str(element) for element in self._waveform)
+
 	@readonly
 	def Waveform(self) -> list[WaveformElement]:
 		"""
@@ -658,6 +666,20 @@ class ConditionalWaveform(ModelEntity, WaveformMixin, ConditionalMixin):
 
 		visitor.DepartConditionalWaveform(self)
 
+	def __str__(self) -> str:
+		"""
+		Formats the conditional waveform.
+
+		**Format:** ``'1' after 5 ns when cond``, or ``'0'`` alone for the final branch
+
+		:returns: Formatted conditional waveform.
+		"""
+		waveform = self._FormatWaveform()
+		if self._condition is None:
+			return waveform
+		else:
+			return f"{waveform} when {self._condition!s}"
+
 
 @export
 class ConditionalExpression(ModelEntity, ExpressionMixin, ConditionalMixin):
@@ -711,6 +733,19 @@ class ConditionalExpression(ModelEntity, ExpressionMixin, ConditionalMixin):
 			self._condition.Visit(visitor)
 
 		visitor.DepartConditionalExpression(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the conditional expression.
+
+		**Format:** ``'1' when cond``, or ``'0'`` alone for the final branch
+
+		:returns: Formatted conditional expression.
+		"""
+		if self._condition is None:
+			return str(self._expression)
+		else:
+			return f"{self._expression!s} when {self._condition!s}"
 
 
 @export
@@ -814,6 +849,17 @@ class SelectedWaveform(BaseCase, WaveformMixin, ChoicesMixin):
 
 		visitor.DepartSelectedWaveform(self)
 
+	def __str__(self) -> str:
+		"""
+		Formats the selected waveform.
+
+		**Format:** ``'1' after 5 ns when 0 | 1``
+
+		:returns: Formatted selected waveform.
+		"""
+		choices = " | ".join(str(choice) for choice in self._choices)
+		return f"{self._FormatWaveform()} when {choices}"
+
 
 @export
 class OthersSelectedWaveform(BaseCase, WaveformMixin):
@@ -850,6 +896,16 @@ class OthersSelectedWaveform(BaseCase, WaveformMixin):
 		self._VisitWaveform(visitor)
 		visitor.VisitWhen(self)
 		visitor.DepartOthersSelectedWaveform(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the ``others`` selected waveform.
+
+		**Format:** ``'0' when others``
+
+		:returns: Formatted ``others`` selected waveform.
+		"""
+		return f"{self._FormatWaveform()} when others"
 
 
 @export
@@ -906,6 +962,17 @@ class SelectedExpression(BaseCase, ExpressionMixin, ChoicesMixin):
 
 		visitor.DepartSelectedExpression(self)
 
+	def __str__(self) -> str:
+		"""
+		Formats the selected expression.
+
+		**Format:** ``'1' when 0 | 1``
+
+		:returns: Formatted selected expression.
+		"""
+		choices = " | ".join(str(choice) for choice in self._choices)
+		return f"{self._expression!s} when {choices}"
+
 
 @export
 class OthersSelectedExpression(BaseCase, ExpressionMixin):
@@ -942,6 +1009,16 @@ class OthersSelectedExpression(BaseCase, ExpressionMixin):
 		self._expression.Visit(visitor)
 		visitor.VisitWhen(self)
 		visitor.DepartOthersSelectedExpression(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the ``others`` selected expression.
+
+		**Format:** ``'0' when others``
+
+		:returns: Formatted ``others`` selected expression.
+		"""
+		return f"{self._expression!s} when others"
 
 
 @export

@@ -182,7 +182,7 @@ class Symbols(Testcase):
 		self.assertTrue(symbol.IsResolved)
 		self.assertIs(library, symbol.Library)
 		self.assertEqual("LibraryReferenceSymbol: 'Lib' -> Library: 'liB'", repr(symbol))
-		self.assertEqual("Library: 'liB'", str(symbol))
+		self.assertEqual("Lib", str(symbol))
 
 	def test_PackageReferenceSymbol(self) -> None:
 		name = SelectedName("Pack", SimpleName("Lib"))
@@ -203,7 +203,7 @@ class Symbols(Testcase):
 		self.assertTrue(symbol.IsResolved)
 		self.assertIs(package, symbol.Package)
 		self.assertEqual("PackageReferenceSymbol: 'Lib.Pack' -> Package: 'liB.pacK'", repr(symbol))
-		self.assertEqual("Package: 'liB.pacK'", str(symbol))
+		self.assertEqual("Lib.Pack", str(symbol))
 
 	def test_PackageMemberReferenceSymbol(self) -> None:
 		name = SelectedName("Obj", SelectedName("Pack", SimpleName("Lib")))
@@ -349,7 +349,7 @@ class Symbols(Testcase):
 		self.assertTrue(symbol.IsResolved)
 		self.assertIs(package, symbol.Package)
 		self.assertEqual("PackageSymbol: 'Pack' -> Package: 'liB.pacK'", repr(symbol))
-		self.assertEqual("Package: 'liB.pacK'", str(symbol))
+		self.assertEqual("Pack", str(symbol))
 
 	def test_EntityInstantiationSymbol(self) -> None:
 		name = SelectedName("Ent", SimpleName("Lib"))
@@ -370,7 +370,7 @@ class Symbols(Testcase):
 		self.assertTrue(symbol.IsResolved)
 		self.assertIs(entity, symbol.Entity)
 		self.assertEqual("EntityInstantiationSymbol: 'Lib.Ent' -> Entity: 'liB.enT(?)'", repr(symbol))
-		self.assertEqual("Entity: 'liB.enT(?)'", str(symbol))
+		self.assertEqual("Lib.Ent", str(symbol))
 
 	def test_ComponentInstantiationSymbol(self) -> None:
 		symbol = ComponentInstantiationSymbol(SimpleName("comp"))

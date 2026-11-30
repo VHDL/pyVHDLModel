@@ -215,12 +215,12 @@ class Symbol(ModelEntity):
 		"""
 		Formats the symbol.
 
-		**Format:** the referenced model entity once resolved, else the name plus ``?``
+		**Format:** the name, plus ``?`` while unresolved: ``s``, ``s?``
 
 		:returns: Formatted symbol.
 		"""
 		if self._reference is not None:
-			return str(self._reference)
+			return str(self._name)
 
 		return f"{self._name!s}?"
 
@@ -1442,19 +1442,6 @@ class ResolutionFunctionSymbol(Symbol, ResolutionIndicationMixin):
 		Reset the reference :meth:`ResolveFunctions` derived.
 		"""
 		self._reference = None
-
-	def __str__(self) -> str:
-		"""
-		Formats the resolution function symbol.
-
-		**Format:** the name, plus ``?`` while unresolved: ``resolved``, ``resolved?``
-
-		:returns: Formatted resolution function symbol.
-		"""
-		if self._reference is not None:
-			return str(self._name)
-
-		return f"{self._name!s}?"
 
 
 @export

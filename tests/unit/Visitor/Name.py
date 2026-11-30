@@ -35,7 +35,9 @@ from pyTooling.Testing       import Testcase
 from pyVHDLModel.Association import ParameterAssociationItem
 from pyVHDLModel.Base        import Direction, SimpleRange
 from pyVHDLModel.Expression  import FunctionCall, IntegerLiteral
-from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName, SlicedName
+from pyVHDLModel.Name        import SimpleName, SelectedName, IndexedName, ParenthesisName, AttributeName, SlicedName, \
+                                    DesignRootPathName, LibraryRootPathName, RelativeUpPathName, SimplePathName, \
+                                    IndexedPathName, ExternalConstantName, ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Subprogram  import SubprogramSignature
 from pyVHDLModel.Symbol      import ConstrainedCompositeSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                     SimpleSubtypeSymbol, ConstrainedArraySubtypeSymbol, RecordElementSymbol, \
@@ -200,6 +202,95 @@ class Walks(Testcase):
 			("DepartSimpleRange",     rng),
 			("VisitRightParenthesis", name),
 			("DepartSlicedName",      name),
+		], recorder.Events)
+
+	def test_ExternalSignalName(self) -> None:
+		"""``<<signal .tb.gen(1).s : bit>>``: path names, index in parentheses, colon, subtype indication."""
+		root =     DesignRootPathName()
+		first =    SimplePathName("tb", root)
+		index =    IntegerLiteral(1)
+		second =   IndexedPathName("gen", index, first)
+		pathname = SimplePathName("s", second)
+		subtype =  SimpleSubtypeSymbol(SimpleName("bit"))
+		name =     ExternalSignalName(pathname, subtype)
+		recorder = FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitExternalSignalName",  name),
+			("VisitDesignRootPathName",  root),
+			("DepartDesignRootPathName", root),
+			("VisitSimplePathName",      first),
+			("DepartSimplePathName",     first),
+			("VisitIndexedPathName",     second),
+			("VisitLeftParenthesis",     second),
+			("VisitIntegerLiteral",      index),
+			("DepartIntegerLiteral",     index),
+			("VisitRightParenthesis",    second),
+			("DepartIndexedPathName",    second),
+			("VisitSimplePathName",      pathname),
+			("DepartSimplePathName",     pathname),
+			("VisitColon",               name),
+			("VisitSymbol",              subtype),
+			("VisitSimpleName",          subtype.Name),
+			("DepartSimpleName",         subtype.Name),
+			("DepartSymbol",             subtype),
+			("DepartExternalSignalName", name),
+		], recorder.Events)
+
+	def test_ExternalConstantName(self) -> None:
+		"""``<<constant @lib.pkg.c : natural>>``: a package pathname."""
+		root =     LibraryRootPathName("lib")
+		package =  SimplePathName("pkg", root)
+		pathname = SimplePathName("c", package)
+		subtype =  SimpleSubtypeSymbol(SimpleName("natural"))
+		name =     ExternalConstantName(pathname, subtype)
+		recorder = FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitExternalConstantName",  name),
+			("VisitLibraryRootPathName",   root),
+			("DepartLibraryRootPathName",  root),
+			("VisitSimplePathName",        package),
+			("DepartSimplePathName",       package),
+			("VisitSimplePathName",        pathname),
+			("DepartSimplePathName",       pathname),
+			("VisitColon",                 name),
+			("VisitSymbol",                subtype),
+			("VisitSimpleName",            subtype.Name),
+			("DepartSimpleName",           subtype.Name),
+			("DepartSymbol",               subtype),
+			("DepartExternalConstantName", name),
+		], recorder.Events)
+
+	def test_ExternalVariableName(self) -> None:
+		"""``<<variable ^.^.v : integer>>``: a relative pathname with two steps up."""
+		first =    RelativeUpPathName()
+		second =   RelativeUpPathName(first)
+		pathname = SimplePathName("v", second)
+		subtype =  SimpleSubtypeSymbol(SimpleName("integer"))
+		name =     ExternalVariableName(pathname, subtype)
+		recorder = FullRecorder()
+
+		name.Visit(recorder)
+
+		self.assertEqual([
+			("VisitExternalVariableName",  name),
+			("VisitRelativeUpPathName",    first),
+			("DepartRelativeUpPathName",   first),
+			("VisitRelativeUpPathName",    second),
+			("DepartRelativeUpPathName",   second),
+			("VisitSimplePathName",        pathname),
+			("DepartSimplePathName",       pathname),
+			("VisitColon",                 name),
+			("VisitSymbol",                subtype),
+			("VisitSimpleName",            subtype.Name),
+			("DepartSimpleName",           subtype.Name),
+			("DepartSymbol",               subtype),
+			("DepartExternalVariableName", name),
 		], recorder.Events)
 
 	def test_ParserSubclass(self) -> None:

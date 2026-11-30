@@ -30,6 +30,15 @@ Version 0.46.0 (2026)
      an access value designates ``ptr.all`` (also implicitly: ``ptr(0)``, ``ptr.f``) or a declaration of an enclosing
      region by an expanded name ``e.x``; with VHDL-2019, ``P'designated_subtype`` denotes the designated subtype of an
      access or a file type (:meth:`Name.Denote <pyVHDLModel.Name.Name.Denote>`).
+   * External names (IEEE Std 1076-2008, 8.7) like ``<<signal .tb.dut.s : std_logic>>``: new classes
+     :class:`~pyVHDLModel.Name.ExternalConstantName`, :class:`~pyVHDLModel.Name.ExternalSignalName` and
+     :class:`~pyVHDLModel.Name.ExternalVariableName` with a subtype indication and an external pathname, a chain of path
+     names (:class:`~pyVHDLModel.Name.PathName`) linked by their prefixes: the root of the design hierarchy ``.``
+     (:class:`~pyVHDLModel.Name.DesignRootPathName`), a library logical name ``@lib``
+     (:class:`~pyVHDLModel.Name.LibraryRootPathName`), a step up ``^.`` (:class:`~pyVHDLModel.Name.RelativeUpPathName`),
+     a simple name or label (:class:`~pyVHDLModel.Name.SimplePathName`, also the object simple name) and a generate
+     statement label with an index ``gen(3)`` (:class:`~pyVHDLModel.Name.IndexedPathName`); they can be copied, walked
+     by a visitor and written by the VHDL writer. The pathname isn't resolved.
 
    .. rubric:: Changes
 

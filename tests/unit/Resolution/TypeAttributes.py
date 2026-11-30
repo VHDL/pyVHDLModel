@@ -44,7 +44,8 @@ from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.DesignUnit  import Architecture, Entity, Package
 from pyVHDLModel.Expression  import AdditionExpression, AscendingRangeExpression, IntegerLiteral
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
-from pyVHDLModel.Name        import AttributeName, OpenName, SelectedName, SimpleName, AttributeKind
+from pyVHDLModel.Name        import AttributeName, OpenName, SelectedName, SimpleName, AttributeKind, \
+                                    ExternalSignalName, DesignRootPathName, SimplePathName
 from pyVHDLModel.Object      import Signal, Variable
 from pyVHDLModel.Symbol      import SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
 from pyVHDLModel.Type        import AccessType, ArrayType, FileType, RecordType, RecordTypeElement, Subtype
@@ -692,6 +693,20 @@ class OtherPrefixes(Testcase):
 
 		self.assertEqual(1, len(warnings))
 		self.assertEqual("Prefix 'open' of type mark 'open'subtype' isn't supported: OpenName.", str(warnings[0]))
+
+	def test_ExternalName(self) -> None:
+		"""``<<signal .tb.s : bit>>'subtype`` isn't supported: the analysis doesn't resolve the pathname."""
+		pathname = SimplePathName("s", SimplePathName("tb", DesignRootPathName()))
+		external = ExternalSignalName(pathname, _subtypeSymbol("bit"))
+		other =    Signal(("s2", ), SimpleSubtypeSymbol(AttributeName("subtype", external)))
+		warnings = self._resolve(other)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Prefix '<<signal .tb.s : bit?>>' of type mark '<<signal .tb.s : bit?>>'subtype' isn't supported: "
+			"ExternalSignalName.",
+			str(warnings[0])
+		)
 
 	def test_Function(self) -> None:
 		"""``f'subtype`` with a function ``f``."""

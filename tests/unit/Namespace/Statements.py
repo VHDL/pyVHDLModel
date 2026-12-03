@@ -67,11 +67,15 @@ class BlockStatements(Testcase):
 
 class IfGenerateStatements(Testcase):
 	def test_AllBranchesConnectToTheArchitecture(self) -> None:
-		"""Also a regression test: the fallback that names the if-branch's namespace after the
+		"""
+		The namespaces of all branches connect to the architecture's namespace.
+
+		Also a regression test: the fallback that names the if-branch's namespace after the
 		statement's own label (for the common, unlabelled-branch case) compared
 		``namespace._name == ""``, but an unlabelled ``GenerateBranch`` always constructs its
 		namespace with ``_normalizedAlternativeLabel``, which defaults to ``None`` - not ``""`` - so
-		the fallback never actually fired. Fixed to compare against ``None``."""
+		the fallback never actually fired. Fixed to compare against ``None``.
+		"""
 		architecture = Architecture("rtl", _entitySymbol("e"))
 		ifBranch = IfGenerateBranch(IntegerLiteral(1))
 		elsifBranch = ElsifGenerateBranch(IntegerLiteral(2))

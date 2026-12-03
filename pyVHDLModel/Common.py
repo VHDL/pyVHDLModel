@@ -36,7 +36,7 @@ Common definitions and Mixins are used by many classes in the model as base-clas
 """
 from __future__              import annotations
 
-from typing                  import TYPE_CHECKING, Iterable, Union, Optional as Nullable
+from typing                  import TYPE_CHECKING, ClassVar, Iterable, Union, Optional as Nullable
 
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
@@ -47,7 +47,8 @@ from pyVHDLModel.Base        import ExpressionUnion, ModelEntity, LabeledEntityM
 from pyVHDLModel.Exception   import AlreadyInDesignError, NotAChildError, AssociationOrderError, \
                                     DuplicateParameterAssociationError
 from pyVHDLModel.Name        import SimpleName
-from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol
+from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, SignalTargetSymbols, \
+                                    VariableTargetSymbols
 from pyVHDLModel.Association import ParameterAssociationItem
 
 if TYPE_CHECKING:
@@ -398,6 +399,9 @@ class AssignmentMixin(metaclass=ExtendedType, mixin=True):
 	"""
 	A mixin-class for all assignment statements.
 
+	The target is a name or an aggregate of names (``target ::= name | aggregate``, IEEE Std 1076-2008, 10.5.2.1 and
+	10.6.2.1). Each host class declares the accepted classes of the target in :attr:`_TARGET_TYPES`.
+
 	.. seealso::
 
 	   * :class:`Signal assignment mixin <pyVHDLModel.Common.SignalAssignmentMixin>`
@@ -406,14 +410,25 @@ class AssignmentMixin(metaclass=ExtendedType, mixin=True):
 	   * :class:`Sequential selected variable assignment <pyVHDLModel.Sequential.SequentialSelectedVariableAssignment>`
 	"""
 
-	_target: Symbol  #: Reference to the assignment's destination.
+	_TARGET_TYPES: ClassVar[tuple[type, ...]]  #: Accepted classes of the target.
+	_target:       Symbol                      #: Reference to the assignment's destination.
 
 	def __init__(self, target: Symbol) -> None:
 		"""
 		Initializes an assignment.
 
-		:param target: Reference to the assignment's destination.
+		:param target:      Reference to the assignment's destination.
+		:raises ValueError: If parameter 'target' is None.
+		:raises TypeError:  If parameter 'target' is not of a class this assignment accepts (:attr:`_TARGET_TYPES`).
 		"""
+		if target is None:
+			raise ValueError("Parameter 'target' is None.")
+		elif not isinstance(target, self._TARGET_TYPES):
+			typeNames = " or ".join(f"'{targetType.__name__}'" for targetType in self._TARGET_TYPES)
+			ex =        TypeError(f"Parameter 'target' is not of type {typeNames}.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(target)}'.")
+			raise ex
+
 		self._target = target
 		target.Parent = self
 
@@ -442,12 +457,14 @@ class SignalAssignmentMixin(AssignmentMixin, mixin=True):
 	   * :class:`Signal release assignment <pyVHDLModel.Sequential.SignalReleaseAssignment>`
 	"""
 
+	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (SignalSymbol, AggregateSymbol)  #: Accepted classes of the target.
+
 	@readonly
-	def Target(self) -> SignalSymbol:
+	def Target(self) -> SignalTargetSymbols:
 		"""
 		Read-only property to access the target (:attr:`_target`).
 
-		:returns: The target.
+		:returns: The target: a signal, or an aggregate of signals.
 		"""
 		return self._target
 
@@ -462,15 +479,19 @@ class VariableAssignmentMixin(AssignmentMixin, mixin=True):
 	   * :class:`Sequential variable assignment <pyVHDLModel.Sequential.SequentialVariableAssignment>`
 	"""
 
+	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (VariableSymbol, AggregateSymbol)  #: Accepted classes of the target.
 	# FIXME: move to sequential?
 	_expression: ExpressionUnion  #: The assigned expression.
 
-	def __init__(self, target: VariableSymbol, expression: ExpressionUnion) -> None:
+	def __init__(self, target: VariableTargetSymbols, expression: ExpressionUnion) -> None:
 		"""
 		Initializes a variable assignment.
 
-		:param target:     Reference to the assignment's destination.
-		:param expression: The assigned expression.
+		:param target:      Reference to the assignment's destination: a variable, or an aggregate of variables.
+		:param expression:  The assigned expression.
+		:raises ValueError: If parameter 'target' is None.
+		:raises TypeError:  If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.VariableSymbol` or
+		                    :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(target)
 
@@ -478,11 +499,11 @@ class VariableAssignmentMixin(AssignmentMixin, mixin=True):
 		expression.Parent = self
 
 	@readonly
-	def Target(self) -> VariableSymbol:
+	def Target(self) -> VariableTargetSymbols:
 		"""
 		Read-only property to access the target (:attr:`_target`).
 
-		:returns: The target.
+		:returns: The target: a variable, or an aggregate of variables.
 		"""
 		return self._target
 
@@ -535,6 +556,14 @@ class WaveformMixin(metaclass=ExtendedType, mixin=True):
 				visitor.VisitWaveformSeparator(self)
 
 			element.Visit(visitor)
+
+	def _FormatWaveform(self) -> str:
+		"""
+		Format the waveform elements, separated by commas.
+
+		:returns: Formatted waveform.
+		"""
+		return ", ".join(str(element) for element in self._waveform)
 
 	@readonly
 	def Waveform(self) -> list[WaveformElement]:
@@ -637,6 +666,20 @@ class ConditionalWaveform(ModelEntity, WaveformMixin, ConditionalMixin):
 
 		visitor.DepartConditionalWaveform(self)
 
+	def __str__(self) -> str:
+		"""
+		Formats the conditional waveform.
+
+		**Format:** ``'1' after 5 ns when cond``, or ``'0'`` alone for the final branch
+
+		:returns: Formatted conditional waveform.
+		"""
+		waveform = self._FormatWaveform()
+		if self._condition is None:
+			return waveform
+		else:
+			return f"{waveform} when {self._condition!s}"
+
 
 @export
 class ConditionalExpression(ModelEntity, ExpressionMixin, ConditionalMixin):
@@ -690,6 +733,19 @@ class ConditionalExpression(ModelEntity, ExpressionMixin, ConditionalMixin):
 			self._condition.Visit(visitor)
 
 		visitor.DepartConditionalExpression(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the conditional expression.
+
+		**Format:** ``'1' when cond``, or ``'0'`` alone for the final branch
+
+		:returns: Formatted conditional expression.
+		"""
+		if self._condition is None:
+			return str(self._expression)
+		else:
+			return f"{self._expression!s} when {self._condition!s}"
 
 
 @export
@@ -793,6 +849,17 @@ class SelectedWaveform(BaseCase, WaveformMixin, ChoicesMixin):
 
 		visitor.DepartSelectedWaveform(self)
 
+	def __str__(self) -> str:
+		"""
+		Formats the selected waveform.
+
+		**Format:** ``'1' after 5 ns when 0 | 1``
+
+		:returns: Formatted selected waveform.
+		"""
+		choices = " | ".join(str(choice) for choice in self._choices)
+		return f"{self._FormatWaveform()} when {choices}"
+
 
 @export
 class OthersSelectedWaveform(BaseCase, WaveformMixin):
@@ -829,6 +896,16 @@ class OthersSelectedWaveform(BaseCase, WaveformMixin):
 		self._VisitWaveform(visitor)
 		visitor.VisitWhen(self)
 		visitor.DepartOthersSelectedWaveform(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the ``others`` selected waveform.
+
+		**Format:** ``'0' when others``
+
+		:returns: Formatted ``others`` selected waveform.
+		"""
+		return f"{self._FormatWaveform()} when others"
 
 
 @export
@@ -885,6 +962,17 @@ class SelectedExpression(BaseCase, ExpressionMixin, ChoicesMixin):
 
 		visitor.DepartSelectedExpression(self)
 
+	def __str__(self) -> str:
+		"""
+		Formats the selected expression.
+
+		**Format:** ``'1' when 0 | 1``
+
+		:returns: Formatted selected expression.
+		"""
+		choices = " | ".join(str(choice) for choice in self._choices)
+		return f"{self._expression!s} when {choices}"
+
 
 @export
 class OthersSelectedExpression(BaseCase, ExpressionMixin):
@@ -921,6 +1009,16 @@ class OthersSelectedExpression(BaseCase, ExpressionMixin):
 		self._expression.Visit(visitor)
 		visitor.VisitWhen(self)
 		visitor.DepartOthersSelectedExpression(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the ``others`` selected expression.
+
+		**Format:** ``'0' when others``
+
+		:returns: Formatted ``others`` selected expression.
+		"""
+		return f"{self._expression!s} when others"
 
 
 @export
@@ -1015,3 +1113,48 @@ class SelectedExpressionsMixin(metaclass=ExtendedType, mixin=True):
 		:returns: List of selected expressions.
 		"""
 		return self._selectedExpressions
+
+
+@export
+class MatchingMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A mixin-class for statements choosing an alternative either by ordinary or by matching comparison.
+
+	A matching case statement (``case? ... end case?``) and a matching selected assignment (``with ... select?``) compare
+	the expression and the choices with the predefined matching equality operator ``?=`` (IEEE Std 1076-2008, 10.9).
+
+	.. seealso::
+
+	   * :class:`Case statement <pyVHDLModel.Sequential.CaseStatement>`
+	   * :class:`Concurrent selected signal assignment <pyVHDLModel.Concurrent.ConcurrentSelectedSignalAssignment>`
+	   * :class:`Sequential selected signal assignment <pyVHDLModel.Sequential.SequentialSelectedSignalAssignment>`
+	   * :class:`Sequential selected variable assignment <pyVHDLModel.Sequential.SequentialSelectedVariableAssignment>`
+	"""
+
+	_isMatching: bool  #: ``True`` if the statement uses matching comparison (``?``).
+
+	def __init__(self, isMatching: bool) -> None:
+		"""
+		Initializes the comparison kind of a statement choosing an alternative.
+
+		:param isMatching:  ``True`` if the statement uses matching comparison (``?``).
+		:raises ValueError: If parameter 'isMatching' is None.
+		:raises TypeError:  If parameter 'isMatching' is not of type :class:`bool`.
+		"""
+		if isMatching is None:
+			raise ValueError("Parameter 'isMatching' is None.")
+		elif not isinstance(isMatching, bool):
+			ex = TypeError("Parameter 'isMatching' is not of type 'bool'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(isMatching)}'.")
+			raise ex
+
+		self._isMatching = isMatching
+
+	@readonly
+	def IsMatching(self) -> bool:
+		"""
+		Check if the statement uses matching comparison (:attr:`_isMatching`).
+
+		:returns: ``True``, if the statement is a matching case statement or a matching selected assignment.
+		"""
+		return self._isMatching

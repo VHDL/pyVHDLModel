@@ -2049,7 +2049,7 @@ class DeclarativeRegionMixin(
 
 			if len(searchedNamespaces) == 0:
 				WarningCollector.Raise(warningType(
-					f"Prefix '{prefix!s}' of {label.lower()} '{name!s}' isn't a visible package or an enclosing region.",
+					f"Prefix '{prefix!s}' of {label.lower()} '{symbol._name!s}' isn't a visible package or an enclosing region.",
 					symbol=symbol,
 					place=place,
 					namespaces=(namespace, )
@@ -2193,7 +2193,8 @@ class DeclarativeRegionMixin(
 		Remove an element's identifiers from this region's namespace.
 
 		Nothing is removed from a region not indexed yet, as its namespace doesn't contain the element. A generic
-		subprogram is an overload (:meth:`_RemoveOverloadFromNamespace`).
+		subprogram is an overload (:meth:`_RemoveOverloadFromNamespace`). The namespace is checked for every identifier
+		before it's changed.
 
 		:param element:              The named element to remove, e.g. an interface item.
 		:raises NotInNamespaceError: If the region is indexed, and an identifier of the element isn't declared in the
@@ -2209,7 +2210,14 @@ class DeclarativeRegionMixin(
 			self._RemoveOverloadFromNamespace(element)
 			return
 
-		for normalizedIdentifier in normalizedIdentifiersOf(element):
+		normalizedIdentifiers = normalizedIdentifiersOf(element)
+		elements =              self._namespace.Elements
+		for normalizedIdentifier in normalizedIdentifiers:
+			if elements.get(normalizedIdentifier) is not element:
+				# raises NotInNamespaceError, naming the reason
+				self._namespace.RemoveElement(normalizedIdentifier, element)
+
+		for normalizedIdentifier in normalizedIdentifiers:
 			self._namespace.RemoveElement(normalizedIdentifier, element)
 
 	def _AddOverloadToNamespace(self, item: NamedEntityMixin | MultipleNamedEntityMixin) -> None:
@@ -2688,8 +2696,6 @@ class DeclarativePartMixin(
 			)
 			ex.add_note(f"Existing declaration is of type '{getFullyQualifiedName(clashes[0])}'.")
 			raise ex
-
-		sharingItems = self._DeclaredItemsSharingIdentifiers(declaredItem)
 
 		if (byName := self._declaredItemsByName) is not None:
 			if index == len(self._declaredItems):
@@ -3441,7 +3447,7 @@ class ConcurrentDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		   :meth:`pyVHDLModel.Library.IndexPackages`
 		     Iterate all packages in the library and index declared items.
 		   :meth:`pyVHDLModel.DesignUnit.Package._IndexOtherDeclaredItem`
-		     Index the deferred constants and components of a package.
+		     Index the deferred constants of a package.
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the

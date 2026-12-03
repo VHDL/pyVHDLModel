@@ -48,7 +48,7 @@ from pyTooling.Testing       import Testcase
 
 from pyVHDLModel.Base        import Direction, Mode, ModelEntity, Range, RangeFromName, ReservedWord, SimpleRange, \
                                     WaveformElement
-from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral
+from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral, PhysicalIntegerLiteral
 from pyVHDLModel.Interface   import InterfaceGroup
 from pyVHDLModel.Sequential  import IfBranch, ElsifBranch, ElseBranch, SequentialReportStatement, \
                                     SequentialAssertStatement, SequentialCase
@@ -157,9 +157,12 @@ class ModelEntities(Testcase):
 		self.assertIs(parent, entity.Parent)
 
 	def test_ParentSetter_RejectsNone(self) -> None:
-		"""Unlike the constructor (where omitting ``parent`` is normal for a not-yet-attached root), the
-		``Parent`` setter rejects ``None`` outright - it's only ever used to attach an entity to a real
-		parent after the fact."""
+		"""
+		The ``Parent`` setter rejects ``None``.
+
+		Unlike the constructor (where omitting ``parent`` is normal for a not-yet-attached root), the ``Parent`` setter
+		rejects ``None`` outright - it's only ever used to attach an entity to a real parent after the fact.
+		"""
 		entity = _Element(parent=_Element())
 
 		with self.assertRaises(ValueError):
@@ -287,6 +290,11 @@ class ChoicesMixinHost(Testcase):
 class Ranges(Testcase):
 	"""``SimpleRange`` (``3 downto 0``) - a concrete class defined directly in Base.py, not a mixin."""
 
+	def test_Abstract(self) -> None:
+		"""``Range`` is abstract: only derived classes are instantiated."""
+		with self.assertRaises(AbstractClassError):
+			Range()
+
 	def test_Construction(self) -> None:
 		left = IntegerLiteral(3)
 		right = IntegerLiteral(0)
@@ -378,3 +386,10 @@ class WaveformElements(Testcase):
 		self.assertIs(after, element.After)
 		self.assertIs(element, expression.Parent)
 		self.assertIs(element, after.Parent)
+
+	def test_ToString(self) -> None:
+		withoutDelay = WaveformElement(CharacterLiteral("1"))
+		withDelay =    WaveformElement(CharacterLiteral("1"), PhysicalIntegerLiteral(5, "ns"))
+
+		self.assertEqual("'1'", str(withoutDelay))
+		self.assertEqual("'1' after 5 ns", str(withDelay))

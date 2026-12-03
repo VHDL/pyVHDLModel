@@ -728,11 +728,11 @@ class CharacterLiteral(Literal):
 		"""
 		Formats the character literal.
 
-		**Format:** ``a``
+		**Format:** ``'a'``
 
 		:returns: Formatted character literal.
 		"""
-		return str(self._value)
+		return f"'{self._value}'"
 
 
 @export
@@ -3158,7 +3158,8 @@ class IndexedAggregateElement(AggregateElement):
 		"""
 		super().__init__(expression, parent)
 
-		self._index = index
+		self._index =  index
+		index.Parent = self
 
 	@readonly
 	def Index(self) -> ExpressionUnion:

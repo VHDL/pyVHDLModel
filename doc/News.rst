@@ -6,6 +6,94 @@ News
 See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail release notes on every release.
 
 
+Version 0.46.0 (2026)
+*********************
+
+.. topic:: :gh:`v0.46.0 - unreleased <VHDL/pyVHDLModel/releases/v0.46.0>`
+
+   .. rubric:: New Features
+
+   * Array constraints (IEEE Std 1076-2008, 5.3.2.1) are complete: an element constraint follows the index constraint
+     or ``open`` (``vec_array_t(0 to 3)(7 downto 0)``, ``matrix_t(open)(3 downto -4)``,
+     ``rec_array_t(0 to 1)(data(7 downto 0))``). :class:`~pyVHDLModel.Symbol.ConstrainedArraySubtypeSymbol` and
+     :class:`~pyVHDLModel.Symbol.ArrayElementConstraint` take an optional ``elementConstraint`` (an array or a record
+     element constraint, :data:`~pyVHDLModel.Symbol.ArrayConstraintMixin.ElementConstraint`); no index ranges stand for
+     ``open`` (:data:`~pyVHDLModel.Symbol.ArrayConstraintMixin.IsOpen`). ``Copy()``, ``str()``, the visitor (new event
+     ``VisitOpenIndexConstraint``) and the VHDL writer include both.
+   * Matching case statements (``case? ... end case?``, IEEE Std 1076-2008, 10.9) and matching selected assignments
+     (``with ... select?``, 10.5.4, 10.6.4, 11.6): new :class:`~pyVHDLModel.Common.MatchingMixin` with
+     :data:`~pyVHDLModel.Common.MatchingMixin.IsMatching`, set by the parameter ``isMatching`` of
+     :class:`~pyVHDLModel.Sequential.CaseStatement` and of the selected signal and variable assignments. The VHDL
+     writer writes ``case?``, ``end case?`` and ``select?``. Breaking change: ``isMatching`` follows the required
+     parameters, ``label`` (sequential statements), ``documentation`` and ``parent`` follow ``isMatching``.
+   * The prefix of a type mark like ``x'subtype`` may denote an element ``m(0)``, a slice ``v(3 downto 0)``, the object
+     an access value designates ``ptr.all`` (also implicitly: ``ptr(0)``, ``ptr.f``) or a declaration of an enclosing
+     region by an expanded name ``e.x``; with VHDL-2019, ``P'designated_subtype`` denotes the designated subtype of an
+     access or a file type (:meth:`Name.Denote <pyVHDLModel.Name.Name.Denote>`).
+   * External names (IEEE Std 1076-2008, 8.7) like ``<<signal .tb.dut.s : std_logic>>``: new classes
+     :class:`~pyVHDLModel.Name.ExternalConstantName`, :class:`~pyVHDLModel.Name.ExternalSignalName` and
+     :class:`~pyVHDLModel.Name.ExternalVariableName` with a subtype indication and an external pathname, a chain of path
+     names (:class:`~pyVHDLModel.Name.PathName`) linked by their prefixes: the root of the design hierarchy ``.``
+     (:class:`~pyVHDLModel.Name.DesignRootPathName`), a library logical name ``@lib``
+     (:class:`~pyVHDLModel.Name.LibraryRootPathName`), a step up ``^.`` (:class:`~pyVHDLModel.Name.RelativeUpPathName`),
+     a simple name or label (:class:`~pyVHDLModel.Name.SimplePathName`, also the object simple name) and a generate
+     statement label with an index ``gen(3)`` (:class:`~pyVHDLModel.Name.IndexedPathName`); they can be copied, walked
+     by a visitor and written by the VHDL writer. The pathname isn't resolved.
+
+   .. rubric:: Changes
+
+   * The target of a signal or variable assignment is a name or an aggregate of names
+     (:class:`~pyVHDLModel.Symbol.AggregateSymbol`): annotations and doc-strings of all assignment classes say so, and
+     the constructors check the target (``None`` |rarr| :exc:`ValueError`, wrong class |rarr| :exc:`TypeError`). A
+     force or release assignment accepts a signal only (IEEE Std 1076-2008, 10.5.2.1).
+   * :class:`~pyVHDLModel.Symbol.AggregateSymbol` takes element associations
+     (:class:`~pyVHDLModel.Expression.AggregateElement`) instead of targets: positional, or with an index, a discrete
+     range or a record element name as choice, e.g. ``(re => x, im => y) := z;`` (IEEE Std 1076-2008, 10.5.2.1,
+     10.6.2.1). New property :data:`~pyVHDLModel.Symbol.AggregateSymbol.Elements`;
+     :data:`~pyVHDLModel.Symbol.AggregateSymbol.Targets` returns a tuple of their targets.
+
+   .. rubric:: Changes
+
+   * ``str()`` renders a waveform element (``'1' after 5 ns``) and the alternatives of conditional and selected
+     assignments (:class:`~pyVHDLModel.Common.ConditionalWaveform`, :class:`~pyVHDLModel.Common.SelectedExpression`,
+     ...) in VHDL syntax: ``'1' when cond``, ``'1' when 0 | 1``, ``'0' when others``; they rendered as
+     ``<... object at 0x...>`` before. A character literal renders with apostrophes (``'a'``) like a character
+     enumeration literal; it rendered the bare character (``a``) before.
+
+   .. rubric:: Bug Fixes
+
+   * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the
+     designator of a function, a function instantiation or an alias declaration (``function / (...)``), also after
+     ``end``. A context declaration following another design unit wasn't separated by a blank line. An empty
+     sensitivity list was written as ``process () is``, which isn't VHDL. It writes ``function "/" (...)`` and the
+     blank line now, an empty sensitivity list raises :exc:`~pyVHDLModel.Exception.VHDLWriterError`.
+   * The lookup tables of concurrent statements (``_instantiations``, ``_hierarchy``) didn't follow the statement order
+     after :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.InsertStatement` at a position or
+     :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.MoveStatement`, so
+     :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IterateInstantiations` yielded another order than after
+     :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IndexStatements`. A label declared twice (e.g. by a
+     parser) lost its entry, when :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.RemoveStatement` removed the
+     statement declared last, and kept referring to it after a move.
+   * Removing a port, generic or parameter with several identifiers removed the first identifiers from the namespace,
+     before it raised :exc:`~pyVHDLModel.Exception.NotInNamespaceError` for an identifier referring to a duplicate
+     declaration; the namespace is checked first now. An :class:`~pyVHDLModel.Expression.IndexedAggregateElement` didn't
+     set its index' parent. :class:`~pyVHDLModel.Base.Range` is abstract. A generic procedure or function
+     (:class:`~pyVHDLModel.Interface.GenericProcedureInterfaceItem`,
+     :class:`~pyVHDLModel.Interface.GenericFunctionInterfaceItem`) took no parameters: like
+     :class:`~pyVHDLModel.Subprogram.Procedure` and :class:`~pyVHDLModel.Subprogram.Function`, the constructors take
+     ``parameterItems`` (after the identifier, resp. the return type) and ``parameterGroups`` (before ``parent``), a
+     copy keeps the parameter groups. Breaking change: ``documentation`` follows ``parameterItems``, ``parent`` is the
+     last parameter.
+
+   .. rubric:: Unit Tests
+
+   * Test designs load library ``ieee`` only where a test uses it; a serial run of the unit tests takes a fifth of the
+     time.
+   * The test of :meth:`~pyVHDLModel.Design.LinkInstantiations` indexes the architectures first and checks the linked
+     entities; it linked nothing before. Testcase doc-string summaries fit into 200 characters, and instantiation tests
+     with a single testcase cover the obvious variants of their feature.
+
+
 Version 0.45.0 (2026)
 *********************
 

@@ -39,23 +39,24 @@ itself, the object/function-call symbols with no dedicated property) get their o
 """
 from pyTooling.Testing      import Testcase
 
-from pyVHDLModel.Base   import ModelEntity, Direction, SimpleRange, RangeFromName
-from pyVHDLModel.Name   import SimpleName, SelectedName, AllName, AttributeName
-from pyVHDLModel.Expression import IntegerLiteral
-from pyVHDLModel.Symbol import PossibleReference, Symbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
-                               ModeViewSymbol, SubprogramReferenceSymbol, ConfigurationSymbol, VariableSymbol, \
-                               SignalSymbol, ContextReferenceSymbol, PackageMemberReferenceSymbol, \
-                               AllPackageMembersReferenceSymbol, EntityInstantiationSymbol, \
-                               ComponentInstantiationSymbol, ConfigurationInstantiationSymbol, EntitySymbol, \
-                               ArchitectureSymbol, PackageSymbol, RangeAttributeSymbol, RecordElementSymbol, \
-                               SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
-                               ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
-                               ArrayElementConstraint, RecordElementConstraint, SimpleObjectOrFunctionCallSymbol, \
-                               IndexedObjectOrFunctionCallSymbol, AggregateSymbol, LoopSymbol, \
-                               ResolutionIndicationMixin, ResolutionFunctionSymbol, ArrayElementResolution, \
-                               RecordResolution, RecordElementResolution
+from pyVHDLModel.Base       import ModelEntity, Direction, SimpleRange, RangeFromName
+from pyVHDLModel.Name       import SimpleName, SelectedName, AllName, AttributeName
+from pyVHDLModel.Expression import IntegerLiteral, SimpleAggregateElement, IndexedAggregateElement, \
+                                   RangedAggregateElement, NamedAggregateElement, OthersAggregateElement
+from pyVHDLModel.Symbol     import PossibleReference, Symbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
+                                   ModeViewSymbol, SubprogramReferenceSymbol, ConfigurationSymbol, VariableSymbol, \
+                                   SignalSymbol, ContextReferenceSymbol, PackageMemberReferenceSymbol, \
+                                   AllPackageMembersReferenceSymbol, EntityInstantiationSymbol, \
+                                   ComponentInstantiationSymbol, ConfigurationInstantiationSymbol, EntitySymbol, \
+                                   ArchitectureSymbol, PackageSymbol, RangeAttributeSymbol, RecordElementSymbol, \
+                                   SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
+                                   ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
+                                   ArrayElementConstraint, RecordElementConstraint, SimpleObjectOrFunctionCallSymbol, \
+                                   IndexedObjectOrFunctionCallSymbol, AggregateSymbol, LoopSymbol, \
+                                   ResolutionIndicationMixin, ResolutionFunctionSymbol, ArrayElementResolution, \
+                                   RecordResolution, RecordElementResolution
 
-from tests.unit         import _Element
+from tests.unit             import _Element
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -114,9 +115,13 @@ class SymbolBase(Testcase):
 			symbol.Undeclared = 1
 
 	def test_Resolved(self) -> None:
-		"""Resolution is exposed through each subclass's own named property (see
-		``SimpleReferenceSymbols`` below); the base class only exposes the generic, readonly
-		``Reference``/``IsResolved``/``__bool__``/``__str__`` machinery every subclass inherits."""
+		"""
+		A resolved symbol exposes its reference.
+
+		Resolution is exposed through each subclass's own named property (see ``SimpleReferenceSymbols`` below); the base
+		class only exposes the generic, readonly ``Reference``/``IsResolved``/``__bool__``/``__str__`` machinery every
+		subclass inherits.
+		"""
 		symbol = LibraryReferenceSymbol(SimpleName("ieee"))
 		library = object()
 		symbol.Library = library
@@ -317,6 +322,63 @@ class ConstrainedSubtypeSymbols(Testcase):
 		self.assertIs(constraint, symbol.Constraints[0])
 		self.assertIs(symbol, constraint.Parent)
 
+	def test_ArrayConstraint_ElementConstraint(self) -> None:
+		"""``signal v : vec_array_t(0 to 3)(7 downto 0);``"""
+		constraint =        SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To)
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		symbol =            ConstrainedArraySubtypeSymbol(SimpleName("vec_array_t"), [constraint], elementConstraint)
+
+		self.assertListEqual([constraint], symbol.Constraints)
+		self.assertFalse(symbol.IsOpen)
+		self.assertIs(elementConstraint, symbol.ElementConstraint)
+		self.assertIs(symbol, elementConstraint.Parent)
+
+	def test_ArrayConstraint_RecordElementConstraint(self) -> None:
+		"""``signal r : rec_array_t(0 to 1)(data(7 downto 0));``"""
+		element =           RecordElementSymbol(SimpleName("data"))
+		elementConstraint = RecordElementConstraint({
+			element: ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		})
+		symbol =            ConstrainedArraySubtypeSymbol(
+			SimpleName("rec_array_t"),
+			[SimpleRange(IntegerLiteral(0), IntegerLiteral(1), Direction.To)],
+			elementConstraint=elementConstraint
+		)
+
+		self.assertIs(elementConstraint, symbol.ElementConstraint)
+		self.assertIs(symbol, elementConstraint.Parent)
+		self.assertIs(elementConstraint, element.Parent)
+
+	def test_ArrayConstraint_Open(self) -> None:
+		"""``signal w : vec_array_t(open)(7 downto 0);``"""
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		symbol =            ConstrainedArraySubtypeSymbol(SimpleName("vec_array_t"), [], elementConstraint)
+
+		self.assertListEqual([], symbol.Constraints)
+		self.assertTrue(symbol.IsOpen)
+		self.assertIs(elementConstraint, symbol.ElementConstraint)
+
+	def test_ArrayConstraint_NoElementConstraint(self) -> None:
+		symbol = ConstrainedArraySubtypeSymbol(
+			SimpleName("bit_vector"),
+			[SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)]
+		)
+
+		self.assertFalse(symbol.IsOpen)
+		self.assertIsNone(symbol.ElementConstraint)
+
+	def test_ArrayConstraint_ElementConstraint_Type(self) -> None:
+		rng = SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)
+
+		with self.assertRaises(TypeError) as context:
+			ConstrainedArraySubtypeSymbol(SimpleName("vec_array_t"), [], rng)
+
+		self.assertEqual(
+			"Parameter 'elementConstraint' is not of type 'ArrayElementConstraint' or 'RecordElementConstraint'.",
+			str(context.exception)
+		)
+		self.assertEqual(["Got type 'pyVHDLModel.Base.SimpleRange'."], context.exception.__notes__)
+
 	def test_RecordConstraint(self) -> None:
 		element =    RecordElementSymbol(SimpleName("field"))
 		constraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
@@ -378,6 +440,59 @@ class ElementConstraints(Testcase):
 		self.assertIs(constraint, columns.Parent)
 		self.assertEqual("(0 to 1, 0 to 7)", str(constraint))
 
+	def test_ArrayElementConstraint_ElementConstraint(self) -> None:
+		"""``signal s : rec_t(data(0 to 1)(7 downto 0));``"""
+		rng =               SimpleRange(IntegerLiteral(0), IntegerLiteral(1), Direction.To)
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		constraint =        ArrayElementConstraint([rng], elementConstraint)
+
+		self.assertListEqual([rng], constraint.Constraints)
+		self.assertFalse(constraint.IsOpen)
+		self.assertIs(elementConstraint, constraint.ElementConstraint)
+		self.assertIs(constraint, elementConstraint.Parent)
+		self.assertEqual("(0 to 1)(7 downto 0)", str(constraint))
+
+	def test_ArrayElementConstraint_Open(self) -> None:
+		"""``signal s : rec_t(data(open)(7 downto 0));``"""
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		constraint =        ArrayElementConstraint([], elementConstraint)
+
+		self.assertTrue(constraint.IsOpen)
+		self.assertIs(elementConstraint, constraint.ElementConstraint)
+		self.assertEqual("(open)(7 downto 0)", str(constraint))
+
+	def test_ArrayElementConstraint_OpenOnly(self) -> None:
+		constraint = ArrayElementConstraint([])
+
+		self.assertTrue(constraint.IsOpen)
+		self.assertIsNone(constraint.ElementConstraint)
+		self.assertEqual("(open)", str(constraint))
+
+	def test_ArrayElementConstraint_RecordElementConstraint(self) -> None:
+		"""``signal s : rec_t(list(0 to 3)(field(3 downto 0)));``"""
+		field =             RecordElementSymbol(SimpleName("field"))
+		elementConstraint = RecordElementConstraint({
+			field: ArrayElementConstraint([SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo)])
+		})
+		constraint =        ArrayElementConstraint(
+			[SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To)],
+			elementConstraint=elementConstraint
+		)
+
+		self.assertIs(elementConstraint, constraint.ElementConstraint)
+		self.assertIs(constraint, elementConstraint.Parent)
+		self.assertEqual("(0 to 3)(field(3 downto 0))", str(constraint))
+
+	def test_ArrayElementConstraint_ElementConstraint_Type(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			ArrayElementConstraint([], SimpleName("byte"))
+
+		self.assertEqual(
+			"Parameter 'elementConstraint' is not of type 'ArrayElementConstraint' or 'RecordElementConstraint'.",
+			str(context.exception)
+		)
+		self.assertEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
+
 	def test_ArrayElementConstraint_Parent(self) -> None:
 		parent =     _Element()
 		constraint = ArrayElementConstraint(
@@ -430,9 +545,12 @@ class AggregateSymbols(Testcase):
 	def test_Construction(self) -> None:
 		carry =  VariableSymbol(SimpleName("carry"))
 		sum =    VariableSymbol(SimpleName("sum"))
-		symbol = AggregateSymbol([carry, sum])
+		first =  SimpleAggregateElement(carry)
+		second = SimpleAggregateElement(sum)
+		symbol = AggregateSymbol([first, second])
 
-		self.assertListEqual([carry, sum], symbol.Targets)
+		self.assertListEqual([first, second], symbol.Elements)
+		self.assertTupleEqual((carry, sum), symbol.Targets)
 		self.assertIsNone(symbol.Name)
 		self.assertIs(PossibleReference.Variable, symbol._possibleReferences)
 		self.assertFalse(symbol.IsResolved)
@@ -442,26 +560,79 @@ class AggregateSymbols(Testcase):
 			repr(symbol)
 		)
 
+	def test_Named(self) -> None:
+		"""``(re => x, im => y)`` - a record aggregate target."""
+		x = VariableSymbol(SimpleName("x"))
+		y = VariableSymbol(SimpleName("y"))
+		symbol = AggregateSymbol([
+			NamedAggregateElement(RecordElementSymbol(SimpleName("re")), x),
+			NamedAggregateElement(RecordElementSymbol(SimpleName("im")), y)
+		])
+
+		self.assertTupleEqual((x, y), symbol.Targets)
+		self.assertEqual("(re? => x?, im? => y?)", str(symbol))
+
+	def test_Indexed(self) -> None:
+		"""``(1 => hi, 0 => lo)`` - an array aggregate target with index choices."""
+		hi = SignalSymbol(SimpleName("hi"))
+		lo = SignalSymbol(SimpleName("lo"))
+		symbol = AggregateSymbol([
+			IndexedAggregateElement(IntegerLiteral(1), hi),
+			IndexedAggregateElement(IntegerLiteral(0), lo)
+		])
+
+		self.assertTupleEqual((hi, lo), symbol.Targets)
+		self.assertEqual("(1 => hi?, 0 => lo?)", str(symbol))
+
+	def test_Ranged(self) -> None:
+		"""``(0 to 1 => low, 2 => high)`` - a range choice names a slice of the aggregate's type."""
+		low =    SignalSymbol(SimpleName("low"))
+		high =   SignalSymbol(SimpleName("high"))
+		rng =    SimpleRange(IntegerLiteral(0), IntegerLiteral(1), Direction.To)
+		symbol = AggregateSymbol([RangedAggregateElement(rng, low), IndexedAggregateElement(IntegerLiteral(2), high)])
+
+		self.assertTupleEqual((low, high), symbol.Targets)
+
+	def test_Named_Single(self) -> None:
+		"""``(re => x)`` - a single element association is named (IEEE Std 1076-2008, 9.3.3.1)."""
+		x =      VariableSymbol(SimpleName("x"))
+		symbol = AggregateSymbol([NamedAggregateElement(RecordElementSymbol(SimpleName("re")), x)])
+
+		self.assertTupleEqual((x, ), symbol.Targets)
+
 	def test_Parent(self) -> None:
-		"""The group is the parent of its targets."""
+		"""The group is the parent of its element associations; each is the parent of its target."""
 		parent = _Element()
 		carry =  VariableSymbol(SimpleName("carry"))
 		sum =    VariableSymbol(SimpleName("sum"))
-		symbol = AggregateSymbol([carry, sum], parent=parent)
+		first =  SimpleAggregateElement(carry)
+		second = SimpleAggregateElement(sum)
+		symbol = AggregateSymbol([first, second], parent=parent)
 
 		self.assertIs(parent, symbol.Parent)
-		self.assertIs(symbol, carry.Parent)
-		self.assertIs(symbol, sum.Parent)
+		self.assertIs(symbol, first.Parent)
+		self.assertIs(symbol, second.Parent)
+		self.assertIs(first, carry.Parent)
+		self.assertIs(second, sum.Parent)
 
 	def test_PossibleReferences(self) -> None:
 		"""The group can reference what any of its targets can reference."""
-		symbol = AggregateSymbol([VariableSymbol(SimpleName("v")), SignalSymbol(SimpleName("s"))])
+		symbol = AggregateSymbol([
+			SimpleAggregateElement(VariableSymbol(SimpleName("v"))),
+			SimpleAggregateElement(SignalSymbol(SimpleName("s")))
+		])
 
 		self.assertIs(PossibleReference.Variable | PossibleReference.Signal, symbol._possibleReferences)
 
 	def test_Nested(self) -> None:
-		inner =  AggregateSymbol([VariableSymbol(SimpleName("b")), VariableSymbol(SimpleName("c"))])
-		symbol = AggregateSymbol([VariableSymbol(SimpleName("a")), inner])
+		inner =  AggregateSymbol([
+			SimpleAggregateElement(VariableSymbol(SimpleName("b"))),
+			SimpleAggregateElement(VariableSymbol(SimpleName("c")))
+		])
+		symbol = AggregateSymbol([
+			SimpleAggregateElement(VariableSymbol(SimpleName("a"))),
+			SimpleAggregateElement(inner)
+		])
 
 		self.assertEqual("(a?, (b?, c?))", str(symbol))
 
@@ -469,7 +640,7 @@ class AggregateSymbols(Testcase):
 		"""Resolved once every target is resolved."""
 		carry =  VariableSymbol(SimpleName("carry"))
 		sum =    VariableSymbol(SimpleName("sum"))
-		symbol = AggregateSymbol([carry, sum])
+		symbol = AggregateSymbol([SimpleAggregateElement(carry), SimpleAggregateElement(sum)])
 
 		carry._reference = object()
 		self.assertFalse(symbol.IsResolved)
@@ -478,33 +649,58 @@ class AggregateSymbols(Testcase):
 		self.assertTrue(symbol.IsResolved)
 		self.assertTrue(bool(symbol))
 
-	def test_Targets_None(self) -> None:
+	def test_Elements_None(self) -> None:
 		with self.assertRaises(ValueError) as context:
 			AggregateSymbol(None)
 
-		self.assertEqual("Parameter 'targets' is None.", str(context.exception))
+		self.assertEqual("Parameter 'elements' is None.", str(context.exception))
 
-	def test_Targets_NotIterable(self) -> None:
+	def test_Elements_NotIterable(self) -> None:
 		with self.assertRaises(TypeError) as context:
 			AggregateSymbol(5)
 
-		self.assertEqual("Parameter 'targets' is not iterable.", str(context.exception))
+		self.assertEqual("Parameter 'elements' is not iterable.", str(context.exception))
 		self.assertEqual(["Got type 'int'."], context.exception.__notes__)
 
-	def test_Targets_NoSymbol(self) -> None:
+	def test_Elements_NoElement(self) -> None:
 		with self.assertRaises(TypeError) as context:
-			AggregateSymbol([VariableSymbol(SimpleName("a")), 5])
+			AggregateSymbol([SimpleAggregateElement(VariableSymbol(SimpleName("a"))), VariableSymbol(SimpleName("b"))])
 
-		self.assertEqual("Target in parameter 'targets' is not of type 'Symbol'.", str(context.exception))
-		self.assertEqual(["Got type 'int'."], context.exception.__notes__)
+		self.assertEqual("Element in parameter 'elements' is not of type 'AggregateElement'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Symbol.VariableSymbol'."], context.exception.__notes__)
 
-	def test_Targets_Single(self) -> None:
+	def test_Elements_Others(self) -> None:
 		with self.assertRaises(ValueError) as context:
-			AggregateSymbol([VariableSymbol(SimpleName("a"))])
+			AggregateSymbol([
+				SimpleAggregateElement(VariableSymbol(SimpleName("a"))),
+				OthersAggregateElement(VariableSymbol(SimpleName("b")))
+			])
 
-		self.assertEqual("Parameter 'targets' has fewer than two targets.", str(context.exception))
+		self.assertEqual("Element in parameter 'elements' is an others element association.", str(context.exception))
+
+	def test_Elements_NoSymbol(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AggregateSymbol([
+				SimpleAggregateElement(VariableSymbol(SimpleName("a"))),
+				SimpleAggregateElement(IntegerLiteral(5))
+			])
+
+		self.assertEqual("Target of an element in parameter 'elements' is not of type 'Symbol'.", str(context.exception))
+		self.assertEqual(["Got type 'pyVHDLModel.Expression.IntegerLiteral'."], context.exception.__notes__)
+
+	def test_Elements_Empty(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			AggregateSymbol([])
+
+		self.assertEqual("Parameter 'elements' is empty.", str(context.exception))
+
+	def test_Elements_SinglePositional(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			AggregateSymbol([SimpleAggregateElement(VariableSymbol(SimpleName("a")))])
+
+		self.assertEqual("Parameter 'elements' has a single positional element.", str(context.exception))
 		self.assertEqual(
-			["Got 1 target(s).", "A single target in parentheses is no aggregate; use the target's symbol."],
+			["A single target in parentheses is no aggregate; use the target's symbol."],
 			context.exception.__notes__
 		)
 

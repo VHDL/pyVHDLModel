@@ -37,7 +37,7 @@ Symbols are entity specific wrappers for names that reference VHDL language enti
 from __future__               import annotations
 
 from enum                     import Flag
-from typing                   import TYPE_CHECKING, Any, Optional as Nullable, Iterable, Mapping, Self
+from typing                   import TYPE_CHECKING, Any, Optional as Nullable, Iterable, Mapping, Self, Union
 
 from pyTooling.Common         import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators     import export, notimplemented, readonly
@@ -47,10 +47,14 @@ from pyTooling.Warning        import WarningCollector
 from pyVHDLModel.Base         import ModelEntity, Range
 from pyVHDLModel.Name         import Name, AllName
 if TYPE_CHECKING:
+	from pyVHDLModel.Expression import AggregateElement
 	from pyVHDLModel.Regions    import DeclarativeRegionMixin
 	from pyVHDLModel.Subprogram import Function
 	from pyVHDLModel.Type       import BaseType, RecordType
 	from pyVHDLModel.Visitor    import Visitor
+
+
+__all__ = ["SignalTargetSymbols", "VariableTargetSymbols"]
 
 
 @export
@@ -587,9 +591,11 @@ class AggregateSymbol(Symbol):
 	Represents a group of targets written as an aggregate on the left-hand side of an assignment.
 
 	VHDL's grammar calls it an aggregate (``target ::= name | aggregate``), but it decomposes the assigned value into its
-	targets: each element is a target itself, e.g. a variable or a signal, never a constant. The group has no name of its
-	own (:attr:`~pyVHDLModel.Symbol.Symbol.Name` is ``None``); its targets are available as :data:`Targets`, the group
-	is their parent.
+	targets: each element association names a target, e.g. a variable or a signal, never a constant. The group has no
+	name of its own (:attr:`~pyVHDLModel.Symbol.Symbol.Name` is ``None``). Its element associations are available as
+	:data:`Elements`, aggregate elements (:class:`~pyVHDLModel.Expression.AggregateElement`) whose expression is the
+	target; the group is their parent. An element association is positional or has a choice: an index, a discrete range
+	or a record element name, never ``others`` (IEEE Std 1076-2008, 10.5.2.1, 10.6.2.1).
 
 	.. admonition:: Example
 
@@ -598,59 +604,87 @@ class AggregateSymbol(Symbol):
 	      assign: (carry, sum) := add(a, b);
 	      --      ^^^^^^^^^^^^    <- the aggregate symbol
 	      --       ^^^^^  ^^^     <- Targets
-	"""
-	_targets: list[Symbol]  #: List of the targets, in source order.
 
-	def __init__(self, targets: Iterable[Symbol], *, parent: Nullable[ModelEntity] = None) -> None:
+	      split: (re => x, im => y) := z;
+	      --      ^^^^^^^  ^^^^^^^    <- Elements
+	"""
+	_elements: list[AggregateElement]  #: List of the element associations, in source order.
+
+	def __init__(self, elements: Iterable[AggregateElement], *, parent: Nullable[ModelEntity] = None) -> None:
 		"""
 		Initializes a group of targets.
 
-		:param targets:     The targets, in source order.
+		:param elements:    The element associations, in source order; the expression of each is a target.
 		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
-		:raises ValueError: If parameter 'targets' is None.
-		:raises TypeError:  If parameter 'targets' is not iterable.
-		:raises TypeError:  If a target in parameter 'targets' is not a :class:`Symbol`.
-		:raises ValueError: If parameter 'targets' has fewer than two targets (one would read as parentheses). |br|
+		:raises ValueError: If parameter 'elements' is None.
+		:raises TypeError:  If parameter 'elements' is not iterable.
+		:raises TypeError:  If an element in parameter 'elements' is not an
+		                    :class:`~pyVHDLModel.Expression.AggregateElement`.
+		:raises ValueError: If an element in parameter 'elements' is an ``others`` element association. |br|
+		                    An aggregate target has no others choice (IEEE Std 1076-2008, 10.5.2.1, 10.6.2.1).
+		:raises TypeError:  If the target of an element in parameter 'elements' is not a :class:`Symbol`.
+		:raises ValueError: If parameter 'elements' is empty.
+		:raises ValueError: If parameter 'elements' has a single positional element (it would read as parentheses). |br|
 		                    A single target in parentheses is no aggregate; use the target's symbol.
 		"""
 		super().__init__(None, PossibleReference.Unknown, parent=parent)
 
-		if targets is None:
-			raise ValueError("Parameter 'targets' is None.")
-		elif not isinstance(targets, Iterable):
-			ex = TypeError("Parameter 'targets' is not iterable.")
-			ex.add_note(f"Got type '{getFullyQualifiedName(targets)}'.")
+		from pyVHDLModel.Expression import AggregateElement, SimpleAggregateElement, OthersAggregateElement
+
+		if elements is None:
+			raise ValueError("Parameter 'elements' is None.")
+		elif not isinstance(elements, Iterable):
+			ex = TypeError("Parameter 'elements' is not iterable.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(elements)}'.")
 			raise ex
 
-		self._targets = targetList = []
+		self._elements =     elementList = []
 		possibleReferences = PossibleReference.Unknown
-		for target in targets:
-			if not isinstance(target, Symbol):
-				ex = TypeError("Target in parameter 'targets' is not of type 'Symbol'.")
-				ex.add_note(f"Got type '{getFullyQualifiedName(target)}'.")
+		for element in elements:
+			if not isinstance(element, AggregateElement):
+				ex = TypeError("Element in parameter 'elements' is not of type 'AggregateElement'.")
+				ex.add_note(f"Got type '{getFullyQualifiedName(element)}'.")
+				raise ex
+			elif isinstance(element, OthersAggregateElement):
+				ex = ValueError("Element in parameter 'elements' is an others element association.")
+				ex.add_note("An aggregate target has no others choice (IEEE Std 1076-2008, 10.5.2.1, 10.6.2.1).")
+				raise ex
+			elif not isinstance(element._expression, Symbol):
+				ex = TypeError("Target of an element in parameter 'elements' is not of type 'Symbol'.")
+				ex.add_note(f"Got type '{getFullyQualifiedName(element._expression)}'.")
 				raise ex
 
-			targetList.append(target)
-			possibleReferences |= target._possibleReferences
+			elementList.append(element)
+			possibleReferences |= element._expression._possibleReferences
 
-		if len(targetList) < 2:
-			ex = ValueError("Parameter 'targets' has fewer than two targets.")
-			ex.add_note(f"Got {len(targetList)} target(s).")
+		if len(elementList) == 0:
+			raise ValueError("Parameter 'elements' is empty.")
+		elif len(elementList) == 1 and isinstance(elementList[0], SimpleAggregateElement):
+			ex = ValueError("Parameter 'elements' has a single positional element.")
 			ex.add_note("A single target in parentheses is no aggregate; use the target's symbol.")
 			raise ex
 
 		self._possibleReferences = possibleReferences
-		for target in targetList:
-			target.Parent = self
+		for element in elementList:
+			element.Parent = self
 
 	@readonly
-	def Targets(self) -> list[Symbol]:
+	def Elements(self) -> list[AggregateElement]:
 		"""
-		Read-only property to access the targets (:attr:`_targets`).
+		Read-only property to access the element associations (:attr:`_elements`).
 
-		:returns: List of the targets, in source order.
+		:returns: List of the element associations, in source order.
 		"""
-		return self._targets
+		return self._elements
+
+	@readonly
+	def Targets(self) -> tuple[Symbol, ...]:
+		"""
+		Read-only property to return the targets, the expressions of the element associations (:attr:`_elements`).
+
+		:returns: Tuple of the targets, in source order.
+		"""
+		return tuple(element._expression for element in self._elements)
 
 	@readonly
 	def IsResolved(self) -> bool:
@@ -659,7 +693,7 @@ class AggregateSymbol(Symbol):
 
 		:returns: ``True``, if every target is resolved.
 		"""
-		return all(target.IsResolved for target in self._targets)
+		return all(element._expression.IsResolved for element in self._elements)
 
 	def __bool__(self) -> bool:
 		"""
@@ -673,24 +707,24 @@ class AggregateSymbol(Symbol):
 		"""
 		Create a copy of this group of targets.
 
-		The copy has no parent. Its targets are copies of this group's targets.
+		The copy has no parent. Its element associations are copies of this group's element associations.
 
 		:returns: The new group of targets.
 		"""
-		return self._ModelClass()([target.Copy() for target in self._targets])
+		return self._ModelClass()([element.Copy() for element in self._elements])
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this group of targets and its targets with a visitor.
+		Walk this group of targets and its element associations with a visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
 		visitor.VisitAggregateSymbol(self)
-		for index, target in enumerate(self._targets):
+		for index, element in enumerate(self._elements):
 			if index > 0:
 				visitor.VisitElementSeparator(self)
 
-			target.Visit(visitor)
+			element.Visit(visitor)
 
 		visitor.DepartAggregateSymbol(self)
 
@@ -702,17 +736,17 @@ class AggregateSymbol(Symbol):
 
 		:returns: String representation of the group of targets.
 		"""
-		return f"{getTypeName(self)}: ({', '.join(repr(target) for target in self._targets)})"
+		return f"{getTypeName(self)}: ({', '.join(repr(element._expression) for element in self._elements)})"
 
 	def __str__(self) -> str:
 		"""
 		Formats the group of targets.
 
-		**Format:** ``(carry?, sum?)``
+		**Format:** ``(carry?, sum?)`` or ``(re => x?, im => y?)``
 
 		:returns: Formatted group of targets.
 		"""
-		return f"({', '.join(str(target) for target in self._targets)})"
+		return f"({', '.join(str(element) for element in self._elements)})"
 
 
 @export
@@ -2186,61 +2220,136 @@ class ConstrainedScalarSubtypeSymbol(SubtypeSymbol, ScalarConstraintMixin):
 @export
 class ArrayConstraintMixin(ConstraintMixin, mixin=True):
 	"""
-	A mixin-class for an array constraint: one range per dimension.
+	A mixin-class for an array constraint: one range per dimension or ``open``, optionally followed by an element
+	constraint.
 
-	The ranges are available as :data:`Constraints`.
+	The ranges are available as :data:`Constraints`, the element constraint as :data:`ElementConstraint` (IEEE Std
+	1076-2008, 5.3.2.1: ``array_constraint ::= index_constraint [ array_element_constraint ] | ( open ) [
+	array_element_constraint ]``). An array constraint without ranges has the reserved word ``open`` in place of the
+	index constraint (:data:`IsOpen`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      signal v : vec_array_t(0 to 3)(7 downto 0);
+	      --                     ^^^^^^                <- Constraints
+	      --                            ^^^^^^^^^^^^   <- ElementConstraint
+	      variable m : matrix_t(open)(3 downto -4);
+	      --                    ^^^^                   <- IsOpen
+	      --                         ^^^^^^^^^^^^^     <- ElementConstraint
 
 	.. seealso::
 
 	   * :class:`Constrained array subtype symbol <pyVHDLModel.Symbol.ConstrainedArraySubtypeSymbol>`
 	   * :class:`Array element constraint <pyVHDLModel.Symbol.ArrayElementConstraint>`
 	"""
-	_constraints: list[Range]  #: List of all index ranges, one per dimension.
+	_constraints:       list[Range]                                                 #: List of all index ranges, one per dimension; empty for ``open``.
+	_elementConstraint: Nullable[ArrayElementConstraint | RecordElementConstraint]  #: The element constraint, or ``None`` if there is none.
 
-	def __init__(self, constraints: Iterable[Range]) -> None:
+	def __init__(
+		self,
+		constraints:       Iterable[Range],
+		elementConstraint: Nullable[ArrayElementConstraint | RecordElementConstraint]
+	) -> None:
 		"""
 		Initializes an array constraint.
 
-		:param constraints: List of all index ranges, one per dimension.
+		:param constraints:       List of all index ranges, one per dimension; empty for ``open``.
+		:param elementConstraint: The element constraint, or ``None`` if there is none.
+		:raises TypeError:        If parameter 'elementConstraint' is not of type :class:`ArrayElementConstraint` or
+		                          :class:`RecordElementConstraint`.
 		"""
+		if elementConstraint is not None and not isinstance(
+			elementConstraint,
+			(ArrayElementConstraint, RecordElementConstraint)
+		):
+			ex = TypeError(
+				"Parameter 'elementConstraint' is not of type 'ArrayElementConstraint' or 'RecordElementConstraint'."
+			)
+			ex.add_note(f"Got type '{getFullyQualifiedName(elementConstraint)}'.")
+			raise ex
+
 		self._constraints = constraintList = []
 		for constraint in constraints:
 			constraintList.append(constraint)
 			constraint.Parent = self
+
+		self._elementConstraint = elementConstraint
+		if elementConstraint is not None:
+			elementConstraint.Parent = self
 
 	@readonly
 	def Constraints(self) -> list[Range]:
 		"""
 		Read-only property to access the constraints (:attr:`_constraints`).
 
-		:returns: List of constraints.
+		:returns: List of constraints, empty for ``open``.
 		"""
 		return self._constraints
 
+	@readonly
+	def IsOpen(self) -> bool:
+		"""
+		Check if the reserved word ``open`` is in place of the index constraint (:attr:`_constraints` is empty).
+
+		:returns: ``True``, if the array constraint has no index ranges.
+		"""
+		return len(self._constraints) == 0
+
+	@readonly
+	def ElementConstraint(self) -> Nullable[ArrayElementConstraint | RecordElementConstraint]:
+		"""
+		Read-only property to access the element constraint (:attr:`_elementConstraint`).
+
+		:returns: The element constraint, or ``None`` if not set.
+		"""
+		return self._elementConstraint
+
+	def _CopyElementConstraint(self) -> Nullable[ArrayElementConstraint | RecordElementConstraint]:
+		"""
+		Create a copy of the element constraint for a copy of this array constraint.
+
+		:returns: The copy of the element constraint, or ``None`` if there is none.
+		"""
+		if self._elementConstraint is None:
+			return None
+
+		return self._elementConstraint.Copy()
+
 	def _VisitArrayConstraint(self, visitor: Visitor) -> None:
 		"""
-		Walk the index constraint, one range per dimension, with a visitor.
+		Walk the index constraint (one range per dimension) or ``open``, then the element constraint (if any), with a
+		visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
-		visitor.VisitIndexConstraint(self)
-		for index, constraint in enumerate(self._constraints):
-			if index > 0:
-				visitor.VisitElementSeparator(self)
+		if len(self._constraints) == 0:
+			visitor.VisitOpenIndexConstraint(self)
+		else:
+			visitor.VisitIndexConstraint(self)
+			for index, constraint in enumerate(self._constraints):
+				if index > 0:
+					visitor.VisitElementSeparator(self)
 
-			constraint.Visit(visitor)
+				constraint.Visit(visitor)
 
-		visitor.DepartIndexConstraint(self)
+			visitor.DepartIndexConstraint(self)
+
+		if self._elementConstraint is not None:
+			self._elementConstraint.Visit(visitor)
 
 
 @export
 class ArrayElementConstraint(ModelEntity, ArrayConstraintMixin):
 	"""
-	Represents the constraint of an array element in a record constraint: one range per dimension.
+	Represents an element constraint in the form of an array constraint: one range per dimension or ``open``, optionally
+	followed by an element constraint.
 
-	The ranges are available as :data:`Constraints`. The constraint has no type mark of its own: the element's type is
-	the subtype of the record element (IEEE Std 1076-2008, 6.3: ``element_constraint ::= array_constraint |
-	record_constraint``).
+	The ranges are available as :data:`Constraints`, the element constraint as :data:`ElementConstraint`. The constraint
+	has no type mark of its own (IEEE Std 1076-2008, 6.3: ``element_constraint ::= array_constraint |
+	record_constraint``): it constrains the subtype of a record element in a record constraint, or the element subtype of
+	an array in an array constraint.
 
 	.. admonition:: Example
 
@@ -2249,36 +2358,49 @@ class ArrayElementConstraint(ModelEntity, ArrayConstraintMixin):
 	      signal s : rec_t(data(7 downto 0), m(0 to 1, 0 to 7));
 	      --                    ^^^^^^^^^^                         <- Constraints
 	      --                                   ^^^^^^^^^^^^^^      <- Constraints
+	      signal v : vec_array_t(0 to 3)(7 downto 0);
+	      --                             ^^^^^^^^^^                <- Constraints
 
 	.. seealso::
 
 	   * :class:`Record element constraint <pyVHDLModel.Symbol.RecordElementConstraint>`
+	   * :class:`Constrained array subtype symbol <pyVHDLModel.Symbol.ConstrainedArraySubtypeSymbol>`
 	   * :class:`Constrained record subtype symbol <pyVHDLModel.Symbol.ConstrainedRecordSubtypeSymbol>`
 	"""
 
-	def __init__(self, constraints: Iterable[Range], *, parent: Nullable[ModelEntity] = None) -> None:
+	def __init__(
+		self,
+		constraints:       Iterable[Range],
+		elementConstraint: Nullable[ArrayElementConstraint | RecordElementConstraint] = None,
+		*,
+		parent:            Nullable[ModelEntity] =                                      None
+	) -> None:
 		"""
-		Initializes the constraint of an array element.
+		Initializes an element constraint in the form of an array constraint.
 
-		:param constraints: List of all index ranges, one per dimension.
-		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param constraints:       List of all index ranges, one per dimension; empty for ``open``.
+		:param elementConstraint: Optional, the element constraint. Default: ``None``, no element constraint.
+		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError:        If parameter 'elementConstraint' is not of type :class:`ArrayElementConstraint` or
+		                          :class:`RecordElementConstraint`.
 		"""
 		super().__init__(parent)
-		ArrayConstraintMixin.__init__(self, constraints)
+		ArrayConstraintMixin.__init__(self, constraints, elementConstraint)
 
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this array element constraint.
 
-		The copy has no parent. The index ranges are copied.
+		The copy has no parent. The index ranges and the element constraint are copied.
 
 		:returns: The new array element constraint.
 		"""
-		return self._ModelClass()([constraint.Copy() for constraint in self._constraints])
+		return self._ModelClass()([constraint.Copy() for constraint in self._constraints], self._CopyElementConstraint())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this array element constraint and its index constraint with a visitor.
+		Walk this array element constraint, its index constraint or ``open``, and its element constraint (if any) with a
+		visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
@@ -2290,11 +2412,19 @@ class ArrayElementConstraint(ModelEntity, ArrayConstraintMixin):
 		"""
 		Formats the array element constraint.
 
-		**Format:** ``(0 to 1, 0 to 7)``
+		**Format:** ``(0 to 1, 0 to 7)``, ``(open)(7 downto 0)``
 
 		:returns: Formatted array element constraint.
 		"""
-		return f"({', '.join(str(constraint) for constraint in self._constraints)})"
+		if len(self._constraints) == 0:
+			indexConstraint = "(open)"
+		else:
+			indexConstraint = f"({', '.join(str(constraint) for constraint in self._constraints)})"
+
+		if self._elementConstraint is None:
+			return indexConstraint
+
+		return f"{indexConstraint}{self._elementConstraint!s}"
 
 
 @export
@@ -2356,18 +2486,20 @@ class RecordConstraintMixin(ConstraintMixin, mixin=True):
 @export
 class RecordElementConstraint(ModelEntity, RecordConstraintMixin):
 	"""
-	Represents the constraint of a record element in a record constraint: a nested record constraint.
+	Represents an element constraint in the form of a record constraint: a nested record constraint.
 
-	The element constraints are available as :data:`Constraints`. The constraint has no type mark of its own: the
-	element's type is the subtype of the record element (IEEE Std 1076-2008, 6.3: ``element_constraint ::=
-	array_constraint | record_constraint``).
+	The element constraints are available as :data:`Constraints`. The constraint has no type mark of its own (IEEE Std
+	1076-2008, 6.3: ``element_constraint ::= array_constraint | record_constraint``): it constrains the subtype of a
+	record element in a record constraint, or the element subtype of an array in an array constraint.
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
 	      signal s : rec_t(inner(field(3 downto 0)));
-	      --                     ^^^^^^^^^^^^^^^^^      <- Constraints
+	      --                     ^^^^^^^^^^^^^^^^^             <- Constraints
+	      signal r : rec_array_t(0 to 1)(data(7 downto 0));
+	      --                             ^^^^^^^^^^^^^^^^      <- Constraints
 
 	.. seealso::
 
@@ -2449,7 +2581,8 @@ class ConstrainedCompositeSubtypeSymbol(SubtypeSymbol):
 @export
 class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayConstraintMixin):
 	"""
-	Represents a reference to an array subtype narrowed by index ranges.
+	Represents a reference to an array subtype narrowed by an array constraint: index ranges or ``open``, optionally
+	followed by an element constraint.
 
 	The referenced language entity is available as :data:`Reference` once resolved.
 
@@ -2458,48 +2591,58 @@ class ConstrainedArraySubtypeSymbol(ConstrainedCompositeSubtypeSymbol, ArrayCons
 	   .. code-block:: VHDL
 
 	      signal v : bit_vector(7 downto 0);
-	      --         ^^^^^^^^^^                <- Name
-	      --                    ^^^^^^^^^^     <- Constraints
+	      --         ^^^^^^^^^^                      <- Name
+	      --                    ^^^^^^^^^^           <- Constraints
+	      signal w : vec_array_t(open)(7 downto 0);
+	      --         ^^^^^^^^^^^                     <- Name
+	      --                     ^^^^                <- IsOpen
+	      --                          ^^^^^^^^^^^^   <- ElementConstraint
 	"""
 
 	def __init__(
 		self,
-		name:        Name,
-		constraints: Iterable,
+		name:              Name,
+		constraints:       Iterable[Range],
+		elementConstraint: Nullable[ArrayElementConstraint | RecordElementConstraint] = None,
 		*,
-		parent:      Nullable[ModelEntity] =               None,
-		resolution:  Nullable[ResolutionIndicationMixin] = None
+		parent:            Nullable[ModelEntity] =                                      None,
+		resolution:        Nullable[ResolutionIndicationMixin] =                        None
 	) -> None:
 		"""
-		Initializes a reference to an array subtype narrowed by index ranges.
+		Initializes a reference to an array subtype narrowed by an array constraint.
 
-		:param name:        The name to reference the language entity.
-		:param constraints: List of all index ranges, one per dimension.
-		:param parent:      Optional, the parent model entity of this entity. Default: ``None``, no parent.
-		:param resolution:  Optional, the resolution indication. Default: ``None``, no resolution indication.
-		:raises TypeError:  If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
+		:param name:              The name to reference the language entity.
+		:param constraints:       List of all index ranges, one per dimension; empty for ``open``.
+		:param elementConstraint: Optional, the element constraint. Default: ``None``, no element constraint.
+		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param resolution:        Optional, the resolution indication. Default: ``None``, no resolution indication.
+		:raises TypeError:        If parameter 'elementConstraint' is not of type :class:`ArrayElementConstraint` or
+		                          :class:`RecordElementConstraint`.
+		:raises TypeError:        If parameter 'resolution' is not of type :class:`ResolutionIndicationMixin`.
 		"""
 		super().__init__(name, parent=parent, resolution=resolution)
-		ArrayConstraintMixin.__init__(self, constraints)
+		ArrayConstraintMixin.__init__(self, constraints, elementConstraint)
 
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this constrained array subtype symbol.
 
-		The copy has no parent. The name, the index ranges and the resolution indication are copied; the reference, if
-		resolved, is the same.
+		The copy has no parent. The name, the index ranges, the element constraint and the resolution indication are
+		copied; the reference, if resolved, is the same.
 
 		:returns: The new constrained array subtype symbol.
 		"""
-		constraints =     [constraint.Copy() for constraint in self._constraints]
-		copy =            self._ModelClass()(self._name.Copy(), constraints, resolution=self._CopyResolution())
-		copy._reference = self._reference
+		constraints =       [constraint.Copy() for constraint in self._constraints]
+		elementConstraint = self._CopyElementConstraint()
+		resolution =        self._CopyResolution()
+		copy =              self._ModelClass()(self._name.Copy(), constraints, elementConstraint, resolution=resolution)
+		copy._reference =   self._reference
 		return copy
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
-		Walk this constrained array subtype symbol, its resolution indication (if any), its name and its index constraint
-		with a visitor.
+		Walk this constrained array subtype symbol, its resolution indication (if any), its name, its index constraint or
+		``open``, and its element constraint (if any) with a visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
@@ -2649,3 +2792,14 @@ class IndexedObjectOrFunctionCallSymbol(Symbol):
 		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
+
+
+SignalTargetSymbols = Union[SignalSymbol, AggregateSymbol]
+"""
+Target of a signal assignment: a signal name, or an aggregate of signal names (IEEE Std 1076-2008, 10.5.2.1).
+"""
+
+VariableTargetSymbols = Union[VariableSymbol, AggregateSymbol]
+"""
+Target of a variable assignment: a variable name, or an aggregate of variable names (IEEE Std 1076-2008, 10.6.1).
+"""

@@ -1,7 +1,7 @@
 -r ../../requirements.txt
 
 # Coverage collection
-Coverage ~= 7.17
+Coverage ~= 7.18
 
 # Test Runner
 pytest ~= 9.2

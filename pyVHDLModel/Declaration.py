@@ -32,7 +32,6 @@
 """
 This module contains parts of an abstract document language model for VHDL.
 
-
 """
 from __future__               import annotations
 
@@ -178,8 +177,8 @@ class Attribute(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		"""
 		Iterate the type marks of this attribute declaration: the type mark of its values.
 
-		:param region:  The declarative region declaring this attribute.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the attribute's type mark.
+		:param region: The declarative region declaring this attribute.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the attribute's type mark.
 		"""
 		if isinstance(self._subtype, SubtypeSymbol):
 			yield region, self, self._subtype
@@ -507,9 +506,9 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		"""
 		Iterate the type marks of this alias: the type mark of its subtype indication, or the type marks of its signature.
 
-		:param region:  The declarative region declaring this alias.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the alias' subtype indication, if
-		                given, or the type marks of the signature, if given.
+		:param region: The declarative region declaring this alias.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the alias' subtype indication, if
+		               given, or the type marks of the signature, if given.
 		"""
 		if self._subtype is not None:
 			yield region, self, self._subtype

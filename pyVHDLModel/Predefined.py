@@ -212,12 +212,23 @@ class PredefinedPackageMixin(
 		return self._vhdlVersion
 
 	def _AddLibraryClause(self, libraries: Iterable[str]) -> None:
+		"""
+		Add a library clause naming the given libraries to the context items of this predefined package.
+
+		:param libraries: Identifiers of the libraries.
+		"""
 		symbols = [LibraryReferenceSymbol(SimpleName(libName)) for libName in libraries]
 		libraryClause = LibraryClause(symbols)
 
 		self.AddContextItem(libraryClause)
 
 	def _AddPackageClause(self, packages: Iterable[str]) -> None:
+		"""
+		Add a use clause naming the given packages or package members to the context items of this predefined package.
+
+		:param packages: Selected names as strings ``library.package.member``; the member ``all`` names all members of
+		                 the package.
+		"""
 		symbols = []
 		for qualifiedPackageName in packages:
 			libName, packName, members = qualifiedPackageName.split(".")

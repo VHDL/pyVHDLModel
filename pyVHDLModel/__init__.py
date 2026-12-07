@@ -388,7 +388,6 @@ class IEEEFlavor(Flag):
 	Supported extensions are:
 
 	* ``WithVITAL`` - IEEE Std. 1076.4
-
 	"""
 	Unknown =        0   #: Unknown IEEE flavor
 	IEEE =           1   #: IEEE Std. 1076 compliant list of IEEE packages.
@@ -432,7 +431,6 @@ class ObjectClass(Enum):
 class DesignUnitKind(Flag):
 	"""
 	A ``DesignUnitKind`` is an enumeration and represents the kind of design unit (``Entity``, ``Architecture``, ...).
-
 	"""
 	Context =           1                                                              #: Context
 	Package =           2                                                              #: Package
@@ -2911,6 +2909,36 @@ class Design(ModelEntity, AllowBlackboxMixin):
 					yield library, component
 
 	def LinkInstantiations(self) -> None:
+		"""
+		Link the instantiations in all architectures to the instantiated entities and components.
+
+		.. rubric:: Algorithm
+
+		1. Iterate all architectures and their instantiations. |br|
+		   |rarr| :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IterateInstantiations`
+		2. Link each instantiation:
+
+		   * Entity instantiation: resolve the library prefix of the entity name (``work`` is the architecture's library,
+		     another library must be visible), look up the entity in that library, set the entity symbol's reference and
+		     add an edge of kind :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation` from the architecture to
+		     the entity in the dependency graph.
+		   * Component instantiation: look up the component in the namespace of the instantiation's parent, set the
+		     component symbol's reference and, unless the component is a blackbox, add an edge of kind
+		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` from the architecture to the component's
+		     entity. A blackbox is reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`.
+		   * Configuration instantiation: not supported yet, reported as
+		     :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+
+		:raises UnprefixedEntityInstantiationError:        If an entity instantiation names the entity without library.
+		:raises EntityInstantiationLibraryNotVisibleError: If the library of an instantiated entity isn't visible in the
+		                                                   architecture.
+		:raises EntityInstantiationLibraryNotFoundError:   If the library of an instantiated entity isn't in the design.
+		:raises InstantiatedEntityNotFoundError:           If the instantiated entity isn't in its library.
+		:raises ExtendedKeyError:                          If no declaration of an instantiated component's name is
+		                                                   directly visible.
+		:raises TypeError:                                 If the directly visible declaration of an instantiated
+		                                                   component's name isn't a component.
+		"""
 		for architecture in self.IterateDesignUnits(DesignUnitKind.Architecture):  # type: Architecture
 			for instance in architecture.IterateInstantiations():
 				if isinstance(instance, EntityInstantiation):
@@ -3200,6 +3228,13 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   them have no edges; they may be compiled in any order.
 		"""
 		def predicate(edge: Edge) -> bool:
+			"""
+			Select the dependency edges, which make a design unit depend on a design unit, which isn't predefined.
+
+			:param edge: The edge of the dependency graph.
+			:returns:    ``True``, if the edge is an implementation, an instantiation, a use clause or a context reference,
+			             whose destination isn't predefined.
+			"""
 			return (
 				DependencyGraphEdgeKind.Implementation in edge["kind"] or
 				DependencyGraphEdgeKind.Instantiation in edge["kind"] or
@@ -3527,7 +3562,6 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   .. todo:: missing text
 
 		      :meth:`pyVHDLModel.Design.ComputeCompileOrder`
-
 		"""
 		if "computed" not in self._compileOrderGraph:
 			ex = CompileOrderNotComputedError("Compile order is not yet computed from dependency graph.")
@@ -3538,6 +3572,15 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			yield compileOrderNode.Value
 
 	def GetUnusedDesignUnits(self) -> list[DesignUnit]:
+		"""
+		Compute the design units, which no other design unit uses.
+
+		.. attention::
+
+		   Not implemented yet: it reports a :exc:`~pyVHDLModel.Exception.NotImplementedWarning` and returns ``None``.
+
+		:returns: ``None``, not implemented yet.
+		"""
 		WarningCollector.Raise(NotImplementedWarning("Compute unused design units."))
 
 	def __repr__(self) -> str:
@@ -4381,6 +4424,13 @@ class Document(ModelEntity, DocumentedEntityMixin):
 		# TODO: add configuration to _library and vice versa
 
 	def _AddVerificationUnit(self, item: VerificationUnit) -> None:
+		"""
+		Add a PSL verification unit to the document's lists of design units.
+
+		:param item:        Verification unit to be added to the document.
+		:raises TypeError:  If parameter 'item' is not of type :class:`~pyVHDLModel.PSLModel.VerificationUnit`.
+		:raises ValueError: If verification unit name already exists in document.
+		"""
 		if not isinstance(item, VerificationUnit):
 			ex = TypeError("Parameter 'item' is not of type 'VerificationUnit'.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(item)}'.")
@@ -4397,6 +4447,13 @@ class Document(ModelEntity, DocumentedEntityMixin):
 		# TODO: add vunit to _library and vice versa
 
 	def _AddVerificationProperty(self, item: VerificationProperty) -> None:
+		"""
+		Add a PSL verification property to the document's lists of design units.
+
+		:param item:        Verification property to be added to the document.
+		:raises TypeError:  If parameter 'item' is not of type :class:`~pyVHDLModel.PSLModel.VerificationProperty`.
+		:raises ValueError: If verification property name already exists in document.
+		"""
 		if not isinstance(item, VerificationProperty):
 			ex = TypeError("Parameter 'item' is not of type 'VerificationProperty'.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(item)}'.")
@@ -4413,6 +4470,13 @@ class Document(ModelEntity, DocumentedEntityMixin):
 		# TODO: add vprop to _library and vice versa
 
 	def _AddVerificationMode(self, item: VerificationMode) -> None:
+		"""
+		Add a PSL verification mode to the document's lists of design units.
+
+		:param item:        Verification mode to be added to the document.
+		:raises TypeError:  If parameter 'item' is not of type :class:`~pyVHDLModel.PSLModel.VerificationMode`.
+		:raises ValueError: If verification mode name already exists in document.
+		"""
 		if not isinstance(item, VerificationMode):
 			ex = TypeError("Parameter 'item' is not of type 'VerificationMode'.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(item)}'.")

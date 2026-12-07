@@ -116,7 +116,7 @@ class SymbolBase(Testcase):
 
 	def test_Resolved(self) -> None:
 		"""
-		A resolved symbol exposes its reference.
+		A resolved symbol exposes its reference; str() renders its name.
 
 		Resolution is exposed through each subclass's own named property (see ``SimpleReferenceSymbols`` below); the base
 		class only exposes the generic, readonly ``Reference``/``IsResolved``/``__bool__``/``__str__`` machinery every
@@ -129,7 +129,7 @@ class SymbolBase(Testcase):
 		self.assertIs(library, symbol.Reference)
 		self.assertTrue(symbol.IsResolved)
 		self.assertTrue(bool(symbol))
-		self.assertEqual(str(library), str(symbol))
+		self.assertEqual("ieee", str(symbol))
 		self.assertIn("->", repr(symbol))
 
 

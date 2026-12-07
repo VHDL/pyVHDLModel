@@ -43,8 +43,7 @@ from pyTooling.Common          import getFullyQualifiedName
 from pyTooling.Decorators      import export, readonly
 from pyTooling.MetaClasses     import ExtendedType, abstractclass
 
-from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin, identifiersOf, \
-                                      ReservedWord
+from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin, ReservedWord
 from pyVHDLModel.Symbol        import SubtypeSymbol
 from pyVHDLModel.Type          import BaseType, FullType, ArrayType, ProtectedType
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, SequentialDeclarationRegionMixin, WithGenericsMixin, \
@@ -534,7 +533,7 @@ class Subprogram(
 		"""
 		if self._signature is None:
 			self._signature = SubprogramSignature(
-				(item._subtype for item in self._parameterItems for _ in identifiersOf(item)),
+				(item._subtype for item in self._parameterItems for _ in item.Identifiers),
 				parent=self
 			)
 
@@ -594,7 +593,7 @@ class Subprogram(
 
 		:returns: Formatted subprogram declaration.
 		"""
-		parameters = ", ".join(name for item in self._parameterItems for name in identifiersOf(item))
+		parameters = ", ".join(name for item in self._parameterItems for name in item.Identifiers)
 		return f"{self._SUBPROGRAM_KEYWORD} {self._identifier}({parameters})"
 
 
@@ -876,7 +875,7 @@ class Function(Subprogram):
 		"""
 		if self._signature is None:
 			self._signature = SubprogramSignature(
-				(item._subtype for item in self._parameterItems for _ in identifiersOf(item)),
+				(item._subtype for item in self._parameterItems for _ in item.Identifiers),
 				self._returnType,
 				parent=self
 			)

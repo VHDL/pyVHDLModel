@@ -44,8 +44,7 @@ from pyTooling.Decorators     import export, readonly
 from pyTooling.MetaClasses    import ExtendedType, expects
 from pyTooling.Warning        import WarningCollector
 
-from pyVHDLModel.Base         import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, identifiersOf, \
-                                     normalizedIdentifiersOf, normalizedDeclaredNamesOf
+from pyVHDLModel.Base         import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, normalizedDeclaredNamesOf
 from pyVHDLModel.Exception    import NotImplementedWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning, \
                                      AlreadyInDesignError, NotAChildError, \
                                      DuplicateGenericError, DuplicatePortError, DuplicateParameterError, \
@@ -163,11 +162,11 @@ class WithGenericsMixin(
 		)
 		if not isPartition:
 			groups = " | ".join(
-				", ".join(name for item in genericGroup._genericItems for name in identifiersOf(item))
+				", ".join(name for item in genericGroup._genericItems for name in item.Identifiers)
 				for genericGroup in genericGroupList
 			)
-			generics = ", ".join(name for item in genericItemList for name in identifiersOf(item))
-			ex = ValueError("Parameter 'genericGroups' doesn't partition parameter 'genericItems'.")
+			generics = ", ".join(name for item in genericItemList for name in item.Identifiers)
+			ex =       ValueError("Parameter 'genericGroups' doesn't partition parameter 'genericItems'.")
 			ex.add_note(f"Got generic groups '{groups}' for generics '{generics}'.")
 			raise ex
 
@@ -194,7 +193,7 @@ class WithGenericsMixin(
 
 		:returns: The number of generics.
 		"""
-		return sum(len(identifiersOf(item)) for item in self._genericItems)
+		return sum(len(item.Identifiers) for item in self._genericItems)
 
 	@readonly
 	def GenericGroups(self) -> list[GenericGroup]:
@@ -337,7 +336,7 @@ class WithGenericsMixin(
 			ex.add_note(f"Got type '{getFullyQualifiedName(genericItem)}'.")
 			raise ex
 		elif genericItem._parent is not None:
-			identifiers = ", ".join(identifiersOf(genericItem))
+			identifiers = ", ".join(genericItem.Identifiers)
 			ex = AlreadyInDesignError(
 				f"{getTypeName(genericItem)} '{identifiers}' already has a parent.",
 				element=genericItem,
@@ -374,9 +373,11 @@ class WithGenericsMixin(
 				raise ex
 
 		if len(clashes := self._ClashingDeclarations(genericItem)) > 0:
-			existingIdentifiers = normalizedIdentifiersOf(clashes[0])
-			newIdentifiers = zip(identifiersOf(genericItem), normalizedIdentifiersOf(genericItem))
-			identifier = next(name for name, normalizedName in newIdentifiers if normalizedName in existingIdentifiers)
+			existingIdentifiers = clashes[0].NormalizedIdentifiers
+			newIdentifiers =      zip(genericItem.Identifiers, genericItem.NormalizedIdentifiers)
+			identifier = next(
+				name for name, normalizedName in newIdentifiers if normalizedName in existingIdentifiers
+			)
 			ex = DuplicateGenericError(
 				f"{getTypeName(clashes[0]._parent)} already declares '{identifier}'.",
 				identifier=identifier,
@@ -464,7 +465,7 @@ class WithGenericsMixin(
 			if item is genericItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(genericItem))
+			identifiers = ", ".join(genericItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(genericItem)} '{identifiers}' is not a generic of this {getTypeName(self)}.",
 				element=genericItem,
@@ -544,7 +545,7 @@ class WithGenericsMixin(
 			if item is genericItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(genericItem))
+			identifiers = ", ".join(genericItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(genericItem)} '{identifiers}' is not a generic of this {getTypeName(self)}.",
 				element=genericItem,
@@ -620,7 +621,7 @@ class WithGenericsMixin(
 			if item is genericItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(genericItem))
+			identifiers = ", ".join(genericItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(genericItem)} '{identifiers}' is not a generic of this {getTypeName(self)}.",
 				element=genericItem,
@@ -656,7 +657,7 @@ class WithGenericsMixin(
 
 		for item in self._genericItems:
 			overloadable = isinstance(item, (Function, Procedure))
-			for normalizedIdentifier in normalizedIdentifiersOf(item):
+			for normalizedIdentifier in item.NormalizedIdentifiers:
 				self._namespace.AddElement(normalizedIdentifier, item, overloadable=overloadable)
 
 	def _VisitGenericClause(self, visitor: Visitor) -> None:
@@ -933,7 +934,7 @@ class WithPortsMixin(
 			ex.add_note(f"Got type '{getFullyQualifiedName(portItem)}'.")
 			raise ex
 		elif portItem._parent is not None:
-			identifiers = ", ".join(identifiersOf(portItem))
+			identifiers = ", ".join(portItem.Identifiers)
 			ex = AlreadyInDesignError(
 				f"{getTypeName(portItem)} '{identifiers}' already has a parent.",
 				element=portItem,
@@ -970,9 +971,11 @@ class WithPortsMixin(
 				raise ex
 
 		if len(clashes := self._ClashingDeclarations(portItem)) > 0:
-			existingIdentifiers = normalizedIdentifiersOf(clashes[0])
-			newIdentifiers = zip(identifiersOf(portItem), normalizedIdentifiersOf(portItem))
-			identifier = next(name for name, normalizedName in newIdentifiers if normalizedName in existingIdentifiers)
+			existingIdentifiers = clashes[0].NormalizedIdentifiers
+			newIdentifiers =      zip(portItem.Identifiers, portItem.NormalizedIdentifiers)
+			identifier = next(
+				name for name, normalizedName in newIdentifiers if normalizedName in existingIdentifiers
+			)
 			ex = DuplicatePortError(
 				f"{getTypeName(clashes[0]._parent)} already declares '{identifier}'.",
 				identifier=identifier,
@@ -1059,7 +1062,7 @@ class WithPortsMixin(
 			if item is portItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(portItem))
+			identifiers = ", ".join(portItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(portItem)} '{identifiers}' is not a port of this {getTypeName(self)}.",
 				element=portItem,
@@ -1133,7 +1136,7 @@ class WithPortsMixin(
 			if item is portItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(portItem))
+			identifiers = ", ".join(portItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(portItem)} '{identifiers}' is not a port of this {getTypeName(self)}.",
 				element=portItem,
@@ -1202,7 +1205,7 @@ class WithPortsMixin(
 			if item is portItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(portItem))
+			identifiers = ", ".join(portItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(portItem)} '{identifiers}' is not a port of this {getTypeName(self)}.",
 				element=portItem,
@@ -1235,7 +1238,7 @@ class WithPortsMixin(
 	def _IndexPortItems(self) -> None:
 		"""Add the ports to the host's namespace."""
 		for item in self._portItems:
-			for normalizedIdentifier in normalizedIdentifiersOf(item):
+			for normalizedIdentifier in item.NormalizedIdentifiers:
 				self._namespace.AddElement(normalizedIdentifier, item)
 
 	def _VisitPortClause(self, visitor: Visitor) -> None:
@@ -1526,7 +1529,7 @@ class WithParametersMixin(
 			ex.add_note(f"Got type '{getFullyQualifiedName(parameterItem)}'.")
 			raise ex
 		elif parameterItem._parent is not None:
-			identifiers = ", ".join(identifiersOf(parameterItem))
+			identifiers = ", ".join(parameterItem.Identifiers)
 			ex = AlreadyInDesignError(
 				f"{getTypeName(parameterItem)} '{identifiers}' already has a parent.",
 				element=parameterItem,
@@ -1563,9 +1566,11 @@ class WithParametersMixin(
 				raise ex
 
 		if len(clashes := self._ClashingDeclarations(parameterItem)) > 0:
-			existingIdentifiers = normalizedIdentifiersOf(clashes[0])
-			newIdentifiers = zip(identifiersOf(parameterItem), normalizedIdentifiersOf(parameterItem))
-			identifier = next(name for name, normalizedName in newIdentifiers if normalizedName in existingIdentifiers)
+			existingIdentifiers = clashes[0].NormalizedIdentifiers
+			newIdentifiers =      zip(parameterItem.Identifiers, parameterItem.NormalizedIdentifiers)
+			identifier = next(
+				name for name, normalizedName in newIdentifiers if normalizedName in existingIdentifiers
+			)
 			ex = DuplicateParameterError(
 				f"{getTypeName(clashes[0]._parent)} already declares '{identifier}'.",
 				identifier=identifier,
@@ -1654,7 +1659,7 @@ class WithParametersMixin(
 			if item is parameterItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(parameterItem))
+			identifiers = ", ".join(parameterItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(parameterItem)} '{identifiers}' is not a parameter of this {getTypeName(self)}.",
 				element=parameterItem,
@@ -1731,7 +1736,7 @@ class WithParametersMixin(
 			if item is parameterItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(parameterItem))
+			identifiers = ", ".join(parameterItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(parameterItem)} '{identifiers}' is not a parameter of this {getTypeName(self)}.",
 				element=parameterItem,
@@ -1803,7 +1808,7 @@ class WithParametersMixin(
 			if item is parameterItem:
 				break
 		else:
-			identifiers = ", ".join(identifiersOf(parameterItem))
+			identifiers = ", ".join(parameterItem.Identifiers)
 			raise NotAChildError(
 				f"{getTypeName(parameterItem)} '{identifiers}' is not a parameter of this {getTypeName(self)}.",
 				element=parameterItem,
@@ -1837,7 +1842,7 @@ class WithParametersMixin(
 	def _IndexParameterItems(self) -> None:
 		"""Add the parameters to the host's namespace."""
 		for item in self._parameterItems:
-			for normalizedIdentifier in normalizedIdentifiersOf(item):
+			for normalizedIdentifier in item.NormalizedIdentifiers:
 				self._namespace.AddElement(normalizedIdentifier, item)
 
 	def _VisitFormalParameterList(self, visitor: Visitor) -> None:
@@ -2185,7 +2190,7 @@ class DeclarativeRegionMixin(
 			self._AddOverloadToNamespace(element)
 			return
 
-		for normalizedIdentifier in normalizedIdentifiersOf(element):
+		for normalizedIdentifier in element.NormalizedIdentifiers:
 			self._namespace.AddElement(normalizedIdentifier, element)
 
 	def _RemoveFromNamespace(self, element: NamedEntityMixin | MultipleNamedEntityMixin) -> None:
@@ -2210,7 +2215,7 @@ class DeclarativeRegionMixin(
 			self._RemoveOverloadFromNamespace(element)
 			return
 
-		normalizedIdentifiers = normalizedIdentifiersOf(element)
+		normalizedIdentifiers = element.NormalizedIdentifiers
 		elements =              self._namespace.Elements
 		for normalizedIdentifier in normalizedIdentifiers:
 			if elements.get(normalizedIdentifier) is not element:
@@ -2495,7 +2500,7 @@ class DeclarativePartMixin(
 		:raises NotInNamespaceError: If an identifier of the declared item refers to another element, e.g. a duplicate
 		                             declaration.
 		"""
-		normalizedIdentifiers = normalizedIdentifiersOf(item)
+		normalizedIdentifiers = item.NormalizedIdentifiers
 		elements =              self._namespace.Elements
 		for normalizedIdentifier in normalizedIdentifiers:
 			if elements.get(normalizedIdentifier) is not item:
@@ -2559,7 +2564,7 @@ class DeclarativePartMixin(
 			return []
 
 		return [
-			item for item in self._DeclaredItemsNamed(normalizedIdentifiersOf(declaredItem))
+			item for item in self._DeclaredItemsNamed(declaredItem.NormalizedIdentifiers)
 			if item is not declaredItem and isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin))
 		]
 
@@ -2652,7 +2657,7 @@ class DeclarativePartMixin(
 		elif declaredItem._parent is not None:
 			identifiers = ""
 			if isinstance(declaredItem, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				identifiers = f" '{', '.join(identifiersOf(declaredItem))}'"
+				identifiers = f" '{', '.join(declaredItem.Identifiers)}'"
 			ex = AlreadyInDesignError(
 				f"{getTypeName(declaredItem)}{identifiers} already has a parent.",
 				element=declaredItem,
@@ -2663,8 +2668,10 @@ class DeclarativePartMixin(
 
 		if len(clashes := self._ClashingDeclarations(declaredItem)) > 0:
 			existingIdentifiers = normalizedDeclaredNamesOf(clashes[0])
-			newIdentifiers = zip(identifiersOf(declaredItem), normalizedIdentifiersOf(declaredItem))
-			identifier = next(name for name, normalizedName in newIdentifiers if normalizedName in existingIdentifiers)
+			newIdentifiers =      zip(declaredItem.Identifiers, declaredItem.NormalizedIdentifiers)
+			identifier = next(
+				name for name, normalizedName in newIdentifiers if normalizedName in existingIdentifiers
+			)
 
 			if isinstance(declaredItem, Subtype):
 				errorClass = DuplicateSubtypeError
@@ -2754,7 +2761,7 @@ class DeclarativePartMixin(
 		else:
 			identifiers = ""
 			if isinstance(before, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				identifiers = f" '{', '.join(identifiersOf(before))}'"
+				identifiers = f" '{', '.join(before.Identifiers)}'"
 			raise NotAChildError(
 				f"{getTypeName(before)}{identifiers} is not a declared item of this {getTypeName(self)}.",
 				element=before,
@@ -2802,7 +2809,7 @@ class DeclarativePartMixin(
 		else:
 			identifiers = ""
 			if isinstance(after, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				identifiers = f" '{', '.join(identifiersOf(after))}'"
+				identifiers = f" '{', '.join(after.Identifiers)}'"
 			raise NotAChildError(
 				f"{getTypeName(after)}{identifiers} is not a declared item of this {getTypeName(self)}.",
 				element=after,
@@ -2857,7 +2864,7 @@ class DeclarativePartMixin(
 		else:
 			identifiers = ""
 			if isinstance(declaredItem, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				identifiers = f" '{', '.join(identifiersOf(declaredItem))}'"
+				identifiers = f" '{', '.join(declaredItem.Identifiers)}'"
 			raise NotAChildError(
 				f"{getTypeName(declaredItem)}{identifiers} is not a declared item of this {getTypeName(self)}.",
 				element=declaredItem,
@@ -2928,7 +2935,7 @@ class DeclarativePartMixin(
 		else:
 			identifiers = ""
 			if isinstance(declaredItem, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				identifiers = f" '{', '.join(identifiersOf(declaredItem))}'"
+				identifiers = f" '{', '.join(declaredItem.Identifiers)}'"
 			raise NotAChildError(
 				f"{getTypeName(declaredItem)}{identifiers} is not a declared item of this {getTypeName(self)}.",
 				element=declaredItem,
@@ -3005,7 +3012,7 @@ class DeclarativePartMixin(
 		else:
 			identifiers = ""
 			if isinstance(before, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				identifiers = f" '{', '.join(identifiersOf(before))}'"
+				identifiers = f" '{', '.join(before.Identifiers)}'"
 			raise NotAChildError(
 				f"{getTypeName(before)}{identifiers} is not a declared item of this {getTypeName(self)}.",
 				element=before,
@@ -3051,7 +3058,7 @@ class DeclarativePartMixin(
 		else:
 			identifiers = ""
 			if isinstance(after, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				identifiers = f" '{', '.join(identifiersOf(after))}'"
+				identifiers = f" '{', '.join(after.Identifiers)}'"
 			raise NotAChildError(
 				f"{getTypeName(after)}{identifiers} is not a declared item of this {getTypeName(self)}.",
 				element=after,
@@ -3099,7 +3106,7 @@ class DeclarativePartMixin(
 		else:
 			identifiers = ""
 			if isinstance(declaredItem, (NamedEntityMixin, MultipleNamedEntityMixin)):
-				identifiers = f" '{', '.join(identifiersOf(declaredItem))}'"
+				identifiers = f" '{', '.join(declaredItem.Identifiers)}'"
 			raise NotAChildError(
 				f"{getTypeName(declaredItem)}{identifiers} is not a declared item of this {getTypeName(self)}.",
 				element=declaredItem,

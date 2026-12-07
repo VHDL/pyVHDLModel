@@ -107,6 +107,11 @@ class DirectionEnum(Testcase):
 		self.assertIs(ReservedWord.To, Direction.To.ReservedWord)
 		self.assertIs(ReservedWord.DownTo, Direction.DownTo.ReservedWord)
 
+	def test_Value(self) -> None:
+		"""A direction's value is its number; the reserved word is data of the member, not part of the value."""
+		self.assertEqual(1, Direction.DownTo.value)
+		self.assertIs(Direction.DownTo, Direction(1))
+
 
 class ModeEnum(Testcase):
 	def test_AllValues(self) -> None:
@@ -130,6 +135,11 @@ class ModeEnum(Testcase):
 			with self.subTest(mode=mode.name):
 				self.assertIsInstance(mode.ReservedWord, ReservedWord)
 				self.assertEqual(str(mode), mode.ReservedWord)
+
+	def test_Value(self) -> None:
+		self.assertEqual(3, Mode.InOut.value)
+		self.assertIs(Mode.InOut, Mode(3))
+		self.assertIs(Mode.Default, Mode(0))
 
 
 class ModelEntities(Testcase):

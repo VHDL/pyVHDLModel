@@ -212,22 +212,33 @@ _ReservedWord = ReservedWord  #: Alias of :class:`ReservedWord` for annotations 
 class Direction(Enum):
 	"""An enumeration representing a direction in a range	(``to`` or ``downto``)."""
 
-	To =      0  #: Ascending direction
-	DownTo =  1  #: Descending direction
+	_reservedWord: _ReservedWord  #: The reserved word of the direction.
 
-	__RESERVED_WORDS: ClassVar[dict[int, _ReservedWord]] = {
-		0: _ReservedWord.To,
-		1: _ReservedWord.DownTo
-	}  #: The reserved word of each direction, by value.
+	def __new__(cls, value: int, reservedWord: _ReservedWord) -> Self:
+		"""
+		Create a member from its value and its reserved word.
+
+		:param value:        The member's value.
+		:param reservedWord: The reserved word of the direction.
+		:returns:            The member.
+		"""
+		member =               object.__new__(cls)
+		member._value_ =       value
+		member._reservedWord = reservedWord
+
+		return member
+
+	To =     0, _ReservedWord.To      #: Ascending direction
+	DownTo = 1, _ReservedWord.DownTo  #: Descending direction
 
 	@readonly
 	def ReservedWord(self) -> _ReservedWord:
 		"""
-		Read-only property to return the reserved word of the direction.
+		Read-only property to access the reserved word of the direction (:attr:`_reservedWord`).
 
 		:returns: The reserved word, ``to`` or ``downto``.
 		"""
-		return self.__RESERVED_WORDS[self.value]
+		return self._reservedWord
 
 	def __str__(self) -> str:
 		"""
@@ -248,29 +259,37 @@ class Mode(Enum):
 	In case no *mode* is defined, ``Default`` is used, so the *mode* is inferred from context.
 	"""
 
-	Default = 0  #: Mode not defined, thus it's context dependent.
-	In =      1  #: Input
-	Out =     2  #: Output
-	InOut =   3  #: Bi-directional
-	Buffer =  4  #: Buffered output
-	Linkage = 5  #: undocumented
+	_reservedWord: Nullable[_ReservedWord]  #: The reserved word of the mode, or ``None`` for ``Default``.
 
-	__RESERVED_WORDS: ClassVar[dict[int, _ReservedWord]] = {
-		1: _ReservedWord.In,
-		2: _ReservedWord.Out,
-		3: _ReservedWord.InOut,
-		4: _ReservedWord.Buffer,
-		5: _ReservedWord.Linkage
-	}  #: The reserved word of each mode, by value; ``Default`` has none.
+	def __new__(cls, value: int, reservedWord: Nullable[_ReservedWord]) -> Self:
+		"""
+		Create a member from its value and its reserved word.
+
+		:param value:        The member's value.
+		:param reservedWord: The reserved word of the mode, or ``None`` for ``Default``.
+		:returns:            The member.
+		"""
+		member =               object.__new__(cls)
+		member._value_ =       value
+		member._reservedWord = reservedWord
+
+		return member
+
+	Default = 0, None                   #: Mode not defined, thus it's context dependent.
+	In =      1, _ReservedWord.In       #: Input
+	Out =     2, _ReservedWord.Out      #: Output
+	InOut =   3, _ReservedWord.InOut    #: Bi-directional
+	Buffer =  4, _ReservedWord.Buffer   #: Buffered output
+	Linkage = 5, _ReservedWord.Linkage  #: undocumented
 
 	@readonly
 	def ReservedWord(self) -> Nullable[_ReservedWord]:
 		"""
-		Read-only property to return the reserved word of the mode.
+		Read-only property to access the reserved word of the mode (:attr:`_reservedWord`).
 
 		:returns: The reserved word, or ``None`` for ``Mode.Default``.
 		"""
-		return self.__RESERVED_WORDS.get(self.value, None)
+		return self._reservedWord
 
 	def __str__(self) -> str:
 		"""

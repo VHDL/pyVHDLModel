@@ -275,6 +275,13 @@ class AttributeNames(Testcase):
 		self.assertIs(PredefinedAttribute.ReverseRange, name.PredefinedAttribute)
 		self.assertIs(PredefinedAttribute.ReverseRange, name.Copy().PredefinedAttribute)
 
+	def test_PredefinedAttribute_Value(self) -> None:
+		"""A predefined attribute is its designator; its kinds and whether it takes a parameter are data of the member."""
+		self.assertEqual("reverse_range", PredefinedAttribute.ReverseRange)
+		self.assertIs(PredefinedAttribute.ReverseRange, PredefinedAttribute("reverse_range"))
+		self.assertIsInstance(PredefinedAttribute.ReverseRange.Kinds, frozenset)
+		self.assertEqual(40, len(PredefinedAttribute))
+
 	def test_PredefinedAttribute_UserDefined(self) -> None:
 		name = AttributeName("pin_number", SimpleName("sig"))
 

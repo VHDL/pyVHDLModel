@@ -89,105 +89,77 @@ class PredefinedAttribute(StringEnum):
 	``'structure``, which later revisions don't.
 	"""
 
-	Active =            "active"              #: Attribute since VHDL-87.
-	Ascending =         "ascending"           #: Attribute since VHDL-93.
-	Base =              "base"                #: Attribute since VHDL-87.
-	Behavior =          "behavior"            #: Attribute of VHDL-87 only.
-	Converse =          "converse"            #: Attribute since VHDL-2019.
-	Delayed =           "delayed"             #: Attribute since VHDL-87.
-	DesignatedSubtype = "designated_subtype"  #: Attribute since VHDL-2019.
-	Driving =           "driving"             #: Attribute since VHDL-93.
-	DrivingValue =      "driving_value"       #: Attribute since VHDL-93.
-	Element =           "element"             #: Attribute since VHDL-2008.
-	Event =             "event"               #: Attribute since VHDL-87.
-	High =              "high"                #: Attribute since VHDL-87.
-	Image =             "image"               #: Attribute since VHDL-93.
-	Index =             "index"               #: Attribute since VHDL-2019.
-	InstanceName =      "instance_name"       #: Attribute since VHDL-93.
-	LastActive =        "last_active"         #: Attribute since VHDL-87.
-	LastEvent =         "last_event"          #: Attribute since VHDL-87.
-	LastValue =         "last_value"          #: Attribute since VHDL-87.
-	Left =              "left"                #: Attribute since VHDL-87.
-	LeftOf =            "leftof"              #: Attribute since VHDL-87.
-	Length =            "length"              #: Attribute since VHDL-87.
-	Low =               "low"                 #: Attribute since VHDL-87.
-	PathName =          "path_name"           #: Attribute since VHDL-93.
-	Pos =               "pos"                 #: Attribute since VHDL-87.
-	Pred =              "pred"                #: Attribute since VHDL-87.
-	Quiet =             "quiet"               #: Attribute since VHDL-87.
-	Range =             "range"               #: Attribute since VHDL-87.
-	Record =            "record"              #: Attribute since VHDL-2019.
-	Reflect =           "reflect"             #: Attribute since VHDL-2019.
-	ReverseRange =      "reverse_range"       #: Attribute since VHDL-87.
-	Right =             "right"               #: Attribute since VHDL-87.
-	RightOf =           "rightof"             #: Attribute since VHDL-87.
-	SimpleName =        "simple_name"         #: Attribute since VHDL-93.
-	Stable =            "stable"              #: Attribute since VHDL-87.
-	Structure =         "structure"           #: Attribute of VHDL-87 only.
-	Subtype =           "subtype"             #: Attribute since VHDL-2008.
-	Succ =              "succ"                #: Attribute since VHDL-87.
-	Transaction =       "transaction"         #: Attribute since VHDL-87.
-	Val =               "val"                 #: Attribute since VHDL-87.
-	Value =             "value"               #: Attribute since VHDL-93.
+	_kinds:            frozenset[AttributeKind]  #: The possible kinds of the attribute.
+	_acceptsParameter: bool                      #: ``True``, if an attribute name of the attribute may have a parameter expression.
 
-	__KINDS: ClassVar[dict[str, frozenset[AttributeKind]]] = {
-		Active:            frozenset((AttributeKind.Function, )),
-		Ascending:         frozenset((AttributeKind.Value, AttributeKind.Function)),
-		Base:              frozenset((AttributeKind.Type, )),
-		Behavior:          frozenset((AttributeKind.Value, )),
-		Converse:          frozenset((AttributeKind.ModeView, )),
-		Delayed:           frozenset((AttributeKind.Signal, )),
-		DesignatedSubtype: frozenset((AttributeKind.Subtype, )),
-		Driving:           frozenset((AttributeKind.Function, )),
-		DrivingValue:      frozenset((AttributeKind.Function, )),
-		Element:           frozenset((AttributeKind.Subtype, )),
-		Event:             frozenset((AttributeKind.Function, )),
-		High:              frozenset((AttributeKind.Value, AttributeKind.Function)),
-		Image:             frozenset((AttributeKind.PureFunction, )),
-		Index:             frozenset((AttributeKind.Subtype, )),
-		InstanceName:      frozenset((AttributeKind.Value, )),
-		LastActive:        frozenset((AttributeKind.Function, )),
-		LastEvent:         frozenset((AttributeKind.Function, )),
-		LastValue:         frozenset((AttributeKind.Function, )),
-		Left:              frozenset((AttributeKind.Value, AttributeKind.Function)),
-		LeftOf:            frozenset((AttributeKind.PureFunction, )),
-		Length:            frozenset((AttributeKind.PureFunction, AttributeKind.Function)),
-		Low:               frozenset((AttributeKind.Value, AttributeKind.Function)),
-		PathName:          frozenset((AttributeKind.Value, )),
-		Pos:               frozenset((AttributeKind.PureFunction, )),
-		Pred:              frozenset((AttributeKind.PureFunction, )),
-		Quiet:             frozenset((AttributeKind.Signal, )),
-		Range:             frozenset((AttributeKind.Range, )),
-		Record:            frozenset((AttributeKind.Type, )),
-		Reflect:           frozenset((AttributeKind.ImpureFunction, )),
-		ReverseRange:      frozenset((AttributeKind.Range, )),
-		Right:             frozenset((AttributeKind.Value, AttributeKind.Function)),
-		RightOf:           frozenset((AttributeKind.PureFunction, )),
-		SimpleName:        frozenset((AttributeKind.Value, )),
-		Stable:            frozenset((AttributeKind.Signal, )),
-		Structure:         frozenset((AttributeKind.Value, )),
-		Subtype:           frozenset((AttributeKind.Subtype, )),
-		Succ:              frozenset((AttributeKind.PureFunction, )),
-		Transaction:       frozenset((AttributeKind.Signal, )),
-		Val:               frozenset((AttributeKind.PureFunction, )),
-		Value:             frozenset((AttributeKind.PureFunction, AttributeKind.Value))
-	}  #: The possible kinds of each attribute, by value.
+	def __new__(cls, value: str, kinds: tuple[AttributeKind, ...], acceptsParameter: bool) -> Self:
+		"""
+		Create a member from its value, its possible kinds and whether its attribute name may have a parameter expression.
 
-	__WITH_PARAMETER: ClassVar[frozenset[str]] = frozenset((
-		Delayed, Index, Quiet, Range, ReverseRange, Stable
-	))  #: Values of the attributes, whose attribute name may have a parameter expression.
+		:param value:            The member's value.
+		:param kinds:            The possible kinds of the attribute.
+		:param acceptsParameter: ``True``, if an attribute name of the attribute may have a parameter expression.
+		:returns:                The member.
+		"""
+		member =                   str.__new__(cls, value)
+		member._value_ =           value
+		member._kinds =            frozenset(kinds)
+		member._acceptsParameter = acceptsParameter
+
+		return member
+
+	Active =            "active",             (AttributeKind.Function, ),                           False  #: Attribute since VHDL-87.
+	Ascending =         "ascending",          (AttributeKind.Value, AttributeKind.Function),        False  #: Attribute since VHDL-93.
+	Base =              "base",               (AttributeKind.Type, ),                               False  #: Attribute since VHDL-87.
+	Behavior =          "behavior",           (AttributeKind.Value, ),                              False  #: Attribute of VHDL-87 only.
+	Converse =          "converse",           (AttributeKind.ModeView, ),                           False  #: Attribute since VHDL-2019.
+	Delayed =           "delayed",            (AttributeKind.Signal, ),                             True   #: Attribute since VHDL-87.
+	DesignatedSubtype = "designated_subtype", (AttributeKind.Subtype, ),                            False  #: Attribute since VHDL-2019.
+	Driving =           "driving",            (AttributeKind.Function, ),                           False  #: Attribute since VHDL-93.
+	DrivingValue =      "driving_value",      (AttributeKind.Function, ),                           False  #: Attribute since VHDL-93.
+	Element =           "element",            (AttributeKind.Subtype, ),                            False  #: Attribute since VHDL-2008.
+	Event =             "event",              (AttributeKind.Function, ),                           False  #: Attribute since VHDL-87.
+	High =              "high",               (AttributeKind.Value, AttributeKind.Function),        False  #: Attribute since VHDL-87.
+	Image =             "image",              (AttributeKind.PureFunction, ),                       False  #: Attribute since VHDL-93.
+	Index =             "index",              (AttributeKind.Subtype, ),                            True   #: Attribute since VHDL-2019.
+	InstanceName =      "instance_name",      (AttributeKind.Value, ),                              False  #: Attribute since VHDL-93.
+	LastActive =        "last_active",        (AttributeKind.Function, ),                           False  #: Attribute since VHDL-87.
+	LastEvent =         "last_event",         (AttributeKind.Function, ),                           False  #: Attribute since VHDL-87.
+	LastValue =         "last_value",         (AttributeKind.Function, ),                           False  #: Attribute since VHDL-87.
+	Left =              "left",               (AttributeKind.Value, AttributeKind.Function),        False  #: Attribute since VHDL-87.
+	LeftOf =            "leftof",             (AttributeKind.PureFunction, ),                       False  #: Attribute since VHDL-87.
+	Length =            "length",             (AttributeKind.PureFunction, AttributeKind.Function), False  #: Attribute since VHDL-87.
+	Low =               "low",                (AttributeKind.Value, AttributeKind.Function),        False  #: Attribute since VHDL-87.
+	PathName =          "path_name",          (AttributeKind.Value, ),                              False  #: Attribute since VHDL-93.
+	Pos =               "pos",                (AttributeKind.PureFunction, ),                       False  #: Attribute since VHDL-87.
+	Pred =              "pred",               (AttributeKind.PureFunction, ),                       False  #: Attribute since VHDL-87.
+	Quiet =             "quiet",              (AttributeKind.Signal, ),                             True   #: Attribute since VHDL-87.
+	Range =             "range",              (AttributeKind.Range, ),                              True   #: Attribute since VHDL-87.
+	Record =            "record",             (AttributeKind.Type, ),                               False  #: Attribute since VHDL-2019.
+	Reflect =           "reflect",            (AttributeKind.ImpureFunction, ),                     False  #: Attribute since VHDL-2019.
+	ReverseRange =      "reverse_range",      (AttributeKind.Range, ),                              True   #: Attribute since VHDL-87.
+	Right =             "right",              (AttributeKind.Value, AttributeKind.Function),        False  #: Attribute since VHDL-87.
+	RightOf =           "rightof",            (AttributeKind.PureFunction, ),                       False  #: Attribute since VHDL-87.
+	SimpleName =        "simple_name",        (AttributeKind.Value, ),                              False  #: Attribute since VHDL-93.
+	Stable =            "stable",             (AttributeKind.Signal, ),                             True   #: Attribute since VHDL-87.
+	Structure =         "structure",          (AttributeKind.Value, ),                              False  #: Attribute of VHDL-87 only.
+	Subtype =           "subtype",            (AttributeKind.Subtype, ),                            False  #: Attribute since VHDL-2008.
+	Succ =              "succ",               (AttributeKind.PureFunction, ),                       False  #: Attribute since VHDL-87.
+	Transaction =       "transaction",        (AttributeKind.Signal, ),                             False  #: Attribute since VHDL-87.
+	Val =               "val",                (AttributeKind.PureFunction, ),                       False  #: Attribute since VHDL-87.
+	Value =             "value",              (AttributeKind.PureFunction, AttributeKind.Value),    False  #: Attribute since VHDL-93.
 
 	@readonly
 	def Kinds(self) -> frozenset[AttributeKind]:
 		"""
-		Read-only property to return the possible kinds of this attribute (IEEE Std 1076-2019, 16.2).
+		Read-only property to access the possible kinds of this attribute (IEEE Std 1076-2019, 16.2) (:attr:`_kinds`).
 
 		Most attributes have one kind. For some, the prefix decides the kind of an attribute name
 		(:attr:`AttributeName.Kind`), e.g. ``T'left`` of a scalar type is a value, ``A'left`` of an array a function.
 
 		:returns: Set of the possible kinds of this attribute.
 		"""
-		return self.__KINDS[self.value]
+		return self._kinds
 
 	@readonly
 	def AcceptsParameter(self) -> bool:
@@ -212,7 +184,7 @@ class PredefinedAttribute(StringEnum):
 
 		:returns: ``True``, if an attribute name of this attribute may have a parameter expression.
 		"""
-		return self.value in self.__WITH_PARAMETER
+		return self._acceptsParameter
 
 
 @export

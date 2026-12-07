@@ -346,15 +346,31 @@ class SubprogramSignature(ModelEntity):
 		elif (self._returnType is None) is not (other._returnType is None):
 			return False
 
-		typeMarks =      self._parameterTypes if self._returnType is None else (*self._parameterTypes, self._returnType)
-		otherTypeMarks = other._parameterTypes if other._returnType is None else (*other._parameterTypes, other._returnType)
-		for typeMark, otherTypeMark in zip(typeMarks, otherTypeMarks):
-			if (reference := typeMark._reference) is None or (otherReference := otherTypeMark._reference) is None:
-				return False
-			elif (baseType := reference.BaseType) is None or baseType is not otherReference.BaseType:
-				return False
+		return (typeProfile := self._TypeProfile()) is not None and typeProfile == other._TypeProfile()
 
-		return True
+	def _TypeProfile(self) -> Nullable[tuple[Nullable[BaseType], ...]]:
+		"""
+		Return the parameter and result type profile (IEEE Std 1076-2008, 4.5.1): the base type of a function's return
+		value, ``None`` for a procedure, then the base types of the parameters.
+
+		The base types are the ones the resolved type marks reference (:meth:`~pyVHDLModel.Design.ResolveTypeMarks`).
+
+		:returns: Tuple of base types, or ``None``, if a type mark is unresolved.
+		"""
+		if self._returnType is None:
+			typeMarks =   self._parameterTypes
+			typeProfile = [None]
+		else:
+			typeMarks =   (self._returnType, *self._parameterTypes)
+			typeProfile = []
+
+		for typeMark in typeMarks:
+			if (reference := typeMark._reference) is None or (baseType := reference.BaseType) is None:
+				return None
+
+			typeProfile.append(baseType)
+
+		return tuple(typeProfile)
 
 	def __str__(self) -> str:
 		"""

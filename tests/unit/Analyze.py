@@ -32,7 +32,7 @@
 """Analysis tests for the language model."""
 from pathlib import Path
 
-from pyVHDLModel import DependencyGraphVertexKind, Design, Document, VHDLModelException
+from pyVHDLModel import DependencyGraphEdgeKind, DependencyGraphVertexKind, Design, Document, VHDLModelException
 from pyVHDLModel.Name import Name, SimpleName, SelectedName, AllName
 from pyVHDLModel.Symbol import LibraryReferenceSymbol, PackageReferenceSymbol, AllPackageMembersReferenceSymbol, \
                                ContextReferenceSymbol, EntitySymbol, PackageSymbol, EntityInstantiationSymbol, \
@@ -221,9 +221,31 @@ class VHDLLibrary(Testcase):
 		design.IndexArchitectures()
 
 	def test_LinkInstantiations(self) -> None:
+		"""Both entity instantiations, ``work.entity_A`` and ``lib_1.entity_A``, link to ``entity_A``."""
 		design = self.CreateDesign()
 
+		design.CreateDependencyGraph()
+		design.LinkArchitectures()
+		design.LinkPackageBodies()
+		design.LinkLibraryReferences()
+		design.IndexArchitectures()
 		design.LinkInstantiations()
+
+		library =      design.Libraries["lib_1"]
+		entity =       library.Entities["entity_a"]
+		architecture = library.Architectures["entity_b"]["arch_b"]
+		instances =    list(architecture.IterateInstantiations())
+		self.assertListEqual(["instWork", "instLib"], [instance.Label for instance in instances])
+		for instance in instances:
+			self.assertIs(entity, instance.Entity.Entity)
+
+		edges = [
+			edge for edge in architecture.DependencyVertex.IterateOutboundEdges()
+			if edge["kind"] is DependencyGraphEdgeKind.EntityInstantiation
+		]
+		self.assertListEqual(instances, [edge.Value for edge in edges])
+		for edge in edges:
+			self.assertIs(entity.DependencyVertex, edge.Destination)
 
 	def test_CreateHierarchyGraph(self) -> None:
 		design = self.CreateDesign()
@@ -253,7 +275,6 @@ class LinkInstantiations(Testcase):
 
 		design.AddDocument(document, library)
 		design.LoadStdLibrary()
-		design.LoadIEEELibrary()
 
 		return design
 
@@ -641,7 +662,6 @@ class Blackboxes(Testcase):
 
 		design.AddDocument(document, library)
 		design.LoadStdLibrary()
-		design.LoadIEEELibrary()
 
 		return design, component, instance
 
@@ -764,8 +784,9 @@ class CompileOrderGraph(Testcase):
 class TopLevel(Testcase):
 	def test_SingleEntityWithoutArchitecture_IsNotMistakenForUncomputedHierarchy(self) -> None:
 		"""
-		A design consisting of a single entity without any (yet analyzed) architecture produces a hierarchy graph with
-		exactly one vertex and zero edges. This must not be mistaken for "hierarchy not yet computed".
+		A single entity without architecture is a computed hierarchy graph of one vertex.
+
+		The graph has exactly one vertex and zero edges. This must not be mistaken for "hierarchy not yet computed".
 		"""
 		design = Design("example")
 		library = design.GetLibrary("lib_1")
@@ -856,6 +877,8 @@ class IndexDeclaredItems(Testcase):
 
 	def test_DoesNotCrash_WhenNoCollectorIsInScope(self) -> None:
 		"""
+		A non-critical ``NotImplementedWarning`` without a collector in scope is dropped.
+
 		Previously raised ``TypeError: category must be a Warning subclass, not 'type'`` due to a broken
 		``warnings.warn(...)`` call. Must not raise here at all, since ``NotImplementedWarning`` is a *non-critical*
 		``pyTooling.Warning.Warning`` and is silently dropped when unhandled - exactly like every other

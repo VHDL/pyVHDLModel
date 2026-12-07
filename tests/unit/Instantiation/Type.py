@@ -41,8 +41,8 @@ from pyVHDLModel.Name       import SimpleName, AttributeName
 from pyVHDLModel.Symbol     import RangeAttributeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
                                    ResolutionFunctionSymbol, ArrayElementResolution, ConstrainedArraySubtypeSymbol, \
                                    SimpleObjectOrFunctionCallSymbol
-from pyVHDLModel.Expression import IntegerLiteral, EnumerationLiteral, CharacterEnumerationLiteral, \
-                                   PhysicalIntegerLiteral
+from pyVHDLModel.Expression import IntegerLiteral, FloatingPointLiteral, EnumerationLiteral, \
+                                   CharacterEnumerationLiteral, PhysicalIntegerLiteral
 from pyVHDLModel.Object     import Variable
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                    ParameterFileInterfaceItem
@@ -259,13 +259,17 @@ class ParentAndDocumentationWiringAcrossAllLeafTypes(Testcase):
 				self.assertEqual("doc", instance.Documentation)
 
 	def test_ObjectVertexRegression(self) -> None:
-		"""Regression test, checked once via ``EnumeratedType`` as a representative leaf class (the
+		"""
+		A type's object vertex is initialized to ``None``.
+
+		Regression test, checked once via ``EnumeratedType`` as a representative leaf class (the
 		bug was in ``BaseType.__init__`` itself, shared unchanged by every leaf type): the constructor
 		previously assigned a bare local variable (``_objectVertex = None``) instead of
 		``self._objectVertex = None``, so the declared slot was never actually initialized by the
 		constructor - only ever set from the outside, later, by the object-graph builder in
 		pyVHDLModel/__init__.py. There's no public property for it (unlike
-		``Object.Obj.ObjectVertex``), so this is checked via the private attribute directly."""
+		``Object.Obj.ObjectVertex``), so this is checked via the private attribute directly.
+		"""
 		enumType = EnumeratedType("t", [])
 
 		self.assertIsNone(enumType._objectVertex)
@@ -373,6 +377,14 @@ class RealTypes(Testcase):
 
 		self.assertIs(rng, realType.Range)
 		self.assertEqual("fraction is range 0 to 1", str(realType))
+
+	def test_FloatingPointRange(self) -> None:
+		"""``type fraction is range 0.0 to 1.0;``"""
+		rng =      SimpleRange(FloatingPointLiteral(0.0), FloatingPointLiteral(1.0), Direction.To)
+		realType = RealType("fraction", rng)
+
+		self.assertIs(rng, realType.Range)
+		self.assertEqual("fraction is range 0.0 to 1.0", str(realType))
 
 
 class PhysicalUnits(Testcase):

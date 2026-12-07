@@ -94,9 +94,10 @@ class StdLogicTextIOs(Testcase):
 
 	def test_AnalyzeAliases(self) -> None:
 		"""
-		The analysis of ``std``, ``ieee`` and the VITAL packages raises no warning and resolves the name of each alias to
-		the procedure of ``ieee.std_logic_1164`` of the signature's type profile, e.g. ``READ [LINE, STD_ULOGIC]`` to the
-		second overload of ``READ``.
+		The analysis resolves the name of each alias to a procedure of ``ieee.std_logic_1164``.
+
+		The analysis of ``std``, ``ieee`` and the VITAL packages raises no warning. Each alias resolves to the procedure of
+		the signature's type profile, e.g. ``READ [LINE, STD_ULOGIC]`` to the second overload of ``READ``.
 		"""
 		for vhdlVersion in (VHDLVersion.VHDL2008, VHDLVersion.VHDL2019):
 			with self.subTest(vhdlVersion=vhdlVersion):

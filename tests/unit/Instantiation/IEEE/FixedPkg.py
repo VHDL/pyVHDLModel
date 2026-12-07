@@ -111,7 +111,7 @@ class FixedPkgs(Testcase):
 			declaredItems=[constant]
 		)
 		with WarningCollector() as collector:
-			design = _design(package, analyze=False)
+			design = _design(package, analyze=False, ieee=True)
 			design.Analyze()
 
 		self.assertListEqual([], list(collector.Warnings))

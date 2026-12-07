@@ -1222,12 +1222,17 @@ class Package(
 		"""
 		return self
 
-	def _IndexOtherDeclaredItem(self, item) -> None:
+	def _IndexOtherDeclaredItem(self, item: ModelEntity) -> None:
+		"""
+		Index a declared item, which a concurrent declaration region doesn't handle itself.
+
+		A deferred constant is added to :attr:`_deferredConstants`.
+
+		:param item: The declared item.
+		"""
 		if isinstance(item, DeferredConstant):
 			for normalizedIdentifier in item.NormalizedIdentifiers:
 				self._deferredConstants[normalizedIdentifier] = item
-		elif isinstance(item, Component):
-			self._components[item._normalizedIdentifier] = item
 		else:
 			super()._IndexOtherDeclaredItem(item)
 

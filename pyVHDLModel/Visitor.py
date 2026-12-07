@@ -112,7 +112,9 @@ if TYPE_CHECKING:
 	                                      GenericFunctionInterfaceItem
 	from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 	from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-	                                      AttributeName, AllName, OpenName
+	                                      AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
+	                                      RelativeUpPathName, SimplePathName, IndexedPathName, ExternalName, \
+	                                      ExternalConstantName, ExternalSignalName, ExternalVariableName
 	from pyVHDLModel.Object        import WithDefaultExpressionMixin, Constant, DeferredConstant, Variable, \
 	                                      SharedVariable, Signal, File
 	from pyVHDLModel.Regions       import WithGenericsMixin, WithPortsMixin, WithParametersMixin
@@ -148,12 +150,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
 	) -> None:
 		"""
 		Visit the left parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
-		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, or
-		the discrete range of a sliced name.
+		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
+		discrete range of a sliced name, or the index of an indexed path name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -406,12 +408,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
 	) -> None:
 		"""
 		Visit the right parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
-		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, or
-		the discrete range of a sliced name.
+		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
+		discrete range of a sliced name, or the index of an indexed path name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -746,6 +748,125 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param name: The ``open`` name.
 		"""
 
+	def VisitExternalConstantName(self, name: ExternalConstantName) -> None:
+		"""
+		Visit an external constant name, before its pathname.
+
+		:param name: The external name.
+		"""
+
+	def DepartExternalConstantName(self, name: ExternalConstantName) -> None:
+		"""
+		Depart from an external constant name, after its subtype indication.
+
+		:param name: The external name.
+		"""
+
+	def VisitExternalSignalName(self, name: ExternalSignalName) -> None:
+		"""
+		Visit an external signal name, before its pathname.
+
+		:param name: The external name.
+		"""
+
+	def DepartExternalSignalName(self, name: ExternalSignalName) -> None:
+		"""
+		Depart from an external signal name, after its subtype indication.
+
+		:param name: The external name.
+		"""
+
+	def VisitExternalVariableName(self, name: ExternalVariableName) -> None:
+		"""
+		Visit an external variable name, before its pathname.
+
+		:param name: The external name.
+		"""
+
+	def DepartExternalVariableName(self, name: ExternalVariableName) -> None:
+		"""
+		Depart from an external variable name, after its subtype indication.
+
+		:param name: The external name.
+		"""
+
+	def VisitColon(self, name: ExternalName) -> None:
+		"""
+		Visit the colon between the external pathname and the subtype indication of an external name.
+
+		:param name: The external name.
+		"""
+
+	def VisitDesignRootPathName(self, pathName: DesignRootPathName) -> None:
+		"""
+		Visit the root of the design hierarchy, which starts an absolute pathname.
+
+		:param pathName: The path name.
+		"""
+
+	def DepartDesignRootPathName(self, pathName: DesignRootPathName) -> None:
+		"""
+		Depart from the root of the design hierarchy.
+
+		:param pathName: The path name.
+		"""
+
+	def VisitLibraryRootPathName(self, pathName: LibraryRootPathName) -> None:
+		"""
+		Visit the library logical name, which starts a package pathname.
+
+		:param pathName: The path name.
+		"""
+
+	def DepartLibraryRootPathName(self, pathName: LibraryRootPathName) -> None:
+		"""
+		Depart from the library logical name of a package pathname.
+
+		:param pathName: The path name.
+		"""
+
+	def VisitRelativeUpPathName(self, pathName: RelativeUpPathName) -> None:
+		"""
+		Visit a step up of a relative pathname, after its prefix.
+
+		:param pathName: The path name.
+		"""
+
+	def DepartRelativeUpPathName(self, pathName: RelativeUpPathName) -> None:
+		"""
+		Depart from a step up of a relative pathname.
+
+		:param pathName: The path name.
+		"""
+
+	def VisitSimplePathName(self, pathName: SimplePathName) -> None:
+		"""
+		Visit a simple name or label of an external pathname, after its prefix.
+
+		:param pathName: The path name.
+		"""
+
+	def DepartSimplePathName(self, pathName: SimplePathName) -> None:
+		"""
+		Depart from a simple name or label of an external pathname.
+
+		:param pathName: The path name.
+		"""
+
+	def VisitIndexedPathName(self, pathName: IndexedPathName) -> None:
+		"""
+		Visit a generate statement label with an index of an external pathname, after its prefix, before its index.
+
+		:param pathName: The path name.
+		"""
+
+	def DepartIndexedPathName(self, pathName: IndexedPathName) -> None:
+		"""
+		Depart from a generate statement label with an index of an external pathname, after its index.
+
+		:param pathName: The path name.
+		"""
+
 	def VisitSymbol(self, symbol: Symbol) -> None:
 		"""
 		Visit a symbol, before its name; a subtype symbol before its resolution indication, if it has one.
@@ -762,14 +883,14 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitAggregateSymbol(self, symbol: AggregateSymbol) -> None:
 		"""
-		Visit a group of targets written as an aggregate, before its targets.
+		Visit a group of targets written as an aggregate, before its element associations.
 
 		:param symbol: The group of targets.
 		"""
 
 	def DepartAggregateSymbol(self, symbol: AggregateSymbol) -> None:
 		"""
-		Depart from a group of targets written as an aggregate, after its targets.
+		Depart from a group of targets written as an aggregate, after its element associations.
 
 		:param symbol: The group of targets.
 		"""
@@ -1161,7 +1282,8 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		element: ConstrainedArraySubtypeSymbol | ArrayElementConstraint | ArrayType
 	) -> None:
 		"""
-		Visit the index constraint of a subtype indication, of a record element or of an array type, before its first range.
+		Visit the index constraint of a subtype indication, of an element constraint or of an array type, before its first
+		range.
 
 		:param element: The constrained subtype symbol, the array element constraint or the array type.
 		"""
@@ -1171,10 +1293,18 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		element: ConstrainedArraySubtypeSymbol | ArrayElementConstraint | ArrayType
 	) -> None:
 		"""
-		Depart from the index constraint of a subtype indication, of a record element or of an array type, after its last
-		range.
+		Depart from the index constraint of a subtype indication, of an element constraint or of an array type, after its
+		last range.
 
 		:param element: The constrained subtype symbol, the array element constraint or the array type.
+		"""
+
+	def VisitOpenIndexConstraint(self, element: ConstrainedArraySubtypeSymbol | ArrayElementConstraint) -> None:
+		"""
+		Visit the reserved word ``open`` in place of the index constraint of a subtype indication or of an element
+		constraint.
+
+		:param element: The constrained subtype symbol or the array element constraint.
 		"""
 
 	def VisitRecordConstraint(self, element: ConstrainedRecordSubtypeSymbol | RecordElementConstraint) -> None:
@@ -1265,28 +1395,32 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitArrayElementConstraint(self, constraint: ArrayElementConstraint) -> None:
 		"""
-		Visit the array constraint of a record element, before its index constraint.
+		Visit the array constraint of a record element or of the elements of an array, before its index constraint or
+		``open``.
 
 		:param constraint: The array element constraint.
 		"""
 
 	def DepartArrayElementConstraint(self, constraint: ArrayElementConstraint) -> None:
 		"""
-		Depart from the array constraint of a record element, after its index constraint.
+		Depart from the array constraint of a record element or of the elements of an array, after its index constraint or
+		``open`` and its element constraint (if any).
 
 		:param constraint: The array element constraint.
 		"""
 
 	def VisitRecordElementConstraint(self, constraint: RecordElementConstraint) -> None:
 		"""
-		Visit the nested record constraint of a record element, before its record constraint.
+		Visit the nested record constraint of a record element or of the elements of an array, before its record
+		constraint.
 
 		:param constraint: The record element constraint.
 		"""
 
 	def DepartRecordElementConstraint(self, constraint: RecordElementConstraint) -> None:
 		"""
-		Depart from the nested record constraint of a record element, after its record constraint.
+		Depart from the nested record constraint of a record element or of the elements of an array, after its record
+		constraint.
 
 		:param constraint: The record element constraint.
 		"""

@@ -28,7 +28,7 @@ Interface items are used in generic, port and parameter declarations.
 .. _vhdlmodel-generics:
 
 Generic Interface Items
-=======================
+***********************
 
 All items of a generic clause derive from :class:`~pyVHDLModel.Interface.GenericInterfaceItemMixin`. Generic procedures
 and functions also derive from :class:`~pyVHDLModel.Interface.GenericSubprogramInterfaceItemMixin`.
@@ -36,7 +36,7 @@ and functions also derive from :class:`~pyVHDLModel.Interface.GenericSubprogramI
 .. _vhdlmodel-genericconstant:
 
 GenericConstantInterfaceItem
-----------------------------
+============================
 
 .. todo::
 
@@ -50,7 +50,7 @@ GenericConstantInterfaceItem
 .. _vhdlmodel-generictype:
 
 GenericTypeInterfaceItem
-------------------------
+========================
 
 .. todo::
 
@@ -64,7 +64,7 @@ GenericTypeInterfaceItem
 .. _vhdlmodel-genericprocedure:
 
 GenericProcedureInterfaceItem
------------------------------
+=============================
 
 .. todo::
 
@@ -78,7 +78,7 @@ GenericProcedureInterfaceItem
 .. _vhdlmodel-genericfunction:
 
 GenericFunctionInterfaceItem
-----------------------------
+============================
 
 .. todo::
 
@@ -92,7 +92,7 @@ GenericFunctionInterfaceItem
 .. _vhdlmodel-genericpackage:
 
 GenericPackageInterfaceItem
----------------------------
+===========================
 
 .. todo::
 
@@ -106,12 +106,12 @@ GenericPackageInterfaceItem
 .. _vhdlmodel-ports:
 
 Port Interface Items
-====================
+********************
 
 .. _vhdlmodel-portsignal:
 
 PortSignalInterfaceItem
------------------------
+=======================
 
 ``PortSignalInterfaceItem`` is an abstract base-class for :class:`~pyVHDLModel.Interface.PortSimpleSignalInterfaceItem`
 (``port (p : in bit);``) and :class:`~pyVHDLModel.Interface.PortViewSignalInterfaceItem` (``port (p : view MyView);``,
@@ -120,7 +120,7 @@ VHDL-2019 mode views) - see below. It is not meant to be instantiated directly.
 .. _vhdlmodel-portsimplesignal:
 
 PortSimpleSignalInterfaceItem
------------------------------
+=============================
 
 .. todo::
 
@@ -134,7 +134,7 @@ PortSimpleSignalInterfaceItem
 .. _vhdlmodel-portviewsignal:
 
 PortViewSignalInterfaceItem
----------------------------
+===========================
 
 .. todo::
 
@@ -148,12 +148,12 @@ PortViewSignalInterfaceItem
 .. _vhdlmodel-parameters:
 
 Parameter Interface Items
-=========================
+*************************
 
 .. _vhdlmodel-parameterconstant:
 
 ParameterConstantInterfaceItem
-------------------------------
+==============================
 
 .. todo::
 
@@ -167,7 +167,7 @@ ParameterConstantInterfaceItem
 .. _vhdlmodel-parametervariable:
 
 ParameterVariableInterfaceItem
-------------------------------
+==============================
 
 .. todo::
 
@@ -181,7 +181,7 @@ ParameterVariableInterfaceItem
 .. _vhdlmodel-parametersignal:
 
 ParameterSignalInterfaceItem
-----------------------------
+============================
 
 ``ParameterSignalInterfaceItem`` is an abstract base-class for
 :class:`~pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem` (``procedure p(signal s : in bit);``) and
@@ -191,7 +191,7 @@ mode views) - see below. It is not meant to be instantiated directly.
 .. _vhdlmodel-parametersimplesignal:
 
 ParameterSimpleSignalInterfaceItem
-----------------------------------
+==================================
 
 .. todo::
 
@@ -205,7 +205,7 @@ ParameterSimpleSignalInterfaceItem
 .. _vhdlmodel-parameterviewsignal:
 
 ParameterViewSignalInterfaceItem
---------------------------------
+================================
 
 .. todo::
 
@@ -219,7 +219,7 @@ ParameterViewSignalInterfaceItem
 .. _vhdlmodel-parameterfile:
 
 ParameterFileInterfaceItem
---------------------------
+==========================
 
 .. todo::
 
@@ -233,7 +233,7 @@ ParameterFileInterfaceItem
 .. _vhdlmodel-singledeclarations:
 
 Single Declarations
-===================
+*******************
 
 An interface item may declare several identifiers sharing one specification (``a, b : in bit``). IEEE Std 1076 defines
 it as equivalent to a sequence of single declarations, one per identifier, in list order. The iterators
@@ -273,7 +273,7 @@ model's declarations, so the model keeps the declaration as written.
 .. _vhdlmodel-split:
 
 Splitting a Declaration
-=======================
+***********************
 
 :meth:`~pyVHDLModel.Base.MultipleNamedEntityMixin.Split` turns a declaration with an identifier list into one
 declaration per identifier: ``port (a, b : in bit);`` becomes ``port (a : in bit; b : in bit);``. It is available for

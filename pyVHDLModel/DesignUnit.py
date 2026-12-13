@@ -1226,7 +1226,8 @@ class Package(
 		"""
 		Index a declared item, which a concurrent declaration region doesn't handle itself.
 
-		A deferred constant is added to :attr:`_deferredConstants`.
+		A deferred constant is added to :attr:`_deferredConstants` (indexed by each of its normalized identifiers). Other
+		items are passed to the hook of the base class.
 
 		:param item: The declared item.
 		"""

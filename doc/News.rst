@@ -88,6 +88,12 @@ Version 0.46.0 (2026)
      copy keeps the parameter groups. Breaking change: ``documentation`` follows ``parameterItems``, ``parent`` is the
      last parameter.
 
+   .. rubric:: Documentation
+
+   * The documentation is built with pyTooling.Sphinx 1.2: the dependency tables read the license overrides shared by
+     every repository (:gh:`pyTooling/PackageOverrides <pyTooling/PackageOverrides>`); they state every package
+     :file:`doc/Dependency.PackageOverrides.yaml` named, so the file is removed.
+
    .. rubric:: Unit Tests
 
    * Test designs load library ``ieee`` only where a test uses it; a serial run of the unit tests takes a fifth of the

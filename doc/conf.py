@@ -310,7 +310,6 @@ pyTooling_Dependency_Requirements = {
 	"packaging":     {"pyproject": True},
 	"publishing":    {"file":      "../dist/requirements.txt"},
 }
-pyTooling_Dependency_PackageOverrides = "Dependency.PackageOverrides.yaml"
 
 
 # ==============================================================================

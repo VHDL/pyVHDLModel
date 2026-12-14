@@ -6,4 +6,4 @@ Coverage ~= 7.18
 # Test Runner
 pytest ~= 9.2
 pytest-cov ~= 7.1
-pytest-xdist ~= 3.8
+pytest-xdist ~= 3.9

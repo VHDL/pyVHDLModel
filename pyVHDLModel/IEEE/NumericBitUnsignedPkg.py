@@ -134,8 +134,7 @@ class Numeric_Bit_Unsigned(PredefinedPackage):
 			self._TypeMark("string"),
 			StringLiteral(copyrightText)
 		)
-		self._constants[notice._normalizedIdentifiers[0]] = notice
-		self.AddDeclaredItem(notice)
+		self._DeclareItem(notice, self._constants)
 
 		# Arithmetic operators
 		for operatorSymbol in ("+", "-"):

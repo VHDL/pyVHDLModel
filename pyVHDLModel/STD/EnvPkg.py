@@ -296,8 +296,7 @@ class Env(PredefinedPackage):
 		), isPure=False)
 
 		dirSeparator = DeferredConstant(("dir_separator", ), self._TypeMark("string"))
-		self._deferredConstants[dirSeparator._normalizedIdentifiers[0]] = dirSeparator
-		self.AddDeclaredItem(dirSeparator)
+		self._DeclareItem(dirSeparator, self._deferredConstants)
 
 		# Call path
 		self._DeclareItem(
@@ -402,5 +401,4 @@ class Env_Body(PredefinedPackageBody):
 		if vhdlVersion is VHDLVersion.VHDL2019:
 			separator =    StringLiteral(CurrentPlatform.PathSeperator)
 			dirSeparator = Constant(("dir_separator", ), self._TypeMark("string"), separator)
-			self._constants[dirSeparator._normalizedIdentifiers[0]] = dirSeparator
-			self.AddDeclaredItem(dirSeparator)
+			self._DeclareItem(dirSeparator, self._constants)

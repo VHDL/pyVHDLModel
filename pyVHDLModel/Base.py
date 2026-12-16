@@ -532,7 +532,9 @@ class NamedEntityMixin(metaclass=ExtendedType, mixin=True):
 	A ``NamedEntityMixin`` is a mixin class for all VHDL entities that have an identifier.
 
 	Protected variables :attr:`_identifier` and :attr:`_normalizedIdentifier` are available to derived classes as well as
-	two readonly properties :attr:`Identifier` and :attr:`NormalizedIdentifier` for public access.
+	two readonly properties :attr:`Identifier` and :attr:`NormalizedIdentifier` for public access. The readonly
+	properties :attr:`Identifiers` and :attr:`NormalizedIdentifiers` return them as a tuple, like the ones of
+	:class:`MultipleNamedEntityMixin`.
 
 	.. seealso::
 
@@ -581,6 +583,37 @@ class NamedEntityMixin(metaclass=ExtendedType, mixin=True):
 		:returns: Normalized name of a model entity.
 		"""
 		return self._normalizedIdentifier
+
+	@readonly
+	def Identifiers(self) -> tuple[str, ...]:
+		"""
+		Read-only property to return the model entity's identifier (:attr:`_identifier`) as a tuple of one identifier.
+
+		.. seealso::
+
+		   :data:`~pyVHDLModel.Base.MultipleNamedEntityMixin.Identifiers`
+		      |rarr| The identifiers of a plurally named entity.
+
+		:returns: Tuple of the identifier.
+		"""
+		return (self._identifier, )
+
+	@readonly
+	def NormalizedIdentifiers(self) -> tuple[str, ...]:
+		"""
+		Read-only property to return the model entity's normalized identifier (:attr:`_normalizedIdentifier`) as a tuple of
+		one identifier.
+
+		.. seealso::
+
+		   :data:`~pyVHDLModel.Base.MultipleNamedEntityMixin.NormalizedIdentifiers`
+		      |rarr| The normalized identifiers of a plurally named entity.
+		   :term:`Normalized`
+		      |rarr| Glossary entry of normalized identifiers.
+
+		:returns: Tuple of the normalized identifier.
+		"""
+		return (self._normalizedIdentifier, )
 
 	def GetIdentifier(self, normalizedIdentifier: str) -> str:
 		"""
@@ -766,62 +799,6 @@ class MultipleNamedEntityMixin(
 
 
 @export
-def identifiersOf(item) -> tuple[str, ...]:
-	"""
-	Return an item's identifier(s), regardless of how many names its declaration carries.
-
-	VHDL entities come in two shapes: singularly named ones deriving from :class:`NamedEntityMixin`
-	(``generic (type T)``, ``GenericProcedureInterfaceItem``, ...) and plurally named ones deriving from
-	:class:`MultipleNamedEntityMixin`, where one declaration names several items at once
-	(``port (p1, p2 : in bit)``, and every ``Constant``/``Signal``/``Variable``/``File``-derived item).
-
-	:param item:       A singularly or plurally named entity.
-	:returns:          The item's identifiers.
-	:raises TypeError: If the item is neither singularly nor plurally named.
-
-	.. seealso::
-
-	   :func:`normalizedIdentifiersOf`
-	     The same, but normalized (lower case) - use that for dictionary keys and name resolution.
-	"""
-	if isinstance(item, MultipleNamedEntityMixin):
-		return item._identifiers
-	elif isinstance(item, NamedEntityMixin):
-		return (item._identifier, )
-
-	ex = TypeError(f"Item '{item}' is neither a NamedEntityMixin nor a MultipleNamedEntityMixin.")
-	ex.add_note(f"Got type '{getFullyQualifiedName(item)}'.")
-	raise ex
-
-
-@export
-def normalizedIdentifiersOf(item) -> tuple[str, ...]:
-	"""
-	Return an item's normalized (lower case) identifier(s).
-
-	This is the form used as dictionary keys and for name resolution, because VHDL identifiers are
-	case-insensitive.
-
-	:param item:       A singularly or plurally named entity.
-	:returns:          The item's normalized identifiers.
-	:raises TypeError: If the item is neither singularly nor plurally named.
-
-	.. seealso::
-
-	   :func:`identifiersOf`
-	     The same, but as written in the source - use that for rendering.
-	"""
-	if isinstance(item, MultipleNamedEntityMixin):
-		return item._normalizedIdentifiers
-	elif isinstance(item, NamedEntityMixin):
-		return (item._normalizedIdentifier, )
-
-	ex = TypeError(f"Item '{item}' is neither a NamedEntityMixin nor a MultipleNamedEntityMixin.")
-	ex.add_note(f"Got type '{getFullyQualifiedName(item)}'.")
-	raise ex
-
-
-@export
 def normalizedDeclaredNamesOf(item: ModelEntity) -> tuple[str, ...]:
 	"""
 	Return the normalized (lower case) names an item declares in its declarative region.
@@ -835,11 +812,13 @@ def normalizedDeclaredNamesOf(item: ModelEntity) -> tuple[str, ...]:
 
 	.. seealso::
 
-	   :func:`normalizedIdentifiersOf`
-	     The normalized identifiers of a singularly or plurally named entity.
+	   :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifiers`
+	      |rarr| The normalized identifier of a singularly named entity.
+	   :data:`~pyVHDLModel.Base.MultipleNamedEntityMixin.NormalizedIdentifiers`
+	      |rarr| The normalized identifiers of a plurally named entity.
 	"""
 	if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin)):
-		return normalizedIdentifiersOf(item)
+		return item.NormalizedIdentifiers
 	elif isinstance(item, LabeledEntityMixin) and item._normalizedLabel is not None:
 		return (item._normalizedLabel, )
 

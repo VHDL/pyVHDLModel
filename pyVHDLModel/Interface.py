@@ -45,8 +45,7 @@ from pyTooling.MetaClasses   import ExtendedType, abstractclass, expects
 
 from pyVHDLModel.Symbol      import Symbol, SubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol
 from pyVHDLModel.Base        import ModelEntity, DocumentedEntityMixin, NamedEntityMixin, OptionallyNamedEntityMixin, \
-                                    MultipleNamedEntityMixin, CopyMixin, identifiersOf, ExpressionUnion, Mode, \
-                                    ReservedWord
+                                    MultipleNamedEntityMixin, CopyMixin, ExpressionUnion, Mode, ReservedWord
 from pyVHDLModel.Exception   import NotAChildError
 from pyVHDLModel.Object      import Constant, Signal, Variable, File
 from pyVHDLModel.Subprogram  import Procedure, Function
@@ -2464,7 +2463,7 @@ class GenericGroup(InterfaceGroup):
 				raise ex
 			elif item._group is not None:
 				ex = ValueError("Element of parameter 'genericItems' is in a generic group of a language construct.")
-				ex.add_note(f"Got generic '{', '.join(identifiersOf(item))}' of {getTypeName(item._parent)}.")
+				ex.add_note(f"Got generic '{', '.join(item.Identifiers)}' of {getTypeName(item._parent)}.")
 				raise ex
 
 			genericItemList.append(item)
@@ -2505,7 +2504,7 @@ class GenericGroup(InterfaceGroup):
 
 		:returns: Formatted generic group.
 		"""
-		names = ", ".join(name for item in self._genericItems for name in identifiersOf(item))
+		names = ", ".join(name for item in self._genericItems for name in item.Identifiers)
 		return f"GenericGroup: {self._identifier} ({len(self._genericItems)}): {names}"
 
 
@@ -2608,7 +2607,7 @@ class PortGroup(InterfaceGroup):
 
 		:returns: Formatted port group.
 		"""
-		names = ", ".join(name for item in self._portItems for name in identifiersOf(item))
+		names = ", ".join(name for item in self._portItems for name in item.Identifiers)
 		return f"PortGroup: {self._identifier} ({len(self._portItems)}): {names}"
 
 
@@ -2711,5 +2710,5 @@ class ParameterGroup(InterfaceGroup):
 
 		:returns: Formatted parameter group.
 		"""
-		names = ", ".join(name for item in self._parameterItems for name in identifiersOf(item))
+		names = ", ".join(name for item in self._parameterItems for name in item.Identifiers)
 		return f"ParameterGroup: {self._identifier} ({len(self._parameterItems)}): {names}"

@@ -94,6 +94,12 @@ Version 0.46.0 (2026)
      :exc:`~pyVHDLModel.Exception.PackageInstantiationNotLinkedError`. Now the library clauses of the enclosing design
      unit apply, and the enclosing design unit depends on the uninstantiated package; the hierarchy graph has no edge
      for it.
+   * A component declared in a generate statement or a block statement wasn't found by
+     :meth:`~pyVHDLModel.Design.LinkComponents` and :meth:`~pyVHDLModel.Design.LinkInstantiations`: their declared
+     items were indexed only later, while resolving type marks. A component instantiation raised
+     :exc:`~pyVHDLModel.Namespace.ExtendedKeyError`, or a :exc:`TypeError`, if an entity of the same name was found
+     instead. :meth:`~pyVHDLModel.Library.IndexArchitectures` indexes the declarative regions nested in an architecture
+     now.
 
    .. rubric:: Documentation
 

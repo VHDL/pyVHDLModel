@@ -204,15 +204,27 @@ class GenericInterfaceItems(Testcase):
 		self.assertEqual("proc", item.Identifier)
 
 	def test_GenericProcedureInterfaceItem_WithDocumentation(self) -> None:
-		"""Regression test: the constructor used to forward ``(identifier, documentation, parent)``
+		"""
+		A generic procedure keeps its documentation.
+
+		Regression test: the constructor used to forward ``(identifier, documentation, parent)``
 		positionally into ``Procedure.__init__``'s real signature
 		``(identifier, genericItems, parameterItems, ...)``, so a non-``None`` ``documentation`` landed
 		in the ``genericItems`` slot and got iterated as if it were a list of interface items (crashing
-		on anything but ``None``/an empty iterable). Fixed by forwarding both as keyword arguments."""
+		on anything but ``None``/an empty iterable). Fixed by forwarding both as keyword arguments.
+		"""
 		item = GenericProcedureInterfaceItem("proc", documentation="some documentation")
 
 		self.assertEqual("proc", item.Identifier)
 		self.assertEqual("some documentation", item.Documentation)
+
+	def test_GenericProcedureInterfaceItem_Parameters(self) -> None:
+		"""``generic (procedure log(msg : string));`` (VHDL-2008)"""
+		parameter = _parameter("msg")
+		item =      GenericProcedureInterfaceItem("log", [parameter])
+
+		self.assertListEqual([parameter], item.ParameterItems)
+		self.assertIs(item, parameter.Parent)
 
 	def test_GenericProcedureInterfaceItem_Mixin(self) -> None:
 		"""A generic procedure is a generic subprogram and a generic interface item."""
@@ -222,21 +234,36 @@ class GenericInterfaceItems(Testcase):
 		self.assertIsInstance(item, GenericInterfaceItemMixin)
 
 	def test_GenericFunctionInterfaceItem(self) -> None:
-		"""``generic (function func return boolean);`` (VHDL-2008) - regression test (HIGH PRIORITY,
-		confirmed live via pyGHDL.dom's actual translation dispatch, not just a landmine):
+		"""
+		``generic (function func return boolean);`` (VHDL-2008)
+
+		Regression test (HIGH PRIORITY, confirmed live via pyGHDL.dom's actual translation dispatch, not just a landmine):
 		``GenericFunctionInterfaceItem`` had no ``returnType`` parameter of its own, so
 		``super().__init__(identifier, documentation, parent)`` misaligned against
 		``Function.__init__``'s real signature - ``documentation`` landed in the ``returnType`` slot,
 		and ``Function.__init__`` unconditionally does ``returnType.Parent = self``, which crashed on
 		anything but a real ``Symbol`` (including the plain, no-docs case, since ``None`` has no
 		``Parent`` either). Fixed by adding a real ``returnType`` parameter and forwarding
-		``documentation``/``parent`` as keyword arguments."""
+		``documentation``/``parent`` as keyword arguments.
+		"""
 		returnType = _subtypeSymbol("boolean")
 		item = GenericFunctionInterfaceItem("func", returnType)
 
 		self.assertEqual("func", item.Identifier)
 		self.assertIs(returnType, item.ReturnType)
 		self.assertIs(item, returnType.Parent)
+
+	def test_GenericFunctionInterfaceItem_Parameters(self) -> None:
+		"""``generic (function cmp(a, b : integer) return boolean);`` (VHDL-2008)"""
+		parameter = _parameter("a", "b")
+		group =     ParameterGroup([parameter], name="operands")
+		item =      GenericFunctionInterfaceItem("cmp", _subtypeSymbol("boolean"), [parameter], parameterGroups=[group])
+
+		self.assertListEqual([parameter], item.ParameterItems)
+		self.assertEqual(2, item.ParameterCount)
+		self.assertIs(item, parameter.Parent)
+		self.assertListEqual([group], item.ParameterGroups)
+		self.assertIs(group, parameter.Group)
 
 	def test_GenericFunctionInterfaceItem_Mixin(self) -> None:
 		"""A generic function is a generic subprogram and a generic interface item."""
@@ -346,7 +373,10 @@ class ParameterInterfaceItems(Testcase):
 		self.assertEqual(("f",), item.Identifiers)
 
 	def test_ParameterConstantInterfaceItem_WithDocumentation(self) -> None:
-		"""Regression test: every ``Generic*``/``Parameter*InterfaceItem`` class calls its mixin's own
+		"""
+		A constant parameter keeps its documentation.
+
+		Regression test: every ``Generic*``/``Parameter*InterfaceItem`` class calls its mixin's own
 		``__init__(self)`` (no arguments) *after* the primary base already set ``documentation``
 		correctly. Since ``InterfaceItemMixin`` used to inherit ``DocumentedEntityMixin`` itself, that
 		trailing, argument-less call silently reset ``_documentation`` back to ``None`` every time - a
@@ -355,7 +385,8 @@ class ParameterInterfaceItems(Testcase):
 		removing ``DocumentedEntityMixin`` from ``InterfaceItemMixin``'s bases instead of removing the
 		call: every concrete interface item is already a documentable entity via its primary base
 		(constant, signal, variable, file, type, subprogram, or package), so the mixin never needed to
-		carry documentation of its own."""
+		carry documentation of its own.
+		"""
 		item = ParameterConstantInterfaceItem(["c"], Mode.In, _subtypeSymbol("natural"), documentation="some documentation")
 
 		self.assertEqual("some documentation", item.Documentation)
@@ -525,9 +556,12 @@ class Groups(Testcase):
 		self.assertEqual("GenericGroup: generics (1): T", str(group))
 
 	def test_GenericGroup_MixedItemShapes(self) -> None:
-		"""``generic (type T; G : positive := 8);`` - a single generic clause legally mixes a
-		``NamedEntityMixin``-based item (``GenericTypeInterfaceItem``) with a
-		``MultipleNamedEntityMixin``-based one (``GenericConstantInterfaceItem``)."""
+		"""
+		``generic (type T; G : positive := 8);``
+
+		A single generic clause legally mixes a ``NamedEntityMixin``-based item (``GenericTypeInterfaceItem``) with a
+		``MultipleNamedEntityMixin``-based one (``GenericConstantInterfaceItem``).
+		"""
 		typeItem = GenericTypeInterfaceItem("T")
 		constantItem = GenericConstantInterfaceItem(["G"], Mode.In, _subtypeSymbol("positive"))
 		group = GenericGroup([typeItem, constantItem])

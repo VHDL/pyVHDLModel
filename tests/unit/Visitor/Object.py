@@ -102,6 +102,94 @@ class SubtypeIndications(Testcase):
 			("DepartConstrainedArraySubtypeSymbol", symbol),
 		], recorder.Events)
 
+	def test_Array_ElementConstraint(self) -> None:
+		"""The element constraint follows the index constraint."""
+		name =              SimpleName("vec_array_t")
+		index =             SimpleSubtypeSymbol(SimpleName("index"))
+		byte =              SimpleSubtypeSymbol(SimpleName("byte_range"))
+		elementConstraint = ArrayElementConstraint([byte])
+		symbol =            ConstrainedArraySubtypeSymbol(name, [index], elementConstraint)
+		recorder =          FullRecorder()
+
+		symbol.Visit(recorder)
+
+		self.assertEqual([
+			("VisitConstrainedArraySubtypeSymbol",  symbol),
+			("VisitSimpleName",                     name),
+			("DepartSimpleName",                    name),
+			("VisitIndexConstraint",                symbol),
+			("VisitSymbol",                         index),
+			("VisitSimpleName",                     index.Name),
+			("DepartSimpleName",                    index.Name),
+			("DepartSymbol",                        index),
+			("DepartIndexConstraint",               symbol),
+			("VisitArrayElementConstraint",         elementConstraint),
+			("VisitIndexConstraint",                elementConstraint),
+			("VisitSymbol",                         byte),
+			("VisitSimpleName",                     byte.Name),
+			("DepartSimpleName",                    byte.Name),
+			("DepartSymbol",                        byte),
+			("DepartIndexConstraint",               elementConstraint),
+			("DepartArrayElementConstraint",        elementConstraint),
+			("DepartConstrainedArraySubtypeSymbol", symbol),
+		], recorder.Events)
+
+	def test_Array_Open(self) -> None:
+		"""``open`` in place of an index constraint is one event, also in an element constraint."""
+		name =              SimpleName("matrix_t")
+		elementConstraint = ArrayElementConstraint([])
+		symbol =            ConstrainedArraySubtypeSymbol(name, [], elementConstraint)
+		recorder =          FullRecorder()
+
+		symbol.Visit(recorder)
+
+		self.assertEqual([
+			("VisitConstrainedArraySubtypeSymbol",  symbol),
+			("VisitSimpleName",                     name),
+			("DepartSimpleName",                    name),
+			("VisitOpenIndexConstraint",            symbol),
+			("VisitArrayElementConstraint",         elementConstraint),
+			("VisitOpenIndexConstraint",            elementConstraint),
+			("DepartArrayElementConstraint",        elementConstraint),
+			("DepartConstrainedArraySubtypeSymbol", symbol),
+		], recorder.Events)
+
+	def test_Array_RecordElementConstraint(self) -> None:
+		"""A record element constraint as element constraint walks its record constraint."""
+		name =              SimpleName("rec_array_t")
+		field =             RecordElementSymbol(SimpleName("data"))
+		byte =              SimpleSubtypeSymbol(SimpleName("byte_range"))
+		fieldRange =        ArrayElementConstraint([byte])
+		elementConstraint = RecordElementConstraint({field: fieldRange})
+		symbol =            ConstrainedArraySubtypeSymbol(name, [], elementConstraint)
+		recorder =          FullRecorder()
+
+		symbol.Visit(recorder)
+
+		self.assertEqual([
+			("VisitConstrainedArraySubtypeSymbol",  symbol),
+			("VisitSimpleName",                     name),
+			("DepartSimpleName",                    name),
+			("VisitOpenIndexConstraint",            symbol),
+			("VisitRecordElementConstraint",        elementConstraint),
+			("VisitRecordConstraint",               elementConstraint),
+			("VisitSymbol",                         field),
+			("VisitSimpleName",                     field.Name),
+			("DepartSimpleName",                    field.Name),
+			("DepartSymbol",                        field),
+			("VisitArrayElementConstraint",         fieldRange),
+			("VisitIndexConstraint",                fieldRange),
+			("VisitSymbol",                         byte),
+			("VisitSimpleName",                     byte.Name),
+			("DepartSimpleName",                    byte.Name),
+			("DepartSymbol",                        byte),
+			("DepartIndexConstraint",               fieldRange),
+			("DepartArrayElementConstraint",        fieldRange),
+			("DepartRecordConstraint",              elementConstraint),
+			("DepartRecordElementConstraint",       elementConstraint),
+			("DepartConstrainedArraySubtypeSymbol", symbol),
+		], recorder.Events)
+
 	def test_Record(self) -> None:
 		"""Each record element constraint is the element's name followed by its element constraint."""
 		name =       SimpleName("frame")

@@ -51,13 +51,14 @@ from pyVHDLModel.Regions     import ConcurrentDeclarationRegionMixin, Declarativ
                                     SequentialDeclarationRegionMixin, WithGenericsMixin, WithPortsMixin
 from pyVHDLModel.Name        import Name
 from pyVHDLModel.Symbol      import ComponentInstantiationSymbol, EntityInstantiationSymbol, ArchitectureSymbol, \
-                                    ConfigurationInstantiationSymbol, Symbol, SignalSymbol
+                                    ConfigurationInstantiationSymbol, Symbol, SignalSymbol, AggregateSymbol, \
+                                    SignalTargetSymbols
 from pyVHDLModel.Association import ParameterAssociationItem, GenericAssociationItem, PortAssociationItem, \
                                     GenericMapAspectMixin, PortMapAspectMixin
 from pyVHDLModel.Interface   import PortInterfaceItemMixin, GenericInterfaceItemMixin, GenericGroup, PortGroup
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, SignalAssignmentMixin, AllowBlackboxMixin, \
                                     ConditionalWaveform, SelectedWaveform, ConditionalWaveformsMixin, WaveformMixin, \
-                                    ExpressionMixin, SelectedWaveformsMixin
+                                    ExpressionMixin, SelectedWaveformsMixin, MatchingMixin
 from pyVHDLModel.Sequential  import SequentialStatement, SequentialStatementsMixin
 
 if TYPE_CHECKING:
@@ -204,25 +205,36 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 
 		:param statement: The concurrent statement of this construct.
 		"""
-		if isinstance(statement, (EntityInstantiation, ComponentInstantiation, ConfigurationInstantiation)):
-			self._instantiations[statement._normalizedLabel] = statement
-		elif isinstance(statement, (ForGenerateStatement, IfGenerateStatement, CaseGenerateStatement)):
-			self._hierarchy[statement._normalizedLabel] = statement
+		self._AddToLookupTable(statement)
+		if isinstance(statement, GenerateStatement):
 			statement.IndexStatement()
 		elif isinstance(statement, ConcurrentBlockStatement):
-			self._hierarchy[statement._normalizedLabel] = statement
 			statement.IndexStatements()
 
-	def _UnindexStatement(self, statement: ConcurrentStatement) -> None:
+	def _AddToLookupTable(self, statement: ConcurrentStatement) -> None:
 		"""
-		Remove an instantiation, a block or a generate statement from its lookup table.
+		Add an instantiation, a block or a generate statement to the lookup table matching its kind.
+
+		A label declared twice (e.g. by a parser) refers to the statement added last.
 
 		:param statement: The concurrent statement of this construct.
 		"""
-		if self._instantiations.get(statement._normalizedLabel) is statement:
-			del self._instantiations[statement._normalizedLabel]
-		elif self._hierarchy.get(statement._normalizedLabel) is statement:
-			del self._hierarchy[statement._normalizedLabel]
+		if isinstance(statement, (EntityInstantiation, ComponentInstantiation, ConfigurationInstantiation)):
+			self._instantiations[statement._normalizedLabel] = statement
+		elif isinstance(statement, (GenerateStatement, ConcurrentBlockStatement)):
+			self._hierarchy[statement._normalizedLabel] = statement
+
+	def _FillLookupTables(self) -> None:
+		"""
+		Fill the lookup tables (:attr:`_instantiations`, :attr:`_hierarchy`) again, in statement order.
+
+		A label declared twice refers to the statement declared last, as after :meth:`IndexStatements`. The statements
+		nested in a block or a generate statement aren't indexed again.
+		"""
+		self._instantiations.clear()
+		self._hierarchy.clear()
+		for statement in self._statements:
+			self._AddToLookupTable(statement)
 
 	def AddStatement(self, statement: ConcurrentStatement) -> None:
 		"""
@@ -252,7 +264,8 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 
 		The statement's parent is set to this construct: a process, block or generate statement connects its namespace to
 		this construct's namespace. If the statements are indexed (:meth:`IndexStatements`), an instantiation, a block or
-		a generate statement is added to the lookup table matching its kind, and the statements nested in it are indexed.
+		a generate statement is added to the lookup table matching its kind, at its position in statement order, and the
+		statements nested in it are indexed.
 
 		A statement label is declared in the declarative region of this construct: it may neither repeat another
 		statement's label, nor an identifier declared in the region, including the region an entity shares with its
@@ -325,6 +338,8 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 		statement.Parent = self
 		if self._areStatementsIndexed:
 			self._IndexStatement(statement)
+			if self._statements[-1] is not statement:
+				self._FillLookupTables()
 
 	def InsertStatementBefore(self, statement: ConcurrentStatement, before: ConcurrentStatement) -> None:
 		"""
@@ -423,9 +438,10 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 		Remove a concurrent statement from this construct.
 
 		The statement is detached: its parent is cleared. If the statements are indexed, an instantiation, a block or a
-		generate statement is removed from its lookup table. The statement itself is unchanged and can be added to another
-		construct, or inserted at another position. A removed process, block or generate statement keeps the link of its
-		namespace to this construct's namespace.
+		generate statement is removed from its lookup table; a label declared twice (e.g. by a parser) refers to the
+		remaining statement declared last. The statement itself is unchanged and can be added to another construct, or
+		inserted at another position. A removed process, block or generate statement keeps the link of its namespace to
+		this construct's namespace.
 
 		:param statement:       The concurrent statement to remove.
 		:raises ValueError:     If parameter 'statement' is ``None``.
@@ -461,18 +477,18 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 				parent=self
 			)
 
-		if self._areStatementsIndexed:
-			self._UnindexStatement(statement)
-
 		del self._statements[index]
 		statement._parent = None
+		if self._areStatementsIndexed:
+			self._FillLookupTables()
 
 	def MoveStatement(self, statement: ConcurrentStatement, index: int) -> None:
 		"""
 		Move a concurrent statement to a position of this construct.
 
 		The statement stays a statement of this construct: only the order of the statements changes. If the statements are
-		indexed (:meth:`IndexStatements`), the lookup tables are unchanged.
+		indexed (:meth:`IndexStatements`), the lookup tables follow the new order; a label declared twice (e.g. by a
+		parser) refers to the statement declared last.
 
 		:param statement:       The concurrent statement to move.
 		:param index:           Position of the statement after the move, from ``0`` (first) to the number of statements
@@ -530,6 +546,8 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 		newIndex = index if index >= 0 else len(self._statements) + index
 		del self._statements[currentIndex]
 		self._statements.insert(newIndex, statement)
+		if self._areStatementsIndexed:
+			self._FillLookupTables()
 
 	def MoveStatementBefore(self, statement: ConcurrentStatement, before: ConcurrentStatement) -> None:
 		"""
@@ -2240,7 +2258,7 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin):
 	def __init__(
 		self,
 		label:         Nullable[str],
-		target:        SignalSymbol,
+		target:        SignalTargetSymbols,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
 	) -> None:
@@ -2248,10 +2266,13 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin):
 		Initializes a concurrent signal assignment.
 
 		:param label:         The label of a model entity.
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
@@ -2280,7 +2301,7 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol,
+		target: SignalTargetSymbols,
 		waveform: Iterable[WaveformElement],
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -2289,11 +2310,14 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		Initializes a simple concurrent signal assignment.
 
 		:param label:         The label of a model entity.
-		:param target:        Reference to the assignment's destination.
+		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param waveform:      List of all waveform elements, in the order they were written.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'target' is None.
+		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                      :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, target, documentation, parent)
 		WaveformMixin.__init__(self, waveform)
@@ -2313,13 +2337,19 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 
 
 @export
-class ConcurrentSelectedSignalAssignment(ConcurrentSignalAssignment, ExpressionMixin, SelectedWaveformsMixin):
+class ConcurrentSelectedSignalAssignment(
+	ConcurrentSignalAssignment,
+	ExpressionMixin,
+	SelectedWaveformsMixin,
+	MatchingMixin
+):
 	"""
 	Represents a selected concurrent signal assignment.
 
 	The selector is available as :data:`Expression`, the alternatives as :data:`SelectedWaveforms`,
 	a list of :class:`~pyVHDLModel.Common.SelectedWaveform`. The model holds them in a list and has
-	no distinct field per alternative, so the markers below name list elements.
+	no distinct field per alternative, so the markers below name list elements. A matching selected assignment
+	(``select?``) has :data:`IsMatching` set.
 
 	.. admonition:: Example
 
@@ -2341,9 +2371,10 @@ class ConcurrentSelectedSignalAssignment(ConcurrentSignalAssignment, ExpressionM
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol,
+		target: SignalTargetSymbols,
 		expression: ExpressionUnion,
 		selectedWaveforms: Iterable[SelectedWaveform],
+		isMatching: bool = False,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -2351,16 +2382,24 @@ class ConcurrentSelectedSignalAssignment(ConcurrentSignalAssignment, ExpressionM
 		Initializes a selected concurrent signal assignment.
 
 		:param label:             The label of a model entity.
-		:param target:            Reference to the assignment's destination.
+		:param target:            Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param expression:        The selector expression.
 		:param selectedWaveforms: All alternatives, in order.
+		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
+		                          ``False``, an ordinary selected assignment.
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:       If parameter 'target' is None.
+		:raises TypeError:        If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                          :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
+		:raises ValueError:       If parameter 'isMatching' is None.
+		:raises TypeError:        If parameter 'isMatching' is not of type :class:`bool`.
 		"""
 		super().__init__(label, target, documentation, parent)
 		ExpressionMixin.__init__(self, expression)
 		SelectedWaveformsMixin.__init__(self, selectedWaveforms)
+		MatchingMixin.__init__(self, isMatching)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2406,7 +2445,7 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 	def __init__(
 		self,
 		label: Nullable[str],
-		target: SignalSymbol,
+		target: SignalTargetSymbols,
 		conditionalWaveforms: Iterable[ConditionalWaveform],
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -2415,11 +2454,14 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		Initializes a conditional concurrent signal assignment.
 
 		:param label:                The label of a model entity.
-		:param target:               Reference to the assignment's destination.
+		:param target:               Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param conditionalWaveforms: All alternatives, in order.
 		:param documentation:        Optional, the documentation comment associated with this declaration.
 		                             Default: ``None``, no documentation.
 		:param parent:               Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:          If parameter 'target' is None.
+		:raises TypeError:           If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol` or
+		                             :class:`~pyVHDLModel.Symbol.AggregateSymbol`.
 		"""
 		super().__init__(label, target, documentation, parent)
 		ConditionalWaveformsMixin.__init__(self, conditionalWaveforms)

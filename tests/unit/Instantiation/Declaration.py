@@ -57,6 +57,10 @@ class EntityClassEnum(Testcase):
 			with self.subTest(entityClass=entityClass.name):
 				self.assertIs(ReservedWord[entityClass.name], entityClass.ReservedWord)
 
+	def test_Value(self) -> None:
+		self.assertEqual(20, EntityClass.Others.value)
+		self.assertIs(EntityClass.View, EntityClass(19))
+
 
 class Aliases(Testcase):
 	"""

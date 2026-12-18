@@ -394,7 +394,10 @@ Subtype indications
    (:class:`~pyVHDLModel.Symbol.ConstrainedRecordSubtypeSymbol`, ``frame_t(data(7 downto 0))``). In a record
    constraint, each record element is followed by its element constraint: an array constraint
    (:class:`~pyVHDLModel.Symbol.ArrayElementConstraint`, ``data(7 downto 0)``) or a nested record constraint
-   (:class:`~pyVHDLModel.Symbol.RecordElementConstraint`, ``inner(field(3 downto 0))``).
+   (:class:`~pyVHDLModel.Symbol.RecordElementConstraint`, ``inner(field(3 downto 0))``). An array constraint without
+   ranges is written with the reserved word ``open`` in place of the index constraint (``vec_array_t(open)``); an
+   element constraint of the array's elements follows the index constraint (``vec_array_t(0 to 3)(7 downto 0)``,
+   ``rec_array_t(open)(data(7 downto 0))``).
 
 Object declarations
    Constants, deferred constants, variables, shared variables, signals and files are written with their identifiers,

@@ -206,7 +206,7 @@ class UseItem(Testcase):
 		"""``use ieee.std_logic_1164.std_logic;`` brings the literals of ``std_ulogic`` along."""
 		libraryClause = LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))])
 		entity =        Entity("e", [libraryClause, _use("ieee.std_logic_1164.std_logic")])
-		design =        _design(entity)
+		design =        _design(entity, ieee=True)
 		stdULogic =     design.GetPackage("ieee", "std_logic_1164").Types["std_ulogic"]
 
 		self.assertIn(stdULogic.Literals[4], entity._namespace.Lookup("'Z'").Declarations)
@@ -628,7 +628,7 @@ class LibraryNames(Testcase):
 	def test_IsLibraryVisible(self) -> None:
 		"""``work`` and ``std`` are visible, a library with a library clause too, not the working library's real name."""
 		entity = Entity("e", [_libraryClause("ieee")])
-		_design(entity)
+		_design(entity, ieee=True)
 
 		self.assertTrue(entity.IsLibraryVisible("work"))
 		self.assertTrue(entity.IsLibraryVisible("std"))
@@ -638,7 +638,7 @@ class LibraryNames(Testcase):
 	def test_IsLibraryVisible_Architecture(self) -> None:
 		"""An architecture sees the library clauses of its entity."""
 		architecture = Architecture("rtl", _entitySymbol("e"))
-		_design(Entity("e", [_libraryClause("ieee")]), architecture)
+		_design(Entity("e", [_libraryClause("ieee")]), architecture, ieee=True)
 
 		self.assertTrue(architecture.IsLibraryVisible("ieee"))
 
@@ -814,7 +814,7 @@ class LibraryNames(Testcase):
 			"Library 'nolib' referenced by library clause of design unit 'e' doesn't exist in design.",
 			str(context.exception)
 		)
-		self.assertListEqual(["Known libraries: 'std', 'ieee', 'lib'"], context.exception.__notes__)
+		self.assertListEqual(["Known libraries: 'std', 'lib'"], context.exception.__notes__)
 		self.assertEqual("nolib", context.exception.LibraryName)
 		self.assertIs(entity, context.exception.DesignUnit)
 		self.assertIs(entity._libraryReferences[0]._symbols[0], context.exception.LibrarySymbol)
@@ -860,7 +860,7 @@ class LibraryNames(Testcase):
 		"""``context work.c;`` in the context clause of an architecture (GHDL accepts)."""
 		referencedContext = Context("c", [_libraryClause("ieee")])
 		architecture =      Architecture("rtl", _entitySymbol("e"), [_contextReference("work", "c")])
-		_design(referencedContext, Entity("e"), architecture)
+		_design(referencedContext, Entity("e"), architecture, ieee=True)
 
 		self.assertDictEqual({"c": referencedContext}, architecture.ReferencedContexts["lib"])
 
@@ -870,7 +870,7 @@ class LibraryNames(Testcase):
 			"e",
 			[_libraryClause("ieee"), _use("ieee.std_logic_1164.all"), _use("work.p.all"), _contextReference("work", "c")]
 		)
-		design = _design(self._package, Context("c", [_libraryClause("ieee")]), entity)
+		design = _design(self._package, Context("c", [_libraryClause("ieee")]), entity, ieee=True)
 
 		self.assertDictEqual({"p": self._package}, entity.ReferencedPackages["lib"])
 		self.assertDictEqual(

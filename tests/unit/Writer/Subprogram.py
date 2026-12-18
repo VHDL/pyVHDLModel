@@ -46,7 +46,7 @@ from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTyp
 from pyVHDLModel.Name            import SimpleName
 from pyVHDLModel.Object          import Constant, Variable
 from pyVHDLModel.Sequential      import NullStatement
-from pyVHDLModel.Subprogram      import Procedure, Function, ProcedureMethod, FunctionMethod
+from pyVHDLModel.Subprogram      import Procedure, Function, Operator, ProcedureMethod, FunctionMethod
 from pyVHDLModel.Symbol          import SubprogramReferenceSymbol
 from pyVHDLModel.Type            import ProtectedType, ProtectedTypeBody
 
@@ -65,6 +65,11 @@ def _parameters() -> list:
 		ParameterConstantInterfaceItem(["a"], Mode.In, _subtypeSymbol("integer")),
 		ParameterVariableInterfaceItem(["b"], Mode.Out, _subtypeSymbol("integer"))
 	]
+
+
+def _operands() -> list:
+	"""Two constant parameters of type ``bit_vector``."""
+	return [ParameterConstantInterfaceItem(["l", "r"], Mode.Default, _subtypeSymbol("bit_vector"))]
 
 
 class Declarations(Testcase):
@@ -134,6 +139,27 @@ class Declarations(Testcase):
 			);
 			"""), VHDLWriter().Format(procedure))
 
+	def test_Operator(self) -> None:
+		"""The operator symbol of an operator is written in quotation marks."""
+		operator = Operator("and", _subtypeSymbol("bit"), parameterItems=_operands())
+
+		self.assertEqual('function "and" (constant l, r : bit_vector) return bit;\n', VHDLWriter().Format(operator))
+
+	def test_Operator_Function(self) -> None:
+		"""A function with an operator symbol as identifier is an operator, even if it isn't an :class:`Operator`."""
+		function = Function("/", _subtypeSymbol("bit_vector"), parameterItems=_operands())
+
+		self.assertEqual(
+			'function "/" (constant l, r : bit_vector) return bit_vector;\n',
+			VHDLWriter().Format(function)
+		)
+
+	def test_Operator_Quoted(self) -> None:
+		"""An operator symbol given in quotation marks is written as is."""
+		function = Function('"AND"', _subtypeSymbol("bit"), parameterItems=_operands())
+
+		self.assertEqual('function "AND" (constant l, r : bit_vector) return bit;\n', VHDLWriter().Format(function))
+
 	def test_UpperCase(self) -> None:
 		function = Function("value", _subtypeSymbol("natural"), False)
 		writer =   VHDLWriter(VHDLStyle(KeywordCase.Upper))
@@ -166,6 +192,17 @@ class Bodies(Testcase):
 			begin
 			end function one;
 			"""), VHDLWriter().Format(function))
+
+	def test_Operator(self) -> None:
+		"""The operator symbol after ``end`` is written in quotation marks."""
+		operator = Operator("xor", _subtypeSymbol("bit"), parameterItems=_operands(), statements=[NullStatement()])
+
+		self.assertEqual(dedent("""\
+			function "xor" (constant l, r : bit_vector) return bit is
+			begin
+			  null;
+			end function "xor";
+			"""), VHDLWriter().Format(operator))
 
 	def test_Nested(self) -> None:
 		inner =     Procedure("inner", declaredItems=[Variable(["v"], _subtypeSymbol("bit"))])
@@ -224,6 +261,11 @@ class GenericSubprograms(Testcase):
 
 		self.assertEqual("function compare return boolean", VHDLWriter().Format(function))
 
+	def test_Operator(self) -> None:
+		function = GenericFunctionInterfaceItem(">", _subtypeSymbol("boolean"))
+
+		self.assertEqual('function ">" return boolean', VHDLWriter().Format(function))
+
 	def test_InGenericClause(self) -> None:
 		procedure = GenericProcedureInterfaceItem("log")
 		procedure.AddParameterItem(ParameterConstantInterfaceItem(["message"], Mode.In, _subtypeSymbol("string")))
@@ -263,6 +305,20 @@ class Instantiations(Testcase):
 
 		self.assertEqual(dedent("""\
 			function maximum_byte is new maximum
+			  generic map (
+			    byte
+			  );
+			"""), VHDLWriter().Format(instantiation))
+
+	def test_Operator(self) -> None:
+		instantiation = FunctionInstantiation(
+			"+",
+			SubprogramReferenceSymbol(SimpleName("add")),
+			genericAssociationItems=[GenericAssociationItem(None, _subtypeSymbol("byte"))]
+		)
+
+		self.assertEqual(dedent("""\
+			function "+" is new add
 			  generic map (
 			    byte
 			  );

@@ -327,7 +327,7 @@ class Names(Testcase):
 
 	def test_PredefinedPackages(self) -> None:
 		"""The type marks of the predefined packages are resolved, e.g. ``natural`` is a subtype of ``integer``."""
-		design = _design(analyze=False)
+		design = _design(analyze=False, ieee=True)
 		self.assertListEqual([], _resolve(design))
 		standard =     design.GetPackage("std", "standard")
 		stdLogic1164 = design.GetPackage("ieee", "std_logic_1164")
@@ -355,7 +355,7 @@ class Names(Testcase):
 		"""``ieee.std_logic_1164.std_logic`` with a library clause."""
 		constant = Constant(("c", ), _selectedSubtypeSymbol("ieee", "std_logic_1164", "std_logic"))
 		entity =   Entity("e", [LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))])], declaredItems=[constant])
-		design =   _design(entity, analyze=False)
+		design =   _design(entity, analyze=False, ieee=True)
 		self.assertListEqual([], _resolve(design))
 
 		self.assertIs(design.GetPackage("ieee", "std_logic_1164").Subtypes["std_logic"], constant.Subtype.Reference)

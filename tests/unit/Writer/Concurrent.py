@@ -39,12 +39,15 @@ from pyVHDLModel.Common          import ConditionalWaveform, SelectedWaveform, O
 from pyVHDLModel.Concurrent      import ProcessStatement, ConcurrentProcedureCall, ConcurrentSimpleSignalAssignment, \
                                         ConcurrentSelectedSignalAssignment, ConcurrentConditionalSignalAssignment, \
                                         ConcurrentAssertStatement
+from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import IntegerLiteral, CharacterLiteral, StringLiteral, EnumerationLiteral, \
-                                        PhysicalIntegerLiteral, EqualExpression, GreaterThanExpression, OrExpression
+                                        PhysicalIntegerLiteral, EqualExpression, GreaterThanExpression, OrExpression, \
+                                        SimpleAggregateElement
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
 from pyVHDLModel.Name            import SimpleName, AllName
 from pyVHDLModel.Object          import Variable
 from pyVHDLModel.Sequential      import IndexedChoice, RangedChoice, NullStatement
+from pyVHDLModel.Symbol          import AggregateSymbol
 
 from tests.unit                  import _signalSymbol, _subtypeSymbol
 from tests.unit.Writer           import _object
@@ -61,6 +64,16 @@ class SignalAssignments(Testcase):
 		assignment = ConcurrentSimpleSignalAssignment(None, _signalSymbol("q"), [WaveformElement(_object("d"))])
 
 		self.assertEqual("q <= d;\n", VHDLWriter().Format(assignment))
+
+	def test_Simple_AggregateTarget(self) -> None:
+		"""``(hi, lo) <= ...`` - a group of targets on the left-hand side."""
+		target =     AggregateSymbol([
+			SimpleAggregateElement(_signalSymbol("hi")),
+			SimpleAggregateElement(_signalSymbol("lo"))
+		])
+		assignment = ConcurrentSimpleSignalAssignment(None, target, [WaveformElement(_object("d"))])
+
+		self.assertEqual("(hi, lo) <= d;\n", VHDLWriter().Format(assignment))
 
 	def test_Simple_Waveform(self) -> None:
 		assignment = ConcurrentSimpleSignalAssignment("drive", _signalSymbol("q"), [
@@ -106,6 +119,17 @@ class SignalAssignments(Testcase):
 
 		self.assertEqual(
 			"mux : with sel select q <= a when 0, b when 1 | 2 to 3, c when others;\n",
+			VHDLWriter().Format(assignment)
+		)
+
+	def test_Selected_Matching(self) -> None:
+		assignment = ConcurrentSelectedSignalAssignment("mux", _signalSymbol("q"), _object("sel"), [
+			SelectedWaveform([IndexedChoice(StringLiteral("1-"))], [WaveformElement(_object("a"))]),
+			OthersSelectedWaveform([WaveformElement(_object("c"))])
+		], isMatching=True)
+
+		self.assertEqual(
+			'mux : with sel select? q <= a when "1-", c when others;\n',
 			VHDLWriter().Format(assignment)
 		)
 
@@ -180,6 +204,16 @@ class Processes(Testcase):
 		process = ProcessStatement(sensitivityList=[AllName(None)])
 
 		self.assertEqual("process (all) is\nbegin\nend process;\n", VHDLWriter().Format(process))
+
+	def test_Process_EmptySensitivityList(self) -> None:
+		"""An empty sensitivity list has no VHDL notation."""
+		process = ProcessStatement(sensitivityList=[])
+
+		with self.assertRaises(VHDLWriterError) as context:
+			VHDLWriter().Format(process)
+
+		self.assertEqual("Sensitivity list has no names.", str(context.exception))
+		self.assertIs(process, context.exception.Element)
 
 	def test_Process_WithoutSensitivityList(self) -> None:
 		self.assertEqual("process is\nbegin\nend process;\n", VHDLWriter().Format(ProcessStatement()))

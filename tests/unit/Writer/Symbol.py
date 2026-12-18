@@ -35,15 +35,16 @@ from pyVHDLModel.Association     import GenericAssociationItem, PortAssociationI
 from pyVHDLModel.Base            import Direction, SimpleRange
 from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import CharacterLiteral, IntegerLiteral
-from pyVHDLModel.Formatting.VHDL import VHDLWriter
+from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, SelectedName, AllName, OpenName
 from pyVHDLModel.Object          import Signal
 from pyVHDLModel.Symbol          import LibraryReferenceSymbol, AllPackageMembersReferenceSymbol, \
                                         EntityInstantiationSymbol, SignalSymbol, SimpleSubtypeSymbol, \
                                         IndexedObjectOrFunctionCallSymbol, ConstrainedScalarSubtypeSymbol, \
                                         ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
-                                        RecordElementSymbol, ArrayElementConstraint, ResolutionFunctionSymbol, \
-                                        ArrayElementResolution, RecordResolution, RecordElementResolution
+                                        RecordElementSymbol, ArrayElementConstraint, RecordElementConstraint, \
+                                        ResolutionFunctionSymbol, ArrayElementResolution, RecordResolution, \
+                                        RecordElementResolution
 
 from tests.unit                  import _subtypeSymbol
 from tests.unit.Writer           import _object
@@ -144,6 +145,42 @@ class ResolutionIndications(Testcase):
 		symbol =     ConstrainedArraySubtypeSymbol(SimpleName("std_ulogic_vector"), [constraint], resolution=resolution)
 
 		self.assertEqual("(resolved) std_ulogic_vector(7 downto 0)", VHDLWriter().Format(symbol))
+
+	def test_ConstrainedArraySubtypeSymbol_ElementConstraint(self) -> None:
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)])
+		symbol =            ConstrainedArraySubtypeSymbol(
+			SimpleName("vec_array_t"),
+			[SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To)],
+			elementConstraint
+		)
+
+		self.assertEqual("vec_array_t(0 to 3)(7 downto 0)", VHDLWriter().Format(symbol))
+
+	def test_ConstrainedArraySubtypeSymbol_Open(self) -> None:
+		elementConstraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo)])
+		symbol =            ConstrainedArraySubtypeSymbol(SimpleName("matrix_t"), [], elementConstraint)
+
+		self.assertEqual("matrix_t(open)(3 downto 0)", VHDLWriter().Format(symbol))
+
+	def test_ConstrainedArraySubtypeSymbol_OpenOnly(self) -> None:
+		symbol = ConstrainedArraySubtypeSymbol(SimpleName("vec_array_t"), [])
+
+		self.assertEqual("vec_array_t(OPEN)", VHDLWriter(VHDLStyle(KeywordCase.Upper)).Format(symbol))
+
+	def test_ConstrainedArraySubtypeSymbol_RecordElementConstraint(self) -> None:
+		element =           RecordElementSymbol(SimpleName("data"))
+		elementConstraint = RecordElementConstraint({
+			element: ArrayElementConstraint([], ArrayElementConstraint([
+				SimpleRange(IntegerLiteral(7), IntegerLiteral(0), Direction.DownTo)
+			]))
+		})
+		symbol =            ConstrainedArraySubtypeSymbol(
+			SimpleName("rec_array_t"),
+			[SimpleRange(IntegerLiteral(0), IntegerLiteral(1), Direction.To)],
+			elementConstraint
+		)
+
+		self.assertEqual("rec_array_t(0 to 1)(data(open)(7 downto 0))", VHDLWriter().Format(symbol))
 
 	def test_ConstrainedRecordSubtypeSymbol(self) -> None:
 		constraint = ArrayElementConstraint([SimpleRange(IntegerLiteral(3), IntegerLiteral(0), Direction.DownTo)])

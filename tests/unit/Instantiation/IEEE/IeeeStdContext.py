@@ -81,7 +81,7 @@ class IeeeStdContexts(Testcase):
 			declaredItems=[constant, other]
 		)
 		with WarningCollector() as collector:
-			design = _design(package, analyze=False)
+			design = _design(package, analyze=False, ieee=True)
 			design.Analyze()
 
 		self.assertListEqual([], list(collector.Warnings))

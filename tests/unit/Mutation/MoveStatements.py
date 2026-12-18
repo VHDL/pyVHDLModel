@@ -33,7 +33,8 @@ Mutation tests: moving a concurrent or sequential statement to another position 
 """
 from pyTooling.Testing      import Testcase
 
-from pyVHDLModel.Concurrent import ComponentInstantiation, ConcurrentAssertStatement, ProcessStatement
+from pyVHDLModel.Concurrent import ComponentInstantiation, ConcurrentAssertStatement, ConcurrentBlockStatement, \
+                                   ProcessStatement
 from pyVHDLModel.DesignUnit import Architecture
 from pyVHDLModel.Exception  import NotAChildError
 from pyVHDLModel.Expression import EnumerationLiteral
@@ -77,6 +78,33 @@ class ConcurrentStatements(Testcase):
 
 		self.assertListEqual([instance2, instance1], architecture.Statements)
 		self.assertDictEqual({"u1": instance1, "u2": instance2}, architecture._instantiations)
+
+	def test_Move_Indexed_Order(self) -> None:
+		"""A moved statement takes its new position in the lookup tables."""
+		instance1 =    _instance("u1")
+		instance2 =    _instance("u2")
+		block1 =       ConcurrentBlockStatement("b1")
+		block2 =       ConcurrentBlockStatement("b2")
+		architecture = Architecture("rtl", _entitySymbol("e"), statements=[instance1, block1, instance2, block2])
+		architecture.IndexStatements()
+
+		architecture.MoveStatement(instance2, 0)
+		architecture.MoveStatement(block2, 1)
+
+		self.assertListEqual(["u2", "u1"], list(architecture._instantiations))
+		self.assertListEqual(["b2", "b1"], list(architecture._hierarchy))
+		self.assertListEqual([instance2, instance1], list(architecture.IterateInstantiations()))
+
+	def test_Move_Indexed_Duplicate(self) -> None:
+		"""A duplicate label refers to the statement declared last, also after a move."""
+		instance1 =    _instance("u")
+		instance2 =    _instance("u")
+		architecture = Architecture("rtl", _entitySymbol("e"), statements=[instance1, instance2])
+		architecture.IndexStatements()
+
+		architecture.MoveStatement(instance2, 0)
+
+		self.assertDictEqual({"u": instance1}, architecture._instantiations)
 
 	def test_Before(self) -> None:
 		instance1 = _instance("u1")

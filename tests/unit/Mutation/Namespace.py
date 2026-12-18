@@ -319,7 +319,6 @@ def _design(*designUnits) -> Design:
 	"""An analyzed design with library ``lib`` holding one document of the design units."""
 	design = Design("design")
 	design.LoadStdLibrary()
-	design.LoadIEEELibrary()
 	library = design.GetLibrary("lib")
 	document = Document(Path("design.vhdl"))
 	for designUnit in designUnits:

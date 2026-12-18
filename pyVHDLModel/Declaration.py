@@ -66,59 +66,52 @@ if TYPE_CHECKING:
 class EntityClass(Enum):
 	"""An ``EntityClass`` is an enumeration. It represents a VHDL language entity class (``entity``, ``label``, ...)."""
 
-	Entity =        0   #: Entity
-	Architecture =  1   #: Architecture
-	Configuration = 2   #: Configuration
-	Procedure =     3   #: Procedure
-	Function =      4   #: Function
-	Package =       5   #: Package
-	Type =          6   #: Type
-	Subtype =       7   #: Subtype
-	Constant =      8   #: Constant
-	Signal =        9   #: Signal
-	Variable =      10  #: Variable
-	Component =     11  #: Component
-	Label =         12  #: Label
-	Literal =       13  #: Literal
-	Units =         14  #: Units
-	Group =         15  #: Group
-	File =          16  #: File
-	Property =      17  #: Property
-	Sequence =      18  #: Sequence
-	View =          19  #: View
-	Others =        20  #: Others
+	_reservedWord: Nullable[_ReservedWord]  #: The reserved word of the entity class, or ``None`` for ``Others``.
 
-	__RESERVED_WORDS: ClassVar[dict[int, _ReservedWord]] = {
-		0:  _ReservedWord.Entity,
-		1:  _ReservedWord.Architecture,
-		2:  _ReservedWord.Configuration,
-		3:  _ReservedWord.Procedure,
-		4:  _ReservedWord.Function,
-		5:  _ReservedWord.Package,
-		6:  _ReservedWord.Type,
-		7:  _ReservedWord.Subtype,
-		8:  _ReservedWord.Constant,
-		9:  _ReservedWord.Signal,
-		10: _ReservedWord.Variable,
-		11: _ReservedWord.Component,
-		12: _ReservedWord.Label,
-		13: _ReservedWord.Literal,
-		14: _ReservedWord.Units,
-		15: _ReservedWord.Group,
-		16: _ReservedWord.File,
-		17: _ReservedWord.Property,
-		18: _ReservedWord.Sequence,
-		19: _ReservedWord.View
-	}  #: The reserved word of each entity class, by value; ``Others`` has none.
+	def __new__(cls, value: int, reservedWord: Nullable[_ReservedWord]) -> Self:
+		"""
+		Create a member from its value and its reserved word.
+
+		:param value:        The member's value.
+		:param reservedWord: The reserved word of the entity class, or ``None`` for ``Others``.
+		:returns:            The member.
+		"""
+		member =               object.__new__(cls)
+		member._value_ =       value
+		member._reservedWord = reservedWord
+
+		return member
+
+	Entity =        0,  _ReservedWord.Entity         #: Entity
+	Architecture =  1,  _ReservedWord.Architecture   #: Architecture
+	Configuration = 2,  _ReservedWord.Configuration  #: Configuration
+	Procedure =     3,  _ReservedWord.Procedure      #: Procedure
+	Function =      4,  _ReservedWord.Function       #: Function
+	Package =       5,  _ReservedWord.Package        #: Package
+	Type =          6,  _ReservedWord.Type           #: Type
+	Subtype =       7,  _ReservedWord.Subtype        #: Subtype
+	Constant =      8,  _ReservedWord.Constant       #: Constant
+	Signal =        9,  _ReservedWord.Signal         #: Signal
+	Variable =      10, _ReservedWord.Variable       #: Variable
+	Component =     11, _ReservedWord.Component      #: Component
+	Label =         12, _ReservedWord.Label          #: Label
+	Literal =       13, _ReservedWord.Literal        #: Literal
+	Units =         14, _ReservedWord.Units          #: Units
+	Group =         15, _ReservedWord.Group          #: Group
+	File =          16, _ReservedWord.File           #: File
+	Property =      17, _ReservedWord.Property       #: Property
+	Sequence =      18, _ReservedWord.Sequence       #: Sequence
+	View =          19, _ReservedWord.View           #: View
+	Others =        20, None                         #: Others
 
 	@readonly
 	def ReservedWord(self) -> Nullable[_ReservedWord]:
 		"""
-		Read-only property to return the reserved word of the entity class.
+		Read-only property to access the reserved word of the entity class (:attr:`_reservedWord`).
 
 		:returns: The reserved word, or ``None`` for ``EntityClass.Others``.
 		"""
-		return self.__RESERVED_WORDS.get(self.value, None)
+		return self._reservedWord
 
 
 @export

@@ -35,9 +35,10 @@ from pyVHDLModel.Declaration     import EntityClass, Alias, Attribute, Attribute
 from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import IntegerLiteral, EnumerationLiteral, DescendingRangeExpression
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
-from pyVHDLModel.Name            import SimpleName, ParenthesisName
+from pyVHDLModel.Name            import SimpleName, ParenthesisName, SelectedName
 from pyVHDLModel.Subprogram      import SubprogramSignature
-from pyVHDLModel.Symbol          import ConstrainedArraySubtypeSymbol, IndexedObjectOrFunctionCallSymbol
+from pyVHDLModel.Symbol          import ConstrainedArraySubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
+                                        SubprogramReferenceSymbol
 
 from tests.unit                  import _subtypeSymbol
 from tests.unit.Writer           import _object
@@ -52,6 +53,16 @@ if __name__ == "__main__":  # pragma: no cover
 def _low() -> DescendingRangeExpression:
 	"""Range ``3 downto 0``."""
 	return DescendingRangeExpression(IntegerLiteral(3), IntegerLiteral(0))
+
+
+def _standardOr() -> SubprogramReferenceSymbol:
+	"""Reference to the operator ``std.standard."or"``."""
+	return SubprogramReferenceSymbol(SelectedName('"or"', SelectedName("standard", SimpleName("std"))))
+
+
+def _bitSignature() -> SubprogramSignature:
+	"""Signature ``[bit, bit return bit]``."""
+	return SubprogramSignature([_subtypeSymbol("bit"), _subtypeSymbol("bit")], _subtypeSymbol("bit"))
 
 
 class Aliases(Testcase):
@@ -87,6 +98,18 @@ class Aliases(Testcase):
 		alias = Alias("g", _object("f"), signature=SubprogramSignature([], _subtypeSymbol("natural")))
 
 		self.assertEqual("alias g is f [return natural];\n", VHDLWriter().Format(alias))
+
+	def test_Alias_OperatorSymbol(self) -> None:
+		"""The operator symbol of an alias designator is written in quotation marks."""
+		alias = Alias("or", _standardOr(), signature=_bitSignature())
+
+		self.assertEqual('alias "or" is std.standard."or" [bit, bit return bit];\n', VHDLWriter().Format(alias))
+
+	def test_Alias_OperatorSymbol_Quoted(self) -> None:
+		"""An operator symbol given in quotation marks is written as is."""
+		alias = Alias('"or"', _standardOr(), signature=_bitSignature())
+
+		self.assertEqual('alias "or" is std.standard."or" [bit, bit return bit];\n', VHDLWriter().Format(alias))
 
 	def test_UpperCase(self) -> None:
 		alias = Alias("clock", _object("clk"))

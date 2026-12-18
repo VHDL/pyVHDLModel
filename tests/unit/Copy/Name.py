@@ -40,7 +40,9 @@ from pyVHDLModel.Base            import Direction, SimpleRange, RangeFromName
 from pyVHDLModel.Expression      import IntegerLiteral
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                        AttributeName, AllName, OpenName
+                                        AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
+                                        RelativeUpPathName, SimplePathName, IndexedPathName, ExternalConstantName, \
+                                        ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Subprogram      import SubprogramSignature
 from pyVHDLModel.Symbol          import RangeAttributeSymbol
 
@@ -64,6 +66,8 @@ class CopyMethods(Testcase):
 		classes = _concreteModelClasses(NameModule)
 
 		self.assertIn(OpenName, classes)
+		self.assertIn(ExternalSignalName, classes)
+		self.assertIn(IndexedPathName, classes)
 		self.assertListEqual([], _copyAboveConstructor(classes))
 
 
@@ -255,3 +259,97 @@ class ParenthesisNames(Testcase):
 		self.assertIs(copy, copy.Associations[0].Parent)
 		self.assertIsNot(association.Actual, copy.Associations[0].Actual)
 		self.assertEqual("resize(a)", VHDLWriter().Format(copy))
+
+
+class PathNames(Testcase):
+	def test_Copy_Chain(self) -> None:
+		"""``.tb.gen(3)``: a chain without an external name."""
+		root =     DesignRootPathName()
+		first =    SimplePathName("tb", root)
+		original = IndexedPathName("gen", IntegerLiteral(3), first, _Element())
+
+		copy = original.Copy()
+
+		self.assertIs(IndexedPathName, type(copy))
+		self.assertIsNone(copy.Parent)
+		self.assertIsNot(original.Index, copy.Index)
+		self.assertIs(copy, copy.Index.Parent)
+		self.assertIs(SimplePathName, type(copy.Prefix))
+		self.assertIsNot(first, copy.Prefix)
+		self.assertIsNone(copy.Prefix.Parent)
+		self.assertIs(DesignRootPathName, type(copy.Root))
+		self.assertIsNot(root, copy.Root)
+		self.assertEqual(".tb.gen(3)", str(copy))
+
+	def test_Copy_RelativeUp(self) -> None:
+		"""``^.^.``."""
+		first =    RelativeUpPathName()
+		original = RelativeUpPathName(first, _Element())
+
+		copy = original.Copy()
+
+		self.assertIs(RelativeUpPathName, type(copy))
+		self.assertIsNone(copy.Parent)
+		self.assertIsNot(first, copy.Prefix)
+		self.assertEqual("^.^.", str(copy))
+
+	def test_Copy_LibraryRoot(self) -> None:
+		"""``@Lib``."""
+		original = LibraryRootPathName("Lib", _Element())
+
+		copy = original.Copy()
+
+		self.assertIs(LibraryRootPathName, type(copy))
+		self.assertIsNone(copy.Parent)
+		self.assertEqual("Lib", copy.Identifier)
+
+
+class ExternalNames(Testcase):
+	def test_Copy_Absolute(self) -> None:
+		"""``<<signal .tb.gen(3).dut.s : bit>>``."""
+		indexed =  IndexedPathName("gen", IntegerLiteral(3), SimplePathName("tb", DesignRootPathName()))
+		pathname = SimplePathName("s", SimplePathName("dut", indexed))
+		original = ExternalSignalName(pathname, _subtypeSymbol("bit"), parent=_Element())
+
+		copy = original.Copy()
+
+		self.assertIs(ExternalSignalName, type(copy))
+		self.assertIsNone(copy.Parent)
+		self.assertIs(SimplePathName, type(copy.Pathname))
+		self.assertIsNot(pathname, copy.Pathname)
+		self.assertIs(copy, copy.Pathname.Parent)
+		copiedIndexed = copy.Pathname.Prefix.Prefix
+		self.assertIs(IndexedPathName, type(copiedIndexed))
+		self.assertIsNot(indexed, copiedIndexed)
+		self.assertIs(copy, copiedIndexed.Parent)
+		self.assertIsNot(indexed.Index, copiedIndexed.Index)
+		self.assertIs(copiedIndexed, copiedIndexed.Index.Parent)
+		self.assertIs(DesignRootPathName, type(copy.Pathname.Root))
+		self.assertIs(copy, copy.Pathname.Root.Parent)
+		self.assertIsNot(original.Subtype, copy.Subtype)
+		self.assertIs(copy, copy.Subtype.Parent)
+		self.assertEqual("<<signal .tb.gen(3).dut.s : bit>>", VHDLWriter().Format(copy))
+
+	def test_Copy_Relative(self) -> None:
+		"""``<<variable ^.^.dut.v : integer>>``."""
+		pathname = SimplePathName("v", SimplePathName("dut", RelativeUpPathName(RelativeUpPathName())))
+		original = ExternalVariableName(pathname, _subtypeSymbol("integer"))
+
+		copy = original.Copy()
+
+		self.assertIs(ExternalVariableName, type(copy))
+		self.assertIs(RelativeUpPathName, type(copy.Pathname.Root))
+		self.assertIs(copy, copy.Pathname.Root.Parent)
+		self.assertEqual(VHDLWriter().Format(original), VHDLWriter().Format(copy))
+
+	def test_Copy_Package(self) -> None:
+		"""``<<constant @lib.pkg.c : natural>>``."""
+		pathname = SimplePathName("c", SimplePathName("pkg", LibraryRootPathName("lib")))
+		original = ExternalConstantName(pathname, _subtypeSymbol("natural"))
+
+		copy = original.Copy()
+
+		self.assertIs(ExternalConstantName, type(copy))
+		self.assertIs(LibraryRootPathName, type(copy.Pathname.Root))
+		self.assertEqual("lib", copy.Pathname.Root.Identifier)
+		self.assertEqual(VHDLWriter().Format(original), VHDLWriter().Format(copy))

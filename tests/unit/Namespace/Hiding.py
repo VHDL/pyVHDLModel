@@ -109,10 +109,11 @@ class EntityAndArchitecture(Testcase):
 
 	def test_ArchitectureDeclarationDuplicatesEntityDeclaration(self) -> None:
 		"""
-		An entity declaration and its architecture body form a **single** declarative region (LRM 12.1),
-		so re-declaring an entity-level name in the architecture is an error, not hiding. GHDL reports
-		"identifier "x" already used for a declaration", whereas a *process* variable shadowing an
-		architecture signal only warns (``-Whide``).
+		Re-declaring an entity-level name in the architecture is a duplicate, not hiding.
+
+		An entity declaration and its architecture body form a **single** declarative region (LRM 12.1). GHDL reports
+		"identifier "x" already used for a declaration", whereas a *process* variable shadowing an architecture signal
+		only warns (``-Whide``).
 
 		The namespaces stay nested - that is what makes the entity's declarations visible below - but the
 		link is marked as sharing its region, so the duplicate is reported.

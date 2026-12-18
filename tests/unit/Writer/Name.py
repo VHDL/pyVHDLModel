@@ -36,7 +36,9 @@ from pyVHDLModel.Base            import Direction, SimpleRange, RangeFromName
 from pyVHDLModel.Expression      import AdditionExpression, DescendingRangeExpression, IntegerLiteral
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                        AttributeName, AllName, OpenName
+                                        AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
+                                        RelativeUpPathName, SimplePathName, IndexedPathName, ExternalConstantName, \
+                                        ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Subprogram      import SubprogramSignature
 from pyVHDLModel.Symbol          import RangeAttributeSymbol
 
@@ -152,3 +154,57 @@ class ParenthesisNames(Testcase):
 		name = ParenthesisName(SelectedName("to_unsigned", SimpleName("numeric_std")), [_object("n"), IntegerLiteral(8)])
 
 		self.assertEqual("numeric_std.to_unsigned(n, 8)", VHDLWriter().Format(name))
+
+
+class ExternalNames(Testcase):
+	def test_Signal(self) -> None:
+		pathname = SimplePathName("s", SimplePathName("dut", SimplePathName("tb", DesignRootPathName())))
+		name =     ExternalSignalName(pathname, _subtypeSymbol("bit"))
+
+		self.assertEqual("<<signal .tb.dut.s : bit>>", VHDLWriter().Format(name))
+
+	def test_Signal_Index(self) -> None:
+		"""``gen(i + 1)``: a generate statement label with an index."""
+		index =   AdditionExpression(SimpleName("i"), IntegerLiteral(1))
+		indexed = IndexedPathName("gen", index, SimplePathName("tb", DesignRootPathName()))
+		name =    ExternalSignalName(SimplePathName("s", indexed), _subtypeSymbol("bit"))
+
+		self.assertEqual("<<signal .tb.gen(i + 1).s : bit>>", VHDLWriter().Format(name))
+
+	def test_Constant(self) -> None:
+		outer =    SimplePathName("outer", LibraryRootPathName("lib"))
+		pathname = SimplePathName("c", SimplePathName("inner", outer))
+		name =     ExternalConstantName(pathname, _subtypeSymbol("natural"))
+
+		self.assertEqual("<<constant @lib.outer.inner.c : natural>>", VHDLWriter().Format(name))
+
+	def test_Variable(self) -> None:
+		pathname = SimplePathName("v", SimplePathName("dut", RelativeUpPathName(RelativeUpPathName())))
+		name =     ExternalVariableName(pathname, _subtypeSymbol("integer"))
+
+		self.assertEqual("<<variable ^.^.dut.v : integer>>", VHDLWriter().Format(name))
+
+	def test_Variable_ObjectOnly(self) -> None:
+		name = ExternalVariableName(SimplePathName("v"), _subtypeSymbol("integer"))
+
+		self.assertEqual("<<variable v : integer>>", VHDLWriter().Format(name))
+
+	def test_Variable_RelativeIndex(self) -> None:
+		"""``gen(2).v``: a relative pathname starting with a generate statement label with an index."""
+		pathname = SimplePathName("v", IndexedPathName("gen", IntegerLiteral(2)))
+		name =     ExternalVariableName(pathname, _subtypeSymbol("integer"))
+
+		self.assertEqual("<<variable gen(2).v : integer>>", VHDLWriter().Format(name))
+
+	def test_UpperCase(self) -> None:
+		name = ExternalSignalName(SimplePathName("s", RelativeUpPathName()), _subtypeSymbol("bit"))
+
+		self.assertEqual("<<SIGNAL ^.s : bit>>", VHDLWriter(VHDLStyle(KeywordCase.Upper)).Format(name))
+
+	def test_Prefix(self) -> None:
+		"""``<<signal .tb.v : bit_vector>>(0)``: an external name as the prefix of an indexed name."""
+		pathname = SimplePathName("v", SimplePathName("tb", DesignRootPathName()))
+		external = ExternalSignalName(pathname, _subtypeSymbol("bit_vector"))
+		name =     IndexedName(external, [IntegerLiteral(0)])
+
+		self.assertEqual("<<signal .tb.v : bit_vector>>(0)", VHDLWriter().Format(name))

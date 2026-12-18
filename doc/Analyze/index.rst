@@ -266,6 +266,15 @@ arguments:
          -> typeAT
    typeMark3.Reference is typeAT
 
+A prefix may denote an object without a declaration: an element ``m(0)`` (IEEE Std 1076-2008, 8.4), a slice
+``v(3 downto 0)`` (8.5) or the object an access value designates, ``ptr.all`` (8.3). Such a name denotes the subtype of
+that object: the element subtype of the array type, the base type of the array type (the type of the slice), the
+designated subtype of the access type. The prefix of an indexed, a slice or a selected name dereferences an access value
+implicitly (8.1): ``ptr(0)`` is ``ptr.all(0)``. A selected name, whose prefix is neither a library nor a visible
+declaration, is an expanded name of an enclosing declarative region, e.g. ``e.x'subtype`` of a port ``x`` of the entity
+``e`` or ``proc.v'subtype`` of a variable of the process ``proc``. With VHDL-2019, ``P'designated_subtype`` denotes the
+designated subtype of an access or a file type, or of an object of such a type (IEEE Std 1076-2019, 16.2.2).
+
 A part, which can't be resolved, is reported where it fails as an
 :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
 mark 'rec.g'subtype' has no record element 'g'.``

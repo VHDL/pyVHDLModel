@@ -308,8 +308,10 @@ class NumericStds(Testcase):
 
 	def test_AnalyzeAliases(self) -> None:
 		"""
-		The analysis resolves the name of each alias to the subprogram of the signature's type profile, e.g.
-		``TO_BSTRING [UNRESOLVED_UNSIGNED return STRING]`` to the implicit ``TO_STRING`` of ``UNRESOLVED_UNSIGNED``.
+		The analysis resolves the name of each alias to the subprogram of the signature's type profile.
+
+		E.g. ``TO_BSTRING [UNRESOLVED_UNSIGNED return STRING]`` resolves to the implicit ``TO_STRING`` of
+		``UNRESOLVED_UNSIGNED``.
 		"""
 		design = Design("design")
 		design.LoadStdLibrary()

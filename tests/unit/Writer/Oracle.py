@@ -92,7 +92,8 @@ from pyVHDLModel.Sequential      import IndexedChoice, RangedChoice, SequentialP
                                         ElseBranch, IfStatement, Case, OthersCase, CaseStatement, \
                                         EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \
                                         ExitStatement
-from pyVHDLModel.Subprogram      import Procedure, Function, ProcedureMethod, FunctionMethod
+from pyVHDLModel.Subprogram      import Procedure, Function, Operator, ProcedureMethod, FunctionMethod, \
+                                        SubprogramSignature
 from pyVHDLModel.Symbol          import RecordElementSymbol, SimpleSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                         ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                         ConstrainedRecordSubtypeSymbol, ModeViewSymbol, SubprogramReferenceSymbol, \
@@ -101,7 +102,7 @@ from pyVHDLModel.Symbol          import RecordElementSymbol, SimpleSubtypeSymbol
                                         PackageReferenceSymbol, ComponentInstantiationSymbol, SignalSymbol, \
                                         EntityInstantiationSymbol, ConfigurationInstantiationSymbol, \
                                         ConfigurationSymbol, VariableSymbol, ArrayElementConstraint, \
-                                        RecordElementConstraint
+                                        RecordElementConstraint, AggregateSymbol
 from pyVHDLModel.Type            import AnonymousType, Subtype, EnumeratedType, IntegerType, RealType, PhysicalType, \
                                         PhysicalUnit, ArrayType, RecordTypeElement, RecordType, AccessType, FileType, \
                                         ProtectedType, ProtectedTypeBody
@@ -399,6 +400,79 @@ class GHDLOracleDeclarations(Testcase):
 
 		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
 
+	def test_ArrayElementConstraints(self) -> None:
+		"""Array constraints with ``open`` and element constraints, also inside a record constraint."""
+		writer =   VHDLWriter()
+		vector =   ConstrainedArraySubtypeSymbol(
+			SimpleName("vec_array_t"),
+			[AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(3))],
+			ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+		)
+		grid =     ConstrainedArraySubtypeSymbol(
+			SimpleName("grid_t"),
+			[],
+			ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+		)
+		matrix =   ConstrainedArraySubtypeSymbol(
+			SimpleName("matrix_t"),
+			[
+				AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(1)),
+				AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(2))
+			],
+			ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+		)
+		pair =     ConstrainedRecordSubtypeSymbol(SimpleName("pair_t"), {
+			RecordElementSymbol(SimpleName("data")): ArrayElementConstraint(
+				[],
+				ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(3), IntegerLiteral(0))])
+			),
+			RecordElementSymbol(SimpleName("v")):    ArrayElementConstraint([
+				AscendingRangeExpression(IntegerLiteral(1), IntegerLiteral(2))
+			])
+		})
+		frames =   ConstrainedArraySubtypeSymbol(
+			SimpleName("frame_array_t"),
+			[AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(1))],
+			RecordElementConstraint({
+				RecordElementSymbol(SimpleName("data")): ArrayElementConstraint(
+					[AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(1))],
+					ArrayElementConstraint([DescendingRangeExpression(IntegerLiteral(7), IntegerLiteral(0))])
+				),
+				RecordElementSymbol(SimpleName("v")):    ArrayElementConstraint([
+					AscendingRangeExpression(IntegerLiteral(0), IntegerLiteral(3))
+				])
+			})
+		)
+		package =  "".join(writer.Format(declaration) for declaration in (
+			Signal(["s1"], vector),
+			Signal(["s2"], grid),
+			Signal(["s3"], matrix),
+			Signal(["s4"], pair),
+			Signal(["s5"], frames),
+		))
+		source =   dedent("""\
+			package constraints is
+				type vec_array_t is array(natural range <>) of bit_vector;
+				type matrix_t is array(natural range <>, natural range <>) of bit_vector;
+				type grid_t is array(1 to 5, 1 to 4) of bit_vector;
+				type pair_t is record
+					data : grid_t;
+					v    : bit_vector;
+				end record;
+				type frame_t is record
+					data : vec_array_t;
+					v    : bit_vector;
+				end record;
+				type frame_array_t is array(natural range <>) of frame_t;
+			{package}end package;
+			""").format(package=package)
+
+		result = _analyze(source)
+
+		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
+		self.assertIn("signal s2 : grid_t(open)(7 downto 0);", source)
+		self.assertIn("signal s5 : frame_array_t(0 to 1)(data(0 to 1)(7 downto 0), v(0 to 3));", source)
+
 	def test_Component(self) -> None:
 		component = Component(
 			"counter",
@@ -540,6 +614,11 @@ class GHDLOracleDeclarations(Testcase):
 				EnumerationLiteral("true")
 			),
 			AttributeSpecification([SimpleName("byte")], SimpleName("bits"), EntityClass.Subtype, IntegerLiteral(8)),
+			Alias(
+				"or",
+				SubprogramReferenceSymbol(SelectedName('"or"', SelectedName("standard", SimpleName("std")))),
+				signature=SubprogramSignature([_integer("bit"), _integer("bit")], _integer("bit"))
+			),
 		)
 		source =       dedent("""\
 			package declarations is
@@ -591,6 +670,10 @@ class GHDLOracleDeclarations(Testcase):
 
 			return subprogram
 
+		def operands() -> list:
+			"""Nested function returning two constant parameters of type ``bit_vector``."""
+			return [ParameterConstantInterfaceItem(["l", "r"], Mode.Default, _integer("bit_vector"))]
+
 		def reporter() -> Procedure:
 			"""Nested function returning a procedure with a generic procedure."""
 			logger = GenericProcedureInterfaceItem("log")
@@ -607,6 +690,7 @@ class GHDLOracleDeclarations(Testcase):
 			genericProcedure(),
 			genericFunction(),
 			reporter(),
+			Operator("and", _integer("bit_vector"), parameterItems=operands()),
 			ProtectedType("counter", [ProcedureMethod("increment"), FunctionMethod("count", _integer("natural"), False)]),
 		)
 		bodies = (
@@ -621,11 +705,16 @@ class GHDLOracleDeclarations(Testcase):
 			withBody(genericProcedure()),
 			withBody(genericFunction()),
 			withBody(reporter()),
+			Operator("and", _integer("bit_vector"), parameterItems=operands(), declaredItems=body()),
 			ProcedureInstantiation("tick_8", SubprogramReferenceSymbol(SimpleName("tick")), [
 				GenericAssociationItem(SimpleName("N"), IntegerLiteral(8))
 			]),
 			FunctionInstantiation("largest_int", SubprogramReferenceSymbol(SimpleName("largest")), genericAssociationItems=[
 				GenericAssociationItem(SimpleName("T"), _integer("integer")),
+				GenericAssociationItem(SimpleName("greater"), _object('">"'))
+			]),
+			FunctionInstantiation("-", SubprogramReferenceSymbol(SimpleName("largest")), genericAssociationItems=[
+				GenericAssociationItem(SimpleName("T"), _integer("bit")),
 				GenericAssociationItem(SimpleName("greater"), _object('">"'))
 			]),
 			ProtectedTypeBody("counter", [
@@ -764,6 +853,15 @@ class GHDLOracleConcurrentStatements(Testcase):
 				),
 				OthersSelectedWaveform([WaveformElement(CharacterLiteral("1"))])
 			]),
+			ConcurrentSelectedSignalAssignment("match", target("q4"), _object("a"), [
+				SelectedWaveform([IndexedChoice(CharacterLiteral("1"))], waveform("b")),
+				OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
+			], isMatching=True),
+			ConcurrentSimpleSignalAssignment(
+				None,
+				AggregateSymbol([SimpleAggregateElement(target("q5")), SimpleAggregateElement(target("q6"))]),
+				[WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))]
+			),
 			ConcurrentProcedureCall(None, _object("check"), [ParameterAssociationItem(None, _object("a"))]),
 			ConcurrentProcedureCall("tick", _object("tock")),
 			ConcurrentAssertStatement(_object("en"), StringLiteral("disabled"), _object("note"), "check_en"),
@@ -771,7 +869,7 @@ class GHDLOracleConcurrentStatements(Testcase):
 			ProcessStatement(sensitivityList=[AllName(None)]),
 		)
 		architecture = Architecture("rtl", EntitySymbol(SimpleName("e")), declaredItems=[
-			Signal(["a", "b", "q1", "q2", "q3"], _integer("bit")),
+			Signal(["a", "b", "q1", "q2", "q3", "q4", "q5", "q6"], _integer("bit")),
 			Signal(["en"], _integer("boolean"), EnumerationLiteral("true")),
 			Signal(["sel"], _integer("natural"), IntegerLiteral(0)),
 		], statements=statements)
@@ -944,6 +1042,32 @@ class GHDLOracleSequentialStatements(Testcase):
 				SelectedWaveform([IndexedChoice(IntegerLiteral(0))], [WaveformElement(CharacterLiteral("1"))]),
 				OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
 			]),
+			SequentialSelectedVariableAssignment(variable("v"), _object("d"), [
+				SelectedExpression([IndexedChoice(CharacterLiteral("1"))], IntegerLiteral(1)),
+				OthersSelectedExpression(IntegerLiteral(0))
+			], isMatching=True),
+			SequentialSelectedSignalAssignment(signal("q"), _object("d"), [
+				SelectedWaveform([IndexedChoice(CharacterLiteral("1"))], [WaveformElement(CharacterLiteral("0"))]),
+				OthersSelectedWaveform([WaveformElement(CharacterLiteral("1"))])
+			], isMatching=True),
+			SequentialSimpleSignalAssignment(
+				AggregateSymbol([SimpleAggregateElement(signal("d")), SimpleAggregateElement(signal("q"))]),
+				[WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))]
+			),
+			SequentialSimpleSignalAssignment(
+				AggregateSymbol([
+					IndexedAggregateElement(IntegerLiteral(1), signal("d")),
+					IndexedAggregateElement(IntegerLiteral(0), signal("q"))
+				]),
+				[WaveformElement(QualifiedExpression(_integer("bit_vector"), StringLiteral("10")))]
+			),
+			SequentialVariableAssignment(
+				AggregateSymbol([
+					NamedAggregateElement(RecordElementSymbol(SimpleName("re")), variable("x")),
+					NamedAggregateElement(RecordElementSymbol(SimpleName("im")), variable("y"))
+				]),
+				_object("z")
+			),
 			SignalForceAssignment(signal("q"), CharacterLiteral("1")),
 			SignalReleaseAssignment(signal("q")),
 			SequentialProcedureCall(_object("check"), [ParameterAssociationItem(None, _object("v"))]),
@@ -957,7 +1081,11 @@ class GHDLOracleSequentialStatements(Testcase):
 			),
 			WaitStatement(),
 		]
-		process = ProcessStatement("p", [Variable(["v"], _integer("natural"), IntegerLiteral(0))], statements)
+		process = ProcessStatement("p", [
+			Variable(["v"], _integer("natural"), IntegerLiteral(0)),
+			Variable(["x", "y"], _integer("integer")),
+			Variable(["z"], _integer("pair"))
+		], statements)
 		check =   Procedure(
 			"check",
 			parameterItems=[ParameterConstantInterfaceItem(["x"], Mode.In, _integer("natural"))],
@@ -970,6 +1098,7 @@ class GHDLOracleSequentialStatements(Testcase):
 			statements=[ReturnStatement(MultiplyExpression(_object("x"), IntegerLiteral(2)))]
 		)
 		architecture = Architecture("sim", EntitySymbol(SimpleName("tb")), declaredItems=[
+			RecordType("pair", [RecordTypeElement(["re", "im"], _integer("integer"))]),
 			Signal(["d", "q"], _integer("bit")),
 			Signal(["en"], _integer("boolean"), EnumerationLiteral("true")),
 			check,
@@ -1007,6 +1136,10 @@ class GHDLOracleSequentialStatements(Testcase):
 				),
 				OthersCase([NullStatement()])
 			]),
+			CaseStatement(_object("d"), [
+				Case([IndexedChoice(CharacterLiteral("1"))], [increment()]),
+				OthersCase([NullStatement()])
+			], isMatching=True, label="match"),
 			ForLoopStatement("i", SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To), [
 				NextStatement(_object("en")),
 				increment()
@@ -1017,6 +1150,7 @@ class GHDLOracleSequentialStatements(Testcase):
 		]
 		process = ProcessStatement("p", [Variable(["v"], _integer("natural"), IntegerLiteral(0))], statements)
 		architecture = Architecture("sim", EntitySymbol(SimpleName("tb")), declaredItems=[
+			Signal(["d"], _integer("bit")),
 			Signal(["en"], _integer("boolean"), EnumerationLiteral("true")),
 		], statements=[process])
 

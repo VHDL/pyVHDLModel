@@ -273,5 +273,33 @@ class Documents(Testcase):
 			end architecture rtl;
 			"""), VHDLWriter().Format(document))
 
+	def test_Document_Context(self) -> None:
+		"""A context declaration is separated by a blank line from the design units around it."""
+		reference = ContextReference([ContextReferenceSymbol(SelectedName("project", SimpleName("work")))])
+		document =  Document(Path("project.vhdl"))
+		document._AddDesignUnit(Context("first", [_library("ieee")]))
+		document._AddDesignUnit(Package("utilities"))
+		document._AddDesignUnit(Context("project", [_library("ieee"), _useAll("ieee", "numeric_std")]))
+		document._AddDesignUnit(Entity("counter", [reference]))
+
+		self.assertEqual(dedent("""\
+			context first is
+			  library ieee;
+			end context first;
+
+			package utilities is
+			end package utilities;
+
+			context project is
+			  library ieee;
+			  use ieee.numeric_std.all;
+			end context project;
+
+			context work.project;
+
+			entity counter is
+			end entity counter;
+			"""), VHDLWriter().Format(document))
+
 	def test_Empty(self) -> None:
 		self.assertEqual("", VHDLWriter().Format(Document(Path("empty.vhdl"))))

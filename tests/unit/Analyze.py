@@ -32,15 +32,19 @@
 """Analysis tests for the language model."""
 from pathlib import Path
 
-from pyVHDLModel import DependencyGraphVertexKind, Design, Document, VHDLModelException
+from pyVHDLModel import DependencyGraphEdgeKind, DependencyGraphVertexKind, Design, Document, VHDLModelException
 from pyVHDLModel.Name import Name, SimpleName, SelectedName, AllName
 from pyVHDLModel.Symbol import LibraryReferenceSymbol, PackageReferenceSymbol, AllPackageMembersReferenceSymbol, \
                                ContextReferenceSymbol, EntitySymbol, PackageSymbol, EntityInstantiationSymbol, \
-                               SimpleSubtypeSymbol, Symbol, PossibleReference, ComponentInstantiationSymbol
+                               SimpleSubtypeSymbol, Symbol, PossibleReference, ComponentInstantiationSymbol, \
+                               SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.DesignUnit import DesignUnit, Package, PackageBody, Context, Entity, Architecture, Configuration, \
                                    Component, LibraryClause, UseClause, ContextReference
 from pyVHDLModel.Configuration import BlockConfiguration
-from pyVHDLModel.Concurrent import EntityInstantiation, ComponentInstantiation
+from pyVHDLModel.Base import Direction, SimpleRange
+from pyVHDLModel.Concurrent import EntityInstantiation, ComponentInstantiation, ConcurrentBlockStatement, \
+                                   ForGenerateStatement, IfGenerateBranch, IfGenerateStatement
+from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Object import Variable
 from pyVHDLModel.Exception import NotImplementedWarning, BlackboxWarning, DuplicateDeclarationWarning, \
                                   LibraryNotFoundError, PackageNotFoundError, \
@@ -221,9 +225,31 @@ class VHDLLibrary(Testcase):
 		design.IndexArchitectures()
 
 	def test_LinkInstantiations(self) -> None:
+		"""Both entity instantiations, ``work.entity_A`` and ``lib_1.entity_A``, link to ``entity_A``."""
 		design = self.CreateDesign()
 
+		design.CreateDependencyGraph()
+		design.LinkArchitectures()
+		design.LinkPackageBodies()
+		design.LinkLibraryReferences()
+		design.IndexArchitectures()
 		design.LinkInstantiations()
+
+		library =      design.Libraries["lib_1"]
+		entity =       library.Entities["entity_a"]
+		architecture = library.Architectures["entity_b"]["arch_b"]
+		instances =    list(architecture.IterateInstantiations())
+		self.assertListEqual(["instWork", "instLib"], [instance.Label for instance in instances])
+		for instance in instances:
+			self.assertIs(entity, instance.Entity.Entity)
+
+		edges = [
+			edge for edge in architecture.DependencyVertex.IterateOutboundEdges()
+			if edge["kind"] is DependencyGraphEdgeKind.EntityInstantiation
+		]
+		self.assertListEqual(instances, [edge.Value for edge in edges])
+		for edge in edges:
+			self.assertIs(entity.DependencyVertex, edge.Destination)
 
 	def test_CreateHierarchyGraph(self) -> None:
 		design = self.CreateDesign()
@@ -253,7 +279,6 @@ class LinkInstantiations(Testcase):
 
 		design.AddDocument(document, library)
 		design.LoadStdLibrary()
-		design.LoadIEEELibrary()
 
 		return design
 
@@ -641,7 +666,6 @@ class Blackboxes(Testcase):
 
 		design.AddDocument(document, library)
 		design.LoadStdLibrary()
-		design.LoadIEEELibrary()
 
 		return design, component, instance
 
@@ -682,6 +706,90 @@ class Blackboxes(Testcase):
 		self.assertIs(component, context.exception.Component)
 		self.assertIsInstance(context.exception, DesignUnitNotFoundError)
 		self.assertIsInstance(context.exception, VHDLModelException)
+
+
+class ComponentsInNestedRegions(Testcase):
+	"""
+	A component declared in a generate statement or a block statement is found by
+	:meth:`~pyVHDLModel.Design.LinkComponents` and :meth:`~pyVHDLModel.Design.LinkInstantiations`.
+	"""
+
+	@staticmethod
+	def _instance(identifier: str = "sub") -> ComponentInstantiation:
+		"""``inst: component <identifier>;``"""
+		return ComponentInstantiation("inst", ComponentInstantiationSymbol(SimpleName(identifier)))
+
+	@staticmethod
+	def _forGenerate(label: str, declaredItems: list, statements: list) -> ForGenerateStatement:
+		"""``<label>: for i in 0 to 3 generate <declaredItems> begin <statements> end generate;``"""
+		return ForGenerateStatement(
+			label, "i", SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To),
+			declaredItems=declaredItems, statements=statements
+		)
+
+	@staticmethod
+	def _design(statement, *designUnits: DesignUnit, allowBlackbox: bool = False) -> Design:
+		"""An analyzed design: entity ``top``, its architecture with one statement, and further design units."""
+		design = Design("example", allowBlackbox=allowBlackbox)
+		design.LoadStdLibrary()
+
+		architecture = Architecture("rtl", EntitySymbol(SimpleName("top")), statements=[statement])
+		document =     Document(Path("tests.vhdl"), parent=None)
+		for designUnit in (*designUnits, Entity("top"), architecture):
+			document._AddDesignUnit(designUnit)
+		design.AddDocument(document, design.GetLibrary("lib_1"))
+
+		design.Analyze()
+		return design
+
+	def test_ForGenerate(self) -> None:
+		"""``gen: for i in 0 to 3 generate component sub is end component; begin inst: component sub; end generate;``"""
+		component = Component("sub")
+		instance =  self._instance()
+		sub =       Entity("sub")
+		self._design(self._forGenerate("gen", [component], [instance]), sub)
+
+		self.assertIs(component, instance.Component.Component)
+		self.assertIs(sub, component.Entity)
+
+	def test_ForGenerate_Blackbox(self) -> None:
+		"""Without an entity ``primitive``, the component declared in the generate statement becomes a blackbox."""
+		component = Component("primitive")
+		instance =  self._instance("primitive")
+		self._design(self._forGenerate("gen", [component], [instance]), allowBlackbox=True)
+
+		self.assertIs(component, instance.Component.Component)
+		self.assertTrue(component.IsBlackbox)
+
+	def test_IfGenerate_NestedForGenerate(self) -> None:
+		"""
+		``genIf: if true generate component sub ...; begin genInner: for ... generate inst: component sub; ...``
+
+		The component is declared in the branch of an if-generate statement, the instance is in a nested for-generate
+		statement.
+		"""
+		component = Component("sub")
+		instance =  self._instance()
+		sub =       Entity("sub")
+		branch =    IfGenerateBranch(
+			SimpleObjectOrFunctionCallSymbol(SimpleName("true")),
+			declaredItems=[component],
+			statements=[self._forGenerate("genInner", [], [instance])]
+		)
+		self._design(IfGenerateStatement("genIf", branch), sub)
+
+		self.assertIs(component, instance.Component.Component)
+		self.assertIs(sub, component.Entity)
+
+	def test_Block(self) -> None:
+		"""``blk: block component sub is end component; begin inst: component sub; end block;``"""
+		component = Component("sub")
+		instance =  self._instance()
+		sub =       Entity("sub")
+		self._design(ConcurrentBlockStatement("blk", declaredItems=[component], statements=[instance]), sub)
+
+		self.assertIs(component, instance.Component.Component)
+		self.assertIs(sub, component.Entity)
 
 
 class CompileOrderGraph(Testcase):
@@ -764,8 +872,9 @@ class CompileOrderGraph(Testcase):
 class TopLevel(Testcase):
 	def test_SingleEntityWithoutArchitecture_IsNotMistakenForUncomputedHierarchy(self) -> None:
 		"""
-		A design consisting of a single entity without any (yet analyzed) architecture produces a hierarchy graph with
-		exactly one vertex and zero edges. This must not be mistaken for "hierarchy not yet computed".
+		A single entity without architecture is a computed hierarchy graph of one vertex.
+
+		The graph has exactly one vertex and zero edges. This must not be mistaken for "hierarchy not yet computed".
 		"""
 		design = Design("example")
 		library = design.GetLibrary("lib_1")
@@ -856,6 +965,8 @@ class IndexDeclaredItems(Testcase):
 
 	def test_DoesNotCrash_WhenNoCollectorIsInScope(self) -> None:
 		"""
+		A non-critical ``NotImplementedWarning`` without a collector in scope is dropped.
+
 		Previously raised ``TypeError: category must be a Warning subclass, not 'type'`` due to a broken
 		``warnings.warn(...)`` call. Must not raise here at all, since ``NotImplementedWarning`` is a *non-critical*
 		``pyTooling.Warning.Warning`` and is silently dropped when unhandled - exactly like every other

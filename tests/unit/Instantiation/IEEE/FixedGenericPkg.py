@@ -417,8 +417,10 @@ class FixedGenericPkgs(Testcase):
 
 	def test_AnalyzeAliases(self) -> None:
 		"""
-		The analysis resolves the name of each alias to the subprogram of the signature's type profile, e.g.
-		``TO_BSTRING [UNRESOLVED_ufixed return STRING]`` to the package's ``TO_STRING``, not to the implicit one.
+		The analysis resolves the name of each alias to the subprogram of the signature's type profile.
+
+		E.g. ``TO_BSTRING [UNRESOLVED_ufixed return STRING]`` resolves to the package's ``TO_STRING``, not to the implicit
+		one.
 		"""
 		design = Design("design")
 		design.LoadStdLibrary()

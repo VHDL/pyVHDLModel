@@ -81,7 +81,9 @@ from pyVHDLModel.Expression    import OperatorPrecedence, NullLiteral, Enumerati
                                       OthersAggregateElement, Aggregate, CharacterEnumerationLiteral, \
                                       ConditionExpression
 from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
-                                      AttributeName, AllName, OpenName
+                                      AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
+                                      RelativeUpPathName, SimplePathName, IndexedPathName, ExternalName, \
+                                      ExternalConstantName, ExternalSignalName, ExternalVariableName
 from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
                                       GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                       PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
@@ -102,7 +104,7 @@ from pyVHDLModel.Sequential    import IndexedChoice, SequentialProcedureCall, Se
                                       ElseBranch, IfStatement, SequentialCase, Case, OthersCase, CaseStatement, \
                                       LoopStatement, EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, \
                                       LoopControlStatement, NextStatement, ExitStatement
-from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, SubprogramSignature
+from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, Operator, SubprogramSignature
 from pyVHDLModel.Symbol        import SubtypeSymbol, ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                       ConstrainedRecordSubtypeSymbol, ArrayElementConstraint, \
                                       RecordElementConstraint, AggregateSymbol, ArrayElementResolution, \
@@ -935,13 +937,13 @@ class VHDLWriter(Visitor):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
 	) -> None:
 		"""
 		Write the left parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name or the discrete range of a sliced name.
+		expression of an attribute name, the discrete range of a sliced name or the index of an indexed path name.
 
-		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)`` or ``v(3 downto 0)``
+		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)``, ``v(3 downto 0)`` or ``gen(3)``
 
 		:param element: The element enclosing the item.
 		"""
@@ -1147,6 +1149,23 @@ class VHDLWriter(Visitor):
 		:returns:        The reserved words in the configured letter case, separated by spaces.
 		"""
 		return " ".join(self._Keyword(keyword) for keyword in keywords)
+
+	@staticmethod
+	def _Designator(identifier: str) -> str:
+		"""
+		Return the designator of a declaration as written in VHDL: an operator symbol is enclosed in quotation marks.
+
+		**Format:** ``parity``, ``"/"`` or ``"and"``
+
+		An identifier already enclosed in quotation marks is returned as is.
+
+		:param identifier: The identifier or operator symbol of the declaration.
+		:returns:          The identifier, or the operator symbol in quotation marks.
+		"""
+		if identifier.lower() in Operator._OPERATOR_SYMBOLS:
+			return f'"{identifier}"'
+
+		return identifier
 
 	def VisitElse(
 		self,
@@ -1757,7 +1776,7 @@ class VHDLWriter(Visitor):
 		"""
 		Write the left parenthesis of a group of targets.
 
-		**Format:** ``(carry, sum)``
+		**Format:** ``(carry, sum)`` or ``(re => x, im => y)``
 
 		:param symbol: The group of targets.
 		"""
@@ -1998,6 +2017,132 @@ class VHDLWriter(Visitor):
 		"""
 		self._Write(self._Keyword(ReservedWord.Open))
 
+	def VisitExternalConstantName(self, name: ExternalConstantName) -> None:
+		"""
+		Write the double less-than delimiter and the reserved word ``constant`` of an external constant name.
+
+		**Format:** ``<<constant .tb.dut.WIDTH : natural>>``
+
+		:param name: The external name.
+		"""
+		self._WriteExternalName(name)
+
+	def DepartExternalConstantName(self, name: ExternalConstantName) -> None:
+		"""
+		Write the double greater-than delimiter of an external constant name.
+
+		:param name: The external name.
+		"""
+		self._Write(">>")
+
+	def _WriteExternalName(self, name: ExternalName) -> None:
+		"""
+		Write the double less-than delimiter and the reserved word of the object class of an external name.
+
+		:param name: The external name.
+		"""
+		self._Write(f"<<{self._Keywords(name._OBJECT_KEYWORD)} ")
+
+	def VisitExternalSignalName(self, name: ExternalSignalName) -> None:
+		"""
+		Write the double less-than delimiter and the reserved word ``signal`` of an external signal name.
+
+		**Format:** ``<<signal .tb.dut.s : bit>>``
+
+		:param name: The external name.
+		"""
+		self._WriteExternalName(name)
+
+	def DepartExternalSignalName(self, name: ExternalSignalName) -> None:
+		"""
+		Write the double greater-than delimiter of an external signal name.
+
+		:param name: The external name.
+		"""
+		self._Write(">>")
+
+	def VisitExternalVariableName(self, name: ExternalVariableName) -> None:
+		"""
+		Write the double less-than delimiter and the reserved word ``variable`` of an external variable name.
+
+		**Format:** ``<<variable .tb.counter : natural>>``
+
+		:param name: The external name.
+		"""
+		self._WriteExternalName(name)
+
+	def DepartExternalVariableName(self, name: ExternalVariableName) -> None:
+		"""
+		Write the double greater-than delimiter of an external variable name.
+
+		:param name: The external name.
+		"""
+		self._Write(">>")
+
+	def VisitColon(self, name: ExternalName) -> None:
+		"""
+		Write the colon between the external pathname and the subtype indication of an external name.
+
+		:param name: The external name.
+		"""
+		self._Write(" : ")
+
+	def VisitDesignRootPathName(self, pathName: DesignRootPathName) -> None:
+		"""
+		Write the dot of the root of the design hierarchy, which starts an absolute pathname.
+
+		**Format:** ``.tb.dut.s``
+
+		:param pathName: The path name.
+		"""
+		self._Write(".")
+
+	def VisitLibraryRootPathName(self, pathName: LibraryRootPathName) -> None:
+		"""
+		Write the commercial at and the library logical name, which start a package pathname.
+
+		**Format:** ``@lib.pkg.c``
+
+		:param pathName: The path name.
+		"""
+		self._Write(f"@{pathName.Identifier}")
+
+	def VisitRelativeUpPathName(self, pathName: RelativeUpPathName) -> None:
+		"""
+		Write a circumflex accent followed by a dot of a relative pathname.
+
+		**Format:** ``^.^.dut.s``
+
+		:param pathName: The path name.
+		"""
+		self._Write("^.")
+
+	def VisitSimplePathName(self, pathName: SimplePathName) -> None:
+		"""
+		Write the delimiter after the prefix (if any) and the simple name or label of an external pathname.
+
+		**Format:** ``.tb.dut.s``
+
+		:param pathName: The path name.
+		"""
+		if (prefix := pathName.Prefix) is None:
+			self._Write(pathName.Identifier)
+		else:
+			self._Write(f"{prefix._DELIMITER}{pathName.Identifier}")
+
+	def VisitIndexedPathName(self, pathName: IndexedPathName) -> None:
+		"""
+		Write the delimiter after the prefix (if any) and the generate statement label of an external pathname.
+
+		**Format:** ``.tb.gen(3).s``
+
+		:param pathName: The path name.
+		"""
+		if (prefix := pathName.Prefix) is None:
+			self._Write(pathName.Identifier)
+		else:
+			self._Write(f"{prefix._DELIMITER}{pathName.Identifier}")
+
 	def VisitAssociationItem(self, item: AssociationItem) -> None:
 		"""
 		Check an association item before its formal and actual are written.
@@ -2095,6 +2240,16 @@ class VHDLWriter(Visitor):
 		:param element: The constrained subtype symbol, the array element constraint or the array type.
 		"""
 		self._Write(")")
+
+	def VisitOpenIndexConstraint(self, element: ConstrainedArraySubtypeSymbol | ArrayElementConstraint) -> None:
+		"""
+		Write the reserved word ``open`` in parentheses in place of an index constraint.
+
+		**Format:** ``vec_array_t(open)(7 downto 0)``
+
+		:param element: The constrained subtype symbol or the array element constraint.
+		"""
+		self._Write(f"({self._Keyword(ReservedWord.Open)})")
 
 	def VisitRecordConstraint(self, element: ConstrainedRecordSubtypeSymbol | RecordElementConstraint) -> None:
 		"""
@@ -2434,8 +2589,8 @@ class VHDLWriter(Visitor):
 
 		The reserved words after ``end`` are the element's ``_END_KEYWORDS``. Where they are optional
 		(``_END_KEYWORDS_OPTIONAL``: design units and subprogram bodies), they are written by
-		:attr:`VHDLStyle.EndKeyword`. The identifier or label, if any, is written by :attr:`VHDLStyle.EndName`. A subprogram
-		declaration has no end.
+		:attr:`VHDLStyle.EndKeyword`. A matching case statement ends with ``end case?``. The identifier or label, if any,
+		is written by :attr:`VHDLStyle.EndName`. A subprogram declaration has no end.
 
 		:param element: The element closed by ``end``.
 		"""
@@ -2451,6 +2606,9 @@ class VHDLWriter(Visitor):
 		if not element._END_KEYWORDS_OPTIONAL or self._style.EndKeyword is OptionalItem.Add:
 			self._Write(f" {self._Keywords(element._END_KEYWORDS)}")
 
+		if isinstance(element, CaseStatement) and element.IsMatching:
+			self._Write("?")
+
 		if isinstance(element, LabeledEntityMixin):
 			name = element.Label
 		elif isinstance(element, NamedEntityMixin):
@@ -2459,7 +2617,7 @@ class VHDLWriter(Visitor):
 			name = None
 
 		if name is not None and self._style.EndName is OptionalItem.Add:
-			self._Write(f" {name}")
+			self._Write(f" {self._Designator(name)}")
 
 	def VisitTerminator(self, element: ModelEntity) -> None:
 		"""
@@ -2743,7 +2901,7 @@ class VHDLWriter(Visitor):
 		:param alias: The alias declaration.
 		"""
 		self._WriteIndentation()
-		self._Write(f"{self._Keyword(ReservedWord.Alias)} {alias.Identifier}")
+		self._Write(f"{self._Keyword(ReservedWord.Alias)} {self._Designator(alias.Identifier)}")
 		if alias.Subtype is not None:
 			self._Write(" : ")
 
@@ -2969,7 +3127,7 @@ class VHDLWriter(Visitor):
 		if not function.IsPure:
 			self._Write(f"{self._Keyword(ReservedWord.Impure)} ")
 
-		self._Write(f"{self._Keyword(ReservedWord.Function)} {function.Identifier}")
+		self._Write(f"{self._Keyword(ReservedWord.Function)} {self._Designator(function.Identifier)}")
 
 	def VisitGenericProcedureInterfaceItem(self, item: GenericProcedureInterfaceItem) -> None:
 		"""
@@ -3013,7 +3171,7 @@ class VHDLWriter(Visitor):
 		:param instantiation: The function instantiation.
 		"""
 		self._WriteIndentation()
-		self._Write(f"{self._Keyword(ReservedWord.Function)} {instantiation.Identifier} ")
+		self._Write(f"{self._Keyword(ReservedWord.Function)} {self._Designator(instantiation.Identifier)} ")
 		self._Write(f"{self._Keyword(ReservedWord.Is)} {self._Keyword(ReservedWord.New)} ")
 
 	def VisitProtectedType(self, protectedType: ProtectedType) -> None:
@@ -3113,12 +3271,16 @@ class VHDLWriter(Visitor):
 
 	def VisitContext(self, context: Context) -> None:
 		"""
-		Write the header of a context declaration; its context items are indented.
+		Write the header of a context declaration, separated by a blank line from the text written before it; its context
+		items are indented.
 
 		**Format:** ``context project is`` ... ``end context project;``
 
 		:param context: The context declaration.
 		"""
+		if len(self._buffer) > 0:
+			self._Write("\n")
+
 		self._WriteUnitHeader((ReservedWord.Context,), context.Identifier)
 
 	def _WriteUnitHeader(self, keywords: tuple[ReservedWord, ...], identifier: str) -> None:
@@ -3344,9 +3506,14 @@ class VHDLWriter(Visitor):
 		"""
 		Write the reserved word ``select`` between the selector and the target of a selected assignment.
 
+		A matching selected assignment writes ``select?``.
+
 		:param element: The selected assignment.
 		"""
-		self._Write(f" {self._Keyword(ReservedWord.Select)} ")
+		if element.IsMatching:
+			self._Write(f" {self._Keyword(ReservedWord.Select)}? ")
+		else:
+			self._Write(f" {self._Keyword(ReservedWord.Select)} ")
 
 	def VisitBar(self, element: SelectedWaveform | GenerateCase | SelectedExpression | Case) -> None:
 		"""
@@ -3387,8 +3554,12 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``process (clk, rst)`` or ``process (all)``
 
-		:param process: The process.
+		:param process:          The process.
+		:raises VHDLWriterError: If the sensitivity list has no names.
 		"""
+		if len(process.SensitivityList) == 0:
+			raise VHDLWriterError("Sensitivity list has no names.", process)
+
 		self._Write(" (")
 
 	def DepartSensitivityList(self, process: ProcessStatement) -> None:
@@ -3518,11 +3689,11 @@ class VHDLWriter(Visitor):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
 	) -> None:
 		"""
 		Write the right parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name or the discrete range of a sliced name.
+		expression of an attribute name, the discrete range of a sliced name or the index of an indexed path name.
 
 		:param element: The element enclosing the item.
 		"""
@@ -4042,10 +4213,15 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``case state is`` ... ``when Idle =>`` ... ``end case;``
 
+		A matching case statement writes ``case?``.
+
 		:param statement: The case statement.
 		"""
 		self._WriteStatementStart(statement)
-		self._Write(f"{self._Keyword(ReservedWord.Case)} ")
+		if statement.IsMatching:
+			self._Write(f"{self._Keyword(ReservedWord.Case)}? ")
+		else:
+			self._Write(f"{self._Keyword(ReservedWord.Case)} ")
 		self._minimum = OperatorPrecedence.Range
 
 	def VisitCase(self, case: Case) -> None:

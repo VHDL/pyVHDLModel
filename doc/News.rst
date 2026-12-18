@@ -87,6 +87,13 @@ Version 0.46.0 (2026)
      ``parameterItems`` (after the identifier, resp. the return type) and ``parameterGroups`` (before ``parent``), a
      copy keeps the parameter groups. Breaking change: ``documentation`` follows ``parameterItems``, ``parent`` is the
      last parameter.
+   * A package instantiation declared in a declarative part, e.g. of an architecture, a process or a block statement
+     (IEEE Std 1076-2008, 4.9), wasn't linked to its uninstantiated package:
+     :meth:`~pyVHDLModel.Library.LinkPackageInstances` linked only package instantiations, which are library units. A
+     name looked up through it, like the type mark ``i.T``, raised
+     :exc:`~pyVHDLModel.Exception.PackageInstantiationNotLinkedError`. Now the library clauses of the enclosing design
+     unit apply, and the enclosing design unit depends on the uninstantiated package; the hierarchy graph has no edge
+     for it.
 
    .. rubric:: Documentation
 

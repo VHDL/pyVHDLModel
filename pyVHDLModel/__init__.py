@@ -3171,7 +3171,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				if DependencyGraphEdgeKind.Implementation in kind:
 					hierarchyDestinationVertex = dependencyEdge.Destination["hierarchyVertex"]
 					newEdge = hierarchyArchitectureVertex.EdgeFromVertex(hierarchyDestinationVertex)
-				elif DependencyGraphEdgeKind.Instantiation in kind:
+				elif DependencyGraphEdgeKind.Instantiation in kind and DependencyGraphEdgeKind.Package not in kind:
 					hierarchyDestinationVertex = dependencyEdge.Destination["hierarchyVertex"]
 
 					# FIXME: avoid parallel edges, to graph can be converted to a tree until "real" hierarchy is computed (unrole generics and blocks)
@@ -3877,7 +3877,10 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		.. rubric:: Algorithm
 
-		1. Iterate all package instances.
+		1. Iterate all package instances, which are library units, and all package instances declared in a declarative
+		   part of a design unit, e.g. of an architecture, a block statement, a generate statement, a process or a
+		   subprogram. For a declared one, the library clauses of the enclosing design unit apply, and the enclosing
+		   design unit depends on the generic package.
 
 		   .. todo::
 
@@ -3901,64 +3904,74 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 		   :meth:`LinkPackageBodies`
 		     Link all package bodies to corresponding packages.
 		"""
-		for packageInstance in self._packages.values():
-			if isinstance(packageInstance, PackageInstantiation):
-				packageSymbol = packageInstance._packageReference
-				packageName = packageSymbol.Name
-				libraryName = packageName.Prefix
+		packageInstances = [
+			(packageInstance, packageInstance)
+			for packageInstance in self._packages.values()
+			if isinstance(packageInstance, PackageInstantiation)
+		]
+		for designUnit in self.IterateDesignUnits(DesignUnitKind.WithDeclaredItems):
+			if not isinstance(designUnit, PackageInstantiation):
+				for region in designUnit.IterateDeclarationRegions():
+					if isinstance(region, PackageInstantiation):
+						packageInstances.append((region, designUnit))
 
-				libraryIdentifier = libraryName.NormalizedIdentifier
-				packageIdentifier = packageName.NormalizedIdentifier
+		for packageInstance, designUnit in packageInstances:
+			packageSymbol = packageInstance._packageReference
+			packageName =   packageSymbol.Name
+			libraryName =   packageName.Prefix
 
-				# In case work is used, resolve to the real library name.
-				if libraryIdentifier == "work":
-					library: Library = self
-					libraryIdentifier = library.NormalizedIdentifier
-				elif libraryIdentifier not in self._parent._libraries:
-					raise PackageInstantiationLibraryNotFoundError(
-						f"Package instantiation of '{packageInstance._identifier}' references library '{libraryName.Identifier}', "
-						"which cannot be found in design.",
-						libraryName=libraryName.Identifier,
-						packageInstantiation=packageInstance
-					)
-				elif not packageInstance.IsLibraryVisible(libraryIdentifier):
-					ex = PackageInstantiationLibraryNotVisibleError(
-						f"Package instantiation of '{packageInstance._identifier}' references library '{libraryName.Identifier}', "
-						"which was not referenced by a library clause.",
-						libraryName=libraryName.Identifier,
-						packageInstantiation=packageInstance
-					)
-					ex.add_note(f"Add a library clause like: 'library {libraryName.Identifier};'.")
-					raise ex
-				else:
-					library = self._parent._libraries[libraryIdentifier]
+			libraryIdentifier = libraryName.NormalizedIdentifier
+			packageIdentifier = packageName.NormalizedIdentifier
 
-				try:
-					package = library._packages[packageIdentifier]
-				except KeyError as cause:
-					ex = PackageNotFoundError(
-						f"Package '{packageName.Identifier}' not found in "
-						f"{'working ' if libraryName.NormalizedIdentifier == 'work' else ''}library '{library.Identifier}'.",
-						packageName=packageName.Identifier,
-						libraryName=library.Identifier
-					)
-					ex.add_note(f"Caused in library '{self}' in file '{packageInstance.Document}'.")
-					raise ex from cause
+			# In case work is used, resolve to the real library name.
+			if libraryIdentifier == "work":
+				library: Library = self
+				libraryIdentifier = library.NormalizedIdentifier
+			elif libraryIdentifier not in self._parent._libraries:
+				raise PackageInstantiationLibraryNotFoundError(
+					f"Package instantiation of '{packageInstance._identifier}' references library '{libraryName.Identifier}', "
+					"which cannot be found in design.",
+					libraryName=libraryName.Identifier,
+					packageInstantiation=packageInstance
+				)
+			elif not designUnit.IsLibraryVisible(libraryIdentifier):
+				ex = PackageInstantiationLibraryNotVisibleError(
+					f"Package instantiation of '{packageInstance._identifier}' references library '{libraryName.Identifier}', "
+					"which was not referenced by a library clause.",
+					libraryName=libraryName.Identifier,
+					packageInstantiation=packageInstance
+				)
+				ex.add_note(f"Add a library clause like: 'library {libraryName.Identifier};'.")
+				raise ex
+			else:
+				library = self._parent._libraries[libraryIdentifier]
 
-				if package.GenericCount == 0:
-					raise NotAGenericPackageError(
-						f"Package '{libraryName.Identifier}.{packageName.Identifier}' referenced by "
-						f"'{self._identifier}.{packageInstance._identifier}' is not a generic package.",
-						packageInstantiation=packageInstance,
-						package=package
-					)
+			try:
+				package = library._packages[packageIdentifier]
+			except KeyError as cause:
+				ex = PackageNotFoundError(
+					f"Package '{packageName.Identifier}' not found in "
+					f"{'working ' if libraryName.NormalizedIdentifier == 'work' else ''}library '{library.Identifier}'.",
+					packageName=packageName.Identifier,
+					libraryName=library.Identifier
+				)
+				ex.add_note(f"Caused in library '{self}' in file '{packageInstance.Document}'.")
+				raise ex from cause
 
-				packageSymbol.Package = package
+			if package.GenericCount == 0:
+				raise NotAGenericPackageError(
+					f"Package '{libraryName.Identifier}.{packageName.Identifier}' referenced by "
+					f"'{self._identifier}.{packageInstance._identifier}' is not a generic package.",
+					packageInstantiation=packageInstance,
+					package=package
+				)
 
-				dependency = packageInstance._dependencyVertex.EdgeToVertex(package._dependencyVertex)  # , edgeValue=packageReference)
-				dependency["kind"] = DependencyGraphEdgeKind.PackageInstantiation
+			packageSymbol.Package = package
 
-				packageInstance.Instantiate()
+			dependency =         designUnit._dependencyVertex.EdgeToVertex(package._dependencyVertex)  # , edgeValue=packageReference)
+			dependency["kind"] = DependencyGraphEdgeKind.PackageInstantiation
+
+			packageInstance.Instantiate()
 
 	def IndexPackages(self) -> None:
 		"""

@@ -4098,6 +4098,13 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		   * Index all declared items. |br|
 		     |rarr| :meth:`pyVHDLModel.DesignUnit.Architecture.IndexDeclaredItems`
+		   * Index all statements. |br|
+		     |rarr| :meth:`pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IndexStatements`
+		   * Index the declared items of all declarative regions nested in the architecture, e.g. of block statements,
+		     generate statements, processes and subprograms, so :meth:`~pyVHDLModel.Design.LinkComponents` and
+		     :meth:`~pyVHDLModel.Design.LinkInstantiations` find a component declared in a generate statement or a
+		     block statement. |br|
+		     |rarr| :meth:`pyVHDLModel.Regions.DeclarativeRegionMixin.IterateDeclarationRegions`
 
 		.. seealso::
 
@@ -4116,6 +4123,10 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 			for architecture in architectures.values():
 				architecture.IndexDeclaredItems()
 				architecture.IndexStatements()
+
+				for region in architecture.IterateDeclarationRegions():
+					if not region._areDeclaredItemsIndexed:
+						region.IndexDeclaredItems()
 
 	def __repr__(self) -> str:
 		"""

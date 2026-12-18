@@ -9,7 +9,7 @@ See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail relea
 Version 0.46.0 (2026)
 *********************
 
-.. topic:: :gh:`v0.46.0 - unreleased <VHDL/pyVHDLModel/releases/v0.46.0>`
+.. topic:: :gh:`v0.46.0 - 18.12.2026 <VHDL/pyVHDLModel/releases/v0.46.0>`
 
    .. rubric:: New Features
 

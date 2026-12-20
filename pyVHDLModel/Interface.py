@@ -394,8 +394,8 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		"""
 		Iterate the type marks of this mode view declaration: the subtype it applies to.
 
-		:param region:  The declarative region declaring this mode view.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the mode view's subtype.
+		:param region: The declarative region declaring this mode view.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the mode view's subtype.
 		"""
 		yield region, self, self._subtype
 

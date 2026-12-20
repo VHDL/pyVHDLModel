@@ -114,6 +114,13 @@ Version 0.46.0 (2026)
      every repository (:gh:`pyTooling/PackageOverrides <pyTooling/PackageOverrides>`); they state every package
      :file:`doc/Dependency.PackageOverrides.yaml` named, so the file is removed.
 
+   .. rubric:: Documentation
+
+   * Every method has a doc-string (interrogate 100 %), e.g. :meth:`~pyVHDLModel.Design.LinkInstantiations` and the
+     PSL design unit hooks of :class:`~pyVHDLModel.Document`; the normalized identifiers of exceptions refer to the
+     glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
+     classes (``condensed-class``).
+
    .. rubric:: Unit Tests
 
    * Test designs load library ``ieee`` only where a test uses it; a serial run of the unit tests takes a fifth of the

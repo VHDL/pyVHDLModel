@@ -203,6 +203,10 @@ class DuplicateDeclarationWarning(VHDLModelCriticalWarning):
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
 
+		.. seealso::
+
+		   * :term:`Normalized`
+
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
 		return self._normalizedIdentifier
@@ -1176,6 +1180,10 @@ class NotInNamespaceError(VHDLModelException, KeyError):
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
 
+		.. seealso::
+
+		   * :term:`Normalized`
+
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
 		return self._normalizedIdentifier
@@ -1248,6 +1256,10 @@ class DuplicateGenericError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -1332,6 +1344,10 @@ class DuplicatePortError(VHDLModelException, DuplicateElementError):
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
 
+		.. seealso::
+
+		   * :term:`Normalized`
+
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
 		return self._normalizedIdentifier
@@ -1414,6 +1430,10 @@ class DuplicateParameterError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -1512,6 +1532,10 @@ class DuplicateDeclarationError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -1671,6 +1695,10 @@ class DuplicateAssociationError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) formal (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -1913,6 +1941,10 @@ class DuplicateDesignUnitError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""

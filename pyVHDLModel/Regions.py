@@ -3607,9 +3607,9 @@ class SequentialDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		"""
 		Initialize a sequential declaration region.
 
-		:param namespaceName:  Optional, name of this region's namespace, usually the host's label or identifier.
-		                       Default: ``None``.
-		:param declaredItems:  Optional, the items declared in this region. Default: ``None``, no declared items.
+		:param namespaceName: Optional, name of this region's namespace, usually the host's label or identifier.
+		                      Default: ``None``.
+		:param declaredItems: Optional, the items declared in this region. Default: ``None``, no declared items.
 		"""
 		DeclarationRegionMixin.__init__(self)
 

@@ -89,7 +89,8 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Configuration import EntityAspectEntity, EntityAspectConfiguration, EntityAspectOpen, \
 	                                      BindingIndication, AllInstantiationList, OthersInstantiationList, \
 	                                      ComponentConfiguration, BlockConfiguration
-	from pyVHDLModel.Declaration   import Attribute, AttributeSpecification, Alias
+	from pyVHDLModel.Declaration   import Attribute, AttributeSpecification, AllEntityNameList, OthersEntityNameList, \
+	                                      Alias
 	from pyVHDLModel.DesignUnit    import Reference, LibraryClause, UseClause, ContextReference, DesignUnit, Context, \
 	                                      Package, PackageBody, Entity, Architecture, Configuration, Component
 	from pyVHDLModel.Expression    import NullLiteral, EnumerationLiteral, IntegerLiteral, FloatingPointLiteral, \
@@ -2025,6 +2026,34 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		Depart from an attribute specification, after its expression.
 
 		:param specification: The attribute specification.
+		"""
+
+	def VisitAllEntityNameList(self, entityNameList: AllEntityNameList) -> None:
+		"""
+		Visit an ``all`` entity name list.
+
+		:param entityNameList: The entity name list.
+		"""
+
+	def DepartAllEntityNameList(self, entityNameList: AllEntityNameList) -> None:
+		"""
+		Depart from an ``all`` entity name list.
+
+		:param entityNameList: The entity name list.
+		"""
+
+	def VisitOthersEntityNameList(self, entityNameList: OthersEntityNameList) -> None:
+		"""
+		Visit an ``others`` entity name list.
+
+		:param entityNameList: The entity name list.
+		"""
+
+	def DepartOthersEntityNameList(self, entityNameList: OthersEntityNameList) -> None:
+		"""
+		Depart from an ``others`` entity name list.
+
+		:param entityNameList: The entity name list.
 		"""
 
 	def VisitFormalParameterList(self, element: WithParametersMixin) -> None:

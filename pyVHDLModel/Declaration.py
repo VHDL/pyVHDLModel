@@ -36,7 +36,7 @@ This module contains parts of an abstract document language model for VHDL.
 from __future__               import annotations
 
 from enum                     import unique, Enum
-from typing                   import TYPE_CHECKING, ClassVar, Generator, Iterable, Optional as Nullable, Self
+from typing                   import TYPE_CHECKING, ClassVar, Generator, Iterable, Optional as Nullable, Self, Union
 
 from pyTooling.Common         import getFullyQualifiedName
 from pyTooling.Decorators     import export, readonly
@@ -57,7 +57,7 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Visitor       import Visitor
 
 
-
+__all__ = ["EntityNameListUnion"]
 
 
 @export
@@ -195,6 +195,59 @@ class Attribute(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 
 
 @export
+class AllEntityNameList(ModelEntity):
+	"""
+	Represents an entity name list naming ``all`` named entities of an entity class.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      attribute keep of all : signal is true;
+	      --                ^^^                    <- the entity name list
+	"""
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this ``all`` entity name list with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitAllEntityNameList(self)
+		visitor.DepartAllEntityNameList(self)
+
+
+@export
+class OthersEntityNameList(ModelEntity):
+	"""
+	Represents an entity name list naming the named entities of an entity class not named by a previous specification.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      attribute keep of others : signal is false;
+	      --                ^^^^^^                    <- the entity name list
+	"""
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this ``others`` entity name list with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitOthersEntityNameList(self)
+		visitor.DepartOthersEntityNameList(self)
+
+
+EntityNameListUnion = Union[list[Name], AllEntityNameList, OthersEntityNameList]
+"""
+Entity name list of an attribute specification: a list of names, or the reserved word ``all`` or ``others`` (IEEE Std
+1076-2008, 7.2).
+"""
+
+
+@export
 class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 	"""
 	Represents an attribute specification.
@@ -206,14 +259,14 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 	      attribute TotalBits of BusType : subtype is 32;
 	"""
 
-	_identifiers: list[Name]      #: List of all names the attribute is specified for.
-	_attribute: Name              #: Reference to the specified attribute.
-	_entityClass: EntityClass     #: The entity class the named items belong to.
-	_expression: ExpressionUnion  #: The value assigned to the attribute.
+	_identifiers: EntityNameListUnion  #: List of names, or the marker for ``all`` or ``others``.
+	_attribute: Name                   #: Reference to the specified attribute.
+	_entityClass: EntityClass          #: The entity class the named items belong to.
+	_expression: ExpressionUnion       #: The value assigned to the attribute.
 
 	def __init__(
 		self,
-		identifiers: Iterable[Name],
+		identifiers: Iterable[Name] | AllEntityNameList | OthersEntityNameList,
 		attribute: Name,
 		entityClass: EntityClass,
 		expression: ExpressionUnion,
@@ -223,21 +276,41 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 		"""
 		Initializes an attribute specification.
 
-		:param identifiers:   List of all names the attribute is specified for.
+		:param identifiers:   The names the attribute is specified for, or the marker for ``all`` or ``others``.
 		:param attribute:     Reference to the specified attribute.
 		:param entityClass:   The entity class the named items belong to.
 		:param expression:    The value assigned to the attribute.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'identifiers' is ``None``.
+		:raises TypeError:    If parameter 'identifiers' is not iterable and not an :class:`AllEntityNameList` or
+		                      :class:`OthersEntityNameList`.
+		:raises TypeError:    If an element of parameter 'identifiers' is not of type :class:`~pyVHDLModel.Name.Name`.
 		"""
 		super().__init__(parent)
 		DocumentedEntityMixin.__init__(self, documentation)
 
-		self._identifiers = identifierList = []  # TODO: convert to dict
-		for identifier in identifiers:
-			identifierList.append(identifier)
-			identifier.Parent = self
+		if identifiers is None:
+			raise ValueError("Parameter 'identifiers' is None.")
+		elif isinstance(identifiers, (AllEntityNameList, OthersEntityNameList)):
+			self._identifiers =  identifiers
+			identifiers.Parent = self
+		elif not isinstance(identifiers, Iterable):
+			ex = TypeError("Parameter 'identifiers' is not iterable.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(identifiers)}'.")
+			ex.add_note("Use 'AllEntityNameList' or 'OthersEntityNameList' for 'all' or 'others'.")
+			raise ex
+		else:
+			self._identifiers = identifierList = []  # TODO: convert to dict
+			for identifier in identifiers:
+				if not isinstance(identifier, Name):
+					ex = TypeError("Element of parameter 'identifiers' is not of type 'Name'.")
+					ex.add_note(f"Got type '{getFullyQualifiedName(identifier)}'.")
+					raise ex
+
+				identifierList.append(identifier)
+				identifier.Parent = self
 
 		self._attribute = attribute
 		attribute.Parent = self
@@ -256,11 +329,14 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 		visitor.VisitAttributeSpecification(self)
 		self._attribute.Visit(visitor)
 		visitor.VisitEntitySpecification(self)
-		for index, name in enumerate(self._identifiers):
-			if index > 0:
-				visitor.VisitNameListSeparator(self)
+		if isinstance(self._identifiers, list):
+			for index, name in enumerate(self._identifiers):
+				if index > 0:
+					visitor.VisitNameListSeparator(self)
 
-			name.Visit(visitor)
+				name.Visit(visitor)
+		else:
+			self._identifiers.Visit(visitor)
 
 		visitor.DepartEntitySpecification(self)
 		visitor.VisitIs(self)
@@ -269,11 +345,11 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 		visitor.DepartAttributeSpecification(self)
 
 	@readonly
-	def Identifiers(self) -> list[Name]:
+	def Identifiers(self) -> EntityNameListUnion:
 		"""
-		Read-only property to access the identifiers (:attr:`_identifiers`).
+		Read-only property to access the entity name list (:attr:`_identifiers`).
 
-		:returns: List of identifiers.
+		:returns: List of names, or the marker for ``all`` or ``others``.
 		"""
 		return self._identifiers
 

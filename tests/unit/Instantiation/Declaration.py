@@ -36,7 +36,7 @@ from pyVHDLModel.Name        import SimpleName
 from pyVHDLModel.Symbol      import ConstrainedArraySubtypeSymbol, Symbol, PossibleReference, \
                                     SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
 from pyVHDLModel.Expression  import IntegerLiteral
-from pyVHDLModel.Declaration import Alias, AttributeSpecification, EntityClass
+from pyVHDLModel.Declaration import Alias, AttributeSpecification, EntityClass, AllEntityNameList, OthersEntityNameList
 from pyVHDLModel.Subprogram  import SubprogramSignature
 
 
@@ -165,3 +165,52 @@ class AttributeSpecifications(Testcase):
 		)
 
 		self.assertEqual("attribute bits of byte, word : subtype is 8", str(specification))
+
+	def test_Construction_Tuple(self) -> None:
+		"""``attribute keep of valid, ready : signal is 1;``"""
+		valid =         SimpleName("valid")
+		ready =         SimpleName("ready")
+		specification = AttributeSpecification((valid, ready), SimpleName("keep"), EntityClass.Signal, IntegerLiteral(1))
+
+		self.assertListEqual([valid, ready], specification.Identifiers)
+		self.assertIs(specification, valid.Parent)
+		self.assertIs(specification, ready.Parent)
+
+	def test_Construction_NameListAll(self) -> None:
+		"""``attribute keep of all : signal is 1;``"""
+		entityNameList = AllEntityNameList()
+		specification =  AttributeSpecification(entityNameList, SimpleName("keep"), EntityClass.Signal, IntegerLiteral(1))
+
+		self.assertIs(entityNameList, specification.Identifiers)
+		self.assertIs(specification, entityNameList.Parent)
+
+	def test_Construction_NameListOthers(self) -> None:
+		"""``attribute keep of others : signal is 0;``"""
+		entityNameList = OthersEntityNameList()
+		specification =  AttributeSpecification(entityNameList, SimpleName("keep"), EntityClass.Signal, IntegerLiteral(0))
+
+		self.assertIs(entityNameList, specification.Identifiers)
+		self.assertIs(specification, entityNameList.Parent)
+
+	def test_Identifiers_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			AttributeSpecification(None, SimpleName("keep"), EntityClass.Signal, IntegerLiteral(1))
+
+		self.assertEqual("Parameter 'identifiers' is None.", str(context.exception))
+
+	def test_Identifiers_NotIterable(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AttributeSpecification(SimpleName("valid"), SimpleName("keep"), EntityClass.Signal, IntegerLiteral(1))
+
+		self.assertEqual("Parameter 'identifiers' is not iterable.", str(context.exception))
+		self.assertListEqual([
+			"Got type 'pyVHDLModel.Name.SimpleName'.",
+			"Use 'AllEntityNameList' or 'OthersEntityNameList' for 'all' or 'others'."
+		], context.exception.__notes__)
+
+	def test_Identifiers_Element(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			AttributeSpecification(["valid"], SimpleName("keep"), EntityClass.Signal, IntegerLiteral(1))
+
+		self.assertEqual("Element of parameter 'identifiers' is not of type 'Name'.", str(context.exception))
+		self.assertListEqual(["Got type 'str'."], context.exception.__notes__)

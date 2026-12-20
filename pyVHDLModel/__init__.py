@@ -2948,10 +2948,16 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   |rarr| :meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IterateInstantiations`
 		2. Link each instantiation:
 
-		   * Entity instantiation: resolve the library prefix of the entity name (``work`` is the architecture's library,
-		     another library must be visible), look up the entity in that library, set the entity symbol's reference and
-		     add an edge of kind :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation` from the architecture to
-		     the entity in the dependency graph.
+		   * Entity instantiation without library prefix: look up the entity name in the namespace of the
+		     instantiation's parent, where the entity must be directly visible, e.g. by ``use work.all;``, set the
+		     entity symbol's reference and add an edge of kind
+		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation` from the architecture to the entity in the
+		     dependency graph. A name, which isn't visible or doesn't denote an entity, is reported as
+		     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		   * Entity instantiation with library prefix: resolve the library prefix of the entity name (``work`` is the
+		     architecture's library, another library must be visible), look up the entity in that library, set the entity
+		     symbol's reference and add an edge of kind :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation`
+		     from the architecture to the entity in the dependency graph.
 		   * Component instantiation: look up the component in the namespace of the instantiation's parent, set the
 		     component symbol's reference and, unless the component is a blackbox, add an edge of kind
 		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` from the architecture to the component's
@@ -2959,7 +2965,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   * Configuration instantiation: not supported yet, reported as
 		     :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
 
-		:raises UnprefixedEntityInstantiationError:        If an entity instantiation names the entity without library.
+		:raises UnhandledCriticalWarningError:             If the entity name of an entity instantiation without library
+		                                                   prefix isn't visible or doesn't denote an entity, and no
+		                                                   :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                                   :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 		:raises EntityInstantiationLibraryNotVisibleError: If the library of an instantiated entity isn't visible in the
 		                                                   architecture.
 		:raises EntityInstantiationLibraryNotFoundError:   If the library of an instantiated entity isn't in the design.

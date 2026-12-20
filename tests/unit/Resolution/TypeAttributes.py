@@ -421,10 +421,10 @@ class DesignatedSubtypes(Testcase):
 	def setUp(self) -> None:
 		self._type =   _enumeration("T", "a", "b")
 		self._array =  ArrayType("AT", [_subtypeSymbol("natural")], _subtypeSymbol("T"))
-		self._access = AccessType("A", _subtypeSymbol("AT"))
+		self._access = AccessType("AP", _subtypeSymbol("AT"))
 
 	def _resolve(self, *declaredItems, statements=()) -> list:
-		"""Resolve an architecture with ``T``, ``AT``, ``A``, the declared items and the statements (VHDL-2019)."""
+		"""Resolve an architecture with ``T``, ``AT``, ``AP``, the declared items and the statements (VHDL-2019)."""
 		architecture = Architecture(
 			"rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, self._access, *declaredItems],
 			statements=statements
@@ -432,8 +432,8 @@ class DesignatedSubtypes(Testcase):
 		return _resolve(_design(Entity("e"), architecture, analyze=False, vhdlVersion=VHDLVersion.VHDL2019))
 
 	def test_AccessType(self) -> None:
-		"""``subtype D is A'designated_subtype;``."""
-		subtype = Subtype("D", _attribute("A", "designated_subtype"))
+		"""``subtype D is AP'designated_subtype;``."""
+		subtype = Subtype("D", _attribute("AP", "designated_subtype"))
 
 		self.assertListEqual([], self._resolve(subtype))
 		self.assertIs(self._array, subtype.Type.Reference)
@@ -441,7 +441,7 @@ class DesignatedSubtypes(Testcase):
 
 	def test_AccessObject(self) -> None:
 		"""``variable v : ptr'designated_subtype;``."""
-		pointer =  Variable(("ptr", ), _subtypeSymbol("A"))
+		pointer =  Variable(("ptr", ), _subtypeSymbol("AP"))
 		variable = Variable(("v", ), _attribute("ptr", "designated_subtype"))
 		process =  ProcessStatement("proc", declaredItems=[pointer, variable])
 
@@ -457,8 +457,8 @@ class DesignatedSubtypes(Testcase):
 		self.assertIs(self._type, subtype.Type.Reference)
 
 	def test_Element(self) -> None:
-		"""``subtype E is A'designated_subtype'element;``."""
-		subtype = Subtype("E", _attribute("A", "designated_subtype", "element"))
+		"""``subtype E is AP'designated_subtype'element;``."""
+		subtype = Subtype("E", _attribute("AP", "designated_subtype", "element"))
 
 		self.assertListEqual([], self._resolve(subtype))
 		self.assertIs(self._type, subtype.Type.Reference)

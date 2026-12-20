@@ -28,6 +28,13 @@ Version 0.47.0 (2026)
      with several identifiers once per identifier; ``ieee.math_real`` and ``ieee.math_complex`` create their parameters
      with the shared helpers ``_InParameter`` and ``_OutParameter``. The declarations are unchanged.
 
+   .. rubric:: Documentation
+
+   * Every method has a doc-string (interrogate 100 %), e.g. :meth:`~pyVHDLModel.Design.LinkInstantiations` and the
+     PSL design unit hooks of :class:`~pyVHDLModel.Document`; the normalized identifiers of exceptions refer to the
+     glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
+     classes (``condensed-class``).
+
 
 Version 0.46.0 (2026)
 *********************
@@ -129,13 +136,6 @@ Version 0.46.0 (2026)
    * The documentation is built with pyTooling.Sphinx 1.2: the dependency tables read the license overrides shared by
      every repository (:gh:`pyTooling/PackageOverrides <pyTooling/PackageOverrides>`); they state every package
      :file:`doc/Dependency.PackageOverrides.yaml` named, so the file is removed.
-
-   .. rubric:: Documentation
-
-   * Every method has a doc-string (interrogate 100 %), e.g. :meth:`~pyVHDLModel.Design.LinkInstantiations` and the
-     PSL design unit hooks of :class:`~pyVHDLModel.Document`; the normalized identifiers of exceptions refer to the
-     glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
-     classes (``condensed-class``).
 
    .. rubric:: Unit Tests
 

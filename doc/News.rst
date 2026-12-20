@@ -6,6 +6,25 @@ News
 See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail release notes on every release.
 
 
+Version 0.47.0 (2026)
+*********************
+
+.. topic:: :gh:`v0.47.0 - unreleased <VHDL/pyVHDLModel/releases/v0.47.0>`
+
+   .. rubric:: Changes
+
+   * Breaking change: :class:`~pyVHDLModel.Base.NamedEntityMixin` has the read-only properties
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.Identifiers` and
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifiers` (a tuple of one identifier), like
+     :class:`~pyVHDLModel.Base.MultipleNamedEntityMixin`. The functions ``identifiersOf`` and
+     ``normalizedIdentifiersOf`` of :mod:`pyVHDLModel.Base` are removed: use ``item.Identifiers`` and
+     ``item.NormalizedIdentifiers``.
+   * The compile order (:meth:`~pyVHDLModel.Design.ComputeCompileOrder`) skips the dependencies on a library built by
+     pyVHDLModel (:data:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`); it skipped those on a library named
+     ``std`` or ``ieee``, the meaning of the unchanged key-value-pair ``predefined`` of the dependency graph's vertices.
+     A library ``std`` or ``ieee`` read from source files is ordered in the compile order like any other library.
+
+
 Version 0.46.0 (2026)
 *********************
 

@@ -38,8 +38,7 @@ from pyTooling.MetaClasses     import ExtendedType, abstractclass, expects
 
 from pyVHDLModel               import VHDLVersion, Library, Package, PackageBody, Context, \
                                       AllPackageMembersReferenceSymbol, PackageMemberReferenceSymbol
-from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, Mode, ExpressionUnion, \
-                                      normalizedIdentifiersOf
+from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, Mode, ExpressionUnion
 from pyVHDLModel.Name          import SimpleName, SelectedName, AllName
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageSymbol, PackageReferenceSymbol, \
                                       PossibleReference, Symbol, SimpleSubtypeSymbol, \
@@ -268,7 +267,7 @@ class PredefinedPackageMixin(
 		:param declaration: The declaration.
 		:param table:       The lookup table of the declaration's kind, e.g. :attr:`_types` or :attr:`_constants`.
 		"""
-		for normalizedIdentifier in normalizedIdentifiersOf(declaration):
+		for normalizedIdentifier in declaration.NormalizedIdentifiers:
 			table[normalizedIdentifier] = declaration
 
 		self.AddDeclaredItem(declaration)

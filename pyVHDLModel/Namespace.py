@@ -43,7 +43,7 @@ from pyTooling.Decorators  import export, readonly
 from pyTooling.MetaClasses import ExtendedType
 from pyTooling.Warning     import WarningCollector
 
-from pyVHDLModel.Base      import ModelEntity, normalizedIdentifiersOf
+from pyVHDLModel.Base      import ModelEntity
 from pyVHDLModel.Object    import Obj, Signal, Constant, Variable
 from pyVHDLModel.Symbol    import ComponentInstantiationSymbol, Symbol, PossibleReference
 from pyVHDLModel.Exception import DuplicateDeclarationWarning, NotInNamespaceError
@@ -532,7 +532,7 @@ class Namespace(Generic[K, O]):
 		"""
 		Add declarations imported by a use clause to this namespace, each with the declarations it implies.
 
-		A declaration is imported by each of its normalized identifiers (:func:`~pyVHDLModel.Base.normalizedIdentifiersOf`),
+		A declaration is imported by each of its normalized identifiers (``NormalizedIdentifiers``),
 		an implied declaration (:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. an enumeration
 		literal, by its normalized designator.
 
@@ -542,7 +542,7 @@ class Namespace(Generic[K, O]):
 		                     ``use std.standard.all;``.
 		"""
 		for declaration in declarations:
-			for normalizedIdentifier in normalizedIdentifiersOf(declaration):
+			for normalizedIdentifier in declaration.NormalizedIdentifiers:
 				self.AddImport(normalizedIdentifier, declaration, useClause)
 
 			for implicitDeclaration in declaration.IterateImplicitDeclarations():
@@ -760,7 +760,7 @@ class Namespace(Generic[K, O]):
 				for declaration in region._Declarations():
 					if (
 						declaration.IsOverloadable
-						and normalizedIdentifier in normalizedIdentifiersOf(declaration)
+						and normalizedIdentifier in declaration.NormalizedIdentifiers
 					):
 						declarations.append((declaration, declaration))
 			else:

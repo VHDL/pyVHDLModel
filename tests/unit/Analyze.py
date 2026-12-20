@@ -869,6 +869,53 @@ class CompileOrderGraph(Testcase):
 			list(design.IterateDocumentsInCompileOrder())
 
 
+class PredefinedVertices(Testcase):
+	def test_PredefinedLibrary(self) -> None:
+		"""The vertices of a library built by pyVHDLModel are predefined; its units aren't in the compile order."""
+		design =       Design("example")
+		userDocument = Document(Path("user.vhdl"), parent=None)
+		userDocument._AddDesignUnit(Entity("entity_a", [
+			LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))]),
+			UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName("std_logic_1164", SimpleName("ieee"))))])
+		], parent=None))
+		design.AddDocument(userDocument, design.GetLibrary("lib_1"))
+		std =  design.LoadStdLibrary()
+		ieee = design.LoadIEEELibrary()
+
+		design.AnalyzeDependencies()
+
+		self.assertTrue(std.DependencyVertex["predefined"])
+		self.assertTrue(std.Packages["standard"].DependencyVertex["predefined"])
+		self.assertTrue(std.PackageBodies["standard"].DependencyVertex["predefined"])
+		self.assertTrue(ieee.Packages["std_logic_1164"].DependencyVertex["predefined"])
+		self.assertFalse(design.Libraries["lib_1"].DependencyVertex["predefined"])
+		self.assertFalse(design.Libraries["lib_1"].Entities["entity_a"].DependencyVertex["predefined"])
+		self.assertListEqual([userDocument], list(design.IterateDocumentsInCompileOrder()))
+
+	def test_LibraryIeeeFromSource(self) -> None:
+		"""A library ``ieee`` read from a source file is predefined by name, but precedes its user in compile order."""
+		design =       Design("example")
+		userDocument = Document(Path("user.vhdl"), parent=None)
+		userDocument._AddDesignUnit(Entity("entity_a", [
+			LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))]),
+			UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName("pkg", SimpleName("ieee"))))])
+		], parent=None))
+		design.AddDocument(userDocument, design.GetLibrary("lib_1"))
+
+		ieeeDocument = Document(Path("ieee.vhdl"), parent=None)
+		ieeeDocument._AddDesignUnit(Package("pkg", parent=None))
+		design.AddDocument(ieeeDocument, design.GetLibrary("ieee"))
+		design.LoadStdLibrary()
+
+		design.AnalyzeDependencies()
+
+		ieee = design.Libraries["ieee"]
+		self.assertTrue(ieee.DependencyVertex["predefined"])
+		self.assertTrue(ieee.Packages["pkg"].DependencyVertex["predefined"])
+		documents = list(design.IterateDocumentsInCompileOrder())
+		self.assertLess(documents.index(ieeeDocument), documents.index(userDocument))
+
+
 class TopLevel(Testcase):
 	def test_SingleEntityWithoutArchitecture_IsNotMistakenForUncomputedHierarchy(self) -> None:
 		"""

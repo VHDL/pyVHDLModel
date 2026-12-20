@@ -1718,7 +1718,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		* The vertex' ID is the design unit's identifier.
 		* The vertex' value references the design unit.
 		* A key-value-pair called ``kind`` denotes the vertex's kind as an enumeration value of type :class:`DependencyGraphVertexKind`.
-		* A key-value-pair called ``predefined`` denotes if the referenced design unit is a predefined language entity.
+		* A key-value-pair called ``predefined`` denotes if the referenced library or design unit belongs to a VHDL
+		  predefined library (``std`` or ``ieee``, IEEE Std 1076-2008, 16) by its name, also if read from source files.
 
 		.. rubric:: Algorithm
 
@@ -1760,46 +1761,76 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		predefinedLibraries = ("std", "ieee")
 
 		for libraryIdentifier, library in self._libraries.items():
-			dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}", value=library, graph=self._dependencyGraph)
-			dependencyVertex["kind"] = DependencyGraphVertexKind.Library
-			dependencyVertex["predefined"] = libraryIdentifier in predefinedLibraries
-			library._dependencyVertex = dependencyVertex
+			predefined = libraryIdentifier in predefinedLibraries
+
+			dependencyVertex = Vertex(
+				vertexID=f"{libraryIdentifier}",
+				value=library,
+				graph=self._dependencyGraph
+			)
+			dependencyVertex["kind"] =       DependencyGraphVertexKind.Library
+			dependencyVertex["predefined"] = predefined
+			library._dependencyVertex =      dependencyVertex
 
 			for contextIdentifier, context in library._contexts.items():
-				dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}.{contextIdentifier}", value=context, graph=self._dependencyGraph)
-				dependencyVertex["kind"] = DependencyGraphVertexKind.Context
-				dependencyVertex["predefined"] = context._parent._normalizedIdentifier in predefinedLibraries
-				context._dependencyVertex = dependencyVertex
+				dependencyVertex = Vertex(
+					vertexID=f"{libraryIdentifier}.{contextIdentifier}",
+					value=context,
+					graph=self._dependencyGraph
+				)
+				dependencyVertex["kind"] =       DependencyGraphVertexKind.Context
+				dependencyVertex["predefined"] = predefined
+				context._dependencyVertex =      dependencyVertex
 
 			for packageIdentifier, package in library._packages.items():
-				dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}.{packageIdentifier}", value=package, graph=self._dependencyGraph)
-				dependencyVertex["kind"] = DependencyGraphVertexKind.Package
-				dependencyVertex["predefined"] = package._parent._normalizedIdentifier in predefinedLibraries
-				package._dependencyVertex = dependencyVertex
+				dependencyVertex = Vertex(
+					vertexID=f"{libraryIdentifier}.{packageIdentifier}",
+					value=package,
+					graph=self._dependencyGraph
+				)
+				dependencyVertex["kind"] =       DependencyGraphVertexKind.Package
+				dependencyVertex["predefined"] = predefined
+				package._dependencyVertex =      dependencyVertex
 
 			for packageBodyIdentifier, packageBody in library._packageBodies.items():
-				dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}.{packageBodyIdentifier}(body)", value=packageBody, graph=self._dependencyGraph)
-				dependencyVertex["kind"] = DependencyGraphVertexKind.PackageBody
-				dependencyVertex["predefined"] = packageBody._parent._normalizedIdentifier in predefinedLibraries
-				packageBody._dependencyVertex = dependencyVertex
+				dependencyVertex = Vertex(
+					vertexID=f"{libraryIdentifier}.{packageBodyIdentifier}(body)",
+					value=packageBody,
+					graph=self._dependencyGraph
+				)
+				dependencyVertex["kind"] =       DependencyGraphVertexKind.PackageBody
+				dependencyVertex["predefined"] = predefined
+				packageBody._dependencyVertex =  dependencyVertex
 
 			for entityIdentifier, entity in library._entities.items():
-				dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}.{entityIdentifier}", value=entity, graph=self._dependencyGraph)
-				dependencyVertex["kind"] = DependencyGraphVertexKind.Entity
-				dependencyVertex["predefined"] = entity._parent._normalizedIdentifier in predefinedLibraries
-				entity._dependencyVertex = dependencyVertex
+				dependencyVertex = Vertex(
+					vertexID=f"{libraryIdentifier}.{entityIdentifier}",
+					value=entity,
+					graph=self._dependencyGraph
+				)
+				dependencyVertex["kind"] =       DependencyGraphVertexKind.Entity
+				dependencyVertex["predefined"] = predefined
+				entity._dependencyVertex =       dependencyVertex
 
 			for entityIdentifier, architectures in library._architectures.items():
 				for architectureIdentifier, architecture in architectures.items():
-					dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}.{entityIdentifier}({architectureIdentifier})", value=architecture, graph=self._dependencyGraph)
-					dependencyVertex["kind"] = DependencyGraphVertexKind.Architecture
-					dependencyVertex["predefined"] = architecture._parent._normalizedIdentifier in predefinedLibraries
+					dependencyVertex = Vertex(
+						vertexID=f"{libraryIdentifier}.{entityIdentifier}({architectureIdentifier})",
+						value=architecture,
+						graph=self._dependencyGraph
+					)
+					dependencyVertex["kind"] =       DependencyGraphVertexKind.Architecture
+					dependencyVertex["predefined"] = predefined
 					architecture._dependencyVertex = dependencyVertex
 
 			for configurationIdentifier, configuration in library._configurations.items():
-				dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}.{configurationIdentifier}", value=configuration, graph=self._dependencyGraph)
-				dependencyVertex["kind"] = DependencyGraphVertexKind.Configuration
-				dependencyVertex["predefined"] = configuration._parent._normalizedIdentifier in predefinedLibraries
+				dependencyVertex = Vertex(
+					vertexID=f"{libraryIdentifier}.{configurationIdentifier}",
+					value=configuration,
+					graph=self._dependencyGraph
+				)
+				dependencyVertex["kind"] =        DependencyGraphVertexKind.Configuration
+				dependencyVertex["predefined"] =  predefined
 				configuration._dependencyVertex = dependencyVertex
 
 	def CreateCompileOrderGraph(self) -> None:
@@ -3219,7 +3250,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		.. rubric:: Algorithm
 
 		1. Iterate the edges of the dependency graph, which make a design unit depend on another one: an implementation,
-		   an instantiation, a use clause or a context reference, whose destination isn't predefined.
+		   an instantiation, a use clause or a context reference, whose destination isn't part of a predefined library
+		   built by pyVHDLModel (:attr:`Library.IsPredefined`): such a design unit has no document to compile. A library
+		   ``std`` or ``ieee`` read from source files is ordered like any other library, although its vertices are
+		   ``predefined``.
 		2. Add an edge from the document of the source design unit to the document of the destination design unit in the
 		   compile-order graph (:data:`CompileOrderGraph`), unless both are the same document or the edge exists.
 		3. Add the same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of
@@ -3229,18 +3263,18 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		"""
 		def predicate(edge: Edge) -> bool:
 			"""
-			Select the dependency edges, which make a design unit depend on a design unit, which isn't predefined.
+			Select the dependency edges, which make a design unit depend on a design unit with a document.
 
 			:param edge: The edge of the dependency graph.
 			:returns:    ``True``, if the edge is an implementation, an instantiation, a use clause or a context reference,
-			             whose destination isn't predefined.
+			             whose destination isn't part of a predefined library built by pyVHDLModel.
 			"""
 			return (
 				DependencyGraphEdgeKind.Implementation in edge["kind"] or
 				DependencyGraphEdgeKind.Instantiation in edge["kind"] or
 				DependencyGraphEdgeKind.UseClause in edge["kind"] or
 				DependencyGraphEdgeKind.ContextReference in edge["kind"]
-			) and edge.Destination["predefined"] is False
+			) and not edge.Destination.Value._parent.IsPredefined
 
 		for edge in self._dependencyGraph.IterateEdges(predicate=predicate):
 			sourceDocument:      Document = edge.Source.Value.Document

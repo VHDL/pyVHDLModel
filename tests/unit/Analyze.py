@@ -871,41 +871,47 @@ class CompileOrderGraph(Testcase):
 
 class PredefinedVertices(Testcase):
 	def test_PredefinedLibrary(self) -> None:
-		"""The vertices of a library built by pyVHDLModel and of its design units are predefined, the others aren't."""
-		design =   Design("example")
-		document = Document(Path("a.vhdl"), parent=None)
-		document._AddDesignUnit(Entity("entity_a", parent=None))
-		design.AddDocument(document, design.GetLibrary("lib_1"))
-		std = design.LoadStdLibrary()
+		"""The vertices of a library built by pyVHDLModel are predefined; its units aren't in the compile order."""
+		design =       Design("example")
+		userDocument = Document(Path("user.vhdl"), parent=None)
+		userDocument._AddDesignUnit(Entity("entity_a", [
+			LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))]),
+			UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName("std_logic_1164", SimpleName("ieee"))))])
+		], parent=None))
+		design.AddDocument(userDocument, design.GetLibrary("lib_1"))
+		std =  design.LoadStdLibrary()
+		ieee = design.LoadIEEELibrary()
 
-		design.CreateDependencyGraph()
+		design.AnalyzeDependencies()
 
 		self.assertTrue(std.DependencyVertex["predefined"])
 		self.assertTrue(std.Packages["standard"].DependencyVertex["predefined"])
 		self.assertTrue(std.PackageBodies["standard"].DependencyVertex["predefined"])
+		self.assertTrue(ieee.Packages["std_logic_1164"].DependencyVertex["predefined"])
 		self.assertFalse(design.Libraries["lib_1"].DependencyVertex["predefined"])
 		self.assertFalse(design.Libraries["lib_1"].Entities["entity_a"].DependencyVertex["predefined"])
+		self.assertListEqual([userDocument], list(design.IterateDocumentsInCompileOrder()))
 
 	def test_LibraryIeeeFromSource(self) -> None:
-		"""A library ``ieee`` read from a source file isn't predefined: its document precedes its user in compile order."""
+		"""A library ``ieee`` read from a source file is predefined by name, but precedes its user in compile order."""
 		design =       Design("example")
-		ieeeDocument = Document(Path("ieee.vhdl"), parent=None)
-		ieeeDocument._AddDesignUnit(Package("pkg", parent=None))
-		design.AddDocument(ieeeDocument, design.GetLibrary("ieee"))
-
 		userDocument = Document(Path("user.vhdl"), parent=None)
 		userDocument._AddDesignUnit(Entity("entity_a", [
 			LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))]),
 			UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName("pkg", SimpleName("ieee"))))])
 		], parent=None))
 		design.AddDocument(userDocument, design.GetLibrary("lib_1"))
+
+		ieeeDocument = Document(Path("ieee.vhdl"), parent=None)
+		ieeeDocument._AddDesignUnit(Package("pkg", parent=None))
+		design.AddDocument(ieeeDocument, design.GetLibrary("ieee"))
 		design.LoadStdLibrary()
 
 		design.AnalyzeDependencies()
 
 		ieee = design.Libraries["ieee"]
-		self.assertFalse(ieee.DependencyVertex["predefined"])
-		self.assertFalse(ieee.Packages["pkg"].DependencyVertex["predefined"])
+		self.assertTrue(ieee.DependencyVertex["predefined"])
+		self.assertTrue(ieee.Packages["pkg"].DependencyVertex["predefined"])
 		documents = list(design.IterateDocumentsInCompileOrder())
 		self.assertLess(documents.index(ieeeDocument), documents.index(userDocument))
 

@@ -156,9 +156,7 @@ class VITAL_Memory(PredefinedPackage):
 			:param typeName:          The name of the constant's type.
 			:param defaultExpression: The constant's value.
 			"""
-			declaration = Constant((identifier, ), self._TypeMark(typeName), defaultExpression)
-			self._constants[declaration._normalizedIdentifiers[0]] = declaration
-			self.AddDeclaredItem(declaration)
+			self._DeclareItem(Constant((identifier, ), self._TypeMark(typeName), defaultExpression), self._constants)
 
 		def parameter(
 			identifier:        str,

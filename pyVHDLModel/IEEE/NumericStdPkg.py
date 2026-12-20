@@ -170,8 +170,7 @@ class Numeric_Std(PredefinedPackage):
 			self._TypeMark("string"),
 			StringLiteral("Copyright \u00a9 2008 IEEE. All rights reserved.")
 		)
-		self._constants[notice._normalizedIdentifiers[0]] = notice
-		self.AddDeclaredItem(notice)
+		self._DeclareItem(notice, self._constants)
 
 		unresolvedUnsigned = ArrayType(unsignedType, (self._TypeMark("natural"), ), self._TypeMark("std_ulogic"))
 		unresolvedSigned =   ArrayType(signedType, (self._TypeMark("natural"), ), self._TypeMark("std_ulogic"))

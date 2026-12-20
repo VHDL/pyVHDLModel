@@ -34,11 +34,12 @@ from typing                    import Iterable, Optional as Nullable
 
 from pyTooling.Common          import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators      import export, readonly
-from pyTooling.MetaClasses     import ExtendedType, abstractclass
+from pyTooling.MetaClasses     import ExtendedType, abstractclass, expects
 
 from pyVHDLModel               import VHDLVersion, Library, Package, PackageBody, Context, \
                                       AllPackageMembersReferenceSymbol, PackageMemberReferenceSymbol
-from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, Mode, ExpressionUnion
+from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, Mode, ExpressionUnion, \
+                                      normalizedIdentifiersOf
 from pyVHDLModel.Name          import SimpleName, SelectedName, AllName
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageSymbol, PackageReferenceSymbol, \
                                       PossibleReference, Symbol, SimpleSubtypeSymbol, \
@@ -169,7 +170,8 @@ class PredefinedPackageMixin(
 	"""
 	A mixin-class for predefined VHDL packages and package bodies.
 
-	The host class provides ``AddContextItem(contextItem)``, called to add a library clause or a use clause.
+	The host class provides ``AddContextItem(contextItem)``, called to add a library clause or a use clause. A host with
+	a declarative part provides ``AddDeclaredItem(declaredItem)``, called by :meth:`_DeclareItem`.
 
 	.. seealso::
 
@@ -241,6 +243,25 @@ class PredefinedPackageMixin(
 		"""
 		return SimpleSubtypeSymbol(SimpleName(identifier))
 
+	@expects("AddDeclaredItem")
+	def _DeclareItem(
+		self,
+		declaration: NamedEntityMixin | MultipleNamedEntityMixin,
+		table:       dict[str, ModelEntity]
+	) -> None:
+		"""
+		Add a declaration to this package or package body and to its lookup table of the declaration's kind.
+
+		A declaration with several identifiers, e.g. a constant ``a, b``, is entered once per identifier.
+
+		:param declaration: The declaration.
+		:param table:       The lookup table of the declaration's kind, e.g. :attr:`_types` or :attr:`_constants`.
+		"""
+		for normalizedIdentifier in normalizedIdentifiersOf(declaration):
+			table[normalizedIdentifier] = declaration
+
+		self.AddDeclaredItem(declaration)
+
 
 @export
 @abstractclass
@@ -264,16 +285,6 @@ class PredefinedPackage(Package, PredefinedPackageMixin):
 		"""
 		super().__init__(getTypeName(self) if identifier is None else identifier)
 		PredefinedPackageMixin.__init__(self, vhdlVersion)
-
-	def _DeclareItem(self, declaration: NamedEntityMixin, table: dict[str, ModelEntity]) -> None:
-		"""
-		Add a declaration to this package and to the package's lookup table of its kind.
-
-		:param declaration: The declaration.
-		:param table:       The lookup table of the declaration's kind, e.g. :attr:`_types`.
-		"""
-		table[declaration._normalizedIdentifier] = declaration
-		self.AddDeclaredItem(declaration)
 
 	def _DeclareSubprogram(self, subprogram: Subprogram, table: dict[str, list[Subprogram]]) -> None:
 		"""

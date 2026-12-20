@@ -23,6 +23,10 @@ Version 0.47.0 (2026)
      pyVHDLModel (:data:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`); it skipped those on a library named
      ``std`` or ``ieee``, the meaning of the unchanged key-value-pair ``predefined`` of the dependency graph's vertices.
      A library ``std`` or ``ieee`` read from source files is ordered in the compile order like any other library.
+   * The predefined packages and package bodies declare their constants and files with the shared helper
+     ``_DeclareItem`` (moved to :class:`~pyVHDLModel.Predefined.PredefinedPackageMixin`), which enters a declaration
+     with several identifiers once per identifier; ``ieee.math_real`` and ``ieee.math_complex`` create their parameters
+     with the shared helpers ``_InParameter`` and ``_OutParameter``. The declarations are unchanged.
 
 
 Version 0.46.0 (2026)
@@ -81,13 +85,6 @@ Version 0.46.0 (2026)
      ...) in VHDL syntax: ``'1' when cond``, ``'1' when 0 | 1``, ``'0' when others``; they rendered as
      ``<... object at 0x...>`` before. A character literal renders with apostrophes (``'a'``) like a character
      enumeration literal; it rendered the bare character (``a``) before.
-
-   .. rubric:: Changes
-
-   * The predefined packages and package bodies declare their constants and files with the shared helper
-     ``_DeclareItem`` (moved to :class:`~pyVHDLModel.Predefined.PredefinedPackageMixin`), which enters a declaration
-     with several identifiers once per identifier; ``ieee.math_real`` and ``ieee.math_complex`` create their parameters
-     with the shared helpers ``_InParameter`` and ``_OutParameter``. The declarations are unchanged.
 
    .. rubric:: Bug Fixes
 

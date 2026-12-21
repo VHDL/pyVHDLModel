@@ -41,18 +41,18 @@ Version 0.47.0 (2026)
      configuration (:class:`~pyVHDLModel.Configuration.ComponentConfiguration`,
      :class:`~pyVHDLModel.Configuration.BindingIndication`, ...) in VHDL syntax, e.g.
      ``for U1 : comp use entity work.sub(behav)``; they rendered as ``<... object at 0x...>`` before.
-   * Breaking change: no name denotes the range record of a scalar type (VHDL-2019, IEEE Std 1076-2019, 5.3.3.2:
-     ``<unnamed_range_record>``), as in GHDL and nvc. ``T_range_record`` was an implicit declaration of the type's
-     region (:data:`Namespace.ImplicitDeclarations <pyVHDLModel.Namespace.Namespace.ImplicitDeclarations>`), visible by
-     its name and imported by a use clause; a type mark ``T_range_record`` is now an
-     :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, and a user declaration ``type T_range_record`` beside
-     ``type T`` denotes the user's type. ``RecordType.NormalizedDesignator`` is removed: use
-     :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifier`. ``T'range'record`` denotes the range record
-     (:data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`), its implicit operations are visible
-     with the type as before; resetting the analysis forgets it.
 
    .. rubric:: Bug Fixes
 
+   * Breaking change: the range record of a scalar type (VHDL-2019) was denoted by a name, ``T_range_record``: an
+     implicit declaration of the type's region (:data:`Namespace.ImplicitDeclarations
+     <pyVHDLModel.Namespace.Namespace.ImplicitDeclarations>`), imported by a use clause. IEEE Std 1076-2019, 5.3.3.2
+     declares it unnamed (``<unnamed_range_record>``), and GHDL and nvc don't know the name. A type mark
+     ``T_range_record`` is now an :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, and a user declaration ``type
+     T_range_record`` beside ``type T`` denotes the user's type. ``T'range'record`` denotes the range record
+     (:data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`); its implicit operations are visible
+     with the type as before. ``RecordType.NormalizedDesignator`` is removed: use
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifier`.
    * An implicit operation imported by a use clause stayed directly visible beside an explicit homograph imported by
      another one, e.g. an explicit ``"="`` of a type declared in another package than the type; beside a homograph,
      which isn't overloadable, e.g. ``constant minimum``, neither was visible (IEEE Std 1076-2008, 12.4 b)).

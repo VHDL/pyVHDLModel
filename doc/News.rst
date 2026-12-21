@@ -56,6 +56,12 @@ Version 0.47.0 (2026)
    * An implicit operation imported by a use clause stayed directly visible beside an explicit homograph imported by
      another one, e.g. an explicit ``"="`` of a type declared in another package than the type; beside a homograph,
      which isn't overloadable, e.g. ``constant minimum``, neither was visible (IEEE Std 1076-2008, 12.4 b)).
+   * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
+     region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
+     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
+     12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
+     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
+     GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
 
    .. rubric:: Documentation
 
@@ -63,15 +69,6 @@ Version 0.47.0 (2026)
      PSL design unit hooks of :class:`~pyVHDLModel.Document`; the normalized identifiers of exceptions refer to the
      glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
      classes (``condensed-class``).
-
-   .. rubric:: Bug Fixes
-
-   * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
-     region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
-     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
-     12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
-     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
-     GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
 
 
 Version 0.46.0 (2026)

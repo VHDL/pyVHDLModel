@@ -312,25 +312,16 @@ class BindingIndication(ModelEntity, GenericMapAspectMixin, PortMapAspectMixin):
 
 	def __str__(self) -> str:
 		"""
-		Formats the binding indication.
+		Formats the binding indication by its entity aspect.
 
-		**Format:** ``use entity work.sub(behav) generic map (W => 8) port map (a => b)``, each part only if given
+		**Format:** ``use entity work.sub(behav)``, or an empty string without entity aspect
 
 		:returns: Formatted binding indication.
 		"""
-		parts = []
-		if self._entityAspect is not None:
-			parts.append(f"use {self._entityAspect!s}")
-
-		if len(self._genericAssociationItems) > 0:
-			genericAssociationItems = ", ".join(str(item) for item in self._genericAssociationItems)
-			parts.append(f"generic map ({genericAssociationItems})")
-
-		if len(self._portAssociationItems) > 0:
-			portAssociationItems = ", ".join(str(item) for item in self._portAssociationItems)
-			parts.append(f"port map ({portAssociationItems})")
-
-		return " ".join(parts)
+		if self._entityAspect is None:
+			return ""
+		else:
+			return f"use {self._entityAspect!s}"
 
 
 @export
@@ -518,7 +509,8 @@ class ComponentConfiguration(ModelEntity, DocumentedEntityMixin):
 		"""
 		Formats the component configuration with the name of the component's symbol.
 
-		**Format:** ``for U1, U2 : comp use entity work.sub(behav)``, without the binding indication if none was given
+		**Format:** ``for U1, U2 : comp use entity work.sub(behav)``, without the binding indication if none or none with
+		an entity aspect was given
 
 		:returns: Formatted component configuration.
 		"""
@@ -527,7 +519,7 @@ class ComponentConfiguration(ModelEntity, DocumentedEntityMixin):
 		else:
 			instantiationList = str(self._instantiationList)
 
-		if self._bindingIndication is None:
+		if self._bindingIndication is None or self._bindingIndication._entityAspect is None:
 			return f"for {instantiationList} : {self._componentName._name!s}"
 		else:
 			return f"for {instantiationList} : {self._componentName._name!s} {self._bindingIndication!s}"

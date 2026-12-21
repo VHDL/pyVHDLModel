@@ -118,7 +118,7 @@ class BindingIndications(Testcase):
 		self.assertEqual(0, len(binding.PortAssociationItems))
 
 	def test_ToString(self) -> None:
-		"""``use entity work.sub(behav) generic map (G => 1) port map (p => s)``, each part only if given."""
+		"""``use entity work.sub(behav)``, ``use open``; the generic and port map aren't rendered."""
 		aspect =      EntityAspectEntity(
 			EntitySymbol(SelectedName("sub", SimpleName("work"))),
 			ArchitectureSymbol(SimpleName("behav"))
@@ -131,9 +131,9 @@ class BindingIndications(Testcase):
 		aspectOnly =  BindingIndication(EntityAspectOpen())
 		portMapOnly = BindingIndication(portAssociationItems=[PortAssociationItem(SimpleName("p"), SimpleName("s"))])
 
-		self.assertEqual("use entity work.sub(behav) generic map (G => 1) port map (p => s)", str(full))
+		self.assertEqual("use entity work.sub(behav)", str(full))
 		self.assertEqual("use open", str(aspectOnly))
-		self.assertEqual("port map (p => s)", str(portMapOnly))
+		self.assertEqual("", str(portMapOnly))
 
 
 class ComponentConfigurations(Testcase):
@@ -178,12 +178,18 @@ class ComponentConfigurations(Testcase):
 		)
 		allInstances =    ComponentConfiguration(AllInstantiationList(), ComponentInstantiationSymbol(SimpleName("c")))
 		othersInstances = ComponentConfiguration(OthersInstantiationList(), ComponentInstantiationSymbol(SimpleName("c")))
+		portMapOnly =     ComponentConfiguration(
+			OthersInstantiationList(),
+			ComponentInstantiationSymbol(SimpleName("c")),
+			BindingIndication(portAssociationItems=[PortAssociationItem(SimpleName("p"), SimpleName("s"))])
+		)
 
 		self.assertEqual("all", str(allInstances.InstantiationList))
 		self.assertEqual("others", str(othersInstances.InstantiationList))
 		self.assertEqual("for U1, U2 : comp use open", str(labels))
 		self.assertEqual("for all : c", str(allInstances))
 		self.assertEqual("for others : c", str(othersInstances))
+		self.assertEqual("for others : c", str(portMapOnly))
 
 
 class BlockConfigurations(Testcase):

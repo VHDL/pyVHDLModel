@@ -1451,8 +1451,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   This will also yield the design hierarchy and the compiler order.
 		4. Analyze the types and objects of the design. |br|
 		   |rarr| :meth:`AnalyzeObjects`
-		5. Link the next and exit statements to the loop statements they control. |br|
-		   |rarr| :meth:`LinkLoopControlStatements`
+		5. Analyze the statements of the design. |br|
+		   |rarr| :meth:`AnalyzeStatements`
 
 		A design, which can't be resolved completely, reports what is missing as critical warnings: the analysis isn't
 		aborted, but the model isn't silently incomplete either. Collect them with a
@@ -1469,8 +1469,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   :meth:`AnalyzeObjects`
 		     Analyze the types and objects of the design.
 
-		   :meth:`LinkLoopControlStatements`
-		     Link the next and exit statements to their loop statements.
+		   :meth:`AnalyzeStatements`
+		     Analyze the statements of the design.
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
@@ -1506,7 +1506,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		self.CheckVHDLVersions()
 		self.AnalyzeDependencies()
 		self.AnalyzeObjects()
-		self.LinkLoopControlStatements()
+		self.AnalyzeStatements()
 
 	def CheckVHDLVersions(self) -> None:
 		"""
@@ -3616,13 +3616,35 @@ class Design(ModelEntity, AllowBlackboxMixin):
 					for typeMarkRegion, place, typeMark in item.IterateTypeMarks(region):
 						typeMark.ResolveResolutionFunctions(typeMarkRegion, place)
 
+	def AnalyzeStatements(self) -> None:
+		"""
+		Analyze the statements of the design.
+
+		It runs after the analysis of the types and objects (:meth:`AnalyzeObjects`).
+
+		.. rubric:: Algorithm
+
+		1. Link the next and exit statements to the loop statements they control. |br|
+		   |rarr| :meth:`LinkLoopControlStatements`
+
+		.. todo::
+
+		   * Resolve the names in the expressions of statements.
+
+		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
+		                                       loop statement, or a next or exit statement without loop label isn't
+		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
+		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		"""
+		self.LinkLoopControlStatements()
+
 	def LinkLoopControlStatements(self) -> None:
 		"""
 		Link the next and exit statements of all processes and subprograms to the loop statements they control (IEEE Std
 		1076-2008, 10.11 and 10.12).
 
-		It's the last step of :meth:`Analyze`. A loop label is a label of the process or subprogram containing the
-		statement, so the link needs no other design unit.
+		It's the first step of :meth:`AnalyzeStatements`. A loop label is a label of the process or subprogram containing
+		the statement, so the link needs no other design unit.
 
 		.. rubric:: Algorithm
 

@@ -523,7 +523,8 @@ instances import the same declaration, which is no conflict in the model, while 
 Loop Control Statements
 ***********************
 
-:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>` runs last. It links each next
+:meth:`Design.AnalyzeStatements <pyVHDLModel.Design.AnalyzeStatements>` runs last; its first step
+:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>` links each next
 and exit statement of a process or subprogram to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12;
 :data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>`):
 

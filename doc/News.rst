@@ -19,12 +19,12 @@ Version 0.47.0 (2026)
      :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`. Breaking change: ``UnprefixedEntityInstantiationError`` is
      removed.
    * The analysis links each next and exit statement to the loop statement it controls (IEEE Std 1076-2008, 10.11 and
-     10.12; :meth:`~pyVHDLModel.Design.LinkLoopControlStatements`, new, the last step of
-     :meth:`~pyVHDLModel.Design.Analyze`): :data:`LoopControlStatement.Loop
-     <pyVHDLModel.Sequential.LoopControlStatement.Loop>` (new) references the enclosing loop statement denoted by the
-     loop label, which the loop symbol references too, or the innermost enclosing loop statement. A loop label, which
-     doesn't denote an enclosing loop statement, and a statement without loop label outside of every loop statement are
-     a :exc:`~pyVHDLModel.Exception.LoopControlWarning` (new).
+     10.12; :meth:`~pyVHDLModel.Design.LinkLoopControlStatements`, new, the first step of the new last step
+     :meth:`~pyVHDLModel.Design.AnalyzeStatements` of :meth:`~pyVHDLModel.Design.Analyze`):
+     :data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>` (new) references the enclosing
+     loop statement denoted by the loop label, which the loop symbol references too, or the innermost enclosing loop
+     statement. A loop label, which doesn't denote an enclosing loop statement, and a statement without loop label
+     outside of every loop statement are a :exc:`~pyVHDLModel.Exception.LoopControlWarning` (new).
 
    .. rubric:: Changes
 

@@ -666,18 +666,47 @@ class Namespace(Generic[K, O]):
 		region, is hidden by it (IEEE Std 1076-2008, 12.3): it's kept apart (:data:`HiddenOperations`), neither found in
 		this namespace nor imported by a use clause (:meth:`ImportImplicitOperations`).
 
-		:param fullType: The full type declaring the operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
+		A homograph, which isn't overloadable, is reported too, once per designator and type.
+
+		:param fullType:                       The full type declaring the operations
+		                                       (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
+		:raises UnhandledCriticalWarningError: If a declaration, which isn't overloadable, uses the designator of an
+		                                       implicit operation and no :class:`~pyTooling.Warning.WarningCollector`
+		                                       collects the :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 		"""
 		from pyVHDLModel.Subprogram import Subprogram
 
-		region = fullType._parent
+		region =              fullType._parent
+		reportedDesignators = set()
 		for operation in fullType.IterateImplicitOperations():
 			normalizedDesignator = operation.NormalizedDesignator
-			if normalizedDesignator in self._elements and any(
-				not declaration.IsOverloadable
-				or (isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature))
-				for declaration in region._DeclarationsNamed({normalizedDesignator})
-			):
+			hidingDeclaration =    None
+			if normalizedDesignator in self._elements:
+				for declaration in region._DeclarationsNamed({normalizedDesignator}):
+					if not declaration.IsOverloadable or (
+						isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature)
+					):
+						hidingDeclaration = declaration
+						break
+
+			if hidingDeclaration is not None:
+				# Deviation from IEEE Std 1076-2008, 12.3: the LRM lets a homograph, which isn't overloadable, hide the
+				# implicit operation silently; GHDL and nvc reject it ("already used for a declaration" / "already declared in
+				# this region"). It's hidden as the LRM says, and reported as the tools do.
+				if (
+					not hidingDeclaration.IsOverloadable
+					and operation not in self._hiddenOperations
+					and normalizedDesignator not in reportedDesignators
+				):
+					reportedDesignators.add(normalizedDesignator)
+					WarningCollector.Raise(DuplicateDeclarationWarning(
+						f"Identifier '{normalizedDesignator}' is already used for a declaration in '{self._name}'.",
+						identifier=hidingDeclaration.GetIdentifier(normalizedDesignator),
+						namespace=self,
+						element=hidingDeclaration,
+						existing=operation
+					))
+
 				self._hiddenOperations.add(operation)
 			elif (operations := self._implicitOperations.get(normalizedDesignator)) is None:
 				self._implicitOperations[normalizedDesignator] = [operation]

@@ -42,6 +42,12 @@ Version 0.47.0 (2026)
      :class:`~pyVHDLModel.Configuration.BindingIndication`, ...) in VHDL syntax, e.g.
      ``for U1 : comp use entity work.sub(behav)``; they rendered as ``<... object at 0x...>`` before.
 
+   .. rubric:: Bug Fixes
+
+   * An implicit operation imported by a use clause stayed directly visible beside an explicit homograph imported by
+     another one, e.g. an explicit ``"="`` of a type declared in another package than the type; beside a homograph,
+     which isn't overloadable, e.g. ``constant minimum``, neither was visible (IEEE Std 1076-2008, 12.4 b)).
+
    .. rubric:: Documentation
 
    * Every method has a doc-string (interrogate 100 %), e.g. :meth:`~pyVHDLModel.Design.LinkInstantiations` and the

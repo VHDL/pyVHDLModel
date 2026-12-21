@@ -36,6 +36,12 @@ Version 0.47.0 (2026)
      with several identifiers once per identifier; ``ieee.math_real`` and ``ieee.math_complex`` create their parameters
      with the shared helpers ``_InParameter`` and ``_OutParameter``. The declarations are unchanged.
 
+   * ``str()`` renders an attribute specification (``attribute bits of byte : subtype is 8``), the context items
+     (``library std, ieee``, ``use ieee.numeric_std.all``, ``context ieee.ieee_std_context``) and the parts of a
+     configuration (:class:`~pyVHDLModel.Configuration.ComponentConfiguration`,
+     :class:`~pyVHDLModel.Configuration.BindingIndication`, ...) in VHDL syntax, e.g.
+     ``for U1 : comp use entity work.sub(behav)``; they rendered as ``<... object at 0x...>`` before.
+
    .. rubric:: Documentation
 
    * Every method has a doc-string (interrogate 100 %), e.g. :meth:`~pyVHDLModel.Design.LinkInstantiations` and the

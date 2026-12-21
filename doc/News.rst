@@ -49,6 +49,15 @@ Version 0.47.0 (2026)
      glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
      classes (``condensed-class``).
 
+   .. rubric:: Bug Fixes
+
+   * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
+     region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
+     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
+     12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
+     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
+     GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
+
 
 Version 0.46.0 (2026)
 *********************

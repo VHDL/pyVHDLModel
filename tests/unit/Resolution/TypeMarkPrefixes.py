@@ -201,8 +201,8 @@ class Elements(Testcase):
 
 	def test_Access(self) -> None:
 		"""``variable v : pa(0)'subtype;``: the prefix of an access type is dereferenced (8.1)."""
-		access =   AccessType("A", _subtypeSymbol("AT"))
-		pointer =  Variable(("pa", ), _subtypeSymbol("A"))
+		access =   AccessType("AP", _subtypeSymbol("AT"))
+		pointer =  Variable(("pa", ), _subtypeSymbol("AP"))
 		variable = Variable(("v", ), _subtypeOf(IndexedName(SimpleName("pa"), [IntegerLiteral(0)])))
 		process =  ProcessStatement("proc", declaredItems=[pointer, variable])
 
@@ -289,8 +289,8 @@ class Slices(Testcase):
 
 	def test_Access(self) -> None:
 		"""``variable v : pa(1 to 2)'subtype;``: the prefix of an access type is dereferenced (8.1)."""
-		access =   AccessType("A", _subtypeSymbol("AT"))
-		pointer =  Variable(("pa", ), _subtypeSymbol("A"))
+		access =   AccessType("AP", _subtypeSymbol("AT"))
+		pointer =  Variable(("pa", ), _subtypeSymbol("AP"))
 		variable = Variable(("v", ), _subtypeOf(SlicedName(SimpleName("pa"), _range(1, 2))))
 		process =  ProcessStatement("proc", declaredItems=[pointer, variable])
 
@@ -305,10 +305,10 @@ class DesignatedObjects(Testcase):
 		self._type =   _enumeration("T", "a", "b")
 		self._array =  ArrayType("AT", [_subtypeSymbol("natural")], _subtypeSymbol("T"))
 		self._record = RecordType("R", [RecordTypeElement(("f", ), _subtypeSymbol("AT"))])
-		self._access = AccessType("A", _subtypeSymbol("AT"))
+		self._access = AccessType("AP", _subtypeSymbol("AT"))
 
 	def _resolve(self, *declaredItems) -> list:
-		"""Resolve an architecture with ``T``, ``AT``, ``R``, ``A`` and a process with the declared items."""
+		"""Resolve an architecture with ``T``, ``AT``, ``R``, ``AP`` and a process with the declared items."""
 		process =      ProcessStatement("proc", declaredItems=declaredItems)
 		architecture = Architecture(
 			"rtl", _entitySymbol("e"), declaredItems=[self._type, self._array, self._record, self._access],
@@ -318,7 +318,7 @@ class DesignatedObjects(Testcase):
 
 	def test_AllName(self) -> None:
 		"""``variable v : ptr.all'subtype;``."""
-		pointer =  Variable(("ptr", ), _subtypeSymbol("A"))
+		pointer =  Variable(("ptr", ), _subtypeSymbol("AP"))
 		variable = Variable(("v", ), _subtypeOf(AllName(SimpleName("ptr"))))
 
 		self.assertListEqual([], self._resolve(pointer, variable))
@@ -327,7 +327,7 @@ class DesignatedObjects(Testcase):
 
 	def test_Element(self) -> None:
 		"""``variable v : ptr.all'element;``."""
-		pointer =  Variable(("ptr", ), _subtypeSymbol("A"))
+		pointer =  Variable(("ptr", ), _subtypeSymbol("AP"))
 		variable = Variable(("v", ), SimpleSubtypeSymbol(AttributeName("element", AllName(SimpleName("ptr")))))
 
 		self.assertListEqual([], self._resolve(pointer, variable))
@@ -354,12 +354,15 @@ class DesignatedObjects(Testcase):
 		self.assertEqual("Prefix 's' of type mark 's.all'subtype' isn't an object of an access type.", str(warnings[0]))
 
 	def test_Type(self) -> None:
-		"""``A.all'subtype`` is illegal: ``A`` is a type."""
-		variable = Variable(("v", ), _subtypeOf(AllName(SimpleName("A"))))
+		"""``AP.all'subtype`` is illegal: ``AP`` is a type."""
+		variable = Variable(("v", ), _subtypeOf(AllName(SimpleName("AP"))))
 		warnings = self._resolve(variable)
 
 		self.assertEqual(1, len(warnings))
-		self.assertEqual("Prefix 'A' of type mark 'A.all'subtype' isn't an object of an access type.", str(warnings[0]))
+		self.assertEqual(
+			"Prefix 'AP' of type mark 'AP.all'subtype' isn't an object of an access type.",
+			str(warnings[0])
+		)
 
 
 class ExpandedNames(Testcase):

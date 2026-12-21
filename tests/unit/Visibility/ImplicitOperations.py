@@ -39,7 +39,7 @@ from pyTooling.Warning      import WarningCollector
 from pyVHDLModel            import Design, Document, VHDLVersion
 from pyVHDLModel.Base       import Direction, Mode, SimpleRange
 from pyVHDLModel.DesignUnit import DesignUnit, Entity, LibraryClause, Package
-from pyVHDLModel.Exception  import LibraryNotFoundError, UnresolvedTypeMarkWarning
+from pyVHDLModel.Exception  import DuplicateDeclarationWarning, LibraryNotFoundError, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
 from pyVHDLModel.Name       import SimpleName
@@ -664,6 +664,45 @@ class Hidden(Testcase):
 
 		self.assertSetEqual(set(), package._namespace.HiddenOperations)
 		self.assertIn(_operationsOf(accessType, "deallocate")[0], package._namespace.Lookup("deallocate").Declarations)
+
+	def test_Constant(self) -> None:
+		"""``type I is range 0 to 9; constant minimum : integer := 1;``: a homograph, which isn't overloadable, hides.
+
+		It's reported once (GHDL and nvc reject it). A use clause imports the constant, but not the hidden operations.
+		"""
+		integerType = _integerType("I")
+		constant =    _constant("minimum", "integer")
+		package =     Package("p", declaredItems=[integerType, constant])
+		entity =      Entity("e", [_use("work.p.all")])
+		design =      _design(package, entity, analyze=False)
+
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		duplicates = _warningsOfType(collector, DuplicateDeclarationWarning)
+		self.assertEqual(1, len(duplicates))
+		self.assertEqual("Identifier 'minimum' is already used for a declaration in 'p'.", str(duplicates[0]))
+		self.assertIs(constant, duplicates[0].Element)
+		self.assertIn(duplicates[0].Existing, _operationsOf(integerType, "minimum"))
+		self.assertEqual(1, len(collector.Warnings))
+		self.assertSetEqual(set(_operationsOf(integerType, "minimum")), package._namespace.HiddenOperations)
+		self.assertTupleEqual((constant, ), package._namespace.Lookup("minimum").Declarations)
+		importedElements = [imported.Element for imported in entity._namespace.Imports["minimum"]]
+		self.assertIn(constant, importedElements)
+		for operation in _operationsOf(integerType, "minimum"):
+			self.assertNotIn(operation, importedElements)
+
+	def test_Constant_Preceded(self) -> None:
+		"""``constant minimum : integer := 1; type I is range 0 to 9;``: hidden and reported regardless of the order."""
+		integerType = _integerType("I")
+		package =     Package("p", declaredItems=[_constant("minimum", "integer"), integerType])
+		design =      _design(package, analyze=False)
+
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertEqual(1, len(_warningsOfType(collector, DuplicateDeclarationWarning)))
+		self.assertSetEqual(set(_operationsOf(integerType, "minimum")), package._namespace.HiddenOperations)
 
 	def test_NumericStd(self) -> None:
 		"""``ieee.numeric_std`` declares ``"="`` of ``unresolved_unsigned``: the implicit one isn't imported."""

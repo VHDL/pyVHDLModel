@@ -31,6 +31,17 @@ Version 0.47.0 (2026)
      pyVHDLModel (:data:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`); it skipped those on a library named
      ``std`` or ``ieee``, the meaning of the unchanged key-value-pair ``predefined`` of the dependency graph's vertices.
      A library ``std`` or ``ieee`` read from source files is ordered in the compile order like any other library.
+   * The predefined packages and package bodies declare their constants and files with the shared helper
+     ``_DeclareItem`` (moved to :class:`~pyVHDLModel.Predefined.PredefinedPackageMixin`), which enters a declaration
+     with several identifiers once per identifier; ``ieee.math_real`` and ``ieee.math_complex`` create their parameters
+     with the shared helpers ``_InParameter`` and ``_OutParameter``. The declarations are unchanged.
+
+   .. rubric:: Documentation
+
+   * Every method has a doc-string (interrogate 100 %), e.g. :meth:`~pyVHDLModel.Design.LinkInstantiations` and the
+     PSL design unit hooks of :class:`~pyVHDLModel.Document`; the normalized identifiers of exceptions refer to the
+     glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
+     classes (``condensed-class``).
 
 
 Version 0.46.0 (2026)
@@ -90,13 +101,6 @@ Version 0.46.0 (2026)
      ``<... object at 0x...>`` before. A character literal renders with apostrophes (``'a'``) like a character
      enumeration literal; it rendered the bare character (``a``) before.
 
-   .. rubric:: Changes
-
-   * The predefined packages and package bodies declare their constants and files with the shared helper
-     ``_DeclareItem`` (moved to :class:`~pyVHDLModel.Predefined.PredefinedPackageMixin`), which enters a declaration
-     with several identifiers once per identifier; ``ieee.math_real`` and ``ieee.math_complex`` create their parameters
-     with the shared helpers ``_InParameter`` and ``_OutParameter``. The declarations are unchanged.
-
    .. rubric:: Bug Fixes
 
    * :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote an operator symbol without quotation marks, if it was the
@@ -140,13 +144,6 @@ Version 0.46.0 (2026)
    * The documentation is built with pyTooling.Sphinx 1.2: the dependency tables read the license overrides shared by
      every repository (:gh:`pyTooling/PackageOverrides <pyTooling/PackageOverrides>`); they state every package
      :file:`doc/Dependency.PackageOverrides.yaml` named, so the file is removed.
-
-   .. rubric:: Documentation
-
-   * Every method has a doc-string (interrogate 100 %), e.g. :meth:`~pyVHDLModel.Design.LinkInstantiations` and the
-     PSL design unit hooks of :class:`~pyVHDLModel.Document`; the normalized identifiers of exceptions refer to the
-     glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
-     classes (``condensed-class``).
 
    .. rubric:: Unit Tests
 

@@ -759,8 +759,7 @@ class ScalarType(FullType):
 	"""
 	Represents a base-class for all scalar types: enumerated, integer, real and physical types.
 
-	Since VHDL-2019, the declaration of a scalar type defines its range record (:data:`RangeRecord`), an implicit
-	declaration following the type declaration.
+	Since VHDL-2019, the declaration of a scalar type defines its range record (:data:`RangeRecord`).
 
 	.. seealso::
 
@@ -795,16 +794,14 @@ class ScalarType(FullType):
 
 		The declaration of a scalar type defines an implicit record type, the range record, with the elements ``Left``
 		and ``Right`` of this type and ``Direction`` of type ``DIRECTION`` (IEEE Std 1076-2019, 5.3.3.2). Its
-		parent is this type, its identifier the name of the listing of package ``STANDARD`` (``INTEGER_range_record``,
-		16.3). It is an implicit declaration following the type declaration (:meth:`IterateImplicitDeclarations`): it
-		isn't a declared item, but its name denotes it in the type's region from the type declaration on, a use clause
-		``.all`` imports it, as does a use clause naming it, but not one naming the type (12.4). A subtype shares the
-		range record of its base type; a type mark reaches it by the attribute ``'RECORD`` of a range too
-		(``T'RANGE'RECORD``, 16.2.6).
+		parent is this type, its identifier the pseudo-name of the listing of package ``STANDARD``
+		(``INTEGER_range_record``, 16.3). It isn't a declared item and no name denotes it (``<unnamed_range_record>``,
+		5.3.3.2): a type mark reaches it by the attribute ``'RECORD`` of a range (``T'RANGE'RECORD``, 16.2.6). A subtype
+		shares the range record of its base type.
 
-		It is created on the first access and kept. The analysis resolves the type mark of ``Direction``
-		(:meth:`ResolveImplicitOperationTypeMarks`) and indexes the record's implicit operations with those of this type
-		(:meth:`IterateImplicitOperations`).
+		It is created on the first access and kept, until the analysis is reset (:meth:`ResetReferences`). The analysis
+		resolves the type mark of ``Direction`` (:meth:`ResolveImplicitOperationTypeMarks`) and indexes the record's
+		implicit operations with those of this type (:meth:`IterateImplicitOperations`).
 
 		:returns: The range record, or ``None`` before VHDL-2019 (the VHDL version of the declaring design unit).
 		"""
@@ -825,33 +822,18 @@ class ScalarType(FullType):
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
-		Reset the references of this type's type marks, its implicit operations, and those the analysis derived for its
-		range record (:data:`RangeRecord`).
+		Reset the references of this type's type marks, its implicit operations and its range record.
 
-		The range record is kept, as a namespace holds it: the reference of its element ``Direction`` is reset, its
-		implicit operations are created again on the next access, as are those of this type. A type of a predefined
-		library (:attr:`~pyVHDLModel.Library.IsPredefined`) keeps them.
+		The implicit operations and the range record (:data:`RangeRecord`) are created again on the next access. A type of
+		a predefined library (:attr:`~pyVHDLModel.Library.IsPredefined`) keeps them.
 
 		:param designUnit: The design unit containing this declaration.
 		:param region:     The declarative region declaring this declaration.
 		"""
 		super().ResetReferences(designUnit, region)
 
-		if not designUnit._parent.IsPredefined and (rangeRecord := self._rangeRecord) is not None:
-			direction =                       rangeRecord._elementsByIdentifier["direction"]
-			direction._subtype._reference =   None
-			rangeRecord._implicitOperations = None
-
-	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
-		"""
-		Iterate the declarations this type declaration implies: the range record (:data:`RangeRecord`), since VHDL-2019.
-
-		An enumerated type and a physical type yield their literals or units first.
-
-		:returns: A generator to iterate the implied declarations, in declaration order.
-		"""
-		if (rangeRecord := self.RangeRecord) is not None:
-			yield rangeRecord
+		if not designUnit._parent.IsPredefined:
+			self._rangeRecord = None
 
 	def IterateImplicitOperations(self) -> Generator[PredefinedOperation, None, None]:
 		"""
@@ -1115,18 +1097,16 @@ class EnumeratedType(ScalarType, DiscreteTypeMixin):
 		"""
 		return self._literals
 
-	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
+	def IterateImplicitDeclarations(self) -> Generator[EnumerationLiteral, None, None]:
 		"""
-		Iterate the declarations this type declaration implies: the enumeration literals, then the range record
-		(:meth:`ScalarType.IterateImplicitDeclarations`).
+		Iterate the enumeration literals this type declaration implies.
 
 		The implicit operations (:attr:`~FullType.ImplicitOperations`) are indexed by the analysis, after the type marks
 		are resolved.
 
-		:returns: A generator to iterate the enumeration literals and the range record, in declaration order.
+		:returns: A generator to iterate the enumeration literals, in declaration order.
 		"""
 		yield from self._literals
-		yield from super().IterateImplicitDeclarations()
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1585,19 +1565,17 @@ class PhysicalType(RangedScalarType, NumericTypeMixin):
 
 		return operations
 
-	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
+	def IterateImplicitDeclarations(self) -> Generator[PhysicalUnit, None, None]:
 		"""
-		Iterate the declarations this type declaration implies: the primary unit, the secondary units, then the range
-		record (:meth:`ScalarType.IterateImplicitDeclarations`).
+		Iterate the units this type declaration implies: the primary unit, then the secondary units.
 
 		The implicit operations (:attr:`~FullType.ImplicitOperations`) are indexed by the analysis, after the type marks
 		are resolved.
 
-		:returns: A generator to iterate the units and the range record, in declaration order.
+		:returns: A generator to iterate the units, in declaration order.
 		"""
 		yield self._primaryUnit
 		yield from self._secondaryUnits
-		yield from super().IterateImplicitDeclarations()
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

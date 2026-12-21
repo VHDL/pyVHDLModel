@@ -406,11 +406,10 @@ class Namespace(Generic[K, O]):
 		An item imported into a namespace (e.g. by a use clause) is no declaration of that namespace's region: it's kept
 		apart (:meth:`AddImport`), so it never clashes with a declaration, and a lookup finds the declaration first.
 
-		The enumeration literals of an enumerated type, the units of a physical type and the range record of a scalar type
-		are added as implicit declarations (:meth:`AddImplicitDeclarations`). They are declarations of the region too
-		(IEEE Std 1076-2008, 12.3): an enumeration literal or a physical unit of the identifier is reported as well,
-		unless both declarations are overloadable. A range record has no name in VHDL (IEEE Std 1076-2019, 5.3.3.2), so it
-		isn't reported.
+		The enumeration literals of an enumerated type and the units of a physical type are added as implicit declarations
+		(:meth:`AddImplicitDeclarations`). They are declarations of the region too (IEEE Std 1076-2008, 12.3): an
+		enumeration literal or a physical unit of the identifier is reported as well, unless both declarations are
+		overloadable.
 
 		:param normalizedIdentifier:           The normalized (lower case) identifier being declared.
 		:param element:                        The declared item.
@@ -420,8 +419,6 @@ class Namespace(Generic[K, O]):
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 		"""
-		from pyVHDLModel.Type import RecordType
-
 		namespace = self
 		while namespace is not None:
 			existing = namespace._elements.get(normalizedIdentifier)
@@ -431,9 +428,7 @@ class Namespace(Generic[K, O]):
 			if existing is None or isReindex or isOverload:
 				existing = None
 				for declaration in namespace._implicitDeclarations.get(normalizedIdentifier, ()):
-					if declaration._parent is not element and not isinstance(declaration, RecordType) and not (
-						overloadable and declaration.IsOverloadable
-					):
+					if declaration._parent is not element and not (overloadable and declaration.IsOverloadable):
 						existing = declaration
 						break
 
@@ -457,8 +452,7 @@ class Namespace(Generic[K, O]):
 		Add the declarations an element of this namespace's region implies (:data:`ImplicitDeclarations`).
 
 		These are the declarations of :meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`, e.g. the
-		enumeration literals of an enumerated type. :meth:`AddElement` adds those of a declared item; an element, which
-		isn't declared, adds its own, e.g. an anonymous type of ``std.standard`` its range record. Adding them again
+		enumeration literals of an enumerated type; :meth:`AddElement` adds those of a declared item. Adding them again
 		changes nothing.
 
 		An enumeration literal or a physical unit, whose designator is already used for a declaration of the declarative
@@ -471,8 +465,6 @@ class Namespace(Generic[K, O]):
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 		"""
-		from pyVHDLModel.Type import RecordType
-
 		for declaration in element.IterateImplicitDeclarations():
 			normalizedDesignator = declaration.NormalizedDesignator
 			if (declarations := self._implicitDeclarations.get(normalizedDesignator)) is None:
@@ -482,10 +474,6 @@ class Namespace(Generic[K, O]):
 			else:
 				continue
 
-			# A range record has no name in VHDL (IEEE Std 1076-2019, 5.3.3.2).
-			if isinstance(declaration, RecordType):
-				continue
-
 			isOverloadable = declaration.IsOverloadable
 			namespace =      self
 			while namespace is not None:
@@ -493,9 +481,7 @@ class Namespace(Generic[K, O]):
 				if existing is None or (isOverloadable and existing.IsOverloadable):
 					existing = None
 					for other in namespace._implicitDeclarations.get(normalizedDesignator, ()):
-						if other is not declaration and not isinstance(other, RecordType) and not (
-							isOverloadable and other.IsOverloadable
-						):
+						if other is not declaration and not (isOverloadable and other.IsOverloadable):
 							existing = other
 							break
 
@@ -515,14 +501,16 @@ class Namespace(Generic[K, O]):
 		"""
 		Remove a declared item from this namespace.
 
-		The enumeration literals, physical units and the range record declared by the item, which this namespace holds, are
-		removed too, as are the implicit operations of the item and of its range record.
+		The enumeration literals and physical units declared by the item, which this namespace holds, are removed too, as
+		are the implicit operations of the item and of its range record.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier of the declared item.
 		:param element:              The declared item.
 		:raises NotInNamespaceError: If the identifier isn't declared in this namespace.
 		:raises NotInNamespaceError: If the identifier refers to another element, e.g. a duplicate declaration.
 		"""
+		from pyVHDLModel.Type import ScalarType
+
 		if (existing := self._elements.get(normalizedIdentifier)) is None:
 			raise NotInNamespaceError(
 				f"Namespace '{self._name}' has no element '{normalizedIdentifier}'.",
@@ -540,22 +528,19 @@ class Namespace(Generic[K, O]):
 
 		del self._elements[normalizedIdentifier]
 
-		# The declarations the item implied when it was added, e.g. no range record before its VHDL version became 2019.
-		declaringTypes = {id(element)}
+		# The declarations the item implied when it was added.
 		for normalizedDesignator, declarations in list(self._implicitDeclarations.items()):
-			keptDeclarations = []
-			for declaration in declarations:
-				if declaration._parent is element:
-					declaringTypes.add(id(declaration))
-				else:
-					keptDeclarations.append(declaration)
-
+			keptDeclarations = [declaration for declaration in declarations if declaration._parent is not element]
 			if len(keptDeclarations) == 0:
 				del self._implicitDeclarations[normalizedDesignator]
 			else:
 				declarations[:] = keptDeclarations
 
 		# The analysis indexed the implicit operations of a full type and of its range record, if it ran.
+		declaringTypes = {id(element)}
+		if isinstance(element, ScalarType) and (rangeRecord := element._rangeRecord) is not None:
+			declaringTypes.add(id(rangeRecord))
+
 		for normalizedDesignator, operations in list(self._implicitOperations.items()):
 			operations[:] = [operation for operation in operations if id(operation._parent) not in declaringTypes]
 			if len(operations) == 0:
@@ -776,11 +761,11 @@ class Namespace(Generic[K, O]):
 	@readonly
 	def ImplicitDeclarations(self) -> dict[K, list[O]]:
 		"""
-		Read-only property to access the enumeration literals, physical units and range records declared by the types of
-		this namespace (:attr:`_implicitDeclarations`).
+		Read-only property to access the enumeration literals and physical units declared by the types of this namespace
+		(:attr:`_implicitDeclarations`).
 
-		:returns: Dictionary of lists of enumeration literals, physical units and range records, indexed by normalized
-		          designator (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
+		:returns: Dictionary of lists of enumeration literals and physical units, indexed by normalized designator
+		          (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
 		"""
 		return self._implicitDeclarations
 
@@ -837,8 +822,8 @@ class Namespace(Generic[K, O]):
 		Return the declarations of an identifier in this namespace, each with the item deciding its declaration order.
 
 		An overloadable declaration (:attr:`~pyVHDLModel.Base.ModelEntity.IsOverloadable`) is expanded to all overloads of
-		its declarative region. An enumeration literal, a physical unit, a range record or an implicit operation is ordered
-		by its type, an implicit operation of a range record by the record's scalar type.
+		its declarative region. An enumeration literal, a physical unit or an implicit operation is ordered by its type, an
+		implicit operation of a range record by the record's scalar type.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier or designator.
 		:returns:                    List of (declaration, item in declaration order) pairs.

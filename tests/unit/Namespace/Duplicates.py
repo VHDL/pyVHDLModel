@@ -490,7 +490,7 @@ class ImplicitDeclarations(Testcase):
 		self.assertListEqual([], warnings)
 
 	def test_RangeRecord(self) -> None:
-		"""``type T is (x, y); type T_range_record is record ...``: the range record has no name (accepted)."""
+		"""``type T is (x, y); type T_range_record is record ...``: no name denotes the range record of ``T`` (accepted)."""
 		record =   RecordType("T_range_record", [RecordTypeElement(("l", ), _subtypeSymbol("integer"))])
 		items =    [_enumeration("T", "x", "y"), record]
 		warnings = self._analyze(Package("p", declaredItems=items), vhdlVersion=VHDLVersion.VHDL2019)
@@ -506,7 +506,7 @@ class ImplicitDeclarations(Testcase):
 		self.assertListEqual([], warnings)
 
 	def test_RemoveType_VHDLVersionChanged(self) -> None:
-		"""A type indexed before its package's document follows VHDL-2019 is removed: it had no range record."""
+		"""A type indexed before its package's document follows VHDL-2019 is removed."""
 		enumeration = _enumeration("T", "x", "y")
 		package =     Package("p", declaredItems=[enumeration])
 		package.IndexDeclaredItems()

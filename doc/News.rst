@@ -41,6 +41,14 @@ Version 0.47.0 (2026)
      configuration (:class:`~pyVHDLModel.Configuration.ComponentConfiguration`,
      :class:`~pyVHDLModel.Configuration.BindingIndication`, ...) in VHDL syntax, e.g.
      ``for U1 : comp use entity work.sub(behav)``; they rendered as ``<... object at 0x...>`` before.
+   * Breaking change: no name denotes the range record of a scalar type (VHDL-2019, IEEE Std 1076-2019, 5.3.3.2:
+     ``<unnamed_range_record>``), as in GHDL and nvc. ``T_range_record`` was an implicit declaration of the type's
+     region (:data:`Namespace.ImplicitDeclarations <pyVHDLModel.Namespace.Namespace.ImplicitDeclarations>`), visible by
+     its name and imported by a use clause; a type mark ``T_range_record`` is now an
+     :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, and a user declaration ``type T_range_record`` beside
+     ``type T`` denotes the user's type. ``T'range'record`` denotes the range record (:data:`ScalarType.RangeRecord
+     <pyVHDLModel.Type.ScalarType.RangeRecord>`), its implicit operations are visible with the type as before; resetting
+     the analysis forgets it.
 
    .. rubric:: Bug Fixes
 

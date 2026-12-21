@@ -2129,21 +2129,6 @@ class RecordType(CompositeType):
 		"""
 		return self._elementsByIdentifier
 
-	@readonly
-	def NormalizedDesignator(self) -> str:
-		"""
-		Read-only property to access the normalized designator (:attr:`_normalizedIdentifier`), the key a range record is
-		indexed by in a namespace as an implicit declaration of its scalar type
-		(:meth:`ScalarType.IterateImplicitDeclarations`).
-
-		.. seealso::
-
-		   * :term:`Normalized`
-
-		:returns: The normalized identifier of the record type.
-		"""
-		return self._normalizedIdentifier
-
 	def SplitElement(self, element: RecordTypeElement) -> tuple[RecordTypeElement, ...]:
 		"""
 		Split an element with an identifier list into one element per identifier.

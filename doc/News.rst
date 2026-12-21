@@ -46,9 +46,10 @@ Version 0.47.0 (2026)
      region (:data:`Namespace.ImplicitDeclarations <pyVHDLModel.Namespace.Namespace.ImplicitDeclarations>`), visible by
      its name and imported by a use clause; a type mark ``T_range_record`` is now an
      :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, and a user declaration ``type T_range_record`` beside
-     ``type T`` denotes the user's type. ``T'range'record`` denotes the range record (:data:`ScalarType.RangeRecord
-     <pyVHDLModel.Type.ScalarType.RangeRecord>`), its implicit operations are visible with the type as before; resetting
-     the analysis forgets it.
+     ``type T`` denotes the user's type. ``RecordType.NormalizedDesignator`` is removed: use
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifier`. ``T'range'record`` denotes the range record
+     (:data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`), its implicit operations are visible
+     with the type as before; resetting the analysis forgets it.
 
    .. rubric:: Bug Fixes
 

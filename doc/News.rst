@@ -49,6 +49,8 @@ Version 0.47.0 (2026)
      walked between the new events :meth:`~pyVHDLModel.Visitor.Visitor.VisitSubprogramBoxSymbol` and
      :meth:`~pyVHDLModel.Visitor.Visitor.DepartSubprogramBoxSymbol`, and the VHDL writer writes it. Breaking change:
      ``documentation``, ``parameterGroups`` and ``parent`` follow ``default``.
+   * Sequential statements have a ``Copy()``, as have their parts: branches, case alternatives, choices, waveform
+     elements and the alternatives of conditional and selected assignments (:mod:`~pyVHDLModel.Common`).
 
    .. rubric:: Changes
 

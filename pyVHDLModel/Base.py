@@ -301,6 +301,53 @@ class Mode(Enum):
 
 
 @export
+@unique
+class ForceMode(Enum):
+	"""
+	An enumeration representing the force mode of a force or release assignment (``in`` or ``out``).
+
+	A force or release assignment without a force mode has ``None`` instead of a member; the default force mode then
+	follows from the target (IEEE Std 1076-2008, 10.5.2.1).
+	"""
+
+	_reservedWord: _ReservedWord  #: The reserved word of the force mode.
+
+	In =  0, _ReservedWord.In   #: Effective-value force or release.
+	Out = 1, _ReservedWord.Out  #: Driving-value force or release.
+
+	def __new__(cls, value: int, reservedWord: _ReservedWord) -> Self:
+		"""
+		Create a member from its value and its reserved word.
+
+		:param value:        The member's value.
+		:param reservedWord: The reserved word of the force mode.
+		:returns:            The member.
+		"""
+		member =               object.__new__(cls)
+		member._value_ =       value
+		member._reservedWord = reservedWord
+
+		return member
+
+	@readonly
+	def ReservedWord(self) -> _ReservedWord:
+		"""
+		Read-only property to access the reserved word of the force mode (:attr:`_reservedWord`).
+
+		:returns: The reserved word, ``in`` or ``out``.
+		"""
+		return self._reservedWord
+
+	def __str__(self) -> str:
+		"""
+		Formats the force mode to ``in`` or ``out``.
+
+		:returns: Formatted force mode.
+		"""
+		return str(self._reservedWord)
+
+
+@export
 @abstractclass
 class ModelEntity(metaclass=ExtendedType, slots=True):
 	"""

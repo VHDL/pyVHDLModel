@@ -46,8 +46,8 @@ Mixins already fully exercised elsewhere are intentionally not repeated here:
 from pyTooling.MetaClasses   import AbstractClassError
 from pyTooling.Testing       import Testcase
 
-from pyVHDLModel.Base        import Direction, Mode, ModelEntity, Range, RangeFromName, ReservedWord, SimpleRange, \
-                                    WaveformElement
+from pyVHDLModel.Base        import Direction, ForceMode, Mode, ModelEntity, Range, RangeFromName, ReservedWord, \
+                                    SimpleRange, WaveformElement
 from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral, PhysicalIntegerLiteral
 from pyVHDLModel.Interface   import InterfaceGroup
 from pyVHDLModel.Sequential  import IfBranch, ElsifBranch, ElseBranch, SequentialReportStatement, \
@@ -140,6 +140,23 @@ class ModeEnum(Testcase):
 		self.assertEqual(3, Mode.InOut.value)
 		self.assertIs(Mode.InOut, Mode(3))
 		self.assertIs(Mode.Default, Mode(0))
+
+
+class ForceModeEnum(Testcase):
+	def test_In(self) -> None:
+		self.assertEqual("in", str(ForceMode.In))
+
+	def test_Out(self) -> None:
+		self.assertEqual("out", str(ForceMode.Out))
+
+	def test_ReservedWord(self) -> None:
+		self.assertIs(ReservedWord.In, ForceMode.In.ReservedWord)
+		self.assertIs(ReservedWord.Out, ForceMode.Out.ReservedWord)
+
+	def test_Value(self) -> None:
+		"""A force mode's value is its number; the reserved word is data of the member, not part of the value."""
+		self.assertEqual(1, ForceMode.Out.value)
+		self.assertIs(ForceMode.Out, ForceMode(1))
 
 
 class ModelEntities(Testcase):

@@ -165,6 +165,34 @@ class SignalAssignments(Testcase):
 
 		self.assertEqual("postponed q <= a when sel else b;\n", VHDLWriter().Format(assignment))
 
+	def test_Simple_Guarded(self) -> None:
+		assignment = ConcurrentSimpleSignalAssignment(
+			None,
+			_signalSymbol("q"),
+			[WaveformElement(_object("d"))],
+			isGuarded=True
+		)
+
+		self.assertEqual("q <= guarded d;\n", VHDLWriter().Format(assignment))
+
+	def test_Conditional_Guarded(self) -> None:
+		assignment = ConcurrentConditionalSignalAssignment(None, _signalSymbol("q"), [
+			ConditionalWaveform([WaveformElement(_object("a"))], _object("sel")),
+			ConditionalWaveform([WaveformElement(_object("b"))])
+		], isGuarded=True)
+
+		self.assertEqual("q <= guarded a when sel else b;\n", VHDLWriter().Format(assignment))
+
+	def test_Selected_Guarded(self) -> None:
+		assignment = ConcurrentSelectedSignalAssignment(None, _signalSymbol("q"), _object("sel"), [
+			OthersSelectedWaveform([WaveformElement(_object("c"))])
+		], isGuarded=True)
+
+		self.assertEqual(
+			"WITH sel SELECT q <= GUARDED c WHEN OTHERS;\n",
+			VHDLWriter(VHDLStyle(KeywordCase.Upper)).Format(assignment)
+		)
+
 	def test_Selected_Postponed(self) -> None:
 		assignment = ConcurrentSelectedSignalAssignment(None, _signalSymbol("q"), _object("sel"), [
 			OthersSelectedWaveform([WaveformElement(_object("c"))])

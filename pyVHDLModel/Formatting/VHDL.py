@@ -3104,16 +3104,27 @@ class VHDLWriter(Visitor):
 		self._WriteIndentation()
 		self._Write(f"{self._Keyword(ReservedWord.Procedure)} {procedure.Identifier}")
 
-	def VisitFunctionDeclaration(self, function: FunctionDeclaration | OperatorDeclaration) -> None:
+	def VisitFunctionDeclaration(self, function: FunctionDeclaration) -> None:
 		"""
 		Write the reserved word ``impure``, if impure, ``function`` and the designator of a function declaration.
 
 		**Format:** ``function parity return bit;``
 
-		:param function: The function or operator declaration.
+		:param function: The function declaration.
 		"""
 		self._WriteIndentation()
 		self._WriteFunctionDesignator(function)
+
+	def VisitOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the operator symbol of an operator declaration.
+
+		**Format:** ``function "+" (l, r : T) return T;``
+
+		:param operator: The operator declaration.
+		"""
+		self._WriteIndentation()
+		self._WriteFunctionDesignator(operator)
 
 	def VisitFunctionBody(self, function: FunctionBody) -> None:
 		"""

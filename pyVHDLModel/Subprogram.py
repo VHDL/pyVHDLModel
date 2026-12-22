@@ -1364,14 +1364,12 @@ class OperatorDeclaration(Operator, SubprogramDeclarationMixin):
 		"""
 		Walk this operator declaration, its generic clause, its parameters and its return type with a visitor.
 
-		The events are the ones of a function declaration.
-
 		:param visitor: The visitor receiving the events.
 		"""
-		visitor.VisitFunctionDeclaration(self)
+		visitor.VisitOperatorDeclaration(self)
 		self._VisitSpecification(visitor)
 		visitor.VisitTerminator(self)
-		visitor.DepartFunctionDeclaration(self)
+		visitor.DepartOperatorDeclaration(self)
 
 
 

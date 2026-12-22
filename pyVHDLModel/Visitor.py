@@ -2082,18 +2082,18 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param procedure: The procedure body.
 		"""
 
-	def VisitFunctionDeclaration(self, function: FunctionDeclaration | OperatorDeclaration) -> None:
+	def VisitFunctionDeclaration(self, function: FunctionDeclaration) -> None:
 		"""
-		Visit a function or operator declaration, before its generic clause.
+		Visit a function declaration, before its generic clause.
 
-		:param function: The function or operator declaration.
+		:param function: The function declaration.
 		"""
 
-	def DepartFunctionDeclaration(self, function: FunctionDeclaration | OperatorDeclaration) -> None:
+	def DepartFunctionDeclaration(self, function: FunctionDeclaration) -> None:
 		"""
-		Depart from a function or operator declaration, after its terminator.
+		Depart from a function declaration, after its terminator.
 
-		:param function: The function or operator declaration.
+		:param function: The function declaration.
 		"""
 
 	def VisitFunctionBody(self, function: FunctionBody) -> None:
@@ -2108,6 +2108,20 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		Depart from a function body, after its terminator.
 
 		:param function: The function body.
+		"""
+
+	def VisitOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Visit an operator declaration, before its generic clause.
+
+		:param operator: The operator declaration.
+		"""
+
+	def DepartOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Depart from an operator declaration, after its terminator.
+
+		:param operator: The operator declaration.
 		"""
 
 	def VisitGenericProcedureInterfaceItem(self, item: GenericProcedureInterfaceItem) -> None:

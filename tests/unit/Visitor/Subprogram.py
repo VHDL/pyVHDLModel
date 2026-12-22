@@ -159,15 +159,15 @@ class Subprograms(Testcase):
 		], recorder.Events)
 
 	def test_OperatorDeclaration(self) -> None:
-		"""An operator declaration reports the events of a function declaration."""
+		"""An operator declaration reports its own events."""
 		operator = OperatorDeclaration("+", SimpleSubtypeSymbol(SimpleName("T")))
 		recorder = FullRecorder()
 
 		operator.Visit(recorder)
 
 		self.assertEqual(
-			["VisitFunctionDeclaration", "VisitReturn", "VisitSymbol", "VisitSimpleName", "DepartSimpleName",
-			 "DepartSymbol", "VisitTerminator", "DepartFunctionDeclaration"],
+			["VisitOperatorDeclaration", "VisitReturn", "VisitSymbol", "VisitSimpleName", "DepartSimpleName",
+			 "DepartSymbol", "VisitTerminator", "DepartOperatorDeclaration"],
 			[event[0] for event in recorder.Events]
 		)
 

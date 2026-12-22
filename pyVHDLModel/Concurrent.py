@@ -2399,7 +2399,7 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin, Pos
 	   * :class:`Conditional signal assignment <pyVHDLModel.Concurrent.ConcurrentConditionalSignalAssignment>`
 	"""
 
-	_isGuarded: bool  #: ``True`` if the signal assignment was declared guarded.
+	_isGuarded: bool  #: ``True`` if the signal assignment was declared as guarded.
 
 	def __init__(
 		self,
@@ -2416,7 +2416,7 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin, Pos
 		:param label:         The label of a model entity.
 		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param isPostponed:   Optional, ``True`` if the signal assignment was declared as postponed. Default: ``False``.
-		:param isGuarded:     Optional, ``True`` if the signal assignment was declared guarded. Default: ``False``.
+		:param isGuarded:     Optional, ``True`` if the signal assignment was declared as guarded. Default: ``False``.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2488,7 +2488,7 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param waveform:      List of all waveform elements, in the order they were written.
 		:param isPostponed:   Optional, ``True`` if the signal assignment was declared as postponed. Default: ``False``.
-		:param isGuarded:     Optional, ``True`` if the signal assignment was declared guarded. Default: ``False``.
+		:param isGuarded:     Optional, ``True`` if the signal assignment was declared as guarded. Default: ``False``.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2572,7 +2572,7 @@ class ConcurrentSelectedSignalAssignment(
 		                          ``False``, an ordinary selected assignment.
 		:param isPostponed:       Optional, ``True`` if the signal assignment was declared as postponed.
 		                          Default: ``False``.
-		:param isGuarded:         Optional, ``True`` if the signal assignment was declared guarded. Default: ``False``.
+		:param isGuarded:         Optional, ``True`` if the signal assignment was declared as guarded. Default: ``False``.
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
 		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2650,7 +2650,8 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		:param conditionalWaveforms: All alternatives, in order.
 		:param isPostponed:          Optional, ``True`` if the signal assignment was declared as postponed.
 		                             Default: ``False``.
-		:param isGuarded:            Optional, ``True`` if the signal assignment was declared guarded. Default: ``False``.
+		:param isGuarded:            Optional, ``True`` if the signal assignment was declared as guarded.
+		                             Default: ``False``.
 		:param documentation:        Optional, the documentation comment associated with this declaration.
 		                             Default: ``None``, no documentation.
 		:param parent:               Optional, the parent model entity of this entity. Default: ``None``, no parent.

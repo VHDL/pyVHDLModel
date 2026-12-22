@@ -1490,6 +1490,30 @@ class OperatorBody(Operator, SubprogramBodyMixin):
 			parameterGroups
 		)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this operator body.
+
+		The copy has no parent. Its return type, generics and parameters are copies of this operator body's return type,
+		generics and parameters, grouped as these are. Its declared items and statements are copies of this operator body's
+		declared items and statements.
+
+		:returns: The new operator body.
+		"""
+		genericItems, genericGroups, parameterItems, parameterGroups = self._CopyInterfaceLists()
+		return self._ModelClass()(
+			self._identifier,
+			self._returnType.Copy(),
+			self._isPure,
+			genericItems,
+			parameterItems,
+			[item.Copy() for item in self._declaredItems],
+			[statement.Copy() for statement in self._statements],
+			documentation=self._documentation,
+			genericGroups=genericGroups,
+			parameterGroups=parameterGroups
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this operator body, its generic clause, its parameters, its return type, its declared items and its statements

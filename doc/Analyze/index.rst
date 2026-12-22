@@ -440,17 +440,19 @@ package, by the ``Copy()`` method of each declaration. A copy's parent is the pa
 original (:attr:`CopyMixin.Original <pyVHDLModel.Base.CopyMixin.Original>`). The copies are kept in
 :attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`, indexed by the original;
 they are no declared items of the package instantiation, which a user or a parser builds, and they aren't indexed in its
-namespace, which resolves the actuals of the generic map aspect. Every declaration class with
-:class:`~pyVHDLModel.Base.CopyMixin` has a ``Copy()``: objects, types and subtypes (protected types and their bodies
-too), subprograms, aliases and interface packages. Any other declaration, e.g. an attribute declaration, is shared and
-reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`, and so is a subprogram or protected type body declaring
-one.
+namespace, which resolves the actuals of the generic map aspect. Every kind of declared item has
+:class:`~pyVHDLModel.Base.CopyMixin` and a ``Copy()``: objects, types and subtypes (protected types and their bodies
+too), subprograms, aliases, interface packages, attribute declarations and specifications, components, mode views, use
+clauses, local packages, their package bodies and package instantiations, PSL declarations. A copied package
+instantiation isn't instantiated itself: its generic map aspect is a copy, which isn't resolved.
 
 The package body of the package instantiation (:attr:`Package.PackageBody <pyVHDLModel.DesignUnit.Package.PackageBody>`)
 is the package body of the uninstantiated package: its shared declarations are the declarations of the generic-mapped
-package body, the copies of its dependent declarations are kept with the other copies. A subprogram body is copied
-whole: its declared items and statements are copies, the copies of its declared items are kept with the other copies
-too, their parent is the copied subprogram. The package instantiation depends on the package body in the dependency
+package body, the copies of its dependent declarations are kept with the other copies. A declarative part is copied
+whole, e.g. a subprogram body with its declared items and statements, a local package with its generics and declared
+items: the copies of its declared items are kept with the other copies too, at every nesting level, their parent is the
+copied declarative part. A copied component is the component of the package instantiation (:attr:`Package.Components
+<pyVHDLModel.DesignUnit.Package.Components>`). The package instantiation depends on the package body in the dependency
 graph, as GHDL and nvc analyze the package body before the package instantiation.
 
 A copy is an object of the pyVHDLModel class of its original: the copy of a ``pyGHDL.dom`` object is an object of

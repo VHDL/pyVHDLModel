@@ -70,17 +70,19 @@ class _DerivedPortSimpleSignalInterfaceItem(PortSimpleSignalInterfaceItem):
 class CopyMethods(Testcase):
 	def test_Constructor(self) -> None:
 		"""
-		Every interface item and mode view element class has a ``Copy()`` calling its own constructor.
+		Every interface item, mode view element and mode view declaration class has a ``Copy()`` calling its own
+		constructor.
 
 		A single declaration is a view of one identifier of its declaration, created when iterated, and has no copy.
 		"""
-		withoutCopy = (ModeViewDeclaration, InterfaceGroup, GenericGroup, PortGroup, ParameterGroup)
+		withoutCopy = (InterfaceGroup, GenericGroup, PortGroup, ParameterGroup)
 		classes = [
 			cls for cls in _concreteModelClasses(InterfaceModule)
 			if cls not in withoutCopy and not issubclass(cls, InterfaceModule.SingleDeclarationMixin)
 		]
 
 		self.assertIn(ParameterFileInterfaceItem, classes)
+		self.assertIn(ModeViewDeclaration, classes)
 		self.assertListEqual([], _copyAboveConstructor(classes))
 
 
@@ -363,3 +365,34 @@ class ModeViewElements(Testcase):
 		self.assertIsNot(modeView, copy.ModeViewName)
 		self.assertIsNot(modeView.Name, copy.ModeViewName.Name)
 		self.assertEqual("Documentation.", copy.Documentation)
+
+
+class ModeViewDeclarations(Testcase):
+	def test_Copy(self) -> None:
+		"""``view v of rec is a : in; b : view inner; end view;``: the subtype and the elements are copies."""
+		original = ModeViewDeclaration(
+			"v",
+			_subtypeSymbol("rec"),
+			[
+				SimpleModeViewElement(("a", ), Mode.In),
+				CompositeModeViewElement(("b", ), ModeViewSymbol(SimpleName("inner")))
+			],
+			"Documentation.",
+			_Element()
+		)
+
+		copy = original.Copy()
+
+		self.assertIs(ModeViewDeclaration, type(copy))
+		self.assertIsNone(copy.Parent)
+		self.assertIsNone(copy.Original)
+		self.assertEqual("v", copy.Identifier)
+		self.assertEqual("Documentation.", copy.Documentation)
+		self.assertEqual(str(original), str(copy))
+		self.assertIsNot(original.Subtype, copy.Subtype)
+		self.assertIs(copy, copy.Subtype.Parent)
+		self.assertEqual(2, len(copy.Elements))
+		for originalElement, element in zip(original.Elements, copy.Elements):
+			self.assertIs(originalElement.__class__, element.__class__)
+			self.assertIsNot(originalElement, element)
+			self.assertIs(copy, element.Parent)

@@ -76,9 +76,12 @@ Version 0.47.0 (2026)
      statements, and the declarations of the package these complete, e.g. a subprogram declaration whose body names a
      generic (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.Instantiate`). Its package body is the package
      body of the uninstantiated package, on which it depends in the dependency graph.
-   * Protected types and their bodies, physical types (and their units), enumerated types, incomplete types and
-     :class:`~pyVHDLModel.Type.FullType` have a ``Copy()``: a package instantiation copies them, if they depend on a
-     generic, instead of sharing them; every :class:`~pyVHDLModel.Base.CopyMixin` class has a ``Copy()`` now.
+   * Every kind of declared item has a ``Copy()`` and :class:`~pyVHDLModel.Base.CopyMixin`: protected types and their
+     bodies, physical types (and their units), enumerated types, incomplete types, :class:`~pyVHDLModel.Type.FullType`,
+     attribute declarations and specifications, components, mode views, use clauses (all clauses), local packages, their
+     package bodies and package instantiations, PSL declarations. A package instantiation copies them, if they depend on
+     a generic, instead of sharing them and reporting a :exc:`~pyVHDLModel.Exception.NotImplementedWarning`; a copied
+     component is a component of the package instantiation.
 
    .. rubric:: Changes
 

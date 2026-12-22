@@ -45,7 +45,7 @@ from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError, GenericMapWarning, NotImplementedWarning, \
                                     UnresolvedNameWarning
-from pyVHDLModel.Base        import ModelEntity, CopyMixin
+from pyVHDLModel.Base        import ModelEntity
 from pyVHDLModel.Name        import OpenName, SimpleName
 from pyVHDLModel.DesignUnit  import DesignUnit, Package, ContextUnion
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
@@ -351,6 +351,24 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		self._actuals =                 {}
 		self._copies =                  {}
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this package instantiation.
+
+		The copy has no parent, no actuals and no copies: it isn't instantiated. Its package reference, context items and
+		generic associations are copies of this package instantiation's package reference, context items and generic
+		associations.
+
+		:returns: The new package instantiation.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			self._packageReference.Copy(),
+			[item.Copy() for item in self._contextItems],
+			[item.Copy() for item in self._genericAssociationItems],
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this package instantiation, its context clause, its generic package and its generic map aspect with a visitor.
@@ -395,7 +413,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		The analysis copies the generics and the declared items of the uninstantiated package and its package body
 		depending on a generic (:meth:`Instantiate`); the other declared items are shared. A copy's parent is this
 		package instantiation, its original is the copied declaration (:attr:`~pyVHDLModel.Base.CopyMixin.Original`). The
-		declared items of a copied subprogram body are copies too: their parent is the copied subprogram.
+		declared items of a copied declarative part, e.g. of a subprogram body or a local package, are copies too: their
+		parent is the copied declarative part.
 
 		:returns: Dictionary of copies, indexed by the copied declaration.
 		"""
@@ -474,32 +493,18 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		   package instantiation (:attr:`~pyVHDLModel.DesignUnit.Package.PackageBody`).
 		2. Copy each generic of the generic package: a package instantiation owns copies of its generics.
 		3. Copy each declared item of the generic package and its package body depending on a generic
-		   (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`); the
-		   other declared items are shared. A subprogram body is copied with its declared items and statements. A declared
-		   item, which can't be copied yet (it isn't a :class:`~pyVHDLModel.Base.CopyMixin`, e.g. an attribute, or it
-		   declares such an item, e.g. a subprogram declaring an attribute), is shared and reported as
-		   :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+		   (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`) by its
+		   ``Copy()``; the other declared items are shared. A declarative part is copied with its declared items, e.g. a
+		   subprogram body with its declared items and statements, a local package with its generics and declared items.
 		4. A copy's parent is this package instantiation, its original the copied declaration
-		   (:attr:`~pyVHDLModel.Base.CopyMixin.Original`). The declared items of a copied subprogram are copies of the
-		   original's declared items: their originals are set and they are added to the copies too.
+		   (:attr:`~pyVHDLModel.Base.CopyMixin.Original`). The declared items of a copied declarative part are copies of
+		   the original's declared items, at every nesting level: their originals are set and they are added to the copies
+		   too.
+		5. The components of this package instantiation (:attr:`~pyVHDLModel.DesignUnit.Package.Components`) are the
+		   components of the generic package, each replaced by its copy, if it's copied.
 
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
 		"""
-		def uncopyableItemsOf(item: ModelEntity) -> tuple[ModelEntity, ...]:
-			"""
-			Nested function for recursion, returning the items, which can't be copied: the item itself, if it isn't a
-			:class:`~pyVHDLModel.Base.CopyMixin`, else the uncopyable items among the declared items of a declarative part.
-
-			:param item: The declared item to copy.
-			:returns:    Tuple of uncopyable items, empty if the item can be copied.
-			"""
-			if not isinstance(item, CopyMixin):
-				return (item, )
-			elif not isinstance(item, DeclarativePartMixin):
-				return ()
-
-			return tuple(uncopyable for declaredItem in item._declaredItems for uncopyable in uncopyableItemsOf(declaredItem))
-
 		def addNestedCopies(original: DeclarativePartMixin, copy: DeclarativePartMixin) -> None:
 			"""
 			Nested function for recursion: add the copies of the declared items of a copied declarative part.
@@ -522,33 +527,19 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 				genericPackageName=str(self._packageReference._name)
 			)
 
-		# TODO: components might need to be copied and derived
-		for componentName, component in genericPackage._components.items():
-			self._components[componentName] = component
-
 		self._packageBody = genericPackage._packageBody
 		copies =            self._copies
 		copies.clear()
 		for item in (*genericPackage._genericItems, *genericPackage.FindDependentDeclarations()):
-			if len(uncopyableItems := uncopyableItemsOf(item)) > 0:
-				if uncopyableItems[0] is item:
-					reason = "can't be copied yet"
-				else:
-					reason = f"declares '{uncopyableItems[0]!s}', which can't be copied yet"
-
-				WarningCollector.Raise(NotImplementedWarning(
-					f"Declared item '{item!s}' of package '{genericPackage._identifier}' depends on a generic, but {reason}: "
-					f"package instantiation '{self._identifier}' shares it.",
-					item=item
-				))
-				continue
-
 			copy =           item.Copy()
 			copy._parent =   self
 			copy._original = item
 			copies[item] =   copy
 			if isinstance(item, DeclarativePartMixin):
 				addNestedCopies(item, copy)
+
+		for componentName, component in genericPackage._components.items():
+			self._components[componentName] = copies.get(component, component)
 
 	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""

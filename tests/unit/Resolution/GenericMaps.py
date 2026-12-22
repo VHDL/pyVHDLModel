@@ -45,18 +45,20 @@ from pyVHDLModel.Association   import GenericAssociationItem
 from pyVHDLModel.Base          import CopyMixin, Direction, ModelEntity, Mode, MultipleNamedEntityMixin, \
                                       NamedEntityMixin, SimpleRange
 from pyVHDLModel               import DependencyGraphEdgeKind
-from pyVHDLModel.Declaration   import Alias, Attribute
-from pyVHDLModel.DesignUnit    import LibraryClause, Package, PackageBody
+from pyVHDLModel.Declaration   import Alias, Attribute, AttributeSpecification, EntityClass
+from pyVHDLModel.DesignUnit    import Component, Entity, LibraryClause, Package, PackageBody, Reference, UseClause
 from pyVHDLModel.Exception     import GenericMapWarning, NotImplementedWarning, PackageInstantiationNotLinkedError, \
                                       UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, PhysicalIntegerLiteral, SubtractionExpression
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import CompositeModeViewElement, GenericConstantInterfaceItem, \
                                       GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
-                                      GenericTypeInterfaceItem, InterfacePackage, ParameterConstantInterfaceItem, \
+                                      GenericTypeInterfaceItem, InterfacePackage, ModeViewDeclaration, \
+                                      ParameterConstantInterfaceItem, PortSimpleSignalInterfaceItem, \
                                       SimpleModeViewElement
 from pyVHDLModel.Name          import AttributeKind, AttributeName, IndexedName, OpenName, SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant, DeferredConstant, Obj, Variable
+from pyVHDLModel.PSLModel      import PSLEntity
 from pyVHDLModel.Sequential    import ReturnStatement, SequentialVariableAssignment
 from pyVHDLModel.Subprogram    import Function, FunctionDeclaration, FunctionBody, Subprogram, SubprogramSignature
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, PackageSymbol, \
@@ -507,8 +509,14 @@ class CopyMixins(Testcase):
 	"""The declarations a package instantiation can copy point to their original (:class:`CopyMixin`), no other entity."""
 
 	def test_Hosts(self) -> None:
-		"""Objects, types and subtypes, subprograms, aliases and interface packages."""
-		for cls in (Obj, BaseType, Subprogram, Alias, InterfacePackage):
+		"""
+		Objects, types and subtypes, subprograms, aliases, interface packages, attribute declarations and specifications,
+		components, mode views, packages, package bodies, clauses and PSL declarations: every kind of declared item.
+		"""
+		for cls in (
+			Obj, BaseType, Subprogram, Alias, InterfacePackage, Attribute, AttributeSpecification, Component,
+			ModeViewDeclaration, Package, PackageBody, Reference, PSLEntity
+		):
 			with self.subTest(cls.__name__):
 				self.assertTrue(issubclass(cls, CopyMixin))
 
@@ -518,7 +526,9 @@ class CopyMixins(Testcase):
 		units of a physical type.
 		"""
 		parts = (RecordTypeElement, SimpleModeViewElement, CompositeModeViewElement, PhysicalUnit)
-		for moduleName in ("Object", "Interface", "Declaration", "Type", "Subprogram", "Instantiation"):
+		for moduleName in (
+			"Object", "Interface", "Declaration", "Type", "Subprogram", "Instantiation", "DesignUnit", "PSLModel"
+		):
 			module = import_module(f"pyVHDLModel.{moduleName}")
 			for cls in vars(module).values():
 				if (
@@ -530,8 +540,8 @@ class CopyMixins(Testcase):
 						self.assertTrue(issubclass(cls, CopyMixin))
 
 	def test_NoHosts(self) -> None:
-		"""A name, a symbol, an expression or a package has no original."""
-		for entity in (SimpleName("a"), _subtypeSymbol("bit"), IntegerLiteral(1), Package("p")):
+		"""A name, a symbol, an expression or an entity has no original."""
+		for entity in (SimpleName("a"), _subtypeSymbol("bit"), IntegerLiteral(1), Entity("e")):
 			with self.subTest(entity.__class__.__name__):
 				self.assertNotIsInstance(entity, CopyMixin)
 				self.assertFalse(hasattr(entity, "Original"))
@@ -614,22 +624,21 @@ class Copies(Testcase):
 		self.assertIs(self._items["g"], self._instance.MapToInstance(self._items["g"]))
 		self.assertIs(integer, self._instance.MapToInstance(copies[self._items["T"]]))
 
-	def test_NotCopyable(self) -> None:
-		"""An attribute declaration depending on ``T`` can't be copied yet: it's shared, a non-critical warning."""
+	def test_Attribute(self) -> None:
+		"""An attribute declaration depending on ``T`` is copied, no warning; the copy's subtype is the actual."""
 		attribute =      Attribute("width", _subtypeSymbol("T"))
 		genericPackage = Package("gq", genericItems=[GenericTypeInterfaceItem("T")], declaredItems=[attribute])
 		instantiation =  _instantiation("p", "gq", _association("T", _name("integer")))
-		warnings =       _analyze(genericPackage, instantiation)
+		with WarningCollector() as collector:
+			design = _design(genericPackage, instantiation, analyze=False)
+			design.Analyze()
 
-		self.assertEqual(1, len(warnings))
-		self.assertIsInstance(warnings[0], NotImplementedWarning)
-		self.assertEqual(
-			"Declared item 'attribute width: T?' of package 'gq' depends on a generic, but can't be copied yet: package "
-			"instantiation 'p' shares it.",
-			str(warnings[0])
-		)
-		self.assertIs(attribute, warnings[0].Item)
-		self.assertNotIn(attribute, instantiation.Copies)
+		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
+		copy =    instantiation.Copies[attribute]
+		self.assertListEqual([], list(collector.Warnings))
+		self.assertIs(Attribute, type(copy))
+		self.assertIs(attribute, copy.Original)
+		self.assertIs(integer, copy.Subtype.Reference)
 
 	def test_ResetAnalysis(self) -> None:
 		"""The reset removes the copies; a new analysis copies the same declarations again."""
@@ -852,22 +861,17 @@ class BodyCopies(Testcase):
 			with self.subTest(key):
 				self.assertIs(self._items[key], self._instance.MapToInstance(self._items[key]))
 
-	def test_NotCopyable(self) -> None:
-		"""A subprogram body declaring an attribute can't be copied yet: it's shared, a non-critical warning."""
+	def test_SubprogramBody_Attribute(self) -> None:
+		"""A subprogram body declaring an attribute is copied with a copy of the attribute, no warning."""
 		attribute = Attribute("width", _subtypeSymbol("natural"))
 		self._items["f body"].AddDeclaredItem(attribute)
 		warnings = _analyze(self._genericPackage, self._packageBody, self._instance)
 
-		self.assertEqual(1, len(warnings))
-		self.assertIsInstance(warnings[0], NotImplementedWarning)
-		self.assertEqual(
-			"Declared item 'function f(a)' of package 'gb' depends on a generic, but declares 'attribute width: natural?', "
-			"which can't be copied yet: package instantiation 'p' shares it.",
-			str(warnings[0])
-		)
-		self.assertIs(self._items["f body"], warnings[0].Item)
-		self.assertNotIn(self._items["f body"], self._instance.Copies)
-		self.assertNotIn(self._items["store"], self._instance.Copies)
+		copies = self._instance.Copies
+		self.assertListEqual([], warnings)
+		self.assertIs(copies[self._items["f body"]], copies[attribute].Parent)
+		self.assertIs(attribute, copies[attribute].Original)
+		self.assertIs(copies[attribute], copies[self._items["f body"]].DeclaredItems[-1])
 
 	def test_DependencyGraph(self) -> None:
 		"""The instance depends on the package body: GHDL and nvc analyze the package body before the instance."""
@@ -1021,6 +1025,144 @@ class TypeCopies(Testcase):
 		copy = self._instance.Copies[self._items["distance"]]
 		self.assertTupleEqual((copy, ), user._namespace.Lookup("distance").Declarations)
 		self.assertTupleEqual((copy.SecondaryUnits[0], ), user._namespace.Lookup("mm").Declarations)
+
+
+def _genericPackageWithDeclarations() -> tuple[Package, PackageBody, dict]:
+	"""
+	``package gd is generic (type T); ... end package;`` and its package body, with the other kinds of declared items.
+
+	Dependent: the attribute ``width``, the component ``comp`` (its port ``x`` is of ``T``), the attribute specification
+	of ``width`` for ``comp``, the record type ``rec``, the mode view ``v`` of ``rec``, the local package ``local``
+	(its generic ``M`` and its constant ``K`` are of ``T``), the package instantiation ``inner`` of ``other`` (it maps
+	``U`` to ``T``) and the function ``f``, whose body declares a use clause and the attribute ``size``.
+	"""
+	items = {
+		"T":      GenericTypeInterfaceItem("T"),
+		"width":  Attribute("width", _subtypeSymbol("T")),
+		"x":      PortSimpleSignalInterfaceItem(("x", ), Mode.In, _subtypeSymbol("T")),
+		"spec":   AttributeSpecification([SimpleName("comp")], SimpleName("width"), EntityClass.Component, _name("T")),
+		"rec":    RecordType("rec", [RecordTypeElement(("a", ), _subtypeSymbol("T"))]),
+		"v":      ModeViewDeclaration("v", _subtypeSymbol("rec"), [SimpleModeViewElement(("a", ), Mode.In)]),
+		"M":      GenericConstantInterfaceItem(("M", ), Mode.In, _subtypeSymbol("T")),
+		"K":      Constant(("K", ), _subtypeSymbol("T"), _name("M")),
+		"inner":  _instantiation("inner", "other", _association("U", _name("T"))),
+		"f":      FunctionDeclaration("f", _subtypeSymbol("T")),
+		"use":    _use("work.types.all"),
+		"size":   Attribute("size", _subtypeSymbol("T"))
+	}
+	items["comp"] =   Component("comp", portItems=[items["x"]], allowBlackbox=True)
+	items["local"] =  Package("local", genericItems=[items["M"]], declaredItems=[items["K"]])
+	items["f body"] = FunctionBody(
+		"f",
+		_subtypeSymbol("T"),
+		declaredItems=[items["use"], items["size"]],
+		statements=[ReturnStatement(IntegerLiteral(0))]
+	)
+	genericPackage = Package(
+		"gd",
+		genericItems=[items["T"]],
+		declaredItems=[items[key] for key in ("width", "comp", "spec", "rec", "v", "local", "inner", "f")]
+	)
+	packageBody = PackageBody(PackageSymbol(SimpleName("gd")), declaredItems=[items["f body"]])
+	return genericPackage, packageBody, items
+
+
+class DeclarationCopies(Testcase):
+	"""Attributes, components, mode views, local packages, package instantiations and clauses are copied too."""
+
+	def setUp(self) -> None:
+		self._genericPackage, self._packageBody, self._items = _genericPackageWithDeclarations()
+		self._otherPackage = Package(
+			"other",
+			genericItems=[GenericTypeInterfaceItem("U")],
+			declaredItems=[Constant(("Z", ), _subtypeSymbol("U"), IntegerLiteral(0))]
+		)
+		self._typesPackage = Package("types", declaredItems=[_constant("Y", "natural")])
+		self._instance =     _instantiation("p", "gd", _association("T", _name("integer")))
+		with WarningCollector() as collector:
+			self._design = _design(
+				self._otherPackage,
+				self._typesPackage,
+				self._genericPackage,
+				self._packageBody,
+				self._instance,
+				analyze=False
+			)
+			self._design.Analyze()
+
+		self._warnings = list(collector.Warnings)
+		self._integer =  self._design.Libraries["std"].Packages["standard"].Types["integer"]
+
+	def test_Copies(self) -> None:
+		"""Every dependent declared item is copied, each followed by the copies of its declared items; no warning."""
+		self.assertListEqual([], self._warnings)
+		self.assertListEqual(
+			[
+				self._items[key]
+				for key in ("T", "width", "comp", "spec", "rec", "v", "local", "K", "inner", "f", "f body", "use", "size")
+			],
+			list(self._instance.Copies)
+		)
+		for original, copy in self._instance.Copies.items():
+			self.assertIs(original.__class__, copy.__class__)
+			self.assertIs(original, copy.Original)
+
+	def test_Attribute(self) -> None:
+		"""The copy of ``width`` is of the actual; the copy of its specification names ``comp``."""
+		copies = self._instance.Copies
+		self.assertIs(self._integer, copies[self._items["width"]].Subtype.Reference)
+		self.assertIs(self._instance, copies[self._items["spec"]].Parent)
+		self.assertEqual(str(self._items["spec"]), str(copies[self._items["spec"]]))
+
+	def test_Component(self) -> None:
+		"""The copy of ``comp`` has a copy of the port ``x`` of the actual; it's the component of the instance."""
+		copy = self._instance.Copies[self._items["comp"]]
+		self.assertIsNot(self._items["x"], copy.PortItems[0])
+		self.assertIs(self._integer, copy.PortItems[0].Subtype.Reference)
+		self.assertIs(self._items["T"], self._items["x"].Subtype.Reference)
+		self.assertIs(copy, self._instance.Components["comp"])
+		self.assertIs(self._items["comp"], self._genericPackage.Components["comp"])
+
+	def test_ModeView(self) -> None:
+		"""The copy of ``v`` is a view of the copy of ``rec``."""
+		copies = self._instance.Copies
+		self.assertIs(copies[self._items["rec"]], copies[self._items["v"]].Subtype.Reference)
+		self.assertIs(self._items["rec"], self._items["v"].Subtype.Reference)
+
+	def test_LocalPackage(self) -> None:
+		"""The copy of ``local`` has a copy of its generic ``M`` and declares the copy of ``K``, both of the actual."""
+		copies = self._instance.Copies
+		copy =   copies[self._items["local"]]
+		self.assertIs(Package, type(copy))
+		self.assertIs(self._instance, copy.Parent)
+		self.assertIsNot(self._items["M"], copy.GenericItems[0])
+		self.assertIs(self._integer, copy.GenericItems[0].Subtype.Reference)
+		self.assertListEqual([copies[self._items["K"]]], copy.DeclaredItems)
+		self.assertIs(copy, copies[self._items["K"]].Parent)
+		self.assertIs(self._integer, copies[self._items["K"]].Subtype.Reference)
+
+	def test_PackageInstantiation(self) -> None:
+		"""The copy of ``inner`` has an unresolved copy of the generic map aspect; only the original is instantiated."""
+		original = self._items["inner"]
+		copy =     self._instance.Copies[original]
+		self.assertIs(PackageInstantiation, type(copy))
+		self.assertIs(self._instance, copy.Parent)
+		self.assertIsNot(original.GenericAssociationItems[0], copy.GenericAssociationItems[0])
+		self.assertEqual("T", str(copy.GenericAssociationItems[0].Actual.Name))
+		self.assertIs(self._items["T"], original.GenericAssociationItems[0].Actual.Reference)
+		self.assertIsNone(copy.GenericAssociationItems[0].Actual.Reference)
+		self.assertDictEqual({}, copy.Actuals)
+		self.assertDictEqual({}, copy.Copies)
+		self.assertNotEqual(0, len(original.Copies))
+
+	def test_SubprogramBody(self) -> None:
+		"""The copy of the body of ``f`` declares copies of the use clause and of the attribute ``size``."""
+		copies = self._instance.Copies
+		copy =   copies[self._items["f body"]]
+		self.assertListEqual([copies[self._items["use"]], copies[self._items["size"]]], copy.DeclaredItems)
+		self.assertIs(UseClause, type(copies[self._items["use"]]))
+		self.assertIs(copy, copies[self._items["size"]].Parent)
+		self.assertIs(self._integer, copies[self._items["size"]].Subtype.Reference)
 
 
 class InstanceVisibility(Testcase):

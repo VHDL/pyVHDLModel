@@ -473,20 +473,7 @@ class Subprogram(
 
 		:returns: Tuple of the copied generics, their generic groups, the copied parameters and their parameter groups.
 		"""
-		from pyVHDLModel.Interface import GenericGroup, ParameterGroup
-
-		genericItems = {item: item.Copy() for item in self._genericItems}
-		genericGroups = [
-			GenericGroup([genericItems[item] for item in group._genericItems], group._identifier, group._documentation)
-			for group in self._genericGroups
-		]
-		parameterItems = {item: item.Copy() for item in self._parameterItems}
-		parameterGroups = [
-			ParameterGroup([parameterItems[item] for item in group._parameterItems], group._identifier, group._documentation)
-			for group in self._parameterGroups
-		]
-
-		return list(genericItems.values()), genericGroups, list(parameterItems.values()), parameterGroups
+		return (*self._CopyGenericItems(), *self._CopyParameterItems())
 
 	@readonly
 	def NormalizedDesignator(self) -> str:

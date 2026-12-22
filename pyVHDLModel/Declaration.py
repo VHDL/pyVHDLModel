@@ -115,7 +115,7 @@ class EntityClass(Enum):
 
 
 @export
-class Attribute(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
+class Attribute(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 	"""
 	Represents an attribute declaration.
 
@@ -147,9 +147,20 @@ class Attribute(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+		CopyMixin.__init__(self)
 
 		self._subtype = subtype
 		subtype.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this attribute declaration.
+
+		The copy has no parent. Its subtype is a copy of this attribute's subtype.
+
+		:returns: The new attribute declaration.
+		"""
+		return self._ModelClass()(self._identifier, self._subtype.Copy(), self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -221,6 +232,16 @@ class EntityNameListMarker(ModelEntity):
 		"""
 		return str(self._RESERVED_WORD)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this entity name list.
+
+		The copy has no parent.
+
+		:returns: The new entity name list.
+		"""
+		return self._ModelClass()()
+
 
 @export
 class AllEntityNameList(EntityNameListMarker):
@@ -280,7 +301,7 @@ Entity name list of an attribute specification: a list of names, or the reserved
 
 
 @export
-class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
+class AttributeSpecification(ModelEntity, DocumentedEntityMixin, CopyMixin):
 	"""
 	Represents an attribute specification.
 
@@ -322,6 +343,7 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 		"""
 		super().__init__(parent)
 		DocumentedEntityMixin.__init__(self, documentation)
+		CopyMixin.__init__(self)
 
 		if identifiers is None:
 			raise ValueError("Parameter 'identifiers' is None.")
@@ -351,6 +373,28 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 
 		self._expression = expression
 		expression.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this attribute specification.
+
+		The copy has no parent. Its names (or its ``all`` or ``others`` entity name list), its attribute name and its
+		expression are copies of this specification's names, attribute name and expression.
+
+		:returns: The new attribute specification.
+		"""
+		if isinstance(self._identifiers, list):
+			identifiers = [name.Copy() for name in self._identifiers]
+		else:
+			identifiers = self._identifiers.Copy()
+
+		return self._ModelClass()(
+			identifiers,
+			self._attribute.Copy(),
+			self._entityClass,
+			self._expression.Copy(),
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

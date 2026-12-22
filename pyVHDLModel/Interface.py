@@ -247,7 +247,7 @@ class CompositeModeViewElement(ModeViewElement):
 
 
 @export
-class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
+class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 	"""
 	Represents a mode view declaration (VHDL-2019).
 
@@ -295,6 +295,7 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+		CopyMixin.__init__(self)
 
 		self._subtype = subtype
 		subtype.Parent = self
@@ -304,6 +305,21 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 			for element in elements:
 				elementList.append(element)
 				element.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this mode view declaration.
+
+		The copy has no parent. Its subtype and its elements are copies of this mode view's subtype and elements.
+
+		:returns: The new mode view declaration.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			self._subtype.Copy(),
+			[element.Copy() for element in self._elements],
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

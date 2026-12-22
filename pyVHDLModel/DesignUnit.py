@@ -36,7 +36,7 @@ Design units are contexts, entities, architectures, packages and their bodies as
 """
 from __future__                import annotations
 
-from typing                    import TYPE_CHECKING, ClassVar, Generator, Iterable, Union, Optional as Nullable
+from typing                    import TYPE_CHECKING, ClassVar, Generator, Iterable, Union, Optional as Nullable, Self
 
 from pyTooling.Common          import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators      import export, readonly
@@ -48,7 +48,7 @@ from pyVHDLModel.Common        import AllowBlackboxMixin
 from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError, DeferredConstantWarning, \
                                       NotImplementedWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
-                                      ReservedWord
+                                      CopyMixin, ReservedWord
 from pyVHDLModel.Name          import Name
 from pyVHDLModel.Namespace     import Namespace
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, ConcurrentDeclarationRegionMixin, WithGenericsMixin, \
@@ -63,8 +63,9 @@ from pyVHDLModel.Configuration import BlockConfiguration
 from pyVHDLModel.Visitor       import Visitor
 
 if TYPE_CHECKING:
-	from pyVHDLModel.Expression  import BinaryExpression, UnaryExpression
-	from pyVHDLModel.Name        import SelectedName, SimpleName
+	from pyVHDLModel.Expression    import BinaryExpression, UnaryExpression
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Name          import SelectedName, SimpleName
 
 
 @export
@@ -93,6 +94,16 @@ class Reference(ModelEntity):
 		super().__init__(parent)
 
 		self._symbols = list(symbols)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this reference, e.g. as a context item of a copied package.
+
+		The copy has no parent. Its symbols are copies of this reference's symbols.
+
+		:returns: The new reference.
+		"""
+		return self._ModelClass()([symbol.Copy() for symbol in self._symbols])
 
 	@readonly
 	def Symbols(self) -> list[Symbol]:
@@ -172,9 +183,11 @@ class LibraryClause(Reference):
 
 
 @export
-class UseClause(Reference):
+class UseClause(Reference, CopyMixin):
 	"""
 	Represents a use clause.
+
+	A use clause is a context item and a declared item; as declared item, a package instantiation can copy it.
 
 	.. admonition:: Example
 
@@ -184,6 +197,26 @@ class UseClause(Reference):
 	"""
 
 	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Use  #: The reserved word introducing the clause.
+
+	def __init__(self, symbols: Iterable[Symbol], parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes a use clause by taking a list of symbols and a parent reference.
+
+		:param symbols: A list of symbols this use clause references to.
+		:param parent:  Optional, reference to the logical parent in the model hierarchy. Default: ``None``, no parent.
+		"""
+		super().__init__(symbols, parent)
+		CopyMixin.__init__(self)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this use clause.
+
+		The copy has no parent. Its symbols are copies of this use clause's symbols.
+
+		:returns: The new use clause.
+		"""
+		return self._ModelClass()([symbol.Copy() for symbol in self._symbols])
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
@@ -918,7 +951,8 @@ class Package(
 	WithGenericsMixin,
 	ConcurrentDeclarationRegionMixin,
 	WithoutStatementsMixin,
-	AllowBlackboxMixin
+	AllowBlackboxMixin,
+	CopyMixin
 ):
 	"""
 	Represents a package declaration.
@@ -984,6 +1018,7 @@ class Package(
 		)
 		WithGenericsMixin.__init__(self, genericItems, genericGroups)
 		AllowBlackboxMixin.__init__(self, allowBlackbox)
+		CopyMixin.__init__(self)
 
 		self._packageBody = None
 
@@ -994,6 +1029,43 @@ class Package(
 	def Parent(self, parent: ModelEntity) -> None:
 		ModelEntity.Parent.fset(self, parent)
 		self._ConnectParentNamespace(parent)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this package declaration.
+
+		The copy has no parent. Its context items, generics and declared items are copies of this package's context items,
+		generics and declared items, the generics grouped as these are.
+
+		:returns: The new package declaration.
+		"""
+		genericItems, genericGroups = self._CopyGenericItems()
+		return self._ModelClass()(
+			self._identifier,
+			[item.Copy() for item in self._contextItems],
+			genericItems,
+			[item.Copy() for item in self._declaredItems],
+			documentation=self._documentation,
+			allowBlackbox=self._allowBlackbox,
+			genericGroups=genericGroups
+		)
+
+	def MapReferences(self, original: Package, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of the type marks of this copy's generics to what those of its original denote in a package
+		instantiation.
+
+		The copies of the declared items are copies of the package instantiation
+		(:attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`), which map their own
+		references.
+
+		:param original: The package this package is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		for originalItem, item in zip(original._genericItems, self._genericItems):
+			item.MapReferences(originalItem, instance)
 
 	@readonly
 	def PackageBody(self) -> Nullable[PackageBody]:
@@ -1356,7 +1428,13 @@ class Package(
 
 
 @export
-class PackageBody(SecondaryUnit, DesignUnitWithContextMixin, ConcurrentDeclarationRegionMixin, WithoutStatementsMixin):
+class PackageBody(
+	SecondaryUnit,
+	DesignUnitWithContextMixin,
+	ConcurrentDeclarationRegionMixin,
+	WithoutStatementsMixin,
+	CopyMixin
+):
 	"""
 	Represents a package body declaration.
 
@@ -1407,8 +1485,26 @@ class PackageBody(SecondaryUnit, DesignUnitWithContextMixin, ConcurrentDeclarati
 			self, self._normalizedIdentifier, declaredItems, self._CONTINUES_PARENT_REGION
 		)
 
+		CopyMixin.__init__(self)
+
 		self._package = packageSymbol
 		packageSymbol.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this package body.
+
+		The copy has no parent. Its package symbol, context items and declared items are copies of this package body's
+		package symbol, context items and declared items.
+
+		:returns: The new package body.
+		"""
+		return self._ModelClass()(
+			self._package.Copy(),
+			[item.Copy() for item in self._contextItems],
+			[item.Copy() for item in self._declaredItems],
+			self._documentation
+		)
 
 	@readonly
 	def Package(self) -> PackageSymbol:
@@ -1832,7 +1928,8 @@ class Component(
 	WithPortsMixin,
 	DeclarativeRegionMixin,
 	WithoutStatementsMixin,
-	AllowBlackboxMixin
+	AllowBlackboxMixin,
+	CopyMixin
 ):
 	"""
 	Represents a component declaration.
@@ -1901,6 +1998,7 @@ class Component(
 		WithGenericsMixin.__init__(self, genericItems, genericGroups)
 		WithPortsMixin.__init__(self, portItems, portGroups)
 		AllowBlackboxMixin.__init__(self, allowBlackbox)
+		CopyMixin.__init__(self)
 
 		self._isBlackbox = None
 		self._entity =     None
@@ -1909,6 +2007,40 @@ class Component(
 	def Parent(self, parent: ModelEntity) -> None:
 		ModelEntity.Parent.fset(self, parent)
 		self._ConnectParentNamespace(parent)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this component declaration.
+
+		The copy has no parent and isn't linked to an entity. Its generics and ports are copies of this component's
+		generics and ports, grouped as these are.
+
+		:returns: The new component declaration.
+		"""
+		genericItems, genericGroups = self._CopyGenericItems()
+		portItems, portGroups =       self._CopyPortItems()
+		return self._ModelClass()(
+			self._identifier,
+			genericItems,
+			portItems,
+			documentation=self._documentation,
+			allowBlackbox=self._allowBlackbox,
+			genericGroups=genericGroups,
+			portGroups=portGroups
+		)
+
+	def MapReferences(self, original: Component, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of the type marks of this copy's generics and ports to what those of its original denote in a
+		package instantiation.
+
+		:param original: The component this component is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		for originalItem, item in zip(original._Declarations(), self._Declarations()):
+			item.MapReferences(originalItem, instance)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

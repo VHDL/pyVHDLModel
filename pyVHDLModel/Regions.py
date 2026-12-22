@@ -650,6 +650,24 @@ class WithGenericsMixin(
 
 		return (genericItem, *declarations)
 
+	def _CopyGenericItems(self) -> tuple[list[GenericInterfaceItemMixin], list[GenericGroup]]:
+		"""
+		Create copies of the generics, and generic groups of the copies.
+
+		Each group of the copies has the name and the documentation of its group.
+
+		:returns: Tuple of the copied generics and their generic groups.
+		"""
+		from pyVHDLModel.Interface import GenericGroup
+
+		genericItems =  {item: item.Copy() for item in self._genericItems}
+		genericGroups = [
+			GenericGroup([genericItems[item] for item in group._genericItems], group._identifier, group._documentation)
+			for group in self._genericGroups
+		]
+
+		return list(genericItems.values()), genericGroups
+
 	@expects("_namespace")
 	def _IndexGenericItems(self) -> None:
 		"""Add the generics to the host's namespace; a generic subprogram is an overload."""
@@ -1233,6 +1251,24 @@ class WithPortsMixin(
 			self._AddToNamespace(declaration)
 
 		return (portItem, *declarations)
+
+	def _CopyPortItems(self) -> tuple[list[PortInterfaceItemMixin], list[PortGroup]]:
+		"""
+		Create copies of the ports, and port groups of the copies.
+
+		Each group of the copies has the name and the documentation of its group.
+
+		:returns: Tuple of the copied ports and their port groups.
+		"""
+		from pyVHDLModel.Interface import PortGroup
+
+		portItems =  {item: item.Copy() for item in self._portItems}
+		portGroups = [
+			PortGroup([portItems[item] for item in group._portItems], group._identifier, group._documentation)
+			for group in self._portGroups
+		]
+
+		return list(portItems.values()), portGroups
 
 	@expects("_namespace")
 	def _IndexPortItems(self) -> None:
@@ -1837,6 +1873,24 @@ class WithParametersMixin(
 		self._ParameterItemsChanged()
 
 		return (parameterItem, *declarations)
+
+	def _CopyParameterItems(self) -> tuple[list[ParameterInterfaceItemMixin], list[ParameterGroup]]:
+		"""
+		Create copies of the parameters, and parameter groups of the copies.
+
+		Each group of the copies has the name and the documentation of its group.
+
+		:returns: Tuple of the copied parameters and their parameter groups.
+		"""
+		from pyVHDLModel.Interface import ParameterGroup
+
+		parameterItems =  {item: item.Copy() for item in self._parameterItems}
+		parameterGroups = [
+			ParameterGroup([parameterItems[item] for item in group._parameterItems], group._identifier, group._documentation)
+			for group in self._parameterGroups
+		]
+
+		return list(parameterItems.values()), parameterGroups
 
 	@expects("_namespace")
 	def _IndexParameterItems(self) -> None:

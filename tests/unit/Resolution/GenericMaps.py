@@ -58,7 +58,7 @@ from pyVHDLModel.Interface     import CompositeModeViewElement, GenericConstantI
 from pyVHDLModel.Name          import AttributeKind, AttributeName, IndexedName, OpenName, SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant, DeferredConstant, Obj, Variable
 from pyVHDLModel.Sequential    import ReturnStatement, SequentialVariableAssignment
-from pyVHDLModel.Subprogram    import Function, FunctionDeclaration, Subprogram, SubprogramSignature
+from pyVHDLModel.Subprogram    import Function, FunctionDeclaration, FunctionBody, Subprogram, SubprogramSignature
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, PackageSymbol, \
                                       SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
                                       ConstrainedArraySubtypeSymbol, VariableSymbol
@@ -657,8 +657,8 @@ def _genericPackageWithBody() -> tuple[Package, PackageBody, dict]:
 		"T":       GenericTypeInterfaceItem("T"),
 		"N":       _constantGeneric(("N", ), 8),
 		"f":       _function("f", "T"),
-		"g":       Function("g", _subtypeSymbol("natural")),
-		"h":       Function("h", _subtypeSymbol("natural")),
+		"g":       FunctionDeclaration("g", _subtypeSymbol("natural")),
+		"h":       FunctionDeclaration("h", _subtypeSymbol("natural")),
 		"C":       DeferredConstant(("C", ), _subtypeSymbol("natural")),
 		"store":   ArrayType(
 			"store",
@@ -667,7 +667,7 @@ def _genericPackageWithBody() -> tuple[Package, PackageBody, dict]:
 		),
 		"v":       Variable(("v", ), _subtypeSymbol("store"))
 	}
-	items["f body"] = Function(
+	items["f body"] = FunctionBody(
 		"f",
 		_subtypeSymbol("T"),
 		parameterItems=[ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("T"))],
@@ -677,8 +677,8 @@ def _genericPackageWithBody() -> tuple[Package, PackageBody, dict]:
 			ReturnStatement(_name("a"))
 		]
 	)
-	items["g body"] = Function("g", _subtypeSymbol("natural"), statements=[ReturnStatement(_name("N"))])
-	items["h body"] = Function("h", _subtypeSymbol("natural"), statements=[ReturnStatement(IntegerLiteral(1))])
+	items["g body"] = FunctionBody("g", _subtypeSymbol("natural"), statements=[ReturnStatement(_name("N"))])
+	items["h body"] = FunctionBody("h", _subtypeSymbol("natural"), statements=[ReturnStatement(IntegerLiteral(1))])
 	items["C full"] = Constant(("C", ), _subtypeSymbol("natural"), AdditionExpression(_name("N"), IntegerLiteral(1)))
 	items["K"] =      Constant(("K", ), _subtypeSymbol("natural"), _name("N"))
 	items["D"] =      Constant(("D", ), _subtypeSymbol("natural"), IntegerLiteral(2))

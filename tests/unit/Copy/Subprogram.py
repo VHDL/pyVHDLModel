@@ -33,17 +33,17 @@
 Copy tests for subprogram declarations and bodies (:mod:`pyVHDLModel.Subprogram`).
 
 A package instantiation copies a subprogram declaration or body depending on a generic: the copy has copies of the
-return type, the generics and the parameters, grouped as these are, and of the declared items and the statements.
+return type, the generics and the parameters, grouped as these are. A body's copy has copies of the declared items and
+the statements too.
 """
 from pyTooling.Testing         import Testcase
 
 from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Interface     import ParameterConstantInterfaceItem, ParameterGroup
-from pyVHDLModel.Object        import Variable
 from pyVHDLModel.Sequential    import NullStatement, ReturnStatement, SequentialVariableAssignment
-from pyVHDLModel.Subprogram    import Function, FunctionDeclaration, FunctionBody, Operator, OperatorDeclaration, OperatorBody, \
-                                      Procedure, ProcedureDeclaration, ProcedureBody
+from pyVHDLModel.Subprogram    import FunctionDeclaration, FunctionBody, OperatorDeclaration, OperatorBody, \
+                                      ProcedureDeclaration, ProcedureBody
 from pyVHDLModel.Symbol        import SimpleSubtypeSymbol
 
 from tests.unit                import _subtypeSymbol, _variable, _variableSymbol
@@ -108,31 +108,6 @@ class Functions(Testcase):
 		self.assertListEqual(copy.ParameterItems[:1], copy.ParameterGroups[0].ParameterItems)
 		self.assertIs(copy.ParameterGroups[1], copy.ParameterItems[1].Group)
 
-	def test_Copy_Body(self) -> None:
-		"""``function f return T is variable v : T; begin return 1; end function;``: declared items and statements."""
-		original = Function(
-			"f",
-			_subtypeSymbol("T"),
-			declaredItems=[_variable("v", "T")],
-			statements=[ReturnStatement(IntegerLiteral(1))]
-		)
-
-		copy = original.Copy()
-
-		self.assertIsNot(original.DeclaredItems[0], copy.DeclaredItems[0])
-		self.assertIs(copy, copy.DeclaredItems[0].Parent)
-		self.assertIsNone(copy.DeclaredItems[0].Original)
-		self.assertIs(ReturnStatement, type(copy.Statements[0]))
-		self.assertIsNot(original.Statements[0], copy.Statements[0])
-		self.assertIs(copy, copy.Statements[0].Parent)
-
-	def test_Copy_Declaration(self) -> None:
-		"""A subprogram declaration has no body: the copy has neither declared items nor statements."""
-		copy = Function("f", _subtypeSymbol("T")).Copy()
-
-		self.assertListEqual([], copy.DeclaredItems)
-		self.assertListEqual([], copy.Statements)
-
 	def test_Copy_Operator(self) -> None:
 		"""A copy of an operator declaration, a pyVHDLModel class derived from :class:`Function`, is an operator."""
 		original = OperatorDeclaration(
@@ -147,14 +122,14 @@ class Functions(Testcase):
 		self.assertEqual("+", copy.Identifier)
 
 	def test_Copy_Body(self) -> None:
-		"""``function f(a : T) return T is variable v : T; begin null; end function;``: a body without its body part."""
+		"""``function f(a : T) return T is variable v : T; begin return 1; end function;``: copied with its body part."""
 		original = FunctionBody(
 			"f",
 			_subtypeSymbol("T"),
 			False,
 			parameterItems=[_parameter("a", "T")],
-			declaredItems=[Variable(("v", ), _subtypeSymbol("T"))],
-			statements=[NullStatement()]
+			declaredItems=[_variable("v", "T")],
+			statements=[ReturnStatement(IntegerLiteral(1))]
 		)
 
 		copy = original.Copy()
@@ -162,8 +137,12 @@ class Functions(Testcase):
 		self.assertIs(FunctionBody, type(copy))
 		self.assertFalse(copy.IsPure)
 		self.assertIsNot(original.ParameterItems[0], copy.ParameterItems[0])
-		self.assertListEqual([], copy.DeclaredItems)
-		self.assertListEqual([], copy.Statements)
+		self.assertIsNot(original.DeclaredItems[0], copy.DeclaredItems[0])
+		self.assertIs(copy, copy.DeclaredItems[0].Parent)
+		self.assertIsNone(copy.DeclaredItems[0].Original)
+		self.assertIs(ReturnStatement, type(copy.Statements[0]))
+		self.assertIsNot(original.Statements[0], copy.Statements[0])
+		self.assertIs(copy, copy.Statements[0].Parent)
 
 	def test_Copy_OperatorBody(self) -> None:
 		original = OperatorBody("+", _subtypeSymbol("T"), statements=[NullStatement()])
@@ -196,15 +175,19 @@ class Procedures(Testcase):
 		self.assertIs(copy, copy.ParameterItems[0].Parent)
 
 	def test_Copy_Body(self) -> None:
-		"""``procedure p is variable v : T; begin v := 1; null; end procedure;``: declared items and statements."""
-		original = Procedure(
+		"""``procedure p(a : T) is variable v : T; begin v := 1; null; end procedure;``: copied with its body part."""
+		original = ProcedureBody(
 			"p",
+			parameterItems=[_parameter("a", "T")],
 			declaredItems=[_variable("v", "T")],
 			statements=[SequentialVariableAssignment(_variableSymbol("v"), IntegerLiteral(1)), NullStatement()]
 		)
 
 		copy = original.Copy()
 
+		self.assertIs(ProcedureBody, type(copy))
+		self.assertIsNot(original.ParameterItems[0], copy.ParameterItems[0])
+		self.assertIs(copy, copy.ParameterItems[0].Parent)
 		self.assertIs(copy, copy.DeclaredItems[0].Parent)
 		self.assertListEqual(
 			[SequentialVariableAssignment, NullStatement],

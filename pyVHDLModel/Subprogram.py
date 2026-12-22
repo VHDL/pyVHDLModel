@@ -786,11 +786,10 @@ class Procedure(Subprogram):
 
 	def Copy(self) -> Self:
 		"""
-		Create a copy of this procedure.
+		Create a copy of this procedure's declaration.
 
 		The copy has no parent. Its generics and parameters are copies of this procedure's generics and parameters, grouped
-		as these are. The declared items and the statements of a subprogram body are copies of this procedure's declared
-		items and statements.
+		as these are. A procedure body copies its declared items and statements too (:meth:`ProcedureBody.Copy`).
 
 		:returns: The new procedure.
 		"""
@@ -799,8 +798,6 @@ class Procedure(Subprogram):
 			self._identifier,
 			genericItems,
 			parameterItems,
-			[item.Copy() for item in self._declaredItems],
-			[statement.Copy() for statement in self._statements],
 			documentation=self._documentation,
 			genericGroups=genericGroups,
 			parameterGroups=parameterGroups
@@ -937,6 +934,28 @@ class ProcedureBody(Procedure, SubprogramBodyMixin):
 			parameterGroups
 		)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this procedure body.
+
+		The copy has no parent. Its generics and parameters are copies of this procedure body's generics and parameters,
+		grouped as these are. Its declared items and statements are copies of this procedure body's declared items and
+		statements.
+
+		:returns: The new procedure body.
+		"""
+		genericItems, genericGroups, parameterItems, parameterGroups = self._CopyInterfaceLists()
+		return self._ModelClass()(
+			self._identifier,
+			genericItems,
+			parameterItems,
+			[item.Copy() for item in self._declaredItems],
+			[statement.Copy() for statement in self._statements],
+			documentation=self._documentation,
+			genericGroups=genericGroups,
+			parameterGroups=parameterGroups
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this procedure body, its generic clause, its parameters, its declared items and its statements with a visitor.
@@ -999,11 +1018,11 @@ class Function(Subprogram):
 
 	def Copy(self) -> Self:
 		"""
-		Create a copy of this function.
+		Create a copy of this function's declaration.
 
 		The copy has no parent. Its return type, generics and parameters are copies of this function's return type,
-		generics and parameters, grouped as these are. The declared items and the statements of a subprogram body are
-		copies of this function's declared items and statements.
+		generics and parameters, grouped as these are. A function body copies its declared items and statements too
+		(:meth:`FunctionBody.Copy`).
 
 		:returns: The new function.
 		"""
@@ -1014,8 +1033,6 @@ class Function(Subprogram):
 			self._isPure,
 			genericItems,
 			parameterItems,
-			[item.Copy() for item in self._declaredItems],
-			[statement.Copy() for statement in self._statements],
 			documentation=self._documentation,
 			genericGroups=genericGroups,
 			parameterGroups=parameterGroups
@@ -1251,6 +1268,30 @@ class FunctionBody(Function, SubprogramBodyMixin):
 			statements,
 			genericGroups,
 			parameterGroups
+		)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this function body.
+
+		The copy has no parent. Its return type, generics and parameters are copies of this function body's return type,
+		generics and parameters, grouped as these are. Its declared items and statements are copies of this function body's
+		declared items and statements.
+
+		:returns: The new function body.
+		"""
+		genericItems, genericGroups, parameterItems, parameterGroups = self._CopyInterfaceLists()
+		return self._ModelClass()(
+			self._identifier,
+			self._returnType.Copy(),
+			self._isPure,
+			genericItems,
+			parameterItems,
+			[item.Copy() for item in self._declaredItems],
+			[statement.Copy() for statement in self._statements],
+			documentation=self._documentation,
+			genericGroups=genericGroups,
+			parameterGroups=parameterGroups
 		)
 
 	def Visit(self, visitor: Visitor) -> None:

@@ -40,6 +40,7 @@ from pyVHDLModel.Common        import Statement
 from pyVHDLModel.Concurrent    import ConcurrentCase, ConcurrentChoice, ConcurrentSignalAssignment, \
                                       ConcurrentStatement, GenerateBranch, GenerateStatement, Instantiation
 from pyVHDLModel.Configuration import EntityAspect, InstantiationListMarker
+from pyVHDLModel.Declaration   import EntityNameListMarker
 from pyVHDLModel.DesignUnit    import DesignUnit, PrimaryUnit, Reference, SecondaryUnit
 from pyVHDLModel.Expression    import AddingExpression, AggregateElement, Allocation, BaseExpression, \
                                       BinaryExpression, BitStringLiteral, Literal, LogicalExpression, \
@@ -136,6 +137,14 @@ class ConfigurationClasses(Testcase):
 	def test_InstantiationListMarker(self) -> None:
 		with self.assertRaises(AbstractClassError):
 			InstantiationListMarker()
+
+
+class DeclarationClasses(Testcase):
+	"""Abstract base-classes of :mod:`pyVHDLModel.Declaration`."""
+
+	def test_EntityNameListMarker(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			EntityNameListMarker()
 
 
 class DesignUnitClasses(Testcase):

@@ -31,7 +31,8 @@
 """Tests for writing alias and attribute declarations with pyVHDLModel.Formatting.VHDL."""
 from pyTooling.Testing           import Testcase
 
-from pyVHDLModel.Declaration     import EntityClass, Alias, Attribute, AttributeSpecification
+from pyVHDLModel.Declaration     import EntityClass, Alias, Attribute, AttributeSpecification, AllEntityNameList, \
+                                        OthersEntityNameList
 from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import IntegerLiteral, EnumerationLiteral, DescendingRangeExpression
 from pyVHDLModel.Formatting.VHDL import KeywordCase, VHDLStyle, VHDLWriter
@@ -151,6 +152,37 @@ class Attributes(Testcase):
 		writer =        VHDLWriter(VHDLStyle(KeywordCase.Upper))
 
 		self.assertEqual("ATTRIBUTE keep OF u : LABEL IS true;\n", writer.Format(specification))
+
+	def test_Specification_NameListAll(self) -> None:
+		specification = AttributeSpecification(
+			AllEntityNameList(),
+			SimpleName("keep"),
+			EntityClass.Signal,
+			EnumerationLiteral("true")
+		)
+
+		self.assertEqual("attribute keep of all : signal is true;\n", VHDLWriter().Format(specification))
+
+	def test_Specification_NameListOthers(self) -> None:
+		specification = AttributeSpecification(
+			OthersEntityNameList(),
+			SimpleName("keep"),
+			EntityClass.Signal,
+			EnumerationLiteral("false")
+		)
+
+		self.assertEqual("attribute keep of others : signal is false;\n", VHDLWriter().Format(specification))
+
+	def test_Specification_NameListAll_UpperCase(self) -> None:
+		specification = AttributeSpecification(
+			AllEntityNameList(),
+			SimpleName("keep"),
+			EntityClass.Label,
+			EnumerationLiteral("true")
+		)
+		writer =        VHDLWriter(VHDLStyle(KeywordCase.Upper))
+
+		self.assertEqual("ATTRIBUTE keep OF ALL : LABEL IS true;\n", writer.Format(specification))
 
 	def test_Specification_Others(self) -> None:
 		specification = AttributeSpecification(

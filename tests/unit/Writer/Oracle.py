@@ -52,7 +52,8 @@ from pyVHDLModel.Concurrent      import ProcessStatement, ConcurrentProcedureCal
                                         ElsifGenerateBranch, ElseGenerateBranch, IfGenerateStatement, \
                                         IndexedGenerateChoice, RangedGenerateChoice, GenerateCase, OthersGenerateCase, \
                                         CaseGenerateStatement, ForGenerateStatement
-from pyVHDLModel.Declaration     import EntityClass, Alias, Attribute, AttributeSpecification
+from pyVHDLModel.Declaration     import EntityClass, Alias, Attribute, AttributeSpecification, AllEntityNameList, \
+                                        OthersEntityNameList
 from pyVHDLModel.Configuration   import EntityAspectEntity, EntityAspectOpen, BindingIndication, AllInstantiationList, \
                                         OthersInstantiationList, ComponentConfiguration, BlockConfiguration
 from pyVHDLModel.DesignUnit      import LibraryClause, UseClause, ContextReference, Context, Package, PackageBody, \
@@ -626,6 +627,31 @@ class GHDLOracleDeclarations(Testcase):
 				signal clk : bit;
 				signal data : bit_vector(7 downto 0);
 				subtype byte is bit_vector(7 downto 0);
+			{declarations}end package;
+			""").format(declarations="".join(writer.Format(declaration) for declaration in declarations))
+
+		result = _analyze(source)
+
+		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
+
+	def test_AttributeSpecifications(self) -> None:
+		writer =       VHDLWriter()
+		declarations = (
+			Attribute("keep", _integer("boolean")),
+			Attribute("bits", _integer("natural")),
+			AttributeSpecification([SimpleName("clk")], SimpleName("keep"), EntityClass.Signal, EnumerationLiteral("true")),
+			AttributeSpecification(
+				OthersEntityNameList(),
+				SimpleName("keep"),
+				EntityClass.Signal,
+				EnumerationLiteral("false")
+			),
+			AttributeSpecification(AllEntityNameList(), SimpleName("bits"), EntityClass.Signal, IntegerLiteral(1)),
+		)
+		source =       dedent("""\
+			package declarations is
+				signal clk : bit;
+				signal data : bit_vector(7 downto 0);
 			{declarations}end package;
 			""").format(declarations="".join(writer.Format(declaration) for declaration in declarations))
 

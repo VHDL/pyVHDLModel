@@ -115,6 +115,16 @@ Version 0.47.0 (2026)
      12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
      ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
      GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
+   * An attribute specification couldn't name ``others`` or ``all`` as entity name list (IEEE Std 1076-2008, 7.2);
+     only an empty list of names was possible, and :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote it as
+     ``attribute keep of  : signal is false;``, which isn't VHDL. New marker classes
+     :class:`~pyVHDLModel.Declaration.AllEntityNameList` and :class:`~pyVHDLModel.Declaration.OthersEntityNameList`
+     (:data:`~pyVHDLModel.Declaration.EntityNameListUnion`) are accepted by
+     :class:`~pyVHDLModel.Declaration.AttributeSpecification` instead of the names, walked by the visitor (new events
+     ``VisitAllEntityNameList``, ``VisitOthersEntityNameList``) and written as ``all`` resp. ``others``. The
+     constructor checks parameter ``identifiers``. Breaking change:
+     :data:`~pyVHDLModel.Declaration.AttributeSpecification.Identifiers` returns the marker instead of a list for
+     ``all`` and ``others``.
 
    .. rubric:: Documentation
 

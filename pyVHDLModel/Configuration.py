@@ -337,6 +337,8 @@ class AllInstantiationList(ModelEntity):
 	      --  ^^^                                      <- the instantiation list
 	"""
 
+	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.All  #: The reserved word of this instantiation list.
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this ``all`` instantiation list with a visitor.
@@ -354,7 +356,7 @@ class AllInstantiationList(ModelEntity):
 
 		:returns: Formatted ``all`` instantiation list.
 		"""
-		return "all"
+		return str(self._RESERVED_WORD)
 
 
 @export
@@ -369,6 +371,8 @@ class OthersInstantiationList(ModelEntity):
 	      for others : comp use entity work.sub(behav);
 	      --  ^^^^^^                                      <- the instantiation list
 	"""
+
+	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Others  #: The reserved word of this instantiation list.
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -387,7 +391,7 @@ class OthersInstantiationList(ModelEntity):
 
 		:returns: Formatted ``others`` instantiation list.
 		"""
-		return "others"
+		return str(self._RESERVED_WORD)
 
 
 InstantiationListUnion = Union[list[Name], AllInstantiationList, OthersInstantiationList]

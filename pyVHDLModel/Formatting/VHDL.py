@@ -3501,7 +3501,7 @@ class VHDLWriter(Visitor):
 
 		:param instantiationList: The instantiation list.
 		"""
-		self._Write(self._Keyword(ReservedWord.All))
+		self._Write(self._Keyword(instantiationList._RESERVED_WORD))
 
 	def VisitOthersInstantiationList(self, instantiationList: OthersInstantiationList) -> None:
 		"""
@@ -3511,7 +3511,7 @@ class VHDLWriter(Visitor):
 
 		:param instantiationList: The instantiation list.
 		"""
-		self._Write(self._Keyword(ReservedWord.Others))
+		self._Write(self._Keyword(instantiationList._RESERVED_WORD))
 
 	def VisitSignalAssignment(self, element: SignalAssignmentMixin) -> None:
 		"""

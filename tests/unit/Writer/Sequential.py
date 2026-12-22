@@ -52,7 +52,7 @@ from pyVHDLModel.Sequential      import IndexedChoice, SequentialProcedureCall, 
                                         ElsifBranch, ElseBranch, IfStatement, Case, OthersCase, CaseStatement, \
                                         EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \
                                         ExitStatement
-from pyVHDLModel.Subprogram      import Function
+from pyVHDLModel.Subprogram      import FunctionBody
 from pyVHDLModel.Symbol          import AggregateSymbol, LoopSymbol, RecordElementSymbol
 
 from tests.unit                  import _signalSymbol, _subtypeSymbol, _variableSymbol
@@ -267,7 +267,7 @@ class StatementParts(Testcase):
 			"""), VHDLWriter().Format(process))
 
 	def test_Function(self) -> None:
-		function = Function("one", _subtypeSymbol("integer"), statements=[ReturnStatement(IntegerLiteral(1))])
+		function = FunctionBody("one", _subtypeSymbol("integer"), statements=[ReturnStatement(IntegerLiteral(1))])
 
 		self.assertEqual(dedent("""\
 			function one return integer is

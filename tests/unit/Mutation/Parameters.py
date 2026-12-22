@@ -43,7 +43,7 @@ from pyVHDLModel.Exception  import AlreadyInDesignError, NotAChildError, Duplica
 from pyVHDLModel.Interface  import ParameterGroup
 from pyVHDLModel.Object     import Variable
 from pyVHDLModel.Regions    import WithParametersMixin
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import FunctionDeclaration, Procedure, ProcedureDeclaration, ProcedureBody
 
 from tests.unit             import _subtypeSymbol
 from tests.unit.Mutation    import _generic, _parameter, _port
@@ -57,9 +57,9 @@ if __name__ == "__main__":  # pragma: no cover
 
 class Parameters(Testcase):
 	def test_Add(self) -> None:
-		procedure = Procedure("p")
-		a = _parameter("a")
-		b = _parameter("b")
+		procedure = ProcedureDeclaration("p")
+		a =         _parameter("a")
+		b =         _parameter("b")
 
 		procedure.AddParameterItem(a)
 		procedure.AddParameterItem(b)
@@ -70,8 +70,8 @@ class Parameters(Testcase):
 		self.assertIs(procedure, b.Parent)
 
 	def test_Add_Subprogram(self) -> None:
-		function = Function("f", _subtypeSymbol("integer"))
-		a = _parameter("a")
+		function = FunctionDeclaration("f", _subtypeSymbol("integer"))
+		a =        _parameter("a")
 
 		function.AddParameterItem(a)
 
@@ -80,7 +80,7 @@ class Parameters(Testcase):
 		self.assertIs(function, a.Parent)
 
 	def test_Add_None(self) -> None:
-		procedure = Procedure("p")
+		procedure = ProcedureDeclaration("p")
 
 		with self.assertRaises(ValueError) as context:
 			procedure.AddParameterItem(None)
@@ -88,7 +88,7 @@ class Parameters(Testcase):
 		self.assertEqual("Parameter 'parameterItem' is None.", str(context.exception))
 
 	def test_Add_WrongType(self) -> None:
-		procedure = Procedure("p")
+		procedure = ProcedureDeclaration("p")
 
 		with self.assertRaises(TypeError) as context:
 			procedure.AddParameterItem(_port("Clock"))
@@ -103,27 +103,27 @@ class Parameters(Testcase):
 		)
 
 	def test_Add_AlreadyInDesign(self) -> None:
-		a = _parameter("a")
-		first = Procedure("q", parameterItems=[a])
-		procedure = Procedure("p")
+		a =         _parameter("a")
+		first =     ProcedureDeclaration("q", parameterItems=[a])
+		procedure = ProcedureDeclaration("p")
 
 		with self.assertRaises(AlreadyInDesignError) as context:
 			procedure.AddParameterItem(a)
 
 		self.assertEqual("ParameterConstantInterfaceItem 'a' already has a parent.", str(context.exception))
-		self.assertListEqual(["Remove it from its Procedure first."], context.exception.__notes__)
+		self.assertListEqual(["Remove it from its ProcedureDeclaration first."], context.exception.__notes__)
 		self.assertIs(a, context.exception.Element)
 		self.assertIs(first, context.exception.Parent)
 
 	def test_Add_Duplicate(self) -> None:
-		a = _parameter("a")
-		procedure = Procedure("p", parameterItems=[a])
+		a =         _parameter("a")
+		procedure = ProcedureDeclaration("p", parameterItems=[a])
 		duplicate = _parameter("A")
 
 		with self.assertRaises(DuplicateParameterError) as context:
 			procedure.AddParameterItem(duplicate)
 
-		self.assertEqual("Procedure already declares 'A'.", str(context.exception))
+		self.assertEqual("ProcedureDeclaration already declares 'A'.", str(context.exception))
 		self.assertListEqual(
 			["Existing declaration is of type 'pyVHDLModel.Interface.ParameterConstantInterfaceItem'."],
 			context.exception.__notes__
@@ -137,10 +137,10 @@ class Parameters(Testcase):
 		self.assertIsNone(duplicate.Parent)
 
 	def test_Insert_Start(self) -> None:
-		a = _parameter("a")
-		b = _parameter("b")
-		procedure = Procedure("p", parameterItems=[a, b])
-		c = _parameter("c")
+		a =         _parameter("a")
+		b =         _parameter("b")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, b])
+		c =         _parameter("c")
 
 		procedure.InsertParameterItem(0, c)
 
@@ -148,28 +148,28 @@ class Parameters(Testcase):
 		self.assertIs(procedure, c.Parent)
 
 	def test_Insert_Middle(self) -> None:
-		a = _parameter("a")
-		b = _parameter("b")
-		procedure = Procedure("p", parameterItems=[a, b])
-		c = _parameter("c")
+		a =         _parameter("a")
+		b =         _parameter("b")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, b])
+		c =         _parameter("c")
 
 		procedure.InsertParameterItem(1, c)
 
 		self.assertListEqual([a, c, b], procedure.ParameterItems)
 
 	def test_Insert_End(self) -> None:
-		a = _parameter("a")
-		b = _parameter("b")
-		procedure = Procedure("p", parameterItems=[a, b])
-		c = _parameter("c")
+		a =         _parameter("a")
+		b =         _parameter("b")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, b])
+		c =         _parameter("c")
 
 		procedure.InsertParameterItem(2, c)
 
 		self.assertListEqual([a, b, c], procedure.ParameterItems)
 
 	def test_Insert_OutOfRange(self) -> None:
-		procedure = Procedure("p", parameterItems=[_parameter("a")])
-		c = _parameter("c")
+		procedure = ProcedureDeclaration("p", parameterItems=[_parameter("a")])
+		c =         _parameter("c")
 
 		with self.assertRaises(ValueError) as context:
 			procedure.InsertParameterItem(5, c)
@@ -179,10 +179,10 @@ class Parameters(Testcase):
 		self.assertIsNone(c.Parent)
 
 	def test_Insert_Negative(self) -> None:
-		a = _parameter("a")
-		c = _parameter("c")
-		procedure = Procedure("p", parameterItems=[a, c])
-		b = _parameter("b")
+		a =         _parameter("a")
+		c =         _parameter("c")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, c])
+		b =         _parameter("b")
 
 		procedure.InsertParameterItem(-1, b)
 
@@ -190,8 +190,8 @@ class Parameters(Testcase):
 		self.assertIs(procedure, b.Parent)
 
 	def test_Insert_Negative_OutOfRange(self) -> None:
-		procedure = Procedure("p", parameterItems=[_parameter("a")])
-		c = _parameter("c")
+		procedure = ProcedureDeclaration("p", parameterItems=[_parameter("a")])
+		c =         _parameter("c")
 
 		with self.assertRaises(ValueError) as context:
 			procedure.InsertParameterItem(-2, c)
@@ -201,9 +201,9 @@ class Parameters(Testcase):
 		self.assertIsNone(c.Parent)
 
 	def test_Remove(self) -> None:
-		a = _parameter("a")
-		b = _parameter("b")
-		procedure = Procedure("p", parameterItems=[a, b])
+		a =         _parameter("a")
+		b =         _parameter("b")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, b])
 
 		procedure.RemoveParameterItem(a)
 
@@ -212,9 +212,9 @@ class Parameters(Testcase):
 		self.assertTupleEqual(("a", ), a.Identifiers)
 
 	def test_Remove_AddElsewhere(self) -> None:
-		a = _parameter("a")
-		procedure = Procedure("p", parameterItems=[a])
-		other = Procedure("q")
+		a =         _parameter("a")
+		procedure = ProcedureDeclaration("p", parameterItems=[a])
+		other =     ProcedureDeclaration("q")
 
 		procedure.RemoveParameterItem(a)
 		other.AddParameterItem(a)
@@ -224,7 +224,7 @@ class Parameters(Testcase):
 		self.assertIs(other, a.Parent)
 
 	def test_Remove_None(self) -> None:
-		procedure = Procedure("p")
+		procedure = ProcedureDeclaration("p")
 
 		with self.assertRaises(ValueError) as context:
 			procedure.RemoveParameterItem(None)
@@ -232,7 +232,7 @@ class Parameters(Testcase):
 		self.assertEqual("Parameter 'parameterItem' is None.", str(context.exception))
 
 	def test_Remove_WrongType(self) -> None:
-		procedure = Procedure("p")
+		procedure = ProcedureDeclaration("p")
 
 		with self.assertRaises(TypeError) as context:
 			procedure.RemoveParameterItem(_generic("BITS"))
@@ -243,14 +243,14 @@ class Parameters(Testcase):
 		)
 
 	def test_Remove_NotAChild(self) -> None:
-		procedure = Procedure("p", parameterItems=[_parameter("a")])
-		a = _parameter("a")
+		procedure = ProcedureDeclaration("p", parameterItems=[_parameter("a")])
+		a =         _parameter("a")
 
 		with self.assertRaises(NotAChildError) as context:
 			procedure.RemoveParameterItem(a)
 
 		self.assertEqual(
-			"ParameterConstantInterfaceItem 'a' is not a parameter of this Procedure.",
+			"ParameterConstantInterfaceItem 'a' is not a parameter of this ProcedureDeclaration.",
 			str(context.exception)
 		)
 		self.assertIs(a, context.exception.Element)
@@ -259,10 +259,10 @@ class Parameters(Testcase):
 
 	def test_Move(self) -> None:
 		"""A move within one parameter list is a remove followed by an insert."""
-		a = _parameter("a")
-		b = _parameter("b")
-		c = _parameter("c")
-		procedure = Procedure("p", parameterItems=[a, b, c])
+		a =         _parameter("a")
+		b =         _parameter("b")
+		c =         _parameter("c")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, b, c])
 
 		procedure.RemoveParameterItem(b)
 		procedure.InsertParameterItem(0, b)
@@ -271,7 +271,7 @@ class Parameters(Testcase):
 		self.assertIs(procedure, b.Parent)
 
 	def test_Namespace(self) -> None:
-		procedure = Procedure("p")
+		procedure = ProcedureDeclaration("p")
 		procedure.IndexDeclaredItems()
 		item = _parameter("a", "B")
 
@@ -287,8 +287,8 @@ class Parameters(Testcase):
 
 	def test_Namespace_AddNotIndexed(self) -> None:
 		"""A parameter added to a region, which wasn't indexed yet, enters the namespace when the region is indexed."""
-		procedure = Procedure("p")
-		a = _parameter("a")
+		procedure = ProcedureDeclaration("p")
+		a =         _parameter("a")
 
 		procedure.AddParameterItem(a)
 
@@ -300,9 +300,9 @@ class Parameters(Testcase):
 
 	def test_Namespace_OtherElement(self) -> None:
 		"""Removing a parameter, whose identifier refers to a duplicate declaration in the namespace, is rejected."""
-		a = _parameter("a")
-		variable = Variable(["a"], _subtypeSymbol("integer"))
-		procedure = Procedure("p", parameterItems=[a], declaredItems=[variable])
+		a =         _parameter("a")
+		variable =  Variable(["a"], _subtypeSymbol("integer"))
+		procedure = ProcedureBody("p", parameterItems=[a], declaredItems=[variable])
 		with WarningCollector():
 			procedure.IndexDeclaredItems()
 
@@ -320,8 +320,8 @@ class Parameters(Testcase):
 
 	def test_Namespace_NotIndexed(self) -> None:
 		"""Removing a parameter of a region, which wasn't indexed yet, leaves the namespace as is."""
-		a = _parameter("a")
-		procedure = Procedure("p", parameterItems=[a])
+		a =         _parameter("a")
+		procedure = ProcedureDeclaration("p", parameterItems=[a])
 
 		procedure.RemoveParameterItem(a)
 
@@ -357,7 +357,11 @@ class ParameterGroups(Testcase):
 		first =     ParameterGroup([_parameter("a"), _parameter("b")])
 		middle =    ParameterGroup([_parameter("in_valid"), _parameter("in_data")], name="In")
 		last =      ParameterGroup([_parameter("err")])
-		procedure = Procedure("p", parameterItems=[*first, *middle, *last], parameterGroups=[first, middle, last])
+		procedure = ProcedureDeclaration(
+			"p",
+			parameterItems=[*first, *middle, *last],
+			parameterGroups=[first, middle, last]
+		)
 
 		return procedure, first, middle, last
 
@@ -384,8 +388,8 @@ class ParameterGroups(Testcase):
 		self.assertPartition(procedure)
 
 	def test_Add_NoParameters(self) -> None:
-		procedure = Procedure("p")
-		a = _parameter("a")
+		procedure = ProcedureDeclaration("p")
+		a =         _parameter("a")
 
 		procedure.AddParameterItem(a)
 
@@ -413,7 +417,10 @@ class ParameterGroups(Testcase):
 		with self.assertRaises(NotAChildError) as context:
 			procedure.AddParameterItem(inAck, otherMiddle)
 
-		self.assertEqual("ParameterGroup 'In' is not a parameter group of this Procedure.", str(context.exception))
+		self.assertEqual(
+			"ParameterGroup 'In' is not a parameter group of this ProcedureDeclaration.",
+			str(context.exception)
+		)
 		self.assertIs(otherMiddle, context.exception.Element)
 		self.assertIs(procedure, context.exception.Parent)
 		self.assertIsNone(inAck.Parent)
@@ -503,7 +510,7 @@ class ParameterGroups(Testcase):
 		with self.assertRaises(NotAChildError) as context:
 			procedure.InsertParameterItem(0, inAck, group)
 
-		self.assertEqual("ParameterGroup is not a parameter group of this Procedure.", str(context.exception))
+		self.assertEqual("ParameterGroup is not a parameter group of this ProcedureDeclaration.", str(context.exception))
 		self.assertIs(group, context.exception.Element)
 		self.assertIsNone(inAck.Parent)
 
@@ -543,8 +550,8 @@ class ParameterGroups(Testcase):
 
 	def test_Remove_AddElsewhere(self) -> None:
 		procedure, first, middle, last = self._Procedure()
-		err = last.ParameterItems[0]
-		other = Procedure("q")
+		err =   last.ParameterItems[0]
+		other = ProcedureDeclaration("q")
 
 		procedure.RemoveParameterItem(err)
 		other.AddParameterItem(err)

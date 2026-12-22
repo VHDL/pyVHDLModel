@@ -49,7 +49,8 @@ from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTyp
 from pyVHDLModel.Name            import SimpleName, SelectedName, AllName, ParenthesisName
 from pyVHDLModel.Object          import Signal
 from pyVHDLModel.Sequential      import NullStatement, ReturnStatement
-from pyVHDLModel.Subprogram      import Procedure, Function
+from pyVHDLModel.Subprogram      import ProcedureDeclaration, ProcedureBody, Function, FunctionDeclaration, \
+                                        FunctionBody
 from pyVHDLModel.Symbol          import ComponentInstantiationSymbol, IndexedObjectOrFunctionCallSymbol, EntitySymbol, \
                                         PackageSymbol, AllPackageMembersReferenceSymbol
 
@@ -185,12 +186,12 @@ class InterfaceLists(Testcase):
 
 		self.assertEqual(
 			"procedure p (constant a : in integer; variable b : out integer);\n",
-			VHDLWriter(style).Format(Procedure("p", parameterItems=_parameters()))
+			VHDLWriter(style).Format(ProcedureDeclaration("p", parameterItems=_parameters()))
 		)
 
 	def test_Parameters_IgnoreSingleLine_TooLong(self) -> None:
 		"""The text after the right parenthesis counts: ``return integer;`` doesn't fit."""
-		function = Function("f", _subtypeSymbol("integer"), parameterItems=_parameters())
+		function = FunctionDeclaration("f", _subtypeSymbol("integer"), parameterItems=_parameters())
 		style =    VHDLStyle(lineLength=70, parameterList=_INTERFACES_FITTING)
 
 		self.assertEqual(dedent("""\
@@ -202,7 +203,7 @@ class InterfaceLists(Testcase):
 
 	def test_SubprogramGenerics_IgnoreSingleLine(self) -> None:
 		"""The generic clause is broken first; the parameter list fits on the line of its right parenthesis."""
-		function = Function(
+		function = FunctionDeclaration(
 			"maximum",
 			_subtypeSymbol("T"),
 			genericItems=[GenericTypeInterfaceItem("T")],
@@ -324,7 +325,7 @@ class GHDLOracle(Testcase):
 
 		def maximum() -> Function:
 			"""Nested function returning the generic function ``maximum``."""
-			return Function(
+			return FunctionBody(
 				"maximum",
 				_subtypeSymbol("T"),
 				genericItems=[GenericTypeInterfaceItem("T")],
@@ -334,17 +335,19 @@ class GHDLOracle(Testcase):
 
 		designUnits = (
 			Package("utilities", declaredItems=[
-				Function("f", _subtypeSymbol("integer"), parameterItems=parameters()),
-				Procedure("check", parameterItems=[ParameterConstantInterfaceItem(["a"], Mode.In, _subtypeSymbol("integer"))])
+				FunctionDeclaration("f", _subtypeSymbol("integer"), parameterItems=parameters()),
+				ProcedureDeclaration("check", parameterItems=[
+					ParameterConstantInterfaceItem(["a"], Mode.In, _subtypeSymbol("integer"))
+				])
 			]),
 			PackageBody(PackageSymbol(SimpleName("utilities")), declaredItems=[
-				Function(
+				FunctionBody(
 					"f",
 					_subtypeSymbol("integer"),
 					parameterItems=parameters(),
 					statements=[ReturnStatement(_object("a"))]
 				),
-				Procedure(
+				ProcedureBody(
 					"check",
 					parameterItems=[ParameterConstantInterfaceItem(["a"], Mode.In, _subtypeSymbol("integer"))],
 					statements=[NullStatement()]

@@ -48,7 +48,7 @@ from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, LibraryReference
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Object     import Constant, Signal, Variable, SharedVariable, File, DeferredConstant
 from pyVHDLModel.Type       import FullType, Subtype
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.DesignUnit import Reference, LibraryClause, UseClause, ContextReference, DesignUnit, PrimaryUnit, \
                                    SecondaryUnit, Context, Package, PackageBody, Entity, Architecture, Component, \
                                    Configuration
@@ -319,14 +319,14 @@ class Architectures(Testcase):
 		self.assertEqual(0, len(architecture.Components))
 
 	def test_IndexDeclaredItems(self) -> None:
-		fullType = FullType("my_type")
-		subtype = Subtype("my_subtype", SimpleSubtypeSymbol(SimpleName("bit")))
-		constant = Constant(["C"], SimpleSubtypeSymbol(SimpleName("natural")))
-		signal = Signal(["s"], SimpleSubtypeSymbol(SimpleName("bit")))
+		fullType =       FullType("my_type")
+		subtype =        Subtype("my_subtype", SimpleSubtypeSymbol(SimpleName("bit")))
+		constant =       Constant(["C"], SimpleSubtypeSymbol(SimpleName("natural")))
+		signal =         Signal(["s"], SimpleSubtypeSymbol(SimpleName("bit")))
 		sharedVariable = SharedVariable(["sv"], SimpleSubtypeSymbol(SimpleName("natural")))
-		file = File(["f"], SimpleSubtypeSymbol(SimpleName("text")))
-		function = Function("f_func", SimpleSubtypeSymbol(SimpleName("integer")))
-		procedure = Procedure("p_proc")
+		file =           File(["f"], SimpleSubtypeSymbol(SimpleName("text")))
+		function =       FunctionDeclaration("f_func", SimpleSubtypeSymbol(SimpleName("integer")))
+		procedure =      ProcedureDeclaration("p_proc")
 
 		architecture = Architecture(
 			"rtl", _entitySymbol("ent"),
@@ -372,8 +372,8 @@ class Architectures(Testcase):
 		could change the comparison basis). For now, ``Functions``/``Procedures`` just return every
 		overload found under a given name, unresolved.
 		"""
-		overload1 = Function("f", SimpleSubtypeSymbol(SimpleName("integer")))
-		overload2 = Function("f", SimpleSubtypeSymbol(SimpleName("boolean")))
+		overload1 =    FunctionDeclaration("f", SimpleSubtypeSymbol(SimpleName("integer")))
+		overload2 =    FunctionDeclaration("f", SimpleSubtypeSymbol(SimpleName("boolean")))
 		architecture = Architecture("rtl", _entitySymbol("ent"), declaredItems=[overload1, overload2])
 		architecture.IndexDeclaredItems()
 
@@ -382,8 +382,8 @@ class Architectures(Testcase):
 
 	def test_IndexDeclaredItems_ProcedureOverloads(self) -> None:
 		"""Same as above, but for procedures."""
-		overload1 = Procedure("p")
-		overload2 = Procedure("p")
+		overload1 =    ProcedureDeclaration("p")
+		overload2 =    ProcedureDeclaration("p")
 		architecture = Architecture("rtl", _entitySymbol("ent"), declaredItems=[overload1, overload2])
 		architecture.IndexDeclaredItems()
 

@@ -44,7 +44,8 @@ from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Namespace  import LookupResult
-from pyVHDLModel.Subprogram import Function, Operator, Procedure, PredefinedProcedure
+from pyVHDLModel.Subprogram import Function, FunctionDeclaration, Operator, OperatorDeclaration, ProcedureDeclaration, \
+                                   PredefinedProcedure
 from pyVHDLModel.Symbol     import LibraryReferenceSymbol
 from pyVHDLModel.Type       import IntegerType, ArrayType, ScalarType, Subtype, AccessType, FileType
 
@@ -182,7 +183,7 @@ class ImportedHomographs(Testcase):
 			ParameterConstantInterfaceItem(("L", ), Mode.In, _subtypeSymbol("I")),
 			ParameterConstantInterfaceItem(("R", ), Mode.In, _subtypeSymbol(rightType))
 		]
-		return Operator("=", _subtypeSymbol("boolean"), parameterItems=parameters)
+		return OperatorDeclaration("=", _subtypeSymbol("boolean"), parameterItems=parameters)
 
 	def test_Operator(self) -> None:
 		"""``function "=" (L, R : I) return boolean;`` in ``pb`` (GHDL and nvc use it)."""
@@ -646,7 +647,7 @@ class Hidden(Testcase):
 			ParameterConstantInterfaceItem(("R", ), Mode.In, _subtypeSymbol(right))
 		]
 		self._type =     _integerType("I")
-		self._equality = Operator("=", _subtypeSymbol("boolean"), parameterItems=parameters)
+		self._equality = OperatorDeclaration("=", _subtypeSymbol("boolean"), parameterItems=parameters)
 		self._package =  Package("p", declaredItems=[self._type, Subtype("S", _subtypeSymbol("I")), self._equality])
 		_design(self._package, *designUnits)
 
@@ -708,7 +709,7 @@ class Hidden(Testcase):
 		"""An explicit ``procedure deallocate (P: inout ptr)`` hides the implicit ``DEALLOCATE`` of ``ptr``."""
 		accessType = AccessType("ptr", _subtypeSymbol("integer"))
 		parameter =  ParameterVariableInterfaceItem(("P", ), Mode.InOut, _subtypeSymbol("ptr"))
-		deallocate = Procedure("deallocate", parameterItems=[parameter])
+		deallocate = ProcedureDeclaration("deallocate", parameterItems=[parameter])
 		package =    Package("p", declaredItems=[accessType, deallocate])
 		_design(package)
 		implicit =   _operationsOf(accessType, "deallocate")[0]
@@ -721,7 +722,7 @@ class Hidden(Testcase):
 		"""An explicit function ``deallocate`` of the same parameter type profile is no homograph of the procedure."""
 		accessType = AccessType("ptr", _subtypeSymbol("integer"))
 		parameter =  ParameterConstantInterfaceItem(("P", ), Mode.In, _subtypeSymbol("ptr"))
-		deallocate = Function("deallocate", _subtypeSymbol("boolean"), parameterItems=[parameter])
+		deallocate = FunctionDeclaration("deallocate", _subtypeSymbol("boolean"), parameterItems=[parameter])
 		package =    Package("p", declaredItems=[accessType, deallocate])
 		_design(package)
 

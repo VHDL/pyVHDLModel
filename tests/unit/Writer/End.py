@@ -46,7 +46,7 @@ from pyVHDLModel.Interface       import PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name            import SimpleName
 from pyVHDLModel.Object          import Variable
 from pyVHDLModel.Sequential      import IfBranch, IfStatement, ForLoopStatement, NullStatement, WaitStatement
-from pyVHDLModel.Subprogram      import Procedure, ProcedureMethod
+from pyVHDLModel.Subprogram      import ProcedureDeclaration, ProcedureBody, FunctionBody, ProcedureMethod
 from pyVHDLModel.Symbol          import EntitySymbol, ArchitectureSymbol, PackageSymbol
 from pyVHDLModel.Type            import RecordTypeElement, RecordType, ProtectedType, ProtectedTypeBody
 
@@ -73,7 +73,7 @@ def _process() -> ProcessStatement:
 class EndKeywordConstants(Testcase):
 	def test_Optional(self) -> None:
 		"""The reserved words after ``end`` of design units and subprogram bodies are optional."""
-		for cls in (Context, Package, PackageBody, Entity, Architecture, Configuration, Procedure, ProcedureMethod):
+		for cls in (Context, Package, PackageBody, Entity, Architecture, Configuration, ProcedureBody, FunctionBody):
 			with self.subTest(cls=cls.__name__):
 				self.assertTrue(cls._END_KEYWORDS_OPTIONAL)
 
@@ -92,11 +92,11 @@ class EndKeywords(Testcase):
 
 	def test_Procedure(self) -> None:
 		"""A subprogram body has optional reserved words after ``end``, a declaration has no end."""
-		body =   Procedure("p", statements=[NullStatement()])
+		body =   ProcedureBody("p", statements=[NullStatement()])
 		writer = VHDLWriter(_style(OptionalItem.Remove, OptionalItem.Add))
 
 		self.assertEqual("procedure p is\nbegin\n  null;\nend p;\n", writer.Format(body))
-		self.assertEqual("procedure q;\n", writer.Format(Procedure("q")))
+		self.assertEqual("procedure q;\n", writer.Format(ProcedureDeclaration("q")))
 
 	def test_Required(self) -> None:
 		"""The reserved words after ``end`` of a component, a process or an if statement are required."""
@@ -161,14 +161,14 @@ class GHDLOracle(Testcase):
 			Package("utilities", declaredItems=[
 				RecordType("pair", [RecordTypeElement(["a", "b"], _subtypeSymbol("bit"))]),
 				counter(),
-				Procedure("reset")
+				ProcedureDeclaration("reset")
 			]),
 			PackageBody(PackageSymbol(SimpleName("utilities")), declaredItems=[
 				ProtectedTypeBody("counter", [
 					Variable(["count"], _subtypeSymbol("natural"), IntegerLiteral(0)),
-					ProcedureMethod("increment", statements=[NullStatement()])
+					ProcedureBody("increment", statements=[NullStatement()])
 				]),
-				Procedure("reset", statements=[NullStatement()])
+				ProcedureBody("reset", statements=[NullStatement()])
 			]),
 			Entity("top"),
 			Architecture("rtl", EntitySymbol(SimpleName("top")), declaredItems=[Component("c")], statements=[

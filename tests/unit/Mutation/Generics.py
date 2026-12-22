@@ -45,7 +45,7 @@ from pyVHDLModel.Exception  import VHDLModelException, AlreadyInDesignError, Not
                                    NotInNamespaceError
 from pyVHDLModel.Interface  import GenericTypeInterfaceItem, GenericFunctionInterfaceItem, GenericGroup
 from pyVHDLModel.Regions    import WithGenericsMixin
-from pyVHDLModel.Subprogram import Procedure
+from pyVHDLModel.Subprogram import ProcedureDeclaration
 
 from tests.unit             import _subtypeSymbol
 from tests.unit.Mutation    import _generic, _port, _reindexed
@@ -91,7 +91,7 @@ class Generics(Testcase):
 		self.assertIs(component, bits.Parent)
 
 	def test_Add_Subprogram(self) -> None:
-		procedure = Procedure("p")
+		procedure = ProcedureDeclaration("p")
 		procedure.IndexDeclaredItems()
 		bits = _generic("BITS")
 

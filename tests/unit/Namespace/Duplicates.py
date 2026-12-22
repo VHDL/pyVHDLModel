@@ -53,7 +53,7 @@ from pyVHDLModel.Exception  import DuplicateDeclarationWarning, VHDLModelCritica
 from pyVHDLModel.Interface  import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Object     import Constant, Signal, Variable
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, SimpleSubtypeSymbol
 from pyVHDLModel.Type       import RecordType, RecordTypeElement
 
@@ -181,7 +181,7 @@ class OverloadableDeclarations(Testcase):
 	"""Subprograms may share a name; GHDL accepts them as long as the signatures differ."""
 
 	def test_TwoProceduresSharingAName(self) -> None:
-		package = Package("pk", declaredItems=[Procedure("foo"), Procedure("foo")])
+		package = Package("pk", declaredItems=[ProcedureDeclaration("foo"), ProcedureDeclaration("foo")])
 
 		with WarningCollector() as collector:
 			package.IndexDeclaredItems()
@@ -189,7 +189,10 @@ class OverloadableDeclarations(Testcase):
 		self.assertEqual(0, len(_warningsOfType(collector, DuplicateDeclarationWarning)))
 
 	def test_FunctionAndProcedureSharingAName(self) -> None:
-		package = Package("pk", declaredItems=[Procedure("foo"), Function("foo", _subtypeSymbol("bit"))])
+		package = Package(
+			"pk",
+			declaredItems=[ProcedureDeclaration("foo"), FunctionDeclaration("foo", _subtypeSymbol("bit"))]
+		)
 
 		with WarningCollector() as collector:
 			package.IndexDeclaredItems()
@@ -198,7 +201,7 @@ class OverloadableDeclarations(Testcase):
 
 	def test_SubprogramCollidesWithASignal(self) -> None:
 		"""A subprogram is overloadable, but not against a non-overloadable declaration."""
-		items = [_signal("foo", "natural"), Procedure("foo")]
+		items =        [_signal("foo", "natural"), ProcedureDeclaration("foo")]
 		architecture = Architecture("rtl", EntitySymbol(SimpleName("ent")), declaredItems=items)
 
 		with WarningCollector() as collector:

@@ -46,7 +46,7 @@ from pyVHDLModel.Instantiation   import PackageInstantiation
 from pyVHDLModel.Interface       import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name            import SimpleName, SelectedName, AllName
 from pyVHDLModel.Object          import Constant, Signal
-from pyVHDLModel.Subprogram      import Function, Procedure
+from pyVHDLModel.Subprogram      import FunctionDeclaration, ProcedureDeclaration, ProcedureBody
 from pyVHDLModel.Symbol          import LibraryReferenceSymbol, AllPackageMembersReferenceSymbol, \
                                         ContextReferenceSymbol, PackageMemberReferenceSymbol, PackageSymbol, \
                                         PackageReferenceSymbol
@@ -170,7 +170,7 @@ class DesignUnits(Testcase):
 		package = Package(
 			"utilities",
 			genericItems=[GenericConstantInterfaceItem(["WIDTH"], Mode.Default, _subtypeSymbol("positive"))],
-			declaredItems=[Function("parity", _subtypeSymbol("bit"))]
+			declaredItems=[FunctionDeclaration("parity", _subtypeSymbol("bit"))]
 		)
 
 		self.assertEqual(dedent("""\
@@ -196,13 +196,17 @@ class DesignUnits(Testcase):
 			"""), VHDLWriter().Format(body))
 
 	def test_Subprograms(self) -> None:
-		"""An empty subprogram is a subprogram declaration in a package, but an empty subprogram body in a package body."""
-		package = Package("p", declaredItems=[Procedure("stub")])
-		body =    PackageBody(PackageSymbol(SimpleName("p")), declaredItems=[Procedure("stub")])
+		"""A subprogram declaration in a package, a declaration and an empty subprogram body in a package body."""
+		package = Package("p", declaredItems=[ProcedureDeclaration("stub")])
+		body =    PackageBody(
+			PackageSymbol(SimpleName("p")),
+			declaredItems=[ProcedureDeclaration("helper"), ProcedureBody("stub")]
+		)
 
 		self.assertEqual("package p is\n  procedure stub;\nend package p;\n", VHDLWriter().Format(package))
 		self.assertEqual(dedent("""\
 			package body p is
+			  procedure helper;
 			  procedure stub is
 			  begin
 			  end procedure stub;

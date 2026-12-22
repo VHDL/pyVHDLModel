@@ -51,7 +51,7 @@ from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Sequential import EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \
                                    ExitStatement, IfStatement, IfBranch, ElsifBranch, ElseBranch, CaseStatement, Case, \
                                    OthersCase, IndexedChoice, NullStatement, WaitStatement
-from pyVHDLModel.Subprogram import Procedure
+from pyVHDLModel.Subprogram import ProcedureBody
 from pyVHDLModel.Symbol     import LoopSymbol
 
 from tests.unit             import _entitySymbol
@@ -172,7 +172,7 @@ class Links(Testcase):
 		"""``procedure p is begin l: loop exit l; end loop; end procedure;`` in the process' declarative part."""
 		loopSymbol = _loopSymbol("l")
 		loop =       EndlessLoopStatement([ExitStatement(loopLabel=loopSymbol)], "l")
-		procedure =  Procedure("p", statements=[loop])
+		procedure =  ProcedureBody("p", statements=[loop])
 
 		self.assertListEqual([], _analyze(WaitStatement(), declaredItems=[procedure]))
 		self.assertIs(loop, loopSymbol.Loop)
@@ -261,7 +261,7 @@ class Warnings(Testcase):
 	def test_LoopOfTheProcess(self) -> None:
 		"""``procedure p is begin exit outer; end procedure;`` declared in a process with ``outer: loop p; end loop;``"""
 		statement = ExitStatement(loopLabel=_loopSymbol("outer"))
-		procedure = Procedure("p", statements=[statement])
+		procedure = ProcedureBody("p", statements=[statement])
 
 		warnings = _analyze(EndlessLoopStatement([NullStatement()], "outer"), declaredItems=[procedure])
 		self.assertEqual(1, len(warnings))

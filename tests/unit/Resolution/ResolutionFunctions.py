@@ -41,7 +41,7 @@ from pyVHDLModel.Exception   import UnresolvedNameWarning
 from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name        import SelectedName, SimpleName
 from pyVHDLModel.Object      import Signal
-from pyVHDLModel.Subprogram  import Function, SubprogramSignature
+from pyVHDLModel.Subprogram  import Function, FunctionDeclaration, SubprogramSignature
 from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, SimpleObjectOrFunctionCallSymbol, RecordElementSymbol, \
                                     ResolutionFunctionSymbol, ArrayElementResolution, RecordResolution, \
                                     RecordElementResolution
@@ -61,7 +61,7 @@ if __name__ == "__main__":  # pragma: no cover
 def _function(identifier: str, parameterType: str, returnType: str, isPure: bool = True) -> Function:
 	"""A function with one parameter, e.g. a resolution function ``function res(v : T_vector) return T;``."""
 	parameter = ParameterConstantInterfaceItem(("v", ), Mode.In, _subtypeSymbol(parameterType))
-	return Function(identifier, _subtypeSymbol(returnType), isPure, parameterItems=[parameter])
+	return FunctionDeclaration(identifier, _subtypeSymbol(returnType), isPure, parameterItems=[parameter])
 
 
 def _resolved(functionName: str, typeMark: str) -> SimpleSubtypeSymbol:

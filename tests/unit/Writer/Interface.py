@@ -46,7 +46,7 @@ from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTyp
                                         ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
                                         CompositeModeViewElement, GenericGroup, PortGroup, ParameterGroup
 from pyVHDLModel.Name            import SimpleName
-from pyVHDLModel.Subprogram      import Procedure
+from pyVHDLModel.Subprogram      import ProcedureDeclaration
 from pyVHDLModel.Symbol          import ModeViewSymbol
 
 from tests.unit                  import _subtypeSymbol
@@ -312,7 +312,11 @@ class Groups(Testcase):
 	def test_Parameter(self) -> None:
 		a =         ParameterConstantInterfaceItem(["a"], Mode.In, _subtypeSymbol("integer"))
 		b =         ParameterConstantInterfaceItem(["b"], Mode.In, _subtypeSymbol("integer"))
-		procedure = Procedure("p", parameterItems=[a, b], parameterGroups=[ParameterGroup([a]), ParameterGroup([b])])
+		procedure = ProcedureDeclaration(
+			"p",
+			parameterItems=[a, b],
+			parameterGroups=[ParameterGroup([a]), ParameterGroup([b])]
+		)
 
 		self.assertEqual(
 			"procedure p (constant a : in integer; constant b : in integer);\n",

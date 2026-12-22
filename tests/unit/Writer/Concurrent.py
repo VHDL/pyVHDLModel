@@ -147,6 +147,31 @@ class SignalAssignments(Testcase):
 			VHDLWriter(VHDLStyle(KeywordCase.Upper)).Format(assignment)
 		)
 
+	def test_Simple_Postponed(self) -> None:
+		assignment = ConcurrentSimpleSignalAssignment(
+			"drive",
+			_signalSymbol("q"),
+			[WaveformElement(_object("d"))],
+			isPostponed=True
+		)
+
+		self.assertEqual("drive : postponed q <= d;\n", VHDLWriter().Format(assignment))
+
+	def test_Conditional_Postponed(self) -> None:
+		assignment = ConcurrentConditionalSignalAssignment(None, _signalSymbol("q"), [
+			ConditionalWaveform([WaveformElement(_object("a"))], _object("sel")),
+			ConditionalWaveform([WaveformElement(_object("b"))])
+		], isPostponed=True)
+
+		self.assertEqual("postponed q <= a when sel else b;\n", VHDLWriter().Format(assignment))
+
+	def test_Selected_Postponed(self) -> None:
+		assignment = ConcurrentSelectedSignalAssignment(None, _signalSymbol("q"), _object("sel"), [
+			OthersSelectedWaveform([WaveformElement(_object("c"))])
+		], isPostponed=True)
+
+		self.assertEqual("postponed with sel select q <= c when others;\n", VHDLWriter().Format(assignment))
+
 
 class Statements(Testcase):
 	def test_ProcedureCall(self) -> None:
@@ -160,6 +185,11 @@ class Statements(Testcase):
 	def test_ProcedureCall_WithoutParameters(self) -> None:
 		self.assertEqual("tick : tock;\n", VHDLWriter().Format(ConcurrentProcedureCall("tick", _object("tock"))))
 
+	def test_ProcedureCall_Postponed(self) -> None:
+		call = ConcurrentProcedureCall("tick", _object("tock"), isPostponed=True)
+
+		self.assertEqual("tick : postponed tock;\n", VHDLWriter().Format(call))
+
 	def test_Assert(self) -> None:
 		assertion = ConcurrentAssertStatement(GreaterThanExpression(_object("BITS"), IntegerLiteral(0)))
 
@@ -170,13 +200,18 @@ class Statements(Testcase):
 			GreaterThanExpression(_object("BITS"), IntegerLiteral(0)),
 			StringLiteral("no bits"),
 			EnumerationLiteral("failure"),
-			"check"
+			label="check"
 		)
 
 		self.assertEqual(
 			"check : assert BITS > 0 report \"no bits\" severity failure;\n",
 			VHDLWriter().Format(assertion)
 		)
+
+	def test_Assert_Postponed(self) -> None:
+		assertion = ConcurrentAssertStatement(_object("ok"), isPostponed=True)
+
+		self.assertEqual("postponed assert ok;\n", VHDLWriter().Format(assertion))
 
 	def test_Assert_UpperCase(self) -> None:
 		assertion = ConcurrentAssertStatement(_object("ok"), severity=EnumerationLiteral("note"))
@@ -214,6 +249,22 @@ class Processes(Testcase):
 
 		self.assertEqual("Sensitivity list has no names.", str(context.exception))
 		self.assertIs(process, context.exception.Element)
+
+	def test_Process_Postponed(self) -> None:
+		process = ProcessStatement("check", sensitivityList=[SimpleName("clk")], isPostponed=True)
+
+		self.assertEqual(
+			"check : postponed process (clk) is\nbegin\nend process check;\n",
+			VHDLWriter().Format(process)
+		)
+
+	def test_Process_Postponed_UpperCase(self) -> None:
+		process = ProcessStatement(isPostponed=True)
+
+		self.assertEqual(
+			"POSTPONED PROCESS IS\nBEGIN\nEND PROCESS;\n",
+			VHDLWriter(VHDLStyle(KeywordCase.Upper)).Format(process)
+		)
 
 	def test_Process_WithoutSensitivityList(self) -> None:
 		self.assertEqual("process is\nbegin\nend process;\n", VHDLWriter().Format(ProcessStatement()))

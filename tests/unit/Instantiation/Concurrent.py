@@ -44,7 +44,7 @@ from pyVHDLModel.Name        import SimpleName
 from pyVHDLModel.Symbol      import ComponentInstantiationSymbol, EntityInstantiationSymbol, ArchitectureSymbol, \
                                     ConfigurationInstantiationSymbol, SignalSymbol, Symbol, PossibleReference, \
                                     EntitySymbol, SimpleObjectOrFunctionCallSymbol
-from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral
+from pyVHDLModel.Expression  import IntegerLiteral, CharacterLiteral, EqualExpression
 from pyVHDLModel.Association import GenericAssociationItem, PortAssociationItem
 from pyVHDLModel.DesignUnit  import Architecture
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
@@ -53,7 +53,9 @@ from pyVHDLModel.Concurrent  import ComponentInstantiation, EntityInstantiation,
                                     IfGenerateBranch, ElsifGenerateBranch, ElseGenerateBranch, GenerateStatement, \
                                     IfGenerateStatement, IndexedGenerateChoice, RangedGenerateChoice, GenerateCase, \
                                     OthersGenerateCase, CaseGenerateStatement, ForGenerateStatement, \
-                                    ConcurrentSimpleSignalAssignment, ConcurrentAssertStatement, Instantiation
+                                    ConcurrentSimpleSignalAssignment, ConcurrentAssertStatement, Instantiation, \
+                                    ConcurrentSelectedSignalAssignment, ConcurrentConditionalSignalAssignment
+from pyVHDLModel.Common      import ConditionalWaveform, OthersSelectedWaveform
 
 from tests.unit              import _entitySymbol, _subtypeSymbol
 
@@ -118,6 +120,31 @@ class ProcessStatements(Testcase):
 		self.assertEqual(1, len(process.SensitivityList))
 		self.assertIs(clk, process.SensitivityList[0])
 
+	def test_NotPostponed(self) -> None:
+		"""``proc: process begin end process;``"""
+		process = ProcessStatement("proc")
+
+		self.assertFalse(process.IsPostponed)
+
+	def test_Postponed(self) -> None:
+		"""``proc: postponed process begin end postponed process;``"""
+		process = ProcessStatement("proc", isPostponed=True)
+
+		self.assertTrue(process.IsPostponed)
+
+	def test_Postponed_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			ProcessStatement("proc", isPostponed=None)
+
+		self.assertEqual("Parameter 'isPostponed' is None.", str(context.exception))
+
+	def test_Postponed_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			ProcessStatement("proc", isPostponed=1)
+
+		self.assertEqual("Parameter 'isPostponed' is not of type 'bool'.", str(context.exception))
+		self.assertListEqual(["Got type 'int'."], context.exception.__notes__)
+
 
 class ConcurrentProcedureCalls(Testcase):
 	def test_Construction(self) -> None:
@@ -134,6 +161,13 @@ class ConcurrentProcedureCalls(Testcase):
 
 		self.assertIs(procedureName, call.Procedure)
 		self.assertIsNone(call.Label)
+		self.assertFalse(call.IsPostponed)
+
+	def test_Postponed(self) -> None:
+		"""``postponed proc(clock, open);``"""
+		call = ConcurrentProcedureCall(None, Symbol(SimpleName("proc"), PossibleReference.Procedure), isPostponed=True)
+
+		self.assertTrue(call.IsPostponed)
 
 
 class ConcurrentBlockStatements(Testcase):
@@ -186,6 +220,15 @@ class ConcurrentBlockStatements(Testcase):
 		self.assertEqual(0, len(block.GenericAssociationItems))
 		self.assertEqual(0, len(block.PortItems))
 		self.assertEqual(0, len(block.PortAssociationItems))
+		self.assertIsNone(block.GuardCondition)
+
+	def test_WithGuardCondition(self) -> None:
+		"""``blk : block (en = '1')``"""
+		condition = EqualExpression(SimpleObjectOrFunctionCallSymbol(SimpleName("en")), CharacterLiteral("1"))
+		block =     ConcurrentBlockStatement("blk", guardCondition=condition)
+
+		self.assertIs(condition, block.GuardCondition)
+		self.assertIs(block, condition.Parent)
 
 
 class GenerateBranches(Testcase):
@@ -388,6 +431,35 @@ class ConcurrentSimpleSignalAssignments(Testcase):
 
 		self.assertIs(target, assignment.Target)
 		self.assertIsNone(assignment.Label)
+		self.assertFalse(assignment.IsPostponed)
+
+	def test_Postponed(self) -> None:
+		"""``postponed s <= '1';``"""
+		waveform =   [WaveformElement(CharacterLiteral("1"))]
+		assignment = ConcurrentSimpleSignalAssignment(None, SignalSymbol(SimpleName("s")), waveform, isPostponed=True)
+
+		self.assertTrue(assignment.IsPostponed)
+
+	def test_Postponed_Selected(self) -> None:
+		"""``postponed with sel select s <= '0' when others;``"""
+		selector =  SimpleObjectOrFunctionCallSymbol(SimpleName("sel"))
+		waveforms = [OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])]
+		assignment = ConcurrentSelectedSignalAssignment(
+			None,
+			SignalSymbol(SimpleName("s")),
+			selector,
+			waveforms,
+			isPostponed=True
+		)
+
+		self.assertTrue(assignment.IsPostponed)
+
+	def test_Postponed_Conditional(self) -> None:
+		"""``postponed s <= '0';`` as a conditional signal assignment."""
+		waveforms =  [ConditionalWaveform([WaveformElement(CharacterLiteral("0"))])]
+		assignment = ConcurrentConditionalSignalAssignment(None, SignalSymbol(SimpleName("s")), waveforms, isPostponed=True)
+
+		self.assertTrue(assignment.IsPostponed)
 
 
 class ConcurrentAssertStatements(Testcase):
@@ -417,6 +489,13 @@ class ConcurrentAssertStatements(Testcase):
 		self.assertIsNone(statement.Message)
 		self.assertIsNone(statement.Severity)
 		self.assertIsNone(statement.Label)
+		self.assertFalse(statement.IsPostponed)
+
+	def test_Postponed(self) -> None:
+		"""``postponed assert sel = '0';``"""
+		statement = ConcurrentAssertStatement(IntegerLiteral(1), isPostponed=True)
+
+		self.assertTrue(statement.IsPostponed)
 
 
 class ConcurrentStatementsMixinIndexing(Testcase):

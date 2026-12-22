@@ -109,7 +109,7 @@ if TYPE_CHECKING:
 	                                      ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
 	                                      ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
 	                                      ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
-	                                      GenericFunctionInterfaceItem
+	                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
 	from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 	from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
 	                                      AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
@@ -132,7 +132,8 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Symbol        import Symbol, SubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
 	                                      ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
 	                                      ArrayElementConstraint, RecordElementConstraint, AggregateSymbol, \
-	                                      ArrayElementResolution, RecordResolution, RecordElementResolution
+	                                      ArrayElementResolution, RecordResolution, RecordElementResolution, \
+	                                      SubprogramBoxSymbol
 	from pyVHDLModel.Type          import AnonymousType, Subtype, EnumeratedType, IntegerType, RealType, PhysicalType, \
 	                                      ArrayType, RecordTypeElement, RecordType, AccessType, FileType, ProtectedType, \
 	                                      ProtectedTypeBody
@@ -893,6 +894,20 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		Depart from a group of targets written as an aggregate, after its element associations.
 
 		:param symbol: The group of targets.
+		"""
+
+	def VisitSubprogramBoxSymbol(self, symbol: SubprogramBoxSymbol) -> None:
+		"""
+		Visit the box (``<>``) of an interface subprogram default.
+
+		:param symbol: The subprogram box symbol.
+		"""
+
+	def DepartSubprogramBoxSymbol(self, symbol: SubprogramBoxSymbol) -> None:
+		"""
+		Depart from the box (``<>``) of an interface subprogram default.
+
+		:param symbol: The subprogram box symbol.
 		"""
 
 	def VisitAssociationItem(self, item: AssociationItem) -> None:
@@ -2075,7 +2090,7 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def DepartGenericProcedureInterfaceItem(self, item: GenericProcedureInterfaceItem) -> None:
 		"""
-		Depart from a generic procedure, after its parameters.
+		Depart from a generic procedure, after its parameters and its default.
 
 		:param item: The generic procedure.
 		"""
@@ -2089,9 +2104,16 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def DepartGenericFunctionInterfaceItem(self, item: GenericFunctionInterfaceItem) -> None:
 		"""
-		Depart from a generic function, after its return type.
+		Depart from a generic function, after its return type and its default.
 
 		:param item: The generic function.
+		"""
+
+	def VisitInterfaceSubprogramDefault(self, item: GenericSubprogramInterfaceItemMixin) -> None:
+		"""
+		Visit the interface subprogram default of a generic subprogram, before its subprogram name or box.
+
+		:param item: The generic subprogram.
 		"""
 
 	def VisitProcedureInstantiation(self, instantiation: ProcedureInstantiation) -> None:

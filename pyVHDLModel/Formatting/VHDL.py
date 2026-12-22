@@ -91,7 +91,7 @@ from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement
                                       ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                       ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
                                       ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
-                                      GenericFunctionInterfaceItem
+                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
 from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 from pyVHDLModel.Object        import Obj, WithDefaultExpressionMixin, Constant, DeferredConstant, Variable, \
                                       SharedVariable, Signal, File
@@ -109,7 +109,7 @@ from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, Operator,
 from pyVHDLModel.Symbol        import SubtypeSymbol, ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                       ConstrainedRecordSubtypeSymbol, ArrayElementConstraint, \
                                       RecordElementConstraint, AggregateSymbol, ArrayElementResolution, \
-                                      RecordResolution, RecordElementResolution
+                                      RecordResolution, RecordElementResolution, SubprogramBoxSymbol
 from pyVHDLModel.Type          import AnonymousType, FullType, Subtype, EnumeratedType, IntegerType, RealType, \
                                       PhysicalType, ArrayType, RecordTypeElement, RecordType, AccessType, FileType, \
                                       ProtectedType, ProtectedTypeBody
@@ -1792,6 +1792,16 @@ class VHDLWriter(Visitor):
 		"""
 		self._Write(")")
 
+	def VisitSubprogramBoxSymbol(self, symbol: SubprogramBoxSymbol) -> None:
+		"""
+		Write the box (``<>``) of an interface subprogram default.
+
+		**Format:** ``<>``
+
+		:param symbol: The subprogram box symbol.
+		"""
+		self._Write("<>")
+
 	def VisitIndexedAggregateElement(self, element: IndexedAggregateElement) -> None:
 		"""
 		Enter an aggregate element chosen by an index; the index is a simple expression.
@@ -3149,6 +3159,17 @@ class VHDLWriter(Visitor):
 		:param item: The generic function.
 		"""
 		self._WriteFunctionDesignator(item)
+
+	def VisitInterfaceSubprogramDefault(self, item: GenericSubprogramInterfaceItemMixin) -> None:
+		"""
+		Write the reserved word ``is`` of the interface subprogram default of a generic subprogram; its subprogram name or
+		box follows.
+
+		**Format:** ``procedure log (`` ... ``) is <>`` or ``function compare (`` ... ``) return boolean is less``
+
+		:param item: The generic subprogram.
+		"""
+		self._Write(f" {self._Keyword(ReservedWord.Is)} ")
 
 	def VisitProcedureInstantiation(self, instantiation: ProcedureInstantiation) -> None:
 		"""

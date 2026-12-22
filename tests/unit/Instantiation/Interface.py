@@ -37,7 +37,8 @@ from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Concurrent  import ConcurrentBlockStatement
 from pyVHDLModel.DesignUnit  import Component, Entity, Package
 from pyVHDLModel.Name        import SelectedName, SimpleName
-from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol
+from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol, \
+                                    SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Expression  import IntegerLiteral
 from pyVHDLModel.Subprogram  import Function, Procedure
 from pyVHDLModel.Interface   import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
@@ -202,6 +203,33 @@ class GenericInterfaceItems(Testcase):
 		item = GenericProcedureInterfaceItem("proc")
 
 		self.assertEqual("proc", item.Identifier)
+		self.assertIsNone(item.Default)
+
+	def test_GenericProcedureInterfaceItem_Box(self) -> None:
+		"""``generic (procedure proc is <>);`` (VHDL-2008)"""
+		box =  SubprogramBoxSymbol()
+		item = GenericProcedureInterfaceItem("proc", default=box)
+
+		self.assertIs(box, item.Default)
+		self.assertIs(item, box.Parent)
+
+	def test_GenericProcedureInterfaceItem_Subprogram(self) -> None:
+		"""``generic (procedure proc is log);`` (VHDL-2008)"""
+		subprogram = SubprogramReferenceSymbol(SimpleName("log"))
+		item =       GenericProcedureInterfaceItem("proc", default=subprogram)
+
+		self.assertIs(subprogram, item.Default)
+		self.assertIs(item, subprogram.Parent)
+
+	def test_GenericProcedureInterfaceItem_Default_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			GenericProcedureInterfaceItem("proc", default=SimpleName("log"))
+
+		self.assertEqual(
+			"Parameter 'default' is not of type 'SubprogramReferenceSymbol' or 'SubprogramBoxSymbol'.",
+			str(context.exception)
+		)
+		self.assertListEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
 
 	def test_GenericProcedureInterfaceItem_WithDocumentation(self) -> None:
 		"""
@@ -252,6 +280,33 @@ class GenericInterfaceItems(Testcase):
 		self.assertEqual("func", item.Identifier)
 		self.assertIs(returnType, item.ReturnType)
 		self.assertIs(item, returnType.Parent)
+		self.assertIsNone(item.Default)
+
+	def test_GenericFunctionInterfaceItem_Box(self) -> None:
+		"""``generic (function func return boolean is <>);`` (VHDL-2008)"""
+		box =  SubprogramBoxSymbol()
+		item = GenericFunctionInterfaceItem("func", _subtypeSymbol("boolean"), default=box)
+
+		self.assertIs(box, item.Default)
+		self.assertIs(item, box.Parent)
+
+	def test_GenericFunctionInterfaceItem_Subprogram(self) -> None:
+		"""``generic (function func return boolean is check);`` (VHDL-2008)"""
+		subprogram = SubprogramReferenceSymbol(SimpleName("check"))
+		item =       GenericFunctionInterfaceItem("func", _subtypeSymbol("boolean"), default=subprogram)
+
+		self.assertIs(subprogram, item.Default)
+		self.assertIs(item, subprogram.Parent)
+
+	def test_GenericFunctionInterfaceItem_Default_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			GenericFunctionInterfaceItem("func", _subtypeSymbol("boolean"), default=_subtypeSymbol("check"))
+
+		self.assertEqual(
+			"Parameter 'default' is not of type 'SubprogramReferenceSymbol' or 'SubprogramBoxSymbol'.",
+			str(context.exception)
+		)
+		self.assertListEqual(["Got type 'pyVHDLModel.Symbol.SimpleSubtypeSymbol'."], context.exception.__notes__)
 
 	def test_GenericFunctionInterfaceItem_Parameters(self) -> None:
 		"""``generic (function cmp(a, b : integer) return boolean);`` (VHDL-2008)"""

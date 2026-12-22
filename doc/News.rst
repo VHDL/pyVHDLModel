@@ -40,6 +40,15 @@ Version 0.47.0 (2026)
      mode (``forceMode`` before ``label``, new enumeration :class:`~pyVHDLModel.Base.ForceMode`, ``None`` for none; new
      :class:`~pyVHDLModel.Sequential.ForceModeMixin`). Breaking change: pass ``label``, ``documentation`` and ``parent``
      by keyword.
+   * Interface subprogram defaults (IEEE Std 1076-2008, 6.5.4): a generic procedure or function takes ``default``
+     after ``parameterItems``: a :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol` (``is subprogram_name``), a
+     :class:`~pyVHDLModel.Symbol.SubprogramBoxSymbol` (new, ``is <>``) or ``None`` for none;
+     :class:`~pyVHDLModel.Interface.GenericSubprogramInterfaceItemMixin` exposes it as
+     :data:`~pyVHDLModel.Interface.GenericSubprogramInterfaceItemMixin.Default`. A copy copies it; the walk encloses the
+     default by the new visitor event :meth:`~pyVHDLModel.Visitor.Visitor.VisitInterfaceSubprogramDefault`, a box is
+     walked between the new events :meth:`~pyVHDLModel.Visitor.Visitor.VisitSubprogramBoxSymbol` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.DepartSubprogramBoxSymbol`, and the VHDL writer writes it. Breaking change:
+     ``documentation``, ``parameterGroups`` and ``parent`` follow ``default``.
 
    .. rubric:: Changes
 

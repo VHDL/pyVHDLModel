@@ -36,11 +36,11 @@ from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Instantiation import ProcedureInstantiation
 from pyVHDLModel.Interface     import GenericTypeInterfaceItem, GenericFunctionInterfaceItem, \
-                                      ParameterConstantInterfaceItem
+                                      GenericProcedureInterfaceItem, ParameterConstantInterfaceItem
 from pyVHDLModel.Name          import SimpleName
 from pyVHDLModel.Object        import Variable
 from pyVHDLModel.Subprogram    import Procedure, Function
-from pyVHDLModel.Symbol        import SimpleSubtypeSymbol, SubprogramReferenceSymbol
+from pyVHDLModel.Symbol        import SimpleSubtypeSymbol, SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Type          import ProtectedType, ProtectedTypeBody
 
 from tests.unit.Visitor        import FullRecorder
@@ -134,6 +134,46 @@ class Subprograms(Testcase):
 			 "DepartSymbol", "DepartGenericFunctionInterfaceItem"],
 			[event[0] for event in recorder.Events]
 		)
+
+	def test_GenericFunction_DefaultSubprogram(self) -> None:
+		"""The default subprogram follows the return type."""
+		returnType = SimpleSubtypeSymbol(SimpleName("boolean"))
+		subprogram = SubprogramReferenceSymbol(SimpleName("less"))
+		function =   GenericFunctionInterfaceItem("compare", returnType, default=subprogram)
+		recorder =   FullRecorder()
+
+		function.Visit(recorder)
+
+		self.assertEqual([
+			("VisitGenericFunctionInterfaceItem",  function),
+			("VisitReturn",                        function),
+			("VisitSymbol",                        returnType),
+			("VisitSimpleName",                    returnType.Name),
+			("DepartSimpleName",                   returnType.Name),
+			("DepartSymbol",                       returnType),
+			("VisitInterfaceSubprogramDefault",    function),
+			("VisitSymbol",                        subprogram),
+			("VisitSimpleName",                    subprogram.Name),
+			("DepartSimpleName",                   subprogram.Name),
+			("DepartSymbol",                       subprogram),
+			("DepartGenericFunctionInterfaceItem", function),
+		], recorder.Events)
+
+	def test_GenericProcedure_Box(self) -> None:
+		"""A box has no name to walk."""
+		box =       SubprogramBoxSymbol()
+		procedure = GenericProcedureInterfaceItem("log", default=box)
+		recorder =  FullRecorder()
+
+		procedure.Visit(recorder)
+
+		self.assertEqual([
+			("VisitGenericProcedureInterfaceItem",  procedure),
+			("VisitInterfaceSubprogramDefault",     procedure),
+			("VisitSubprogramBoxSymbol",            box),
+			("DepartSubprogramBoxSymbol",           box),
+			("DepartGenericProcedureInterfaceItem", procedure),
+		], recorder.Events)
 
 
 class Instantiations(Testcase):

@@ -36,12 +36,11 @@ from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Instantiation import ProcedureInstantiation
 from pyVHDLModel.Interface     import GenericTypeInterfaceItem, GenericFunctionInterfaceItem, \
-                                      GenericProcedureInterfaceItem, ParameterConstantInterfaceItem, \
-                                      InterfaceSubprogramDefault
+                                      GenericProcedureInterfaceItem, ParameterConstantInterfaceItem
 from pyVHDLModel.Name          import SimpleName
 from pyVHDLModel.Object        import Variable
 from pyVHDLModel.Subprogram    import Procedure, Function
-from pyVHDLModel.Symbol        import SimpleSubtypeSymbol, SubprogramReferenceSymbol
+from pyVHDLModel.Symbol        import SimpleSubtypeSymbol, SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Type          import ProtectedType, ProtectedTypeBody
 
 from tests.unit.Visitor        import FullRecorder
@@ -140,12 +139,7 @@ class Subprograms(Testcase):
 		"""The default subprogram follows the return type."""
 		returnType = SimpleSubtypeSymbol(SimpleName("boolean"))
 		subprogram = SubprogramReferenceSymbol(SimpleName("less"))
-		function =   GenericFunctionInterfaceItem(
-			"compare",
-			returnType,
-			default=InterfaceSubprogramDefault.Subprogram,
-			defaultSubprogram=subprogram
-		)
+		function =   GenericFunctionInterfaceItem("compare", returnType, default=subprogram)
 		recorder =   FullRecorder()
 
 		function.Visit(recorder)
@@ -167,7 +161,8 @@ class Subprograms(Testcase):
 
 	def test_GenericProcedure_Box(self) -> None:
 		"""A box has no name to walk."""
-		procedure = GenericProcedureInterfaceItem("log", default=InterfaceSubprogramDefault.Box)
+		box =       SubprogramBoxSymbol()
+		procedure = GenericProcedureInterfaceItem("log", default=box)
 		recorder =  FullRecorder()
 
 		procedure.Visit(recorder)
@@ -175,6 +170,8 @@ class Subprograms(Testcase):
 		self.assertEqual([
 			("VisitGenericProcedureInterfaceItem",  procedure),
 			("VisitInterfaceSubprogramDefault",     procedure),
+			("VisitSubprogramBoxSymbol",            box),
+			("DepartSubprogramBoxSymbol",           box),
 			("DepartGenericProcedureInterfaceItem", procedure),
 		], recorder.Events)
 

@@ -132,7 +132,8 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Symbol        import Symbol, SubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
 	                                      ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
 	                                      ArrayElementConstraint, RecordElementConstraint, AggregateSymbol, \
-	                                      ArrayElementResolution, RecordResolution, RecordElementResolution
+	                                      ArrayElementResolution, RecordResolution, RecordElementResolution, \
+	                                      SubprogramBoxSymbol
 	from pyVHDLModel.Type          import AnonymousType, Subtype, EnumeratedType, IntegerType, RealType, PhysicalType, \
 	                                      ArrayType, RecordTypeElement, RecordType, AccessType, FileType, ProtectedType, \
 	                                      ProtectedTypeBody
@@ -893,6 +894,20 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		Depart from a group of targets written as an aggregate, after its element associations.
 
 		:param symbol: The group of targets.
+		"""
+
+	def VisitSubprogramBoxSymbol(self, symbol: SubprogramBoxSymbol) -> None:
+		"""
+		Visit the box (``<>``) of an interface subprogram default.
+
+		:param symbol: The subprogram box symbol.
+		"""
+
+	def DepartSubprogramBoxSymbol(self, symbol: SubprogramBoxSymbol) -> None:
+		"""
+		Depart from the box (``<>``) of an interface subprogram default.
+
+		:param symbol: The subprogram box symbol.
 		"""
 
 	def VisitAssociationItem(self, item: AssociationItem) -> None:
@@ -2096,7 +2111,7 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitInterfaceSubprogramDefault(self, item: GenericSubprogramInterfaceItemMixin) -> None:
 		"""
-		Visit the interface subprogram default of a generic subprogram, before the name of the default subprogram.
+		Visit the interface subprogram default of a generic subprogram, before its subprogram name or box.
 
 		:param item: The generic subprogram.
 		"""

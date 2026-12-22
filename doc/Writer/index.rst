@@ -437,8 +437,8 @@ Subprograms
    an empty subprogram body (e.g. in a package body or an architecture). A subprogram body has a declarative part and a
    statement part. By default, the parameters are written on one line, if they fit, otherwise each on its own line. A
    generic clause of a subprogram is followed by the reserved word ``parameter`` before the parameter list. Generic
-   procedures and functions are written in a generic clause like any other generic. A method of a protected type is
-   written like a procedure or function.
+   procedures and functions are written in a generic clause like any other generic, with their interface subprogram
+   default, if any (``is <>``, ``is less``). A method of a protected type is written like a procedure or function.
 
 Subprogram instantiations
    Procedure and function instantiations are written with their generic map aspect, by default one association per

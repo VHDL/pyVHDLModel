@@ -42,12 +42,12 @@ from pyVHDLModel.Instantiation   import ProcedureInstantiation, FunctionInstanti
 from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                         GenericProcedureInterfaceItem, GenericFunctionInterfaceItem, \
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-                                        ParameterSimpleSignalInterfaceItem, InterfaceSubprogramDefault
+                                        ParameterSimpleSignalInterfaceItem
 from pyVHDLModel.Name            import SimpleName
 from pyVHDLModel.Object          import Constant, Variable
 from pyVHDLModel.Sequential      import NullStatement
 from pyVHDLModel.Subprogram      import Procedure, Function, Operator, ProcedureMethod, FunctionMethod
-from pyVHDLModel.Symbol          import SubprogramReferenceSymbol
+from pyVHDLModel.Symbol          import SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Type            import ProtectedType, ProtectedTypeBody
 
 from tests.unit                  import _subtypeSymbol
@@ -281,11 +281,7 @@ class GenericSubprograms(Testcase):
 			"""), VHDLWriter().Format(component))
 
 	def test_Function_Box_UpperCase(self) -> None:
-		function = GenericFunctionInterfaceItem(
-			"compare",
-			_subtypeSymbol("boolean"),
-			default=InterfaceSubprogramDefault.Box
-		)
+		function = GenericFunctionInterfaceItem("compare", _subtypeSymbol("boolean"), default=SubprogramBoxSymbol())
 
 		self.assertEqual(
 			"FUNCTION compare RETURN boolean IS <>",
@@ -296,14 +292,13 @@ class GenericSubprograms(Testcase):
 		function = GenericFunctionInterfaceItem(
 			"compare",
 			_subtypeSymbol("boolean"),
-			default=InterfaceSubprogramDefault.Subprogram,
-			defaultSubprogram=SubprogramReferenceSymbol(SimpleName("less"))
+			default=SubprogramReferenceSymbol(SimpleName("less"))
 		)
 
 		self.assertEqual("function compare return boolean is less", VHDLWriter().Format(function))
 
 	def test_Procedure_Box(self) -> None:
-		procedure = GenericProcedureInterfaceItem("log", default=InterfaceSubprogramDefault.Box)
+		procedure = GenericProcedureInterfaceItem("log", default=SubprogramBoxSymbol())
 
 		self.assertEqual("procedure log is <>", VHDLWriter().Format(procedure))
 

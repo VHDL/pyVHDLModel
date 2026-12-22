@@ -47,11 +47,11 @@ from pyVHDLModel.Interface       import SimpleModeViewElement, CompositeModeView
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                         ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
                                         ParameterFileInterfaceItem, ModeViewDeclaration, InterfaceGroup, GenericGroup, \
-                                        PortGroup, ParameterGroup, InterfacePackageGenericMap, \
-                                        InterfaceSubprogramDefault
+                                        PortGroup, ParameterGroup, InterfacePackageGenericMap
 from pyVHDLModel.Name            import SelectedName, SimpleName
 from pyVHDLModel.Subprogram      import Procedure
-from pyVHDLModel.Symbol          import ModeViewSymbol, PackageReferenceSymbol, SubprogramReferenceSymbol
+from pyVHDLModel.Symbol          import ModeViewSymbol, PackageReferenceSymbol, SubprogramReferenceSymbol, \
+                                        SubprogramBoxSymbol
 
 from tests.unit                  import _Element, _subtypeSymbol
 from tests.unit.Copy             import _concreteModelClasses, _copyAboveConstructor
@@ -311,27 +311,31 @@ class GenericItems(Testcase):
 
 	def test_Function_DefaultSubprogram(self) -> None:
 		subprogram = SubprogramReferenceSymbol(SimpleName("less"))
-		original =   GenericFunctionInterfaceItem(
-			"cmp",
-			_subtypeSymbol("boolean"),
-			default=InterfaceSubprogramDefault.Subprogram,
-			defaultSubprogram=subprogram
-		)
+		original =   GenericFunctionInterfaceItem("cmp", _subtypeSymbol("boolean"), default=subprogram)
 
 		copy = original.Copy()
 
-		self.assertIs(InterfaceSubprogramDefault.Subprogram, copy.Default)
-		self.assertIsNot(subprogram, copy.DefaultSubprogram)
-		self.assertIs(copy, copy.DefaultSubprogram.Parent)
-		self.assertEqual("less", copy.DefaultSubprogram.Name.Identifier)
+		self.assertIs(SubprogramReferenceSymbol, type(copy.Default))
+		self.assertIsNot(subprogram, copy.Default)
+		self.assertIs(copy, copy.Default.Parent)
+		self.assertEqual("less", copy.Default.Name.Identifier)
 
 	def test_Procedure_Box(self) -> None:
-		original = GenericProcedureInterfaceItem("log", default=InterfaceSubprogramDefault.Box)
+		box =      SubprogramBoxSymbol()
+		original = GenericProcedureInterfaceItem("log", default=box)
 
 		copy = original.Copy()
 
-		self.assertIs(InterfaceSubprogramDefault.Box, copy.Default)
-		self.assertIsNone(copy.DefaultSubprogram)
+		self.assertIs(SubprogramBoxSymbol, type(copy.Default))
+		self.assertIsNot(box, copy.Default)
+		self.assertIs(copy, copy.Default.Parent)
+
+	def test_Procedure_NoDefault(self) -> None:
+		original = GenericProcedureInterfaceItem("log")
+
+		copy = original.Copy()
+
+		self.assertIsNone(copy.Default)
 
 
 class ModeViewElements(Testcase):

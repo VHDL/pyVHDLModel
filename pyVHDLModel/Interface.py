@@ -44,7 +44,7 @@ from pyTooling.Decorators    import export, readonly
 from pyTooling.MetaClasses   import ExtendedType, abstractclass, expects
 
 from pyVHDLModel.Symbol      import Symbol, SubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol, \
-                                    SubprogramReferenceSymbol
+                                    SubprogramReferenceSymbol, SubprogramBoxSymbol, InterfaceSubprogramDefaultSymbols
 from pyVHDLModel.Base        import ModelEntity, DocumentedEntityMixin, NamedEntityMixin, OptionallyNamedEntityMixin, \
                                     MultipleNamedEntityMixin, CopyMixin, ExpressionUnion, Mode, ReservedWord
 from pyVHDLModel.Exception   import NotAChildError
@@ -517,24 +517,11 @@ class GenericInterfaceItemMixin(InterfaceItemMixin, mixin=True):
 
 
 @export
-@unique
-class InterfaceSubprogramDefault(Enum):
-	"""
-	The form of the interface subprogram default of a generic subprogram (IEEE Std 1076-2008, 6.5.4).
-	"""
-
-	NoDefault =  0  #: No default: the generic map aspect associates the actual.
-	Box =        1  #: ``is <>``: a subprogram of the same designator and a conforming profile, visible at the instance.
-	Subprogram = 2  #: ``is subprogram_name``: the named subprogram.
-
-
-@export
 class GenericSubprogramInterfaceItemMixin(GenericInterfaceItemMixin, mixin=True):
 	"""
 	A mixin-class for subprograms in a generic clause.
 
-	A generic subprogram may have an interface subprogram default (:data:`Default`): a box or the name of a subprogram
-	(:data:`DefaultSubprogram`).
+	A generic subprogram may have an interface subprogram default (:data:`Default`): the name of a subprogram or a box.
 
 	.. seealso::
 
@@ -542,71 +529,36 @@ class GenericSubprogramInterfaceItemMixin(GenericInterfaceItemMixin, mixin=True)
 	   * :class:`Generic function interface item <pyVHDLModel.Interface.GenericFunctionInterfaceItem>`
 	"""
 
-	_default:           InterfaceSubprogramDefault           #: The form of the interface subprogram default.
-	_defaultSubprogram: Nullable[SubprogramReferenceSymbol]  #: Reference to the default subprogram, or ``None``.
+	_default: Nullable[InterfaceSubprogramDefaultSymbols]  #: The interface subprogram default, or ``None``.
 
-	def __init__(
-		self,
-		default:           InterfaceSubprogramDefault,
-		defaultSubprogram: Nullable[SubprogramReferenceSymbol]
-	) -> None:
+	def __init__(self, default: Nullable[InterfaceSubprogramDefaultSymbols]) -> None:
 		"""
 		Initializes a subprogram in a generic clause with its interface subprogram default.
 
-		:param default:           The form of the interface subprogram default.
-		:param defaultSubprogram: Reference to the default subprogram, if ``default`` is
-		                          ``InterfaceSubprogramDefault.Subprogram``, else ``None``.
-		:raises ValueError:       If parameter 'default' is ``None``.
-		:raises TypeError:        If parameter 'default' is not of type :class:`InterfaceSubprogramDefault`.
-		:raises TypeError:        If parameter 'defaultSubprogram' is not of type
-		                          :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`.
-		:raises ValueError:       If parameter 'defaultSubprogram' is ``None``, but parameter 'default' is
-		                          ``InterfaceSubprogramDefault.Subprogram``.
-		:raises ValueError:       If parameter 'defaultSubprogram' is given, but parameter 'default' isn't
-		                          ``InterfaceSubprogramDefault.Subprogram``.
+		:param default:    The interface subprogram default: a reference to a subprogram or a box, or ``None``, if the
+		                   generic subprogram has no default.
+		:raises TypeError: If parameter 'default' is not of type :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol` or
+		                   :class:`~pyVHDLModel.Symbol.SubprogramBoxSymbol`.
 		"""
 		GenericInterfaceItemMixin.__init__(self)
 
-		if default is None:
-			raise ValueError("Parameter 'default' is None.")
-		elif not isinstance(default, InterfaceSubprogramDefault):
-			ex = TypeError("Parameter 'default' is not of type 'InterfaceSubprogramDefault'.")
+		if default is not None and not isinstance(default, (SubprogramReferenceSymbol, SubprogramBoxSymbol)):
+			ex = TypeError("Parameter 'default' is not of type 'SubprogramReferenceSymbol' or 'SubprogramBoxSymbol'.")
 			ex.add_note(f"Got type '{getFullyQualifiedName(default)}'.")
 			raise ex
 
-		if defaultSubprogram is not None and not isinstance(defaultSubprogram, SubprogramReferenceSymbol):
-			ex = TypeError("Parameter 'defaultSubprogram' is not of type 'SubprogramReferenceSymbol'.")
-			ex.add_note(f"Got type '{getFullyQualifiedName(defaultSubprogram)}'.")
-			raise ex
-		elif defaultSubprogram is None and default is InterfaceSubprogramDefault.Subprogram:
-			raise ValueError("Parameter 'defaultSubprogram' is None, but parameter 'default' is 'Subprogram'.")
-		elif defaultSubprogram is not None and default is not InterfaceSubprogramDefault.Subprogram:
-			ex = ValueError("Parameter 'defaultSubprogram' is given, but parameter 'default' isn't 'Subprogram'.")
-			ex.add_note(f"Got value '{default}'.")
-			raise ex
-
-		self._default =           default
-		self._defaultSubprogram = defaultSubprogram
-		if defaultSubprogram is not None:
-			defaultSubprogram.Parent = self
+		self._default = default
+		if default is not None:
+			default.Parent = self
 
 	@readonly
-	def Default(self) -> InterfaceSubprogramDefault:
+	def Default(self) -> Nullable[InterfaceSubprogramDefaultSymbols]:
 		"""
-		Read-only property to access the form of the interface subprogram default (:attr:`_default`).
+		Read-only property to access the interface subprogram default (:attr:`_default`).
 
-		:returns: The form of the interface subprogram default.
+		:returns: The interface subprogram default, or ``None`` if not set.
 		"""
 		return self._default
-
-	@readonly
-	def DefaultSubprogram(self) -> Nullable[SubprogramReferenceSymbol]:
-		"""
-		Read-only property to access the reference to the default subprogram (:attr:`_defaultSubprogram`).
-
-		:returns: The reference to the default subprogram, or ``None`` if not set.
-		"""
-		return self._defaultSubprogram
 
 	def _VisitDefault(self, visitor: Visitor) -> None:
 		"""
@@ -614,18 +566,17 @@ class GenericSubprogramInterfaceItemMixin(GenericInterfaceItemMixin, mixin=True)
 
 		:param visitor: The visitor receiving the events.
 		"""
-		if self._default is not InterfaceSubprogramDefault.NoDefault:
+		if self._default is not None:
 			visitor.VisitInterfaceSubprogramDefault(self)
-			if self._defaultSubprogram is not None:
-				self._defaultSubprogram.Visit(visitor)
+			self._default.Visit(visitor)
 
-	def _CopyDefault(self) -> Nullable[SubprogramReferenceSymbol]:
+	def _CopyDefault(self) -> Nullable[InterfaceSubprogramDefaultSymbols]:
 		"""
-		Return a copy of the reference to the default subprogram for a copy of this generic subprogram.
+		Return a copy of the interface subprogram default for a copy of this generic subprogram.
 
-		:returns: The copied reference, or ``None`` if not set.
+		:returns: The copied interface subprogram default, or ``None`` if not set.
 		"""
-		return None if self._defaultSubprogram is None else self._defaultSubprogram.Copy()
+		return None if self._default is None else self._default.Copy()
 
 
 @export
@@ -871,37 +822,27 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 	"""
 	def __init__(
 		self,
-		identifier:        str,
-		parameterItems:    Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
-		default:           InterfaceSubprogramDefault =                      InterfaceSubprogramDefault.NoDefault,
-		defaultSubprogram: Nullable[SubprogramReferenceSymbol] =             None,
-		documentation:     Nullable[str] =                                   None,
-		parameterGroups:   Nullable[Iterable[ParameterGroup]] =              None,
-		parent:            Nullable[ModelEntity] =                           None
+		identifier:      str,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		default:         Nullable[InterfaceSubprogramDefaultSymbols] =     None,
+		documentation:   Nullable[str] =                                   None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None,
+		parent:          Nullable[ModelEntity] =                           None
 	) -> None:
 		"""
 		Initializes a procedure in a generic clause.
 
-		:param identifier:        The identifier of a model entity.
-		:param parameterItems:    Optional, list of all parameters, in declaration order. Default: ``None``, no
-		                          parameters.
-		:param default:           Optional, the form of the interface subprogram default.
-		                          Default: ``InterfaceSubprogramDefault.NoDefault``, no default.
-		:param defaultSubprogram: Optional, reference to the default subprogram, if ``default`` is
-		                          ``InterfaceSubprogramDefault.Subprogram``. Default: ``None``, no default subprogram.
-		:param documentation:     Optional, the documentation comment associated with this declaration.
-		                          Default: ``None``, no documentation.
-		:param parameterGroups:   Optional, list of parameter groups partitioning the parameters, in declaration order.
-		                          Default: ``None``, one unnamed parameter group.
-		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
-		:raises ValueError:       If parameter 'default' is ``None``.
-		:raises TypeError:        If parameter 'default' is not of type :class:`InterfaceSubprogramDefault`.
-		:raises TypeError:        If parameter 'defaultSubprogram' is not of type
-		                          :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`.
-		:raises ValueError:       If parameter 'defaultSubprogram' is ``None``, but parameter 'default' is
-		                          ``InterfaceSubprogramDefault.Subprogram``.
-		:raises ValueError:       If parameter 'defaultSubprogram' is given, but parameter 'default' isn't
-		                          ``InterfaceSubprogramDefault.Subprogram``.
+		:param identifier:      The identifier of a model entity.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param default:         Optional, the interface subprogram default: a reference to a subprogram (``is name``) or a
+		                        box (``is <>``). Default: ``None``, no default.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError:      If parameter 'default' is not of type :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`
+		                        or :class:`~pyVHDLModel.Symbol.SubprogramBoxSymbol`.
 		"""
 		super().__init__(
 			identifier,
@@ -910,7 +851,7 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 			parameterGroups=parameterGroups,
 			parent=parent
 		)
-		GenericSubprogramInterfaceItemMixin.__init__(self, default, defaultSubprogram)
+		GenericSubprogramInterfaceItemMixin.__init__(self, default)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -927,8 +868,8 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 		"""
 		Create a copy of this generic procedure.
 
-		The copy has no parent. Its parameters and its default subprogram are copies of this procedure's parameters and
-		default subprogram, the parameters grouped as these are.
+		The copy has no parent. Its parameters and its default are copies of this procedure's parameters and default, the
+		parameters grouped as these are.
 
 		:returns: The new generic procedure.
 		"""
@@ -936,7 +877,6 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 		return self._ModelClass()(
 			self._identifier,
 			parameterItems,
-			self._default,
 			self._CopyDefault(),
 			documentation=self._documentation,
 			parameterGroups=parameterGroups
@@ -956,43 +896,33 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 	      --                ^^^                                            <- Identifier
 	      --                    ^^^^^^^^^^^^^^                             <- ParameterItems
 	      --                                           ^^^^^^^             <- ReturnType
-	      --                                                      ^^^^     <- optional DefaultSubprogram
+	      --                                                      ^^^^     <- optional Default
 	"""
 	def __init__(
 		self,
-		identifier:        str,
-		returnType:        SubtypeSymbol,
-		parameterItems:    Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
-		default:           InterfaceSubprogramDefault =                      InterfaceSubprogramDefault.NoDefault,
-		defaultSubprogram: Nullable[SubprogramReferenceSymbol] =             None,
-		documentation:     Nullable[str] =                                   None,
-		parameterGroups:   Nullable[Iterable[ParameterGroup]] =              None,
-		parent:            Nullable[ModelEntity] =                           None
+		identifier:      str,
+		returnType:      SubtypeSymbol,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		default:         Nullable[InterfaceSubprogramDefaultSymbols] =     None,
+		documentation:   Nullable[str] =                                   None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None,
+		parent:          Nullable[ModelEntity] =                           None
 	) -> None:
 		"""
 		Initializes a function in a generic clause.
 
-		:param identifier:        The identifier of a model entity.
-		:param returnType:        Reference to the subtype of the function's return value.
-		:param parameterItems:    Optional, list of all parameters, in declaration order. Default: ``None``, no
-		                          parameters.
-		:param default:           Optional, the form of the interface subprogram default.
-		                          Default: ``InterfaceSubprogramDefault.NoDefault``, no default.
-		:param defaultSubprogram: Optional, reference to the default subprogram, if ``default`` is
-		                          ``InterfaceSubprogramDefault.Subprogram``. Default: ``None``, no default subprogram.
-		:param documentation:     Optional, the documentation comment associated with this declaration.
-		                          Default: ``None``, no documentation.
-		:param parameterGroups:   Optional, list of parameter groups partitioning the parameters, in declaration order.
-		                          Default: ``None``, one unnamed parameter group.
-		:param parent:            Optional, the parent model entity of this entity. Default: ``None``, no parent.
-		:raises ValueError:       If parameter 'default' is ``None``.
-		:raises TypeError:        If parameter 'default' is not of type :class:`InterfaceSubprogramDefault`.
-		:raises TypeError:        If parameter 'defaultSubprogram' is not of type
-		                          :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`.
-		:raises ValueError:       If parameter 'defaultSubprogram' is ``None``, but parameter 'default' is
-		                          ``InterfaceSubprogramDefault.Subprogram``.
-		:raises ValueError:       If parameter 'defaultSubprogram' is given, but parameter 'default' isn't
-		                          ``InterfaceSubprogramDefault.Subprogram``.
+		:param identifier:      The identifier of a model entity.
+		:param returnType:      Reference to the subtype of the function's return value.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param default:         Optional, the interface subprogram default: a reference to a subprogram (``is name``) or a
+		                        box (``is <>``). Default: ``None``, no default.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError:      If parameter 'default' is not of type :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`
+		                        or :class:`~pyVHDLModel.Symbol.SubprogramBoxSymbol`.
 		"""
 		super().__init__(
 			identifier,
@@ -1002,7 +932,7 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 			parameterGroups=parameterGroups,
 			parent=parent
 		)
-		GenericSubprogramInterfaceItemMixin.__init__(self, default, defaultSubprogram)
+		GenericSubprogramInterfaceItemMixin.__init__(self, default)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1021,8 +951,8 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 		"""
 		Create a copy of this generic function.
 
-		The copy has no parent. Its return type, parameters and default subprogram are copies of this function's return
-		type, parameters and default subprogram, the parameters grouped as these are.
+		The copy has no parent. Its return type, parameters and default are copies of this function's return type,
+		parameters and default, the parameters grouped as these are.
 
 		:returns: The new generic function.
 		"""
@@ -1031,7 +961,6 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 			self._identifier,
 			self._returnType.Copy(),
 			parameterItems,
-			self._default,
 			self._CopyDefault(),
 			documentation=self._documentation,
 			parameterGroups=parameterGroups

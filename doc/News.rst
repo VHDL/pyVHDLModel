@@ -71,6 +71,11 @@ Version 0.47.0 (2026)
      body of a function whose designator is an operator symbol, and :class:`~pyVHDLModel.Subprogram.ProcedureMethodBody`
      and :class:`~pyVHDLModel.Subprogram.FunctionMethodBody`, the bodies of the methods in a protected type body (new).
      An operator body reports the events of a function body.
+   * A package instantiation instantiates the package body of its uninstantiated package (IEEE Std 1076-2008, 4.9): it
+     copies the declared items of the package body depending on a generic, a subprogram body with its declared items and
+     statements, and the declarations of the package these complete, e.g. a subprogram declaration whose body names a
+     generic (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.Instantiate`). Its package body is the package
+     body of the uninstantiated package, on which it depends in the dependency graph.
 
    .. rubric:: Changes
 

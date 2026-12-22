@@ -325,7 +325,34 @@ class BindingIndication(ModelEntity, GenericMapAspectMixin, PortMapAspectMixin):
 
 
 @export
-class AllInstantiationList(ModelEntity):
+@abstractclass
+class InstantiationListMarker(ModelEntity):
+	"""
+	Represents the base-class of the instantiation lists ``all`` and ``others``, which stand for the whole list of
+	instantiation labels (IEEE Std 1076-2008, 7.3.1: ``instantiation_list ::= instantiation_label { ,
+	instantiation_label } | others | all``).
+
+	.. seealso::
+
+	   * :class:`All instantiation list <pyVHDLModel.Configuration.AllInstantiationList>`
+	   * :class:`Others instantiation list <pyVHDLModel.Configuration.OthersInstantiationList>`
+	"""
+
+	_RESERVED_WORD: ClassVar[ReservedWord]  #: The reserved word of this instantiation list.
+
+	def __str__(self) -> str:
+		"""
+		Formats the instantiation list as its reserved word.
+
+		**Format:** ``all`` or ``others``
+
+		:returns: Formatted instantiation list.
+		"""
+		return str(self._RESERVED_WORD)
+
+
+@export
+class AllInstantiationList(InstantiationListMarker):
 	"""
 	Represents an instantiation list naming ``all`` instances of a component.
 
@@ -348,19 +375,9 @@ class AllInstantiationList(ModelEntity):
 		visitor.VisitAllInstantiationList(self)
 		visitor.DepartAllInstantiationList(self)
 
-	def __str__(self) -> str:
-		"""
-		Formats the ``all`` instantiation list.
-
-		**Format:** ``all``
-
-		:returns: Formatted ``all`` instantiation list.
-		"""
-		return str(self._RESERVED_WORD)
-
 
 @export
-class OthersInstantiationList(ModelEntity):
+class OthersInstantiationList(InstantiationListMarker):
 	"""
 	Represents an instantiation list naming all instances not configured elsewhere.
 
@@ -383,18 +400,8 @@ class OthersInstantiationList(ModelEntity):
 		visitor.VisitOthersInstantiationList(self)
 		visitor.DepartOthersInstantiationList(self)
 
-	def __str__(self) -> str:
-		"""
-		Formats the ``others`` instantiation list.
 
-		**Format:** ``others``
-
-		:returns: Formatted ``others`` instantiation list.
-		"""
-		return str(self._RESERVED_WORD)
-
-
-InstantiationListUnion = Union[list[Name], AllInstantiationList, OthersInstantiationList]
+InstantiationListUnion = Union[list[Name], InstantiationListMarker]
 
 
 @export
@@ -441,7 +448,7 @@ class ComponentConfiguration(ModelEntity, DocumentedEntityMixin):
 		super().__init__(parent)
 		DocumentedEntityMixin.__init__(self, documentation)
 
-		if isinstance(instantiationList, (AllInstantiationList, OthersInstantiationList)):
+		if isinstance(instantiationList, InstantiationListMarker):
 			self._instantiationList = instantiationList
 			instantiationList.Parent = self
 		else:

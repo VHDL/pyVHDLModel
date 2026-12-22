@@ -51,7 +51,7 @@ from pyVHDLModel.Name        import SelectedName, SimpleName
 from pyVHDLModel.Symbol      import PossibleReference, Symbol
 from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
 from pyVHDLModel.Declaration import Alias
-from pyVHDLModel.Subprogram  import Procedure, SubprogramSignature
+from pyVHDLModel.Subprogram  import ProcedureDeclaration, SubprogramSignature
 from pyVHDLModel.Predefined  import PredefinedPackage
 
 
@@ -150,7 +150,7 @@ class Std_Logic_TextIO_Synopsys(PredefinedPackage):
 			:param identifier:     The procedure's identifier.
 			:param parameterItems: The parameters, in declaration order.
 			"""
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=parameterItems), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=parameterItems), self._procedures)
 
 		def reads(identifier: str, typeName: str) -> None:
 			"""

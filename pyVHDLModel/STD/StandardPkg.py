@@ -47,7 +47,7 @@ from pyVHDLModel.Type        import BaseType, FullType, EnumeratedType, IntegerT
                                     PhysicalUnit, ArrayType, Subtype, LogicalOperatorsMixin, MatchingOperatorsMixin
 from pyVHDLModel.Interface   import ParameterSimpleSignalInterfaceItem
 from pyVHDLModel.Declaration import Attribute
-from pyVHDLModel.Subprogram  import Function, PredefinedFunction, PredefinedOperation
+from pyVHDLModel.Subprogram  import FunctionDeclaration, PredefinedFunction, PredefinedOperation
 from pyVHDLModel.Predefined  import PredefinedPackage, PredefinedPackageBody
 
 
@@ -529,7 +529,7 @@ class Standard(PredefinedPackage):
 		delayLength._baseType = time
 		self._DeclareItem(delayLength, self._subtypes)
 
-		now =                    Function("now", self._TypeMark("delay_length"), isPure=False)
+		now =                    FunctionDeclaration("now", self._TypeMark("delay_length"), isPure=False)
 		self._DeclareSubprogram(now, self._functions)
 
 		for identifier, low in (

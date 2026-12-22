@@ -41,7 +41,7 @@ from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 from pyVHDLModel.Symbol     import SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, ResolutionFunctionSymbol
 from pyVHDLModel.Type       import EnumeratedType, ArrayType, Subtype, MatchingOperatorsMixin
 from pyVHDLModel.Interface  import ParameterSimpleSignalInterfaceItem
-from pyVHDLModel.Subprogram import Procedure, Function, Operator, PredefinedOperation
+from pyVHDLModel.Subprogram import ProcedureDeclaration, FunctionDeclaration, OperatorDeclaration, PredefinedOperation
 
 
 @export
@@ -117,7 +117,7 @@ class Std_Logic_1164(PredefinedPackage):
 		self._DeclareItem(stdULogicVector, self._types)
 
 		self._DeclareSubprogram(
-			Function("resolved", self._TypeMark("std_ulogic"), parameterItems=(
+			FunctionDeclaration("resolved", self._TypeMark("std_ulogic"), parameterItems=(
 				self._InParameter(("s",), self._TypeMark("std_ulogic_vector")),
 			)),
 			self._functions
@@ -154,7 +154,7 @@ class Std_Logic_1164(PredefinedPackage):
 		logicalOperators = ("and", "nand", "or", "nor", "xor", "xnor")
 		for operatorSymbol in logicalOperators:
 			self._DeclareSubprogram(
-				Operator(operatorSymbol, self._TypeMark("ux01"), parameterItems=(
+				OperatorDeclaration(operatorSymbol, self._TypeMark("ux01"), parameterItems=(
 					self._InParameter(("l",), self._TypeMark("std_ulogic")),
 					self._InParameter(("r",), self._TypeMark("std_ulogic"))
 				)),
@@ -162,7 +162,7 @@ class Std_Logic_1164(PredefinedPackage):
 			)
 
 		self._DeclareSubprogram(
-			Operator("not", self._TypeMark("ux01"), parameterItems=(
+			OperatorDeclaration("not", self._TypeMark("ux01"), parameterItems=(
 				self._InParameter(("l",), self._TypeMark("std_ulogic")),
 			)),
 			self._functions
@@ -170,14 +170,14 @@ class Std_Logic_1164(PredefinedPackage):
 
 		for operatorSymbol in logicalOperators:
 			self._DeclareSubprogram(
-				Operator(operatorSymbol, self._TypeMark("std_ulogic_vector"), parameterItems=(
+				OperatorDeclaration(operatorSymbol, self._TypeMark("std_ulogic_vector"), parameterItems=(
 					self._InParameter(("l", "r"), self._TypeMark("std_ulogic_vector")),
 				)),
 				self._functions
 			)
 
 		self._DeclareSubprogram(
-			Operator("not", self._TypeMark("std_ulogic_vector"), parameterItems=(
+			OperatorDeclaration("not", self._TypeMark("std_ulogic_vector"), parameterItems=(
 				self._InParameter(("l",), self._TypeMark("std_ulogic_vector")),
 			)),
 			self._functions
@@ -185,14 +185,14 @@ class Std_Logic_1164(PredefinedPackage):
 
 		for operatorSymbol in logicalOperators:
 			self._DeclareSubprogram(
-				Operator(operatorSymbol, self._TypeMark("std_ulogic_vector"), parameterItems=(
+				OperatorDeclaration(operatorSymbol, self._TypeMark("std_ulogic_vector"), parameterItems=(
 					self._InParameter(("l",), self._TypeMark("std_ulogic_vector")),
 					self._InParameter(("r",), self._TypeMark("std_ulogic"))
 				)),
 				self._functions
 			)
 			self._DeclareSubprogram(
-				Operator(operatorSymbol, self._TypeMark("std_ulogic_vector"), parameterItems=(
+				OperatorDeclaration(operatorSymbol, self._TypeMark("std_ulogic_vector"), parameterItems=(
 					self._InParameter(("l",), self._TypeMark("std_ulogic")),
 					self._InParameter(("r",), self._TypeMark("std_ulogic_vector"))
 				)),
@@ -201,7 +201,7 @@ class Std_Logic_1164(PredefinedPackage):
 
 		for operatorSymbol in logicalOperators:
 			self._DeclareSubprogram(
-				Operator(operatorSymbol, self._TypeMark("std_ulogic"), parameterItems=(
+				OperatorDeclaration(operatorSymbol, self._TypeMark("std_ulogic"), parameterItems=(
 					self._InParameter(("l",), self._TypeMark("std_ulogic_vector")),
 				)),
 				self._functions
@@ -209,7 +209,7 @@ class Std_Logic_1164(PredefinedPackage):
 
 		for operatorSymbol in ("sll", "srl", "rol", "ror"):
 			self._DeclareSubprogram(
-				Operator(operatorSymbol, self._TypeMark("std_ulogic_vector"), parameterItems=(
+				OperatorDeclaration(operatorSymbol, self._TypeMark("std_ulogic_vector"), parameterItems=(
 					self._InParameter(("l",), self._TypeMark("std_ulogic_vector")),
 					self._InParameter(("r",), self._TypeMark("integer"))
 				)),
@@ -221,7 +221,7 @@ class Std_Logic_1164(PredefinedPackage):
 			("to_bitvector", "std_ulogic_vector", "bit_vector")
 		):
 			self._DeclareSubprogram(
-				Function(identifier, self._TypeMark(returnType), parameterItems=(
+				FunctionDeclaration(identifier, self._TypeMark(returnType), parameterItems=(
 					self._InParameter(("s",), self._TypeMark(subtype)),
 					self._InParameter(("xmap",), self._TypeMark("bit"), CharacterLiteral("0"))
 				)),
@@ -236,7 +236,7 @@ class Std_Logic_1164(PredefinedPackage):
 			("to_stdulogicvector", "s", "std_logic_vector",  "std_ulogic_vector")
 		):
 			self._DeclareSubprogram(
-				Function(identifier, self._TypeMark(returnType), parameterItems=(
+				FunctionDeclaration(identifier, self._TypeMark(returnType), parameterItems=(
 					self._InParameter((parameter,), self._TypeMark(subtype)),
 				)),
 				self._functions
@@ -269,7 +269,7 @@ class Std_Logic_1164(PredefinedPackage):
 			("bit",               "std_ulogic")
 		):
 			self._DeclareSubprogram(
-				Function("to_01", self._TypeMark(returnType), parameterItems=(
+				FunctionDeclaration("to_01", self._TypeMark(returnType), parameterItems=(
 					self._InParameter(("s",), self._TypeMark(subtype)),
 					self._InParameter(("xmap",), self._TypeMark("std_ulogic"), CharacterLiteral("0"))
 				)),
@@ -288,14 +288,14 @@ class Std_Logic_1164(PredefinedPackage):
 				("b", "bit",               scalarReturnType)
 			):
 				self._DeclareSubprogram(
-					Function(identifier, self._TypeMark(returnType), parameterItems=(
+					FunctionDeclaration(identifier, self._TypeMark(returnType), parameterItems=(
 						self._InParameter((parameter,), self._TypeMark(subtype)),
 					)),
 					self._functions
 				)
 
 		self._DeclareSubprogram(
-			Operator("??", self._TypeMark("boolean"), parameterItems=(
+			OperatorDeclaration("??", self._TypeMark("boolean"), parameterItems=(
 				self._InParameter(("l",), self._TypeMark("std_ulogic")),
 			)),
 			self._functions
@@ -303,7 +303,7 @@ class Std_Logic_1164(PredefinedPackage):
 
 		for identifier in ("rising_edge", "falling_edge"):
 			self._DeclareSubprogram(
-				Function(identifier, self._TypeMark("boolean"), parameterItems=(
+				FunctionDeclaration(identifier, self._TypeMark("boolean"), parameterItems=(
 					ParameterSimpleSignalInterfaceItem(("s",), Mode.In, self._TypeMark("std_ulogic")),
 				)),
 				self._functions
@@ -311,7 +311,7 @@ class Std_Logic_1164(PredefinedPackage):
 
 		for subtype in ("std_ulogic_vector", "std_ulogic"):
 			self._DeclareSubprogram(
-				Function("is_x", self._TypeMark("boolean"), parameterItems=(
+				FunctionDeclaration("is_x", self._TypeMark("boolean"), parameterItems=(
 					self._InParameter(("s",), self._TypeMark(subtype)),
 				)),
 				self._functions
@@ -325,7 +325,7 @@ class Std_Logic_1164(PredefinedPackage):
 			("to_hstring", "to_hex_string")
 		):
 			self._DeclareSubprogram(
-				Function(identifier, self._TypeMark("string"), parameterItems=(
+				FunctionDeclaration(identifier, self._TypeMark("string"), parameterItems=(
 					self._InParameter(("VALUE",), self._TypeMark("std_ulogic_vector")),
 				)),
 				self._functions
@@ -334,7 +334,7 @@ class Std_Logic_1164(PredefinedPackage):
 
 		for subtype in ("std_ulogic", "std_ulogic_vector"):
 			self._DeclareSubprogram(
-				Procedure("read", parameterItems=(
+				ProcedureDeclaration("read", parameterItems=(
 					self._LineParameter(),
 					self._OutParameter(("VALUE",), self._TypeMark(subtype)),
 					self._OutParameter(("GOOD",), self._TypeMark("boolean"))
@@ -342,7 +342,7 @@ class Std_Logic_1164(PredefinedPackage):
 				self._procedures
 			)
 			self._DeclareSubprogram(
-				Procedure("read", parameterItems=(
+				ProcedureDeclaration("read", parameterItems=(
 					self._LineParameter(),
 					self._OutParameter(("VALUE",), self._TypeMark(subtype))
 				)),
@@ -351,7 +351,7 @@ class Std_Logic_1164(PredefinedPackage):
 
 		for subtype in ("std_ulogic", "std_ulogic_vector"):
 			self._DeclareSubprogram(
-				Procedure("write", parameterItems=(
+				ProcedureDeclaration("write", parameterItems=(
 					self._LineParameter(),
 					self._InParameter(("VALUE",), self._TypeMark(subtype)),
 					*self._JustificationParameters()
@@ -372,7 +372,7 @@ class Std_Logic_1164(PredefinedPackage):
 			("hread", "hex_read")
 		):
 			self._DeclareSubprogram(
-				Procedure(identifier, parameterItems=(
+				ProcedureDeclaration(identifier, parameterItems=(
 					self._LineParameter(),
 					self._OutParameter(("VALUE",), self._TypeMark("std_ulogic_vector")),
 					self._OutParameter(("GOOD",), self._TypeMark("boolean"))
@@ -380,7 +380,7 @@ class Std_Logic_1164(PredefinedPackage):
 				self._procedures
 			)
 			self._DeclareSubprogram(
-				Procedure(identifier, parameterItems=(
+				ProcedureDeclaration(identifier, parameterItems=(
 					self._LineParameter(),
 					self._OutParameter(("VALUE",), self._TypeMark("std_ulogic_vector"))
 				)),
@@ -410,7 +410,7 @@ class Std_Logic_1164(PredefinedPackage):
 			("hwrite", "hex_write")
 		):
 			self._DeclareSubprogram(
-				Procedure(identifier, parameterItems=(
+				ProcedureDeclaration(identifier, parameterItems=(
 					self._LineParameter(),
 					self._InParameter(("VALUE",), self._TypeMark("std_ulogic_vector")),
 					*self._JustificationParameters()

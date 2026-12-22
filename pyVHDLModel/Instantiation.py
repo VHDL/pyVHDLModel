@@ -52,7 +52,7 @@ from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixi
 from pyVHDLModel.Interface   import GenericInterfaceItemMixin, GenericSubprogramInterfaceItemMixin, \
                                     GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                     GenericPackageInterfaceItem, SingleGenericConstantDeclaration
-from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram
+from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram, SubprogramWithoutBodyMixin
 from pyVHDLModel.Symbol      import Symbol, PackageReferenceSymbol, SubprogramReferenceSymbol, SubtypeSymbol
 
 if TYPE_CHECKING:
@@ -132,7 +132,7 @@ class SubprogramInstantiationMixin(GenericInstantiationMixin, GenericMapAspectMi
 
 
 @export
-class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
+class ProcedureInstantiation(Procedure, SubprogramWithoutBodyMixin, SubprogramInstantiationMixin):
 	"""
 	Represents the instantiation of a generic procedure.
 
@@ -152,8 +152,6 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 		genericAssociationItems: Nullable[Iterable[GenericAssociationItem]] = None,
 		genericItems: Nullable[Iterable] = None,
 		parameterItems: Nullable[Iterable] = None,
-		declaredItems: Nullable[Iterable] = None,
-		statements: Nullable[Iterable] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None,
 		genericGroups: Nullable[Iterable] = None,
@@ -170,10 +168,6 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 		                                Default: ``None``, no generics.
 		:param parameterItems:          Optional, list of all parameters, in declaration order.
 		                                Default: ``None``, no parameters.
-		:param declaredItems:           Optional, list of all declared items in this sequential declaration region.
-		                                Default: ``None``, no declared items.
-		:param statements:              Optional, list of all sequential statements in the subprogram's body.
-		                                Default: ``None``, no statements.
 		:param documentation:           Optional, the documentation comment associated with this declaration.
 		                                Default: ``None``, no documentation.
 		:param parent:                  Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -182,17 +176,8 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 		:param parameterGroups:         Optional, list of parameter groups partitioning the parameters, in declaration
 		                                order. Default: ``None``, one unnamed parameter group.
 		"""
-		super().__init__(
-			identifier,
-			genericItems,
-			parameterItems,
-			declaredItems,
-			statements,
-			documentation,
-			parent,
-			genericGroups,
-			parameterGroups
-		)
+		super().__init__(identifier, documentation, parent)
+		SubprogramWithoutBodyMixin.__init__(self, genericItems, parameterItems, genericGroups, parameterGroups)
 		SubprogramInstantiationMixin.__init__(self, subprogramReference, genericAssociationItems)
 
 	def Copy(self) -> Self:
@@ -224,7 +209,7 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 
 
 @export
-class FunctionInstantiation(Function, SubprogramInstantiationMixin):
+class FunctionInstantiation(Function, SubprogramWithoutBodyMixin, SubprogramInstantiationMixin):
 	"""
 	Represents the instantiation of a generic function.
 
@@ -245,8 +230,6 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 		genericAssociationItems: Nullable[Iterable[GenericAssociationItem]] = None,
 		genericItems: Nullable[Iterable] = None,
 		parameterItems: Nullable[Iterable] = None,
-		declaredItems: Nullable[Iterable] = None,
-		statements: Nullable[Iterable] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None,
 		genericGroups: Nullable[Iterable] = None,
@@ -267,10 +250,6 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 		                                Default: ``None``, no generics.
 		:param parameterItems:          Optional, list of all parameters, in declaration order.
 		                                Default: ``None``, no parameters.
-		:param declaredItems:           Optional, list of all declared items in this sequential declaration region.
-		                                Default: ``None``, no declared items.
-		:param statements:              Optional, list of all sequential statements in the subprogram's body.
-		                                Default: ``None``, no statements.
 		:param documentation:           Optional, the documentation comment associated with this declaration.
 		                                Default: ``None``, no documentation.
 		:param parent:                  Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -279,19 +258,8 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 		:param parameterGroups:         Optional, list of parameter groups partitioning the parameters, in declaration
 		                                order. Default: ``None``, one unnamed parameter group.
 		"""
-		Subprogram.__init__(
-			self,
-			identifier,
-			isPure,
-			genericItems,
-			parameterItems,
-			declaredItems,
-			statements,
-			documentation,
-			parent,
-			genericGroups,
-			parameterGroups
-		)
+		Subprogram.__init__(self, identifier, isPure, documentation, parent)
+		SubprogramWithoutBodyMixin.__init__(self, genericItems, parameterItems, genericGroups, parameterGroups)
 		SubprogramInstantiationMixin.__init__(self, subprogramReference, genericAssociationItems)
 
 		self._returnType = None

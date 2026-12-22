@@ -40,6 +40,7 @@ from typing                   import TYPE_CHECKING, ClassVar, Generator, Iterabl
 
 from pyTooling.Common         import getFullyQualifiedName
 from pyTooling.Decorators     import export, readonly
+from pyTooling.MetaClasses    import abstractclass
 from pyTooling.Warning        import WarningCollector
 
 from pyVHDLModel.Base         import ExpressionUnion, ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin, \
@@ -195,7 +196,34 @@ class Attribute(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 
 
 @export
-class AllEntityNameList(ModelEntity):
+@abstractclass
+class EntityNameListMarker(ModelEntity):
+	"""
+	Represents the base-class of the entity name lists ``all`` and ``others``, which stand for the whole list of entity
+	designators (IEEE Std 1076-2008, 7.2: ``entity_name_list ::= entity_designator { , entity_designator } | others |
+	all``).
+
+	.. seealso::
+
+	   * :class:`All entity name list <pyVHDLModel.Declaration.AllEntityNameList>`
+	   * :class:`Others entity name list <pyVHDLModel.Declaration.OthersEntityNameList>`
+	"""
+
+	_RESERVED_WORD: ClassVar[_ReservedWord]  #: The reserved word of this entity name list.
+
+	def __str__(self) -> str:
+		"""
+		Formats the entity name list as its reserved word.
+
+		**Format:** ``all`` or ``others``
+
+		:returns: Formatted entity name list.
+		"""
+		return str(self._RESERVED_WORD)
+
+
+@export
+class AllEntityNameList(EntityNameListMarker):
 	"""
 	Represents an entity name list naming ``all`` named entities of an entity class.
 
@@ -218,19 +246,9 @@ class AllEntityNameList(ModelEntity):
 		visitor.VisitAllEntityNameList(self)
 		visitor.DepartAllEntityNameList(self)
 
-	def __str__(self) -> str:
-		"""
-		Formats the ``all`` entity name list.
-
-		**Format:** ``all``
-
-		:returns: Formatted ``all`` entity name list.
-		"""
-		return str(self._RESERVED_WORD)
-
 
 @export
-class OthersEntityNameList(ModelEntity):
+class OthersEntityNameList(EntityNameListMarker):
 	"""
 	Represents an entity name list naming the named entities of an entity class not named by a previous specification.
 
@@ -253,18 +271,8 @@ class OthersEntityNameList(ModelEntity):
 		visitor.VisitOthersEntityNameList(self)
 		visitor.DepartOthersEntityNameList(self)
 
-	def __str__(self) -> str:
-		"""
-		Formats the ``others`` entity name list.
 
-		**Format:** ``others``
-
-		:returns: Formatted ``others`` entity name list.
-		"""
-		return str(self._RESERVED_WORD)
-
-
-EntityNameListUnion = Union[list[Name], AllEntityNameList, OthersEntityNameList]
+EntityNameListUnion = Union[list[Name], EntityNameListMarker]
 """
 Entity name list of an attribute specification: a list of names, or the reserved word ``all`` or ``others`` (IEEE Std
 1076-2008, 7.2).
@@ -290,7 +298,7 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 
 	def __init__(
 		self,
-		identifiers: Iterable[Name] | AllEntityNameList | OthersEntityNameList,
+		identifiers: Iterable[Name] | EntityNameListMarker,
 		attribute: Name,
 		entityClass: EntityClass,
 		expression: ExpressionUnion,
@@ -308,8 +316,8 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'identifiers' is ``None``.
-		:raises TypeError:    If parameter 'identifiers' is not iterable and not an :class:`AllEntityNameList` or
-		                      :class:`OthersEntityNameList`.
+		:raises TypeError:    If parameter 'identifiers' is not iterable and not an :class:`EntityNameListMarker`
+		                      (:class:`AllEntityNameList`, :class:`OthersEntityNameList`).
 		:raises TypeError:    If an element of parameter 'identifiers' is not of type :class:`~pyVHDLModel.Name.Name`.
 		"""
 		super().__init__(parent)
@@ -317,7 +325,7 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 
 		if identifiers is None:
 			raise ValueError("Parameter 'identifiers' is None.")
-		elif isinstance(identifiers, (AllEntityNameList, OthersEntityNameList)):
+		elif isinstance(identifiers, EntityNameListMarker):
 			self._identifiers =  identifiers
 			identifiers.Parent = self
 		elif not isinstance(identifiers, Iterable):

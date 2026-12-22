@@ -172,15 +172,15 @@ class Subprograms(Testcase):
 		)
 
 	def test_OperatorBody(self) -> None:
-		"""An operator body reports the events of a function body."""
+		"""An operator body reports its own events."""
 		operator = OperatorBody("+", SimpleSubtypeSymbol(SimpleName("T")))
 		recorder = FullRecorder()
 
 		operator.Visit(recorder)
 
 		self.assertEqual(
-			["VisitFunctionBody", "VisitReturn", "VisitSymbol", "VisitSimpleName", "DepartSimpleName", "DepartSymbol",
-			 "VisitIs", "VisitBegin", "VisitEnd", "VisitTerminator", "DepartFunctionBody"],
+			["VisitOperatorBody", "VisitReturn", "VisitSymbol", "VisitSimpleName", "DepartSimpleName", "DepartSymbol",
+			 "VisitIs", "VisitBegin", "VisitEnd", "VisitTerminator", "DepartOperatorBody"],
 			[event[0] for event in recorder.Events]
 		)
 

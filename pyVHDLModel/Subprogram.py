@@ -1449,16 +1449,14 @@ class OperatorBody(Operator, SubprogramBodyMixin):
 		Walk this operator body, its generic clause, its parameters, its return type, its declared items and its statements
 		with a visitor.
 
-		The events are the ones of a function body.
-
 		:param visitor: The visitor receiving the events.
 		"""
-		visitor.VisitFunctionBody(self)
+		visitor.VisitOperatorBody(self)
 		self._VisitSpecification(visitor)
 		self._VisitDeclarativeAndStatementPart(visitor)
 		visitor.VisitEnd(self)
 		visitor.VisitTerminator(self)
-		visitor.DepartFunctionBody(self)
+		visitor.DepartOperatorBody(self)
 
 
 @export

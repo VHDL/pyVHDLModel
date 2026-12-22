@@ -3132,10 +3132,21 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``function parity return bit is`` ... ``begin`` ... ``end function parity;``
 
-		:param function: The function or operator body.
+		:param function: The function body.
 		"""
 		self._WriteIndentation()
 		self._WriteFunctionDesignator(function)
+
+	def VisitOperatorBody(self, operator: OperatorBody) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the operator symbol of an operator body.
+
+		**Format:** ``function "+" (l, r : T) return T is`` ... ``begin`` ... ``end function "+";``
+
+		:param operator: The operator body.
+		"""
+		self._WriteIndentation()
+		self._WriteFunctionDesignator(operator)
 
 	def _WriteFunctionDesignator(self, function: Function) -> None:
 		"""

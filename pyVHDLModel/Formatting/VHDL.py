@@ -3486,12 +3486,12 @@ class VHDLWriter(Visitor):
 		"""
 		if isinstance(element, SignalForceAssignment):
 			self._Write(f" <= {self._Keyword(ReservedWord.Force)} ")
-			if (forceMode := element.ForceMode.ReservedWord) is not None:
-				self._Write(f"{self._Keyword(forceMode)} ")
+			if (forceMode := element.ForceMode) is not None:
+				self._Write(f"{self._Keyword(forceMode.ReservedWord)} ")
 		elif isinstance(element, SignalReleaseAssignment):
 			self._Write(f" <= {self._Keyword(ReservedWord.Release)}")
-			if (forceMode := element.ForceMode.ReservedWord) is not None:
-				self._Write(f" {self._Keyword(forceMode)}")
+			if (forceMode := element.ForceMode) is not None:
+				self._Write(f" {self._Keyword(forceMode.ReservedWord)}")
 		elif isinstance(element, ConcurrentSignalAssignment) and element.IsGuarded:
 			self._Write(f" <= {self._Keyword(ReservedWord.Guarded)} ")
 		else:

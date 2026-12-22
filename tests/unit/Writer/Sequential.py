@@ -34,7 +34,7 @@ from textwrap                    import dedent
 from pyTooling.Testing           import Testcase
 
 from pyVHDLModel.Association     import ParameterAssociationItem
-from pyVHDLModel.Base            import WaveformElement, Direction, SimpleRange, Mode
+from pyVHDLModel.Base            import WaveformElement, Direction, SimpleRange, ForceMode
 from pyVHDLModel.Common          import ConditionalWaveform, SelectedWaveform, OthersSelectedWaveform, \
                                         ConditionalExpression, SelectedExpression, OthersSelectedExpression
 from pyVHDLModel.Concurrent      import ProcessStatement
@@ -112,16 +112,26 @@ class SignalAssignments(Testcase):
 
 		self.assertEqual("q <= force '1';\n", VHDLWriter().Format(assignment))
 
-	def test_Force_ForceMode(self) -> None:
-		assignment = SignalForceAssignment(_signalSymbol("q"), CharacterLiteral("1"), forceMode=Mode.In)
+	def test_Force_ForceModeIn(self) -> None:
+		assignment = SignalForceAssignment(_signalSymbol("q"), CharacterLiteral("1"), forceMode=ForceMode.In)
 
 		self.assertEqual("q <= force in '1';\n", VHDLWriter().Format(assignment))
+
+	def test_Force_ForceModeOut(self) -> None:
+		assignment = SignalForceAssignment(_signalSymbol("q"), CharacterLiteral("1"), forceMode=ForceMode.Out)
+
+		self.assertEqual("q <= force out '1';\n", VHDLWriter().Format(assignment))
 
 	def test_Release(self) -> None:
 		self.assertEqual("q <= release;\n", VHDLWriter().Format(SignalReleaseAssignment(_signalSymbol("q"))))
 
-	def test_Release_ForceMode(self) -> None:
-		assignment = SignalReleaseAssignment(_signalSymbol("q"), forceMode=Mode.Out)
+	def test_Release_ForceModeIn(self) -> None:
+		assignment = SignalReleaseAssignment(_signalSymbol("q"), forceMode=ForceMode.In)
+
+		self.assertEqual("q <= release in;\n", VHDLWriter().Format(assignment))
+
+	def test_Release_ForceModeOut(self) -> None:
+		assignment = SignalReleaseAssignment(_signalSymbol("q"), forceMode=ForceMode.Out)
 
 		self.assertEqual("q <= RELEASE OUT;\n", VHDLWriter(VHDLStyle(KeywordCase.Upper)).Format(assignment))
 

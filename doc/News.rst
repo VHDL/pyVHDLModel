@@ -37,7 +37,7 @@ Version 0.47.0 (2026)
    * Signal assignment options (IEEE Std 1076-2008, 10.5.2.1 and 11.6), written by the VHDL writer: a concurrent signal
      assignment may be guarded (``isGuarded`` after ``isPostponed``;
      :data:`~pyVHDLModel.Concurrent.ConcurrentSignalAssignment.IsGuarded`), a force or release assignment names a force
-     mode (``forceMode`` before ``label``, ``Mode.In`` or ``Mode.Out``; new
+     mode (``forceMode`` before ``label``, new enumeration :class:`~pyVHDLModel.Base.ForceMode`, ``None`` for none; new
      :class:`~pyVHDLModel.Sequential.ForceModeMixin`). Breaking change: pass ``label``, ``documentation`` and ``parent``
      by keyword.
 

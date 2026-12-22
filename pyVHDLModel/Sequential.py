@@ -43,10 +43,10 @@ from pyTooling.Decorators    import export, readonly
 from pyTooling.MetaClasses   import ExtendedType, abstractclass
 from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel.Base        import ModelEntity, ExpressionUnion, Range, BaseChoice, BaseCase, ConditionalMixin, Mode, \
+from pyVHDLModel.Base        import ModelEntity, ExpressionUnion, Range, BaseChoice, BaseCase, ConditionalMixin, \
                                     IfBranchMixin, ElsifBranchMixin, ElseBranchMixin, ReportStatementMixin, \
                                     AssertStatementMixin, WaveformElement, ChoicesMixin, LabeledEntityMixin, \
-                                    DocumentedEntityMixin, ReservedWord
+                                    DocumentedEntityMixin, ReservedWord, ForceMode as _ForceMode
 from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError, LoopControlWarning
 from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, LoopSymbol, \
                                     SignalTargetSymbols, VariableTargetSymbols
@@ -1098,7 +1098,7 @@ class ForceModeMixin(metaclass=ExtendedType, mixin=True):
 	A mixin-class for force and release assignments with an optional force mode (IEEE Std 1076-2008, 10.5.2.1:
 	``force_mode ::= in | out``).
 
-	Without a force mode (:data:`ForceMode` is ``Mode.Default``), the mode follows from the target.
+	Without a force mode (:data:`ForceMode` is ``None``), the default force mode follows from the target.
 
 	.. seealso::
 
@@ -1106,37 +1106,29 @@ class ForceModeMixin(metaclass=ExtendedType, mixin=True):
 	   * :class:`Signal release assignment <pyVHDLModel.Sequential.SignalReleaseAssignment>`
 	"""
 
-	_forceMode: Mode  #: The force mode: ``Mode.In``, ``Mode.Out`` or ``Mode.Default``, if none was given.
+	_forceMode: Nullable[_ForceMode]  #: The force mode, or ``None`` if none was given.
 
-	def __init__(self, forceMode: Mode) -> None:
+	def __init__(self, forceMode: Nullable[_ForceMode]) -> None:
 		"""
 		Initializes a force or release assignment with its force mode.
 
-		:param forceMode:   The force mode, or ``Mode.Default``, if none was given.
-		:raises ValueError: If parameter 'forceMode' is ``None``.
-		:raises TypeError:  If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.Mode`.
-		:raises ValueError: If parameter 'forceMode' is neither ``Mode.In``, ``Mode.Out`` nor ``Mode.Default``.
+		:param forceMode:  The force mode, or ``None`` if none was given.
+		:raises TypeError: If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.ForceMode`.
 		"""
-		if forceMode is None:
-			raise ValueError("Parameter 'forceMode' is None.")
-		elif not isinstance(forceMode, Mode):
-			ex = TypeError("Parameter 'forceMode' is not of type 'Mode'.")
-			ex.add_note(f"Got type '{getFullyQualifiedName(forceMode)}'.")
-			raise ex
-		elif forceMode not in (Mode.Default, Mode.In, Mode.Out):
-			ex = ValueError("Parameter 'forceMode' isn't a force mode.")
-			ex.add_note(f"Got value '{forceMode}'.")
-			ex.add_note("Force modes: Mode.In (in), Mode.Out (out), Mode.Default (no force mode).")
-			raise ex
+		if forceMode is not None:
+			if not isinstance(forceMode, _ForceMode):
+				ex = TypeError("Parameter 'forceMode' is not of type 'ForceMode'.")
+				ex.add_note(f"Got type '{getFullyQualifiedName(forceMode)}'.")
+				raise ex
 
 		self._forceMode = forceMode
 
 	@readonly
-	def ForceMode(self) -> Mode:
+	def ForceMode(self) -> Nullable[_ForceMode]:
 		"""
 		Read-only property to access the force mode (:attr:`_forceMode`).
 
-		:returns: The force mode, or ``Mode.Default``, if none was given.
+		:returns: The force mode, or ``None`` if none was given.
 		"""
 		return self._forceMode
 
@@ -1166,7 +1158,7 @@ class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, Expressi
 		self,
 		target: SignalSymbol,
 		expression: ExpressionUnion,
-		forceMode: Mode = Mode.Default,
+		forceMode: Nullable[_ForceMode] = None,
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -1176,16 +1168,14 @@ class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, Expressi
 
 		:param target:        Reference to the assignment's destination: a signal.
 		:param expression:    The value forced onto the signal.
-		:param forceMode:     Optional, the force mode. Default: ``Mode.Default``, no force mode.
+		:param forceMode:     Optional, the force mode. Default: ``None``, no force mode.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'target' is None.
 		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol`.
-		:raises ValueError:   If parameter 'forceMode' is ``None``.
-		:raises TypeError:    If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.Mode`.
-		:raises ValueError:   If parameter 'forceMode' is neither ``Mode.In``, ``Mode.Out`` nor ``Mode.Default``.
+		:raises TypeError:    If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.ForceMode`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
@@ -1229,7 +1219,7 @@ class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin, ForceM
 	def __init__(
 		self,
 		target:        SignalSymbol,
-		forceMode:     Mode = Mode.Default,
+		forceMode:     Nullable[_ForceMode] = None,
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
@@ -1238,16 +1228,14 @@ class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin, ForceM
 		Initializes a signal release assignment.
 
 		:param target:        Reference to the assignment's destination: a signal.
-		:param forceMode:     Optional, the force mode. Default: ``Mode.Default``, no force mode.
+		:param forceMode:     Optional, the force mode. Default: ``None``, no force mode.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'target' is None.
 		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol`.
-		:raises ValueError:   If parameter 'forceMode' is ``None``.
-		:raises TypeError:    If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.Mode`.
-		:raises ValueError:   If parameter 'forceMode' is neither ``Mode.In``, ``Mode.Out`` nor ``Mode.Default``.
+		:raises TypeError:    If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.ForceMode`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)

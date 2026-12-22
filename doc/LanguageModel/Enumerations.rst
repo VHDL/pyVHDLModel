@@ -36,6 +36,20 @@ is a placeholder for omitted modes. The mode is then determined from the context
 .. condensed-class:: pyVHDLModel.Base.Mode
 
 
+.. _vhdlmodel-forcemode:
+
+Force Mode
+**********
+
+A force or release assignment may name a *force mode*: ``In`` for an effective-value force or release, ``Out`` for a
+driving-value force or release. Without a force mode, the assignment holds ``None`` and the default force mode follows
+from the target.
+
+**Condensed definition of class** :class:`~pyVHDLModel.Base.ForceMode`:
+
+.. condensed-class:: pyVHDLModel.Base.ForceMode
+
+
 .. _vhdlmodel-objclass:
 
 Object Class

@@ -33,7 +33,7 @@ from pyTooling.Testing      import Testcase
 
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Symbol     import SignalSymbol, VariableSymbol, AggregateSymbol, SimpleObjectOrFunctionCallSymbol
-from pyVHDLModel.Base       import WaveformElement, Mode
+from pyVHDLModel.Base       import WaveformElement, Mode, ForceMode
 from pyVHDLModel.Expression import IntegerLiteral, CharacterLiteral, SimpleAggregateElement, PhysicalIntegerLiteral
 from pyVHDLModel.Sequential import IndexedChoice, SequentialVariableAssignment, SequentialSimpleSignalAssignment, \
                                    SequentialConditionalVariableAssignment, SequentialConditionalSignalAssignment, \
@@ -306,49 +306,57 @@ class SequentialAssignments(Testcase):
 		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"))
 
 		self.assertEqual("'1'", str(assignment.Expression))
-		self.assertIs(Mode.Default, assignment.ForceMode)
+		self.assertIsNone(assignment.ForceMode)
 
-	def test_SignalForceAssignment_ForceMode(self) -> None:
+	def test_SignalForceAssignment_ForceModeIn(self) -> None:
+		"""``s <= force in '1';`` (VHDL-2008)"""
+		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=ForceMode.In)
+
+		self.assertIs(ForceMode.In, assignment.ForceMode)
+
+	def test_SignalForceAssignment_ForceModeOut(self) -> None:
 		"""``s <= force out '1';`` (VHDL-2008)"""
-		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=Mode.Out)
+		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=ForceMode.Out)
 
-		self.assertIs(Mode.Out, assignment.ForceMode)
+		self.assertIs(ForceMode.Out, assignment.ForceMode)
 
-	def test_SignalForceAssignment_ForceMode_None(self) -> None:
-		with self.assertRaises(ValueError) as context:
-			SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=None)
+	def test_SignalForceAssignment_ForceModeNone(self) -> None:
+		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=None)
 
-		self.assertEqual("Parameter 'forceMode' is None.", str(context.exception))
+		self.assertIsNone(assignment.ForceMode)
 
 	def test_SignalForceAssignment_ForceMode_WrongType(self) -> None:
 		with self.assertRaises(TypeError) as context:
-			SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode="in")
+			SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=Mode.In)
 
-		self.assertEqual("Parameter 'forceMode' is not of type 'Mode'.", str(context.exception))
-		self.assertListEqual(["Got type 'str'."], context.exception.__notes__)
-
-	def test_SignalForceAssignment_ForceMode_NoForceMode(self) -> None:
-		with self.assertRaises(ValueError) as context:
-			SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=Mode.InOut)
-
-		self.assertEqual("Parameter 'forceMode' isn't a force mode.", str(context.exception))
-		self.assertListEqual(
-			["Got value 'inout'.", "Force modes: Mode.In (in), Mode.Out (out), Mode.Default (no force mode)."],
-			context.exception.__notes__
-		)
+		self.assertEqual("Parameter 'forceMode' is not of type 'ForceMode'.", str(context.exception))
+		self.assertListEqual(["Got type 'pyVHDLModel.Base.Mode'."], context.exception.__notes__)
 
 	def test_SignalReleaseAssignment(self) -> None:
 		"""``s <= release;`` (VHDL-2008) - no expression at all."""
 		assignment = SignalReleaseAssignment(_signalSymbol("s"))
 
 		self.assertIsNotNone(assignment.Target)
-		self.assertIs(Mode.Default, assignment.ForceMode)
+		self.assertIsNone(assignment.ForceMode)
 
-	def test_SignalReleaseAssignment_ForceMode(self) -> None:
+	def test_SignalReleaseAssignment_ForceModeIn(self) -> None:
 		"""``s <= release in;`` (VHDL-2008)"""
-		assignment = SignalReleaseAssignment(_signalSymbol("s"), forceMode=Mode.In)
+		assignment = SignalReleaseAssignment(_signalSymbol("s"), forceMode=ForceMode.In)
 
-		self.assertIs(Mode.In, assignment.ForceMode)
+		self.assertIs(ForceMode.In, assignment.ForceMode)
+
+	def test_SignalReleaseAssignment_ForceModeOut(self) -> None:
+		"""``s <= release out;`` (VHDL-2008)"""
+		assignment = SignalReleaseAssignment(_signalSymbol("s"), forceMode=ForceMode.Out)
+
+		self.assertIs(ForceMode.Out, assignment.ForceMode)
+
+	def test_SignalReleaseAssignment_ForceMode_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SignalReleaseAssignment(_signalSymbol("s"), forceMode="out")
+
+		self.assertEqual("Parameter 'forceMode' is not of type 'ForceMode'.", str(context.exception))
+		self.assertListEqual(["Got type 'str'."], context.exception.__notes__)
 
 
 class Documentation(Testcase):

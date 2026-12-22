@@ -44,7 +44,7 @@ from pyVHDLModel.Interface  import GenericConstantInterfaceItem, GenericTypeInte
                                    SingleParameterSimpleSignalDeclaration, SingleParameterViewSignalDeclaration, \
                                    SingleParameterFileDeclaration
 from pyVHDLModel.Name       import SimpleName
-from pyVHDLModel.Subprogram import Procedure
+from pyVHDLModel.Subprogram import ProcedureDeclaration
 from pyVHDLModel.Symbol     import ModeViewSymbol
 
 from tests.unit             import _subtypeSymbol
@@ -186,7 +186,7 @@ class SingleParameters(Testcase):
 	def test_Constant(self) -> None:
 		subtype =   _subtypeSymbol("integer")
 		parameter = ParameterConstantInterfaceItem(("a", "b"), Mode.In, subtype)
-		procedure = Procedure("p", parameterItems=[parameter])
+		procedure = ProcedureDeclaration("p", parameterItems=[parameter])
 
 		singleParameters = list(procedure.IterateSingleParameterDeclarations())
 
@@ -199,7 +199,7 @@ class SingleParameters(Testcase):
 			self.assertIsNone(singleParameter.DefaultExpression)
 
 	def test_Variable(self) -> None:
-		procedure = Procedure(
+		procedure = ProcedureDeclaration(
 			"p",
 			parameterItems=[ParameterVariableInterfaceItem(("v", ), Mode.InOut, _subtypeSymbol("integer"))]
 		)
@@ -211,7 +211,7 @@ class SingleParameters(Testcase):
 		self.assertIs(Mode.InOut, singleParameters[0].Mode)
 
 	def test_SimpleSignal(self) -> None:
-		procedure = Procedure(
+		procedure = ProcedureDeclaration(
 			"p",
 			parameterItems=[ParameterSimpleSignalInterfaceItem(("s", ), Mode.In, _subtypeSymbol("bit"))]
 		)
@@ -223,8 +223,8 @@ class SingleParameters(Testcase):
 		self.assertIs(Mode.In, singleParameters[0].Mode)
 
 	def test_ViewSignal(self) -> None:
-		modeView = ModeViewSymbol(SimpleName("MyView"))
-		procedure = Procedure("p", parameterItems=[ParameterViewSignalInterfaceItem(("s", ), modeView)])
+		modeView =  ModeViewSymbol(SimpleName("MyView"))
+		procedure = ProcedureDeclaration("p", parameterItems=[ParameterViewSignalInterfaceItem(("s", ), modeView)])
 
 		singleParameters = list(procedure.IterateSingleParameterDeclarations())
 
@@ -233,8 +233,8 @@ class SingleParameters(Testcase):
 		self.assertIs(modeView, singleParameters[0].ModeViewIndication)
 
 	def test_File(self) -> None:
-		subtype = _subtypeSymbol("text")
-		procedure = Procedure("p", parameterItems=[ParameterFileInterfaceItem(("f", "g"), subtype)])
+		subtype =   _subtypeSymbol("text")
+		procedure = ProcedureDeclaration("p", parameterItems=[ParameterFileInterfaceItem(("f", "g"), subtype)])
 
 		singleParameters = list(procedure.IterateSingleParameterDeclarations())
 
@@ -250,7 +250,7 @@ class SingleParameters(Testcase):
 			ParameterConstantInterfaceItem(("a", "b"), Mode.In, _subtypeSymbol("integer")),
 			ParameterFileInterfaceItem(("f", ), _subtypeSymbol("text")),
 		]
-		procedure = Procedure("p", parameterItems=parameters)
+		procedure = ProcedureDeclaration("p", parameterItems=parameters)
 
 		def isFile(singleParameter: SingleParameterConstantDeclaration | SingleParameterFileDeclaration) -> bool:
 			return isinstance(singleParameter, SingleParameterFileDeclaration)

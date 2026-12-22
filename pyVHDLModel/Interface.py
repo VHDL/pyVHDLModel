@@ -49,7 +49,7 @@ from pyVHDLModel.Base        import ModelEntity, DocumentedEntityMixin, NamedEnt
                                     MultipleNamedEntityMixin, CopyMixin, ExpressionUnion, Mode, ReservedWord
 from pyVHDLModel.Exception   import NotAChildError
 from pyVHDLModel.Object      import Constant, Signal, Variable, File
-from pyVHDLModel.Subprogram  import Procedure, Function
+from pyVHDLModel.Subprogram  import Procedure, Function, SubprogramWithoutBodyMixin
 from pyVHDLModel.Type        import Type
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
 
@@ -807,7 +807,7 @@ class GenericTypeInterfaceItem(Type, GenericInterfaceItemMixin):
 
 
 @export
-class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMixin):
+class GenericProcedureInterfaceItem(Procedure, SubprogramWithoutBodyMixin, GenericSubprogramInterfaceItemMixin):
 	"""
 	Represents a procedure in a generic clause.
 
@@ -844,13 +844,8 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 		:raises TypeError:      If parameter 'default' is not of type :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`
 		                        or :class:`~pyVHDLModel.Symbol.SubprogramBoxSymbol`.
 		"""
-		super().__init__(
-			identifier,
-			parameterItems=parameterItems,
-			documentation=documentation,
-			parameterGroups=parameterGroups,
-			parent=parent
-		)
+		super().__init__(identifier, documentation, parent)
+		SubprogramWithoutBodyMixin.__init__(self, parameterItems=parameterItems, parameterGroups=parameterGroups)
 		GenericSubprogramInterfaceItemMixin.__init__(self, default)
 
 	def Visit(self, visitor: Visitor) -> None:
@@ -884,7 +879,7 @@ class GenericProcedureInterfaceItem(Procedure, GenericSubprogramInterfaceItemMix
 
 
 @export
-class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin):
+class GenericFunctionInterfaceItem(Function, SubprogramWithoutBodyMixin, GenericSubprogramInterfaceItemMixin):
 	"""
 	Represents a function in a generic clause.
 
@@ -924,14 +919,8 @@ class GenericFunctionInterfaceItem(Function, GenericSubprogramInterfaceItemMixin
 		:raises TypeError:      If parameter 'default' is not of type :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`
 		                        or :class:`~pyVHDLModel.Symbol.SubprogramBoxSymbol`.
 		"""
-		super().__init__(
-			identifier,
-			returnType,
-			parameterItems=parameterItems,
-			documentation=documentation,
-			parameterGroups=parameterGroups,
-			parent=parent
-		)
+		super().__init__(identifier, returnType, documentation=documentation, parent=parent)
+		SubprogramWithoutBodyMixin.__init__(self, parameterItems=parameterItems, parameterGroups=parameterGroups)
 		GenericSubprogramInterfaceItemMixin.__init__(self, default)
 
 	def Visit(self, visitor: Visitor) -> None:

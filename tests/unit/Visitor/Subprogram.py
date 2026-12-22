@@ -39,7 +39,9 @@ from pyVHDLModel.Interface     import GenericTypeInterfaceItem, GenericFunctionI
                                       GenericProcedureInterfaceItem, ParameterConstantInterfaceItem
 from pyVHDLModel.Name          import SimpleName
 from pyVHDLModel.Object        import Variable
-from pyVHDLModel.Subprogram    import Procedure, Function
+from pyVHDLModel.Sequential    import NullStatement
+from pyVHDLModel.Subprogram    import ProcedureDeclaration, ProcedureBody, FunctionDeclaration, FunctionBody, \
+                                      OperatorDeclaration
 from pyVHDLModel.Symbol        import SimpleSubtypeSymbol, SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Type          import ProtectedType, ProtectedTypeBody
 
@@ -53,18 +55,18 @@ if __name__ == "__main__":  # pragma: no cover
 
 
 class Subprograms(Testcase):
-	def test_Procedure(self) -> None:
+	def test_ProcedureBody(self) -> None:
 		"""The parameters are separated by semicolon events; the walk passes ``is`` and ``begin``."""
 		first =     ParameterConstantInterfaceItem(["a"], Mode.In, SimpleSubtypeSymbol(SimpleName("integer")))
 		second =    ParameterConstantInterfaceItem(["b"], Mode.In, SimpleSubtypeSymbol(SimpleName("integer")))
 		variable =  Variable(["v"], SimpleSubtypeSymbol(SimpleName("integer")))
-		procedure = Procedure("p", parameterItems=[first, second], declaredItems=[variable])
+		procedure = ProcedureBody("p", parameterItems=[first, second], declaredItems=[variable])
 		recorder =  FullRecorder()
 
 		procedure.Visit(recorder)
 
 		self.assertEqual([
-			"VisitProcedure",
+			"VisitProcedureBody",
 			"VisitFormalParameterList",
 			"VisitParameterConstantInterfaceItem", "VisitSymbol", "VisitSimpleName", "DepartSimpleName", "DepartSymbol",
 			"DepartParameterConstantInterfaceItem",
@@ -76,35 +78,48 @@ class Subprograms(Testcase):
 			"VisitVariable", "VisitSymbol", "VisitSimpleName", "DepartSimpleName", "DepartSymbol", "VisitTerminator",
 			"DepartVariable",
 			"VisitBegin",
-			"VisitEnd", "VisitTerminator", "DepartProcedure",
+			"VisitEnd", "VisitTerminator", "DepartProcedureBody",
 		], [event[0] for event in recorder.Events])
 
-	def test_Procedure_Declaration(self) -> None:
-		"""A procedure without parameters walks no parameter list, but ``is`` and ``begin``."""
-		procedure = Procedure("reset")
+	def test_ProcedureBody_Empty(self) -> None:
+		"""An empty procedure body without parameters walks no parameter list, but ``is`` and ``begin``."""
+		procedure = ProcedureBody("reset")
 		recorder =  FullRecorder()
 
 		procedure.Visit(recorder)
 
 		self.assertEqual([
-			("VisitProcedure",  procedure),
-			("VisitIs",         procedure),
-			("VisitBegin",      procedure),
-			("VisitEnd",        procedure),
-			("VisitTerminator", procedure),
-			("DepartProcedure", procedure),
+			("VisitProcedureBody",  procedure),
+			("VisitIs",             procedure),
+			("VisitBegin",          procedure),
+			("VisitEnd",            procedure),
+			("VisitTerminator",     procedure),
+			("DepartProcedureBody", procedure),
 		], recorder.Events)
 
-	def test_Function(self) -> None:
+	def test_ProcedureDeclaration(self) -> None:
+		"""A procedure declaration walks neither ``is``, ``begin`` nor ``end``."""
+		procedure = ProcedureDeclaration("reset")
+		recorder =  FullRecorder()
+
+		procedure.Visit(recorder)
+
+		self.assertEqual([
+			("VisitProcedureDeclaration",  procedure),
+			("VisitTerminator",            procedure),
+			("DepartProcedureDeclaration", procedure),
+		], recorder.Events)
+
+	def test_FunctionDeclaration(self) -> None:
 		generic =    GenericTypeInterfaceItem("T")
 		returnType = SimpleSubtypeSymbol(SimpleName("T"))
-		function =   Function("f", returnType, genericItems=[generic])
+		function =   FunctionDeclaration("f", returnType, genericItems=[generic])
 		recorder =   FullRecorder()
 
 		function.Visit(recorder)
 
 		self.assertEqual([
-			("VisitFunction",                  function),
+			("VisitFunctionDeclaration",       function),
 			("VisitGenericClause",             function),
 			("VisitGenericTypeInterfaceItem",  generic),
 			("DepartGenericTypeInterfaceItem", generic),
@@ -114,12 +129,47 @@ class Subprograms(Testcase):
 			("VisitSimpleName",                returnType.Name),
 			("DepartSimpleName",               returnType.Name),
 			("DepartSymbol",                   returnType),
-			("VisitIs",                        function),
-			("VisitBegin",                     function),
-			("VisitEnd",                       function),
 			("VisitTerminator",                function),
-			("DepartFunction",                 function),
+			("DepartFunctionDeclaration",      function),
 		], recorder.Events)
+
+	def test_FunctionBody(self) -> None:
+		returnType = SimpleSubtypeSymbol(SimpleName("T"))
+		statement =  NullStatement()
+		function =   FunctionBody("f", returnType, statements=[statement])
+		recorder =   FullRecorder()
+
+		function.Visit(recorder)
+
+		self.assertEqual([
+			("VisitFunctionBody",   function),
+			("VisitReturn",         function),
+			("VisitSymbol",         returnType),
+			("VisitSimpleName",     returnType.Name),
+			("DepartSimpleName",    returnType.Name),
+			("DepartSymbol",        returnType),
+			("VisitIs",             function),
+			("VisitBegin",          function),
+			("VisitNullStatement",  statement),
+			("VisitTerminator",     statement),
+			("DepartNullStatement", statement),
+			("VisitEnd",            function),
+			("VisitTerminator",     function),
+			("DepartFunctionBody",  function),
+		], recorder.Events)
+
+	def test_OperatorDeclaration(self) -> None:
+		"""An operator declaration reports its own events."""
+		operator = OperatorDeclaration("+", SimpleSubtypeSymbol(SimpleName("T")))
+		recorder = FullRecorder()
+
+		operator.Visit(recorder)
+
+		self.assertEqual(
+			["VisitOperatorDeclaration", "VisitReturn", "VisitSymbol", "VisitSimpleName", "DepartSimpleName",
+			 "DepartSymbol", "VisitTerminator", "DepartOperatorDeclaration"],
+			[event[0] for event in recorder.Events]
+		)
 
 	def test_GenericFunction(self) -> None:
 		"""A generic function walks no declarative or statement part."""
@@ -202,23 +252,20 @@ class Instantiations(Testcase):
 
 class ProtectedTypes(Testcase):
 	def test_Declaration(self) -> None:
-		method =        Procedure("increment")
+		method =        ProcedureDeclaration("increment")
 		protectedType = ProtectedType("counter", [method])
 		recorder =      FullRecorder()
 
 		protectedType.Visit(recorder)
 
 		self.assertEqual([
-			("VisitProtectedType",  protectedType),
-			("VisitProcedure",      method),
-			("VisitIs",             method),
-			("VisitBegin",          method),
-			("VisitEnd",            method),
-			("VisitTerminator",     method),
-			("DepartProcedure",     method),
-			("VisitEnd",            protectedType),
-			("VisitTerminator",     protectedType),
-			("DepartProtectedType", protectedType),
+			("VisitProtectedType",         protectedType),
+			("VisitProcedureDeclaration",  method),
+			("VisitTerminator",            method),
+			("DepartProcedureDeclaration", method),
+			("VisitEnd",                   protectedType),
+			("VisitTerminator",            protectedType),
+			("DepartProtectedType",        protectedType),
 		], recorder.Events)
 
 	def test_Body(self) -> None:

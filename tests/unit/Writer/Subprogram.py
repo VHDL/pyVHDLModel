@@ -46,7 +46,8 @@ from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTyp
 from pyVHDLModel.Name            import SimpleName
 from pyVHDLModel.Object          import Constant, Variable
 from pyVHDLModel.Sequential      import NullStatement
-from pyVHDLModel.Subprogram      import Procedure, Function, Operator, ProcedureMethod, FunctionMethod
+from pyVHDLModel.Subprogram      import ProcedureDeclaration, ProcedureBody, FunctionDeclaration, FunctionBody, \
+                                        OperatorDeclaration, ProcedureMethod, FunctionMethod
 from pyVHDLModel.Symbol          import SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Type            import ProtectedType, ProtectedTypeBody
 
@@ -74,13 +75,13 @@ def _operands() -> list:
 
 class Declarations(Testcase):
 	def test_Procedure(self) -> None:
-		self.assertEqual("procedure reset;\n", VHDLWriter().Format(Procedure("reset")))
+		self.assertEqual("procedure reset;\n", VHDLWriter().Format(ProcedureDeclaration("reset")))
 
 	def test_Procedure_Parameters(self) -> None:
 		"""By default, a parameter list fitting into the maximum line length is written on one line."""
 		self.assertEqual(
 			"procedure p (constant a : in integer; variable b : out integer);\n",
-			VHDLWriter().Format(Procedure("p", parameterItems=_parameters()))
+			VHDLWriter().Format(ProcedureDeclaration("p", parameterItems=_parameters()))
 		)
 
 	def test_Procedure_Parameters_OnePerLine(self) -> None:
@@ -91,31 +92,31 @@ class Declarations(Testcase):
 			  constant a : in integer;
 			  variable b : out integer
 			);
-			"""), VHDLWriter(style).Format(Procedure("p", parameterItems=_parameters())))
+			"""), VHDLWriter(style).Format(ProcedureDeclaration("p", parameterItems=_parameters())))
 
 	def test_Procedure_Parameters_OneLine(self) -> None:
 		style = VHDLStyle(parameterList=InterfaceListStyle(NewLine.Remove, lastCloseParenthesis=NewLine.Remove))
 
 		self.assertEqual(
 			"procedure p (constant a : in integer; variable b : out integer);\n",
-			VHDLWriter(style).Format(Procedure("p", parameterItems=_parameters()))
+			VHDLWriter(style).Format(ProcedureDeclaration("p", parameterItems=_parameters()))
 		)
 
 	def test_Function(self) -> None:
-		function = Function("parity", _subtypeSymbol("bit"), parameterItems=[
+		function = FunctionDeclaration("parity", _subtypeSymbol("bit"), parameterItems=[
 			ParameterSimpleSignalInterfaceItem(["data"], Mode.In, _subtypeSymbol("bit_vector"))
 		])
 
 		self.assertEqual("function parity (signal data : in bit_vector) return bit;\n", VHDLWriter().Format(function))
 
 	def test_Function_Impure(self) -> None:
-		function = Function("value", _subtypeSymbol("natural"), False)
+		function = FunctionDeclaration("value", _subtypeSymbol("natural"), False)
 
 		self.assertEqual("impure function value return natural;\n", VHDLWriter().Format(function))
 
 	def test_Function_Generics(self) -> None:
 		"""After a generic clause, the reserved word ``parameter`` introduces the parameter list."""
-		function = Function(
+		function = FunctionDeclaration(
 			"maximum",
 			_subtypeSymbol("T"),
 			genericItems=[GenericTypeInterfaceItem("T")],
@@ -129,7 +130,7 @@ class Declarations(Testcase):
 			"""), VHDLWriter().Format(function))
 
 	def test_Procedure_Generics(self) -> None:
-		procedure = Procedure("tick", genericItems=[
+		procedure = ProcedureDeclaration("tick", genericItems=[
 			GenericConstantInterfaceItem(["N"], Mode.Default, _subtypeSymbol("natural"))
 		])
 
@@ -141,13 +142,13 @@ class Declarations(Testcase):
 
 	def test_Operator(self) -> None:
 		"""The operator symbol of an operator is written in quotation marks."""
-		operator = Operator("and", _subtypeSymbol("bit"), parameterItems=_operands())
+		operator = OperatorDeclaration("and", _subtypeSymbol("bit"), parameterItems=_operands())
 
 		self.assertEqual('function "and" (constant l, r : bit_vector) return bit;\n', VHDLWriter().Format(operator))
 
 	def test_Operator_Function(self) -> None:
 		"""A function with an operator symbol as identifier is an operator, even if it isn't an :class:`Operator`."""
-		function = Function("/", _subtypeSymbol("bit_vector"), parameterItems=_operands())
+		function = FunctionDeclaration("/", _subtypeSymbol("bit_vector"), parameterItems=_operands())
 
 		self.assertEqual(
 			'function "/" (constant l, r : bit_vector) return bit_vector;\n',
@@ -156,12 +157,12 @@ class Declarations(Testcase):
 
 	def test_Operator_Quoted(self) -> None:
 		"""An operator symbol given in quotation marks is written as is."""
-		function = Function('"AND"', _subtypeSymbol("bit"), parameterItems=_operands())
+		function = FunctionDeclaration('"AND"', _subtypeSymbol("bit"), parameterItems=_operands())
 
 		self.assertEqual('function "AND" (constant l, r : bit_vector) return bit;\n', VHDLWriter().Format(function))
 
 	def test_UpperCase(self) -> None:
-		function = Function("value", _subtypeSymbol("natural"), False)
+		function = FunctionDeclaration("value", _subtypeSymbol("natural"), False)
 		writer =   VHDLWriter(VHDLStyle(KeywordCase.Upper))
 
 		self.assertEqual("IMPURE FUNCTION value RETURN natural;\n", writer.Format(function))
@@ -170,7 +171,7 @@ class Declarations(Testcase):
 class Bodies(Testcase):
 	def test_Procedure(self) -> None:
 		"""A subprogram with declared items is a subprogram body; its statements come with the sequential statements."""
-		procedure = Procedure("p", parameterItems=_parameters(), declaredItems=[
+		procedure = ProcedureBody("p", parameterItems=_parameters(), declaredItems=[
 			Variable(["tmp"], _subtypeSymbol("integer"))
 		])
 
@@ -182,7 +183,7 @@ class Bodies(Testcase):
 			"""), VHDLWriter().Format(procedure))
 
 	def test_Function(self) -> None:
-		function = Function("one", _subtypeSymbol("integer"), declaredItems=[
+		function = FunctionBody("one", _subtypeSymbol("integer"), declaredItems=[
 			Constant(["ONE"], _subtypeSymbol("integer"), IntegerLiteral(1))
 		])
 
@@ -195,7 +196,7 @@ class Bodies(Testcase):
 
 	def test_Operator(self) -> None:
 		"""The operator symbol after ``end`` is written in quotation marks."""
-		operator = Operator("xor", _subtypeSymbol("bit"), parameterItems=_operands(), statements=[NullStatement()])
+		operator = FunctionBody("xor", _subtypeSymbol("bit"), parameterItems=_operands(), statements=[NullStatement()])
 
 		self.assertEqual(dedent("""\
 			function "xor" (constant l, r : bit_vector) return bit is
@@ -205,8 +206,8 @@ class Bodies(Testcase):
 			"""), VHDLWriter().Format(operator))
 
 	def test_Nested(self) -> None:
-		inner =     Procedure("inner", declaredItems=[Variable(["v"], _subtypeSymbol("bit"))])
-		procedure = Procedure("outer", declaredItems=[inner])
+		inner =     ProcedureBody("inner", declaredItems=[Variable(["v"], _subtypeSymbol("bit"))])
+		procedure = ProcedureBody("outer", declaredItems=[inner])
 
 		self.assertEqual(dedent("""\
 			procedure outer is
@@ -218,9 +219,19 @@ class Bodies(Testcase):
 			end procedure outer;
 			"""), VHDLWriter().Format(procedure))
 
+	def test_Empty(self) -> None:
+		"""A subprogram body without declared items and statements is an empty subprogram body."""
+		self.assertEqual("procedure p is\nbegin\nend procedure p;\n", VHDLWriter().Format(ProcedureBody("p")))
+
+	def test_Empty_Function(self) -> None:
+		self.assertEqual(
+			"function f return bit is\nbegin\nend function f;\n",
+			VHDLWriter().Format(FunctionBody("f", _subtypeSymbol("bit")))
+		)
+
 	def test_Empty_InBody(self) -> None:
-		"""A subprogram without declared items and statements in a body is an empty subprogram body."""
-		body = ProtectedTypeBody("counter", [ProcedureMethod("stub")])
+		"""A subprogram body without declared items and statements in a body is an empty subprogram body."""
+		body = ProtectedTypeBody("counter", [ProcedureBody("stub")])
 
 		self.assertEqual(dedent("""\
 			type counter is protected body
@@ -230,8 +241,28 @@ class Bodies(Testcase):
 			end protected body counter;
 			"""), VHDLWriter().Format(body))
 
+	def test_Declaration_InBody(self) -> None:
+		"""A subprogram declaration in a body stays a subprogram declaration."""
+		body = ProtectedTypeBody("counter", [ProcedureDeclaration("stub")])
+
+		self.assertEqual(dedent("""\
+			type counter is protected body
+			  procedure stub;
+			end protected body counter;
+			"""), VHDLWriter().Format(body))
+
+	def test_Declaration_InSubprogram(self) -> None:
+		procedure = ProcedureBody("outer", declaredItems=[FunctionDeclaration("inner", _subtypeSymbol("bit"))])
+
+		self.assertEqual(dedent("""\
+			procedure outer is
+			  function inner return bit;
+			begin
+			end procedure outer;
+			"""), VHDLWriter().Format(procedure))
+
 	def test_Empty_InSubprogram(self) -> None:
-		procedure = Procedure("outer", declaredItems=[Procedure("inner")])
+		procedure = ProcedureBody("outer", declaredItems=[ProcedureBody("inner")])
 
 		self.assertEqual(dedent("""\
 			procedure outer is
@@ -244,7 +275,7 @@ class Bodies(Testcase):
 
 	def test_Statements(self) -> None:
 		"""A subprogram with statements is a subprogram body."""
-		procedure = Procedure("p", statements=[NullStatement()])
+		procedure = ProcedureBody("p", statements=[NullStatement()])
 
 		self.assertEqual("procedure p is\nbegin\n  null;\nend procedure p;\n", VHDLWriter().Format(procedure))
 
@@ -369,7 +400,7 @@ class ProtectedTypes(Testcase):
 	def test_Body(self) -> None:
 		body = ProtectedTypeBody("counter", [
 			Variable(["count"], _subtypeSymbol("natural"), IntegerLiteral(0)),
-			ProcedureMethod("increment", declaredItems=[Constant(["STEP"], _subtypeSymbol("natural"), IntegerLiteral(1))])
+			ProcedureBody("increment", declaredItems=[Constant(["STEP"], _subtypeSymbol("natural"), IntegerLiteral(1))])
 		])
 
 		self.assertEqual(dedent("""\

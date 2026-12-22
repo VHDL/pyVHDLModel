@@ -3593,7 +3593,7 @@ class SequentialDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 	.. seealso::
 
 	   * :class:`Process statement <pyVHDLModel.Concurrent.ProcessStatement>`
-	   * :class:`Subprogram <pyVHDLModel.Subprogram.Subprogram>`
+	   * :class:`Subprogram body <pyVHDLModel.Subprogram.SubprogramBodyMixin>`
 	   * :class:`Concurrent declaration region <pyVHDLModel.Regions.ConcurrentDeclarationRegionMixin>`
 	   * :class:`Namespace <pyVHDLModel.Namespace.Namespace>`
 	"""
@@ -3843,9 +3843,9 @@ class ProtectedTypeDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 	"""
 	A mixin-class for the declarative region of a protected type declaration.
 
-	VHDL's ``protected_type_declarative_item`` rule admits subprogram declarations only, making this the
-	narrowest declarative region in the language. A protected type *body* differs: its declarative part
-	matches a subprogram's, so it uses :class:`SequentialDeclarationRegionMixin`.
+	VHDL's ``protected_type_declarative_item`` rule admits subprogram declarations and instantiations, but no subprogram
+	bodies, making this the narrowest declarative region in the language. A protected type *body* differs: its
+	declarative part matches a subprogram body's, so it uses :class:`SequentialDeclarationRegionMixin`.
 
 	.. seealso::
 

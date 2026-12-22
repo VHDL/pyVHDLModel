@@ -56,7 +56,7 @@ from pyVHDLModel.Interface     import CompositeModeViewElement, GenericConstantI
                                       SimpleModeViewElement
 from pyVHDLModel.Name          import AttributeKind, AttributeName, OpenName, SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant, Obj
-from pyVHDLModel.Subprogram    import Function, Subprogram, SubprogramSignature
+from pyVHDLModel.Subprogram    import Function, FunctionDeclaration, Subprogram, SubprogramSignature
 from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, \
                                       SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
                                       ConstrainedArraySubtypeSymbol
@@ -126,7 +126,7 @@ def _interfacePackage(identifier: str, package: str) -> GenericPackageInterfaceI
 def _function(identifier: str, typeMark: str) -> Function:
 	"""``function <identifier>(a : <typeMark>) return <typeMark>;``."""
 	parameter = ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol(typeMark))
-	return Function(identifier, _subtypeSymbol(typeMark), parameterItems=[parameter])
+	return FunctionDeclaration(identifier, _subtypeSymbol(typeMark), parameterItems=[parameter])
 
 
 def _analyze(*designUnits) -> list:

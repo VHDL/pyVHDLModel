@@ -44,7 +44,7 @@ from pyVHDLModel.DesignUnit import Architecture, Entity, Package, PackageBody
 from pyVHDLModel.Interface  import GenericFunctionInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Object     import Constant, DeferredConstant, Variable
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Symbol     import PackageSymbol
 from pyVHDLModel.Type       import ProtectedType, ProtectedTypeBody
 
@@ -60,9 +60,9 @@ if __name__ == "__main__":  # pragma: no cover
 class ConcurrentDeclaredItems(Testcase):
 	def test_Reindex_Overloads(self) -> None:
 		"""Indexing twice keeps one entry per overload (regression)."""
-		overload1 = Function("f", _subtypeSymbol("integer"))
-		overload2 = Function("f", _subtypeSymbol("boolean"))
-		procedure = Procedure("p")
+		overload1 =    FunctionDeclaration("f", _subtypeSymbol("integer"))
+		overload2 =    FunctionDeclaration("f", _subtypeSymbol("boolean"))
+		procedure =    ProcedureDeclaration("p")
 		architecture = Architecture("rtl", _entitySymbol("ent"), declaredItems=[overload1, overload2, procedure])
 
 		architecture.IndexDeclaredItems()
@@ -99,8 +99,8 @@ class ConcurrentDeclaredItems(Testcase):
 	def test_Reindex_GenericSubprogram(self) -> None:
 		"""Indexing again keeps a generic function overloaded by a declared function, without a duplicate warning."""
 		genericFunction = GenericFunctionInterfaceItem("f", _subtypeSymbol("integer"))
-		function = Function("f", _subtypeSymbol("integer"))
-		entity = Entity("e", genericItems=[genericFunction], declaredItems=[function])
+		function =        FunctionDeclaration("f", _subtypeSymbol("integer"))
+		entity =          Entity("e", genericItems=[genericFunction], declaredItems=[function])
 
 		entity.IndexDeclaredItems()
 		entity.IndexDeclaredItems()
@@ -131,10 +131,10 @@ class ConcurrentDeclaredItems(Testcase):
 
 class SequentialDeclaredItems(Testcase):
 	def test_Reindex(self) -> None:
-		variable = Variable(["v"], _subtypeSymbol("natural"))
-		overload1 = Procedure("p")
-		overload2 = Procedure("p")
-		process = ProcessStatement("proc", declaredItems=[variable, overload1, overload2])
+		variable =  Variable(["v"], _subtypeSymbol("natural"))
+		overload1 = ProcedureDeclaration("p")
+		overload2 = ProcedureDeclaration("p")
+		process =   ProcessStatement("proc", declaredItems=[variable, overload1, overload2])
 		process.IndexDeclaredItems()
 
 		process.DeclaredItems.remove(variable)
@@ -147,8 +147,8 @@ class SequentialDeclaredItems(Testcase):
 
 class ProtectedTypeDeclaredItems(Testcase):
 	def test_Reindex(self) -> None:
-		function = Function("get", _subtypeSymbol("integer"))
-		procedure = Procedure("increment")
+		function =      FunctionDeclaration("get", _subtypeSymbol("integer"))
+		procedure =     ProcedureDeclaration("increment")
 		protectedType = ProtectedType("counter", [function, procedure])
 		protectedType.IndexDeclaredItems()
 

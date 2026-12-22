@@ -63,7 +63,7 @@ from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.DesignUnit import UseClause
 from pyVHDLModel.Type       import ArrayType, Subtype
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
-from pyVHDLModel.Subprogram import Function, Operator
+from pyVHDLModel.Subprogram import FunctionDeclaration, OperatorDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -112,7 +112,10 @@ class Std_Logic_Arith_MentorGraphics(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Operator(operatorSymbol, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				OperatorDeclaration(operatorSymbol, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def function(
 			identifier:     str,
@@ -126,7 +129,10 @@ class Std_Logic_Arith_MentorGraphics(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def parameter(identifiers: Iterable[str], typeName: str) -> ParameterConstantInterfaceItem:
 			"""
@@ -313,7 +319,10 @@ class Std_Logic_Arith_Synopsys(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Operator(operatorSymbol, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				OperatorDeclaration(operatorSymbol, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def function(
 			identifier:     str,
@@ -327,7 +336,10 @@ class Std_Logic_Arith_Synopsys(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def operatorsTwice(signatures: tuple[tuple[str, tuple[str, ...], str], ...]) -> None:
 			"""

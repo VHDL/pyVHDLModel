@@ -104,12 +104,12 @@ from pyVHDLModel.Concurrent    import EntityInstantiation, ComponentInstantiatio
 from pyVHDLModel.DesignUnit    import DesignUnit, PrimaryUnit, Architecture, PackageBody, Context, Entity, \
                                       Configuration, Package, Component, UseClause
 from pyVHDLModel.PSLModel      import VerificationUnit, VerificationProperty, VerificationMode, PSLEntity
-from pyVHDLModel.Instantiation import PackageInstantiation
+from pyVHDLModel.Instantiation import PackageInstantiation, ProcedureInstantiation, FunctionInstantiation
 from pyVHDLModel.Type          import BaseType, FullType, Subtype
 from pyVHDLModel.Configuration import ComponentConfiguration
 from pyVHDLModel.Declaration   import Alias, Attribute, AttributeSpecification
 from pyVHDLModel.Interface     import ModeViewDeclaration, InterfacePackage
-from pyVHDLModel.Subprogram    import Subprogram
+from pyVHDLModel.Subprogram    import Subprogram, SubprogramDeclarationMixin
 from pyVHDLModel.Sequential    import SequentialStatementsMixin
 
 if TYPE_CHECKING:
@@ -121,12 +121,18 @@ ConcurrentDeclarationRegionMixin._DECLARED_ITEM_TYPES = (
 	BaseType, Subprogram, Package, PackageBody, Constant, Signal, SharedVariable, File, Alias, Component, Attribute,
 	AttributeSpecification, ComponentConfiguration, ModeViewDeclaration, UseClause, PSLEntity
 )
-Package._DECLARED_ITEM_TYPES = (*ConcurrentDeclarationRegionMixin._DECLARED_ITEM_TYPES, DeferredConstant)
+Package._DECLARED_ITEM_TYPES = (
+	BaseType, SubprogramDeclarationMixin, ProcedureInstantiation, FunctionInstantiation, Package, PackageBody, Constant,
+	DeferredConstant, Signal, SharedVariable, File, Alias, Component, Attribute, AttributeSpecification,
+	ComponentConfiguration, ModeViewDeclaration, UseClause, PSLEntity
+)
 SequentialDeclarationRegionMixin._DECLARED_ITEM_TYPES = (
 	BaseType, Subprogram, Package, PackageBody, Constant, Variable, File, Alias, Attribute, AttributeSpecification,
 	UseClause
 )
-ProtectedTypeDeclarationRegionMixin._DECLARED_ITEM_TYPES = (Subprogram, )
+ProtectedTypeDeclarationRegionMixin._DECLARED_ITEM_TYPES = (
+	SubprogramDeclarationMixin, ProcedureInstantiation, FunctionInstantiation
+)
 
 
 @export

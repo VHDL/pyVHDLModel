@@ -40,7 +40,7 @@ from pyVHDLModel.Symbol     import SimpleSubtypeSymbol
 from pyVHDLModel.Expression import StringLiteral
 from pyVHDLModel.Object     import Constant
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
-from pyVHDLModel.Subprogram import Function, Operator
+from pyVHDLModel.Subprogram import FunctionDeclaration, OperatorDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -108,7 +108,10 @@ class Numeric_Bit_Unsigned(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Operator(operatorSymbol, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				OperatorDeclaration(operatorSymbol, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def function(
 			identifier:     str,
@@ -122,7 +125,10 @@ class Numeric_Bit_Unsigned(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		# Constant
 		if vhdlVersion is VHDLVersion.VHDL2019:

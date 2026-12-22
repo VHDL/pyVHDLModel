@@ -329,7 +329,7 @@ class Add(Testcase):
 		self.assertIs(DuplicateDeclarationError, type(context.exception))
 		self.assertEqual("Architecture already declares 'X'.", str(context.exception))
 		self.assertListEqual(
-			["Existing declaration is of type 'pyVHDLModel.Subprogram.Function'."],
+			["Existing declaration is of type 'pyVHDLModel.Subprogram.FunctionDeclaration'."],
 			context.exception.__notes__
 		)
 		self.assertEqual("X", context.exception.Identifier)

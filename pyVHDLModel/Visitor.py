@@ -128,7 +128,8 @@ if TYPE_CHECKING:
 	                                      ElseBranch, IfStatement, SequentialCase, Case, OthersCase, CaseStatement, \
 	                                      LoopStatement, EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, \
 	                                      LoopControlStatement, NextStatement, ExitStatement
-	from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, SubprogramSignature
+	from pyVHDLModel.Subprogram    import SubprogramBodyMixin, Function, ProcedureDeclaration, ProcedureBody, \
+	                                      FunctionDeclaration, FunctionBody, OperatorDeclaration, SubprogramSignature
 	from pyVHDLModel.Symbol        import Symbol, SubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
 	                                      ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
 	                                      ArrayElementConstraint, RecordElementConstraint, AggregateSymbol, \
@@ -288,8 +289,8 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitIs(
 		self,
-		element: ModeViewDeclaration | Alias | AttributeSpecification | File | Subprogram | Architecture | Configuration |
-		         ProcessStatement | CaseStatement
+		element: ModeViewDeclaration | Alias | AttributeSpecification | File | SubprogramBodyMixin | Architecture |
+		         Configuration | ProcessStatement | CaseStatement
 	) -> None:
 		"""
 		Visit the reserved word ``is`` between the header and the body of a declaration or statement, or before the file
@@ -321,8 +322,8 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitBegin(
 		self,
-		element: Subprogram | Entity | Architecture | ProcessStatement | ConcurrentBlockStatement | GenerateBranch |
-		         ConcurrentCase | ForGenerateStatement
+		element: SubprogramBodyMixin | Entity | Architecture | ProcessStatement | ConcurrentBlockStatement |
+		         GenerateBranch | ConcurrentCase | ForGenerateStatement
 	) -> None:
 		"""
 		Visit the reserved word ``begin`` between the declarative part and the statement part of an element.
@@ -335,14 +336,14 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		element: Context | Package | PackageBody | Entity | Architecture | Configuration | Component |
 		         ModeViewDeclaration | PhysicalType | RecordType | ProtectedType | ProtectedTypeBody | BlockConfiguration |
 		         ComponentConfiguration | ProcessStatement | ConcurrentBlockStatement | IfGenerateStatement |
-		         CaseGenerateStatement | ForGenerateStatement | IfStatement | CaseStatement | LoopStatement | Subprogram
+		         CaseGenerateStatement | ForGenerateStatement | IfStatement | CaseStatement | LoopStatement |
+		         SubprogramBodyMixin
 	) -> None:
 		"""
 		Visit the end of an element: the reserved word ``end``, the reserved words of the element and its name or label.
 
 		The reserved words after ``end`` are the class constant ``_END_KEYWORDS`` of the element's class;
-		``_END_KEYWORDS_OPTIONAL`` tells if they are optional. A subprogram reports it whether it's written as a subprogram
-		body or as a subprogram declaration.
+		``_END_KEYWORDS_OPTIONAL`` tells if they are optional.
 
 		:param element: The element.
 		"""
@@ -2053,32 +2054,74 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param element: The element with a generic map aspect.
 		"""
 
-	def VisitProcedure(self, procedure: Procedure) -> None:
+	def VisitProcedureDeclaration(self, procedure: ProcedureDeclaration) -> None:
 		"""
-		Visit a procedure declaration or body, before its generic clause.
+		Visit a procedure declaration, before its generic clause.
 
-		:param procedure: The procedure.
-		"""
-
-	def DepartProcedure(self, procedure: Procedure) -> None:
-		"""
-		Depart from a procedure declaration or body, after its statements.
-
-		:param procedure: The procedure.
+		:param procedure: The procedure declaration.
 		"""
 
-	def VisitFunction(self, function: Function) -> None:
+	def DepartProcedureDeclaration(self, procedure: ProcedureDeclaration) -> None:
 		"""
-		Visit a function declaration or body, before its generic clause.
+		Depart from a procedure declaration, after its terminator.
 
-		:param function: The function.
+		:param procedure: The procedure declaration.
 		"""
 
-	def DepartFunction(self, function: Function) -> None:
+	def VisitProcedureBody(self, procedure: ProcedureBody) -> None:
 		"""
-		Depart from a function declaration or body, after its statements.
+		Visit a procedure body, before its generic clause.
 
-		:param function: The function.
+		:param procedure: The procedure body.
+		"""
+
+	def DepartProcedureBody(self, procedure: ProcedureBody) -> None:
+		"""
+		Depart from a procedure body, after its terminator.
+
+		:param procedure: The procedure body.
+		"""
+
+	def VisitFunctionDeclaration(self, function: FunctionDeclaration) -> None:
+		"""
+		Visit a function declaration, before its generic clause.
+
+		:param function: The function declaration.
+		"""
+
+	def DepartFunctionDeclaration(self, function: FunctionDeclaration) -> None:
+		"""
+		Depart from a function declaration, after its terminator.
+
+		:param function: The function declaration.
+		"""
+
+	def VisitFunctionBody(self, function: FunctionBody) -> None:
+		"""
+		Visit a function body, before its generic clause.
+
+		:param function: The function body.
+		"""
+
+	def DepartFunctionBody(self, function: FunctionBody) -> None:
+		"""
+		Depart from a function body, after its terminator.
+
+		:param function: The function body.
+		"""
+
+	def VisitOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Visit an operator declaration, before its generic clause.
+
+		:param operator: The operator declaration.
+		"""
+
+	def DepartOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Depart from an operator declaration, after its terminator.
+
+		:param operator: The operator declaration.
 		"""
 
 	def VisitGenericProcedureInterfaceItem(self, item: GenericProcedureInterfaceItem) -> None:

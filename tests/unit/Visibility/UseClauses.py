@@ -40,6 +40,7 @@ from pyTooling.Testing         import Testcase
 
 from pyVHDLModel               import Design, DependencyGraphEdgeKind, Document
 from pyVHDLModel.Association   import GenericAssociationItem
+from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Concurrent    import ConcurrentBlockStatement, EntityInstantiation, ProcessStatement
 from pyVHDLModel.DesignUnit    import Architecture, Component, Context, ContextReference, Entity, LibraryClause, \
                                       Package, PackageBody, UseClause
@@ -58,9 +59,10 @@ from pyVHDLModel.Exception     import InstantiationNotLinkedError, \
                                       NotAGenericPackageError
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Instantiation import PackageInstantiation
-from pyVHDLModel.Interface     import GenericTypeInterfaceItem
+from pyVHDLModel.Interface     import GenericTypeInterfaceItem, ParameterConstantInterfaceItem
 from pyVHDLModel.Name          import SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant
+from pyVHDLModel.Subprogram    import FunctionBody
 from pyVHDLModel.Symbol        import ContextReferenceSymbol, EntityInstantiationSymbol, LibraryReferenceSymbol, \
                                       PackageReferenceSymbol, SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Type          import Subtype
@@ -485,7 +487,8 @@ class DeclarativeRegions(Testcase):
 
 	def test_Subprogram(self) -> None:
 		"""A subprogram's use clause isn't seen by its parameters, which precede it."""
-		function = _function("f", "T")
+		parameter = ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("T"))
+		function =  FunctionBody("f", _subtypeSymbol("integer"), parameterItems=[parameter])
 		function.AddDeclaredItem(_use("work.p.all"))
 		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[function])
 		warnings =     _resolve(_design(self._package, Entity("e"), architecture, analyze=False))

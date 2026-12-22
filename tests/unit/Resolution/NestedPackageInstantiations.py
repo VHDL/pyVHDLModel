@@ -48,7 +48,7 @@ from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import GenericTypeInterfaceItem
 from pyVHDLModel.Name          import SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant, Signal, Variable
-from pyVHDLModel.Subprogram    import Procedure
+from pyVHDLModel.Subprogram    import ProcedureBody
 from pyVHDLModel.Symbol        import EntitySymbol, PackageReferenceSymbol, PackageSymbol, SimpleSubtypeSymbol
 from pyVHDLModel.Type          import BaseType
 
@@ -149,7 +149,7 @@ class InDeclarativePart(Testcase):
 		genericPackage = _genericPackage()
 		instance =       _instance()
 		typeMark =       _typeMark()
-		procedure =      Procedure("proc", declaredItems=[instance, Variable(("v", ), typeMark)])
+		procedure =      ProcedureBody("proc", declaredItems=[instance, Variable(("v", ), typeMark)])
 		packageBody =    PackageBody(PackageSymbol(SimpleName("p")), declaredItems=[procedure])
 		design =         _design(genericPackage, Package("p"), packageBody)
 

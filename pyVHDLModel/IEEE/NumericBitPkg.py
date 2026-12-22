@@ -43,7 +43,7 @@ from pyVHDLModel.Type        import ArrayType
 from pyVHDLModel.Object      import Constant
 from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
 from pyVHDLModel.Declaration import Alias
-from pyVHDLModel.Subprogram  import Function, Operator, Procedure, SubprogramSignature
+from pyVHDLModel.Subprogram  import FunctionDeclaration, OperatorDeclaration, ProcedureDeclaration, SubprogramSignature
 from pyVHDLModel.Predefined  import PredefinedPackage, PredefinedPackageBody
 
 
@@ -117,7 +117,10 @@ class Numeric_Bit(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Operator(operatorSymbol, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				OperatorDeclaration(operatorSymbol, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def function(
 			identifier:     str,
@@ -131,7 +134,10 @@ class Numeric_Bit(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def arrayOf(parameterItems: Iterable[ParameterConstantInterfaceItem]) -> SimpleSubtypeSymbol:
 			"""
@@ -157,7 +163,7 @@ class Numeric_Bit(PredefinedPackage):
 			:param identifier:     The procedure's identifier.
 			:param parameterItems: The parameters, in declaration order.
 			"""
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=parameterItems), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=parameterItems), self._procedures)
 
 		def standard(identifier: str) -> SelectedName:
 			"""

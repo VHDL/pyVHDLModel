@@ -41,6 +41,7 @@ from pyVHDLModel.Concurrent import ProcessStatement
 from pyVHDLModel.DesignUnit import Component
 from pyVHDLModel.Exception  import AlreadyInDesignError, NotAChildError, DuplicateVariableError, NotInNamespaceError
 from pyVHDLModel.Object     import File, SharedVariable
+from pyVHDLModel.Subprogram import FunctionBody
 from pyVHDLModel.Type       import FullType, ProtectedTypeBody, Subtype
 
 from tests.unit             import _subtypeSymbol
@@ -96,7 +97,7 @@ class SequentialDeclaredItems(Testcase):
 		self.assertIs(process._namespace, procedure._namespace.ParentNamespace)
 
 	def test_Add_Function(self) -> None:
-		function = _function("f")
+		function = FunctionBody("f", _subtypeSymbol("integer"))
 		function.IndexDeclaredItems()
 		variable = _variable("v")
 
@@ -155,12 +156,12 @@ class SequentialDeclaredItems(Testcase):
 		)
 
 	def test_Add_WrongType_Component(self) -> None:
-		function = _function("f")
+		function = FunctionBody("f", _subtypeSymbol("integer"))
 
 		with self.assertRaises(TypeError) as context:
 			function.AddDeclaredItem(Component("c"))
 
-		self.assertEqual("Parameter 'declaredItem' is not a declaration allowed in Function.", str(context.exception))
+		self.assertEqual("Parameter 'declaredItem' is not a declaration allowed in FunctionBody.", str(context.exception))
 
 	def test_Add_AlreadyInDesign(self) -> None:
 		variable = _variable("v")

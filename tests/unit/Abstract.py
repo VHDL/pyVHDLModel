@@ -55,7 +55,7 @@ from pyVHDLModel.PSLModel      import PSLEntity, PSLPrimaryUnit
 from pyVHDLModel.Predefined    import PredefinedLibrary, PredefinedPackage, PredefinedPackageBody
 from pyVHDLModel.Sequential    import Branch, CompoundStatement, LoopControlStatement, LoopStatement, \
                                       SequentialChoice, SequentialStatement
-from pyVHDLModel.Subprogram    import Subprogram
+from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, Operator
 from pyVHDLModel.Symbol        import ConstrainedCompositeSubtypeSymbol
 from pyVHDLModel.Type          import BaseType, CompositeType, RangedScalarType, ScalarType, Type
 
@@ -340,6 +340,18 @@ class SubprogramClasses(Testcase):
 	def test_Subprogram(self) -> None:
 		with self.assertRaises(AbstractClassError):
 			Subprogram()
+
+	def test_Procedure(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			Procedure()
+
+	def test_Function(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			Function()
+
+	def test_Operator(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			Operator()
 
 
 class SymbolClasses(Testcase):

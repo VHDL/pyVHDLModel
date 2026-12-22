@@ -45,7 +45,7 @@ from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
 from pyVHDLModel.Name       import AttributeName, SelectedName, SimpleName
 from pyVHDLModel.Object     import Constant
-from pyVHDLModel.Subprogram import Operator, PredefinedOperation
+from pyVHDLModel.Subprogram import OperatorDeclaration, PredefinedOperation
 from pyVHDLModel.Symbol     import SimpleSubtypeSymbol
 from pyVHDLModel.Type       import RecordType, RecordTypeElement, ScalarType, Subtype
 
@@ -255,7 +255,7 @@ class Operations(Testcase):
 			ParameterConstantInterfaceItem((identifier, ), Mode.In, _rangeRecordMark("T"))
 			for identifier in ("L", "R")
 		]
-		equality = Operator("=", _subtypeSymbol("boolean"), parameterItems=parameters)
+		equality = OperatorDeclaration("=", _subtypeSymbol("boolean"), parameterItems=parameters)
 		package =  Package("p", declaredItems=[self._type, equality])
 		entity =   Entity("e", [_use("work.p.all")])
 		_design(package, entity, vhdlVersion=VHDLVersion.VHDL2019)

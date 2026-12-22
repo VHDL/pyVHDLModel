@@ -44,7 +44,7 @@ from pyVHDLModel.Type       import ArrayType, Subtype
 from pyVHDLModel.Object     import Constant, DeferredConstant
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterSimpleSignalInterfaceItem, \
                                    ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -177,7 +177,7 @@ class VITAL_Primitives(PredefinedPackage):
 			:param returnType:     Optional, the name of the return type. Default: ``std_ulogic``.
 			"""
 			self._DeclareSubprogram(
-				Function(identifier, self._TypeMark(returnType), parameterItems=parameterItems),
+				FunctionDeclaration(identifier, self._TypeMark(returnType), parameterItems=parameterItems),
 				self._functions
 			)
 
@@ -193,7 +193,7 @@ class VITAL_Primitives(PredefinedPackage):
 			:param identifier:     The procedure's identifier.
 			:param parameterItems: The parameters, in declaration order.
 			"""
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=parameterItems), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=parameterItems), self._procedures)
 
 		# Symbols, tables, default delays
 		for identifier, low, high in (("VitalTruthSymbolType", "X", "Z"), ("VitalStateSymbolType", "/", "S")):

@@ -44,10 +44,11 @@ from pyTooling.Decorators      import export, readonly
 from pyTooling.MetaClasses     import ExtendedType, abstractclass
 
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin, ReservedWord
+from pyVHDLModel.Namespace     import Namespace
 from pyVHDLModel.Symbol        import SubtypeSymbol
 from pyVHDLModel.Type          import BaseType, FullType, ArrayType, ProtectedType
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, SequentialDeclarationRegionMixin, WithGenericsMixin, \
-                                      WithParametersMixin
+                                      WithParametersMixin, WithoutStatementsMixin
 from pyVHDLModel.Sequential    import SequentialStatement, SequentialStatementsMixin
 
 if TYPE_CHECKING:
@@ -394,16 +395,16 @@ class Subprogram(
 	DocumentedEntityMixin,
 	WithGenericsMixin,
 	WithParametersMixin,
-	SequentialDeclarationRegionMixin,
-	SequentialStatementsMixin,
+	DeclarativeRegionMixin,
 	CopyMixin
 ):
 	"""
 	Represents the base-class of all subprograms: procedures and functions.
 
-	A subprogram is a named entity (:data:`Identifier`) with an optional generic clause
-	(:data:`GenericItems`), a parameter list (:data:`ParameterItems`), its own declarative part
-	(:data:`DeclaredItems`) and a sequence of statements (:data:`Statements`).
+	A subprogram is a named entity (:data:`Identifier`) with an optional generic clause (:data:`GenericItems`) and a
+	parameter list (:data:`ParameterItems`), its subprogram specification (IEEE Std 1076-2008, 4.2). A subprogram
+	declaration (:class:`SubprogramDeclarationMixin`) consists of the specification, a subprogram body
+	(:class:`SubprogramBodyMixin`) adds its own declarative part and a sequence of statements (IEEE Std 1076-2008, 4.3).
 
 	.. seealso::
 
@@ -416,43 +417,26 @@ class Subprogram(
 
 	def __init__(
 		self,
-		identifier:      str,
-		isPure:          bool,
-		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
-		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
-		declaredItems:   Nullable[Iterable] =                              None,
-		statements:      Nullable[Iterable[SequentialStatement]] =         None,
-		documentation:   Nullable[str] =                                   None,
-		parent:          Nullable[ModelEntity] =                           None,
-		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
-		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+		identifier:    str,
+		isPure:        bool,
+		documentation: Nullable[str] =         None,
+		parent:        Nullable[ModelEntity] = None
 	) -> None:
 		"""
 		Initializes a subprogram.
 
-		:param identifier:      The identifier of a model entity.
-		:param isPure:          ``True`` if the subprogram was declared pure.
-		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
-		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
-		:param declaredItems:   Optional, list of all declared items in this sequential declaration region.
-		                        Default: ``None``, no declared items.
-		:param statements:      Optional, list of all sequential statements in the subprogram's body.
-		                        Default: ``None``, no statements.
-		:param documentation:   Optional, the documentation comment associated with this declaration.
-		                        Default: ``None``, no documentation.
-		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
-		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
-		                        Default: ``None``, one unnamed generic group.
-		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
-		                        Default: ``None``, one unnamed parameter group.
+		The declarative region, the generics and the parameters are initialized by the mixin-class of a subprogram without
+		body (:class:`SubprogramWithoutBodyMixin`) or of a subprogram body (:class:`SubprogramBodyMixin`).
+
+		:param identifier:    The identifier of a model entity.
+		:param isPure:        ``True`` if the subprogram was declared pure.
+		:param documentation: Optional, the documentation comment associated with this declaration.
+		                      Default: ``None``, no documentation.
+		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		"""
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
-		SequentialDeclarationRegionMixin.__init__(self, self._normalizedIdentifier, declaredItems)
-		WithGenericsMixin.__init__(self, genericItems, genericGroups)
-		WithParametersMixin.__init__(self, parameterItems, parameterGroups)
-		SequentialStatementsMixin.__init__(self, statements)
 		CopyMixin.__init__(self)
 
 		self._isPure =    isPure
@@ -561,7 +545,7 @@ class Subprogram(
 
 	def IndexDeclaredItems(self) -> None:
 		"""
-		A subprogram's generics and parameters share the declarative region of its declarative part.
+		A subprogram's generics and parameters share the declarative region of a subprogram body's declarative part.
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
@@ -580,27 +564,6 @@ class Subprogram(
 		"""
 		return (*self._genericItems, *self._parameterItems)
 
-	def _LabelRegion(self) -> Subprogram:
-		"""
-		Return the subprogram, whose declarative region declares the labels of its statements.
-
-		:returns: The subprogram itself.
-		"""
-		return self
-
-	def _VisitDeclarativeAndStatementPart(self, visitor: Visitor) -> None:
-		"""
-		Walk the declarative part and the statement part of this subprogram with a visitor.
-
-		The reserved word ``is`` precedes the declared items, the reserved word ``begin`` the statements.
-
-		:param visitor: The visitor receiving the events.
-		"""
-		visitor.VisitIs(self)
-		self._VisitDeclaredItems(visitor)
-		visitor.VisitBegin(self)
-		self._VisitStatements(visitor)
-
 	def __str__(self) -> str:
 		"""
 		Formats the subprogram declaration.
@@ -614,83 +577,211 @@ class Subprogram(
 
 
 @export
-class Procedure(Subprogram):
+class SubprogramWithoutBodyMixin(DeclarativeRegionMixin, WithoutStatementsMixin, mixin=True):
 	"""
-	Represents a procedure.
+	A mixin-class for subprograms without subprogram body: subprogram declarations, subprogram instantiations and
+	interface subprograms.
 
-	Unlike a function, a procedure returns no value. Besides its parameters, it has its own
-	declarative part (:data:`DeclaredItems`) and statements (:data:`Statements`).
-
-	.. admonition:: Example
-
-	   .. code-block:: VHDL
-
-	      procedure proc(signal s : in bit; variable v : out bit) is
-	      --        ^^^^                                               <- Identifier
-	      --             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^       <- ParameterItems
-	        variable tmp : bit;
-	      --^^^^^^^^^^^^^^^^^^^                                        <- DeclaredItems
-	      begin
-	        tmp := s;
-	      --^^^^^^^^^                                                  <- Statements
-	        v := tmp;
-	      end procedure;
+	The generics and the parameters of the host (:class:`Subprogram`) are the only declarations of its declarative region:
+	it has neither declared items nor statements.
 
 	.. seealso::
 
-	   * :class:`Procedure instantiation <pyVHDLModel.Instantiation.ProcedureInstantiation>`
-	   * :class:`Generic procedure interface item <pyVHDLModel.Interface.GenericProcedureInterfaceItem>`
-	   * :class:`Procedure method <pyVHDLModel.Subprogram.ProcedureMethod>`
-	   * :class:`Function <pyVHDLModel.Subprogram.Function>`
+	   * :class:`Subprogram declaration mixin <pyVHDLModel.Subprogram.SubprogramDeclarationMixin>`
+	   * :class:`Subprogram body mixin <pyVHDLModel.Subprogram.SubprogramBodyMixin>`
 	"""
-
-	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Procedure,)  #: Reserved words after ``end``.
-	_END_KEYWORDS_OPTIONAL: ClassVar[bool] =                     True                       #: The reserved words after ``end`` are optional.
-
-	_SUBPROGRAM_KEYWORD: ClassVar[str] = "procedure"  #: The VHDL keyword introducing this subprogram kind.
+	_namespace: Namespace  #: The namespace of this subprogram's declarative region.
 
 	def __init__(
 		self,
-		identifier:      str,
 		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
-		declaredItems:   Nullable[Iterable] =                              None,
-		statements:      Nullable[Iterable[SequentialStatement]] =         None,
-		documentation:   Nullable[str] =                                   None,
-		parent:          Nullable[ModelEntity] =                           None,
 		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
 		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
 	) -> None:
 		"""
-		Initializes a procedure.
+		Initializes the declarative region of a subprogram without body, then its generics and its parameters.
 
-		:param identifier:      The identifier of a model entity.
+		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
+		                        Default: ``None``, one unnamed generic group.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		"""
+		DeclarativeRegionMixin.__init__(self)
+
+		self._namespace = Namespace(self._normalizedIdentifier)
+
+		WithGenericsMixin.__init__(self, genericItems, genericGroups)
+		WithParametersMixin.__init__(self, parameterItems, parameterGroups)
+
+	@readonly
+	def Namespace(self) -> Namespace:
+		"""
+		Read-only property to access this region's namespace (:attr:`_namespace`).
+
+		:returns: The namespace.
+		"""
+		return self._namespace
+
+	def IndexDeclaredItems(self) -> None:
+		"""
+		Mark the declarative region as indexed: its generics and parameters are indexed by the host
+		(:meth:`Subprogram.IndexDeclaredItems`).
+		"""
+		self._areDeclaredItemsIndexed = True
+
+	def _Declarations(self) -> tuple[ModelEntity, ...]:
+		"""
+		Return all declarations of this subprogram.
+
+		:returns: Tuple of declarations: the generics, then the parameters.
+		"""
+		return self._InterfaceDeclarations()
+
+	def _SpecificationPlace(self) -> ModelEntity:
+		"""
+		Return the place, where the names of the subprogram specification are looked up.
+
+		A function's return type is looked up there.
+
+		:returns: The subprogram itself.
+		"""
+		return self
+
+
+@export
+class SubprogramDeclarationMixin(SubprogramWithoutBodyMixin, mixin=True):
+	"""
+	A mixin-class for subprogram declarations (IEEE Std 1076-2008, 4.2): a subprogram specification without body.
+
+	A package declaration and a protected type declaration accept subprogram declarations, but no subprogram bodies.
+
+	.. seealso::
+
+	   * :class:`Procedure declaration <pyVHDLModel.Subprogram.ProcedureDeclaration>`
+	   * :class:`Function declaration <pyVHDLModel.Subprogram.FunctionDeclaration>`
+	   * :class:`Operator declaration <pyVHDLModel.Subprogram.OperatorDeclaration>`
+	   * :class:`Subprogram body mixin <pyVHDLModel.Subprogram.SubprogramBodyMixin>`
+	"""
+
+
+@export
+class SubprogramBodyMixin(SequentialDeclarationRegionMixin, SequentialStatementsMixin, mixin=True):
+	"""
+	A mixin-class for subprogram bodies (IEEE Std 1076-2008, 4.3): a subprogram specification with its own declarative
+	part (:data:`DeclaredItems`) and a sequence of statements (:data:`Statements`).
+
+	The generics and the parameters of the host (:class:`Subprogram`) share the declarative region with the declared
+	items.
+
+	.. seealso::
+
+	   * :class:`Procedure body <pyVHDLModel.Subprogram.ProcedureBody>`
+	   * :class:`Function body <pyVHDLModel.Subprogram.FunctionBody>`
+	   * :class:`Subprogram declaration mixin <pyVHDLModel.Subprogram.SubprogramDeclarationMixin>`
+	"""
+
+	_END_KEYWORDS_OPTIONAL: ClassVar[bool] = True  #: The reserved words after ``end`` are optional.
+
+	def __init__(
+		self,
+		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		declaredItems:   Nullable[Iterable] =                              None,
+		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+	) -> None:
+		"""
+		Initializes the declarative region and the declared items of a subprogram body, then its generics, its parameters
+		and its statements.
+
 		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
 		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
 		:param declaredItems:   Optional, list of all declared items in this sequential declaration region.
 		                        Default: ``None``, no declared items.
 		:param statements:      Optional, list of all sequential statements in the subprogram's body.
 		                        Default: ``None``, no statements.
-		:param documentation:   Optional, the documentation comment associated with this declaration.
-		                        Default: ``None``, no documentation.
-		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
 		                        Default: ``None``, one unnamed generic group.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
 		"""
-		super().__init__(
-			identifier,
-			False,
-			genericItems,
-			parameterItems,
-			declaredItems,
-			statements,
-			documentation,
-			parent,
-			genericGroups,
-			parameterGroups
-		)
+		SequentialDeclarationRegionMixin.__init__(self, self._normalizedIdentifier, declaredItems)
+		WithGenericsMixin.__init__(self, genericItems, genericGroups)
+		WithParametersMixin.__init__(self, parameterItems, parameterGroups)
+		SequentialStatementsMixin.__init__(self, statements)
+
+	def _SpecificationPlace(self) -> ModelEntity:
+		"""
+		Return the place, where the names of the subprogram specification are looked up: before the declared items.
+
+		A function's return type is looked up there, so it doesn't see the function body's declared items.
+
+		:returns: The first declared item, or the subprogram itself without declared items.
+		"""
+		return self._declaredItems[0] if len(self._declaredItems) > 0 else self
+
+	def _LabelRegion(self) -> SubprogramBodyMixin:
+		"""
+		Return the subprogram body, whose declarative region declares the labels of its statements.
+
+		:returns: The subprogram body itself.
+		"""
+		return self
+
+	def _VisitDeclarativeAndStatementPart(self, visitor: Visitor) -> None:
+		"""
+		Walk the declarative part and the statement part of this subprogram body with a visitor.
+
+		The reserved word ``is`` precedes the declared items, the reserved word ``begin`` the statements.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitIs(self)
+		self._VisitDeclaredItems(visitor)
+		visitor.VisitBegin(self)
+		self._VisitStatements(visitor)
+
+
+@export
+@abstractclass
+class Procedure(Subprogram):
+	"""
+	Represents the base-class of procedures: procedure declarations and procedure bodies.
+
+	Unlike a function, a procedure returns no value.
+
+	.. seealso::
+
+	   * :class:`Procedure declaration <pyVHDLModel.Subprogram.ProcedureDeclaration>`
+	   * :class:`Procedure body <pyVHDLModel.Subprogram.ProcedureBody>`
+	   * :class:`Procedure instantiation <pyVHDLModel.Instantiation.ProcedureInstantiation>`
+	   * :class:`Generic procedure interface item <pyVHDLModel.Interface.GenericProcedureInterfaceItem>`
+	   * :class:`Function <pyVHDLModel.Subprogram.Function>`
+	"""
+
+	_END_KEYWORDS: ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Procedure,)  #: Reserved words after ``end``.
+
+	_SUBPROGRAM_KEYWORD: ClassVar[str] = "procedure"  #: The VHDL keyword introducing this subprogram kind.
+
+	def __init__(
+		self,
+		identifier:    str,
+		documentation: Nullable[str] =         None,
+		parent:        Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a procedure.
+
+		:param identifier:    The identifier of a model entity.
+		:param documentation: Optional, the documentation comment associated with this declaration.
+		                      Default: ``None``, no documentation.
+		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		"""
+		super().__init__(identifier, False, documentation, parent)
 
 	def Copy(self) -> Self:
 		"""
@@ -711,65 +802,98 @@ class Procedure(Subprogram):
 			parameterGroups=parameterGroups
 		)
 
-	def Visit(self, visitor: Visitor) -> None:
-		"""
-		Walk this procedure, its generic clause, its parameters, its declared items and its statements with a visitor.
-
-		:param visitor: The visitor receiving the events.
-		"""
-		visitor.VisitProcedure(self)
-		self._VisitGenericClause(visitor)
-		self._VisitFormalParameterList(visitor)
-		self._VisitDeclarativeAndStatementPart(visitor)
-		visitor.VisitEnd(self)
-		visitor.VisitTerminator(self)
-		visitor.DepartProcedure(self)
-
 
 @export
-class Function(Subprogram):
+class ProcedureDeclaration(Procedure, SubprogramDeclarationMixin):
 	"""
-	Represents a function.
-
-	A function returns a value of its return type (:data:`ReturnType`) and is either pure or impure
-	(:data:`IsPure`). Besides its parameters, it has its own declarative part (:data:`DeclaredItems`)
-	and statements (:data:`Statements`).
+	Represents a procedure declaration (IEEE Std 1076-2008, 4.2).
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
-	      function fun(constant c : in positive) return integer is
-	      --       ^^^                                               <- Identifier
-	      --           ^^^^^^^^^^^^^^^^^^^^^^^^                      <- ParameterItems
-	      --                                            ^^^^^^^      <- ReturnType
-	        variable tmp : integer;
-	      --^^^^^^^^^^^^^^^^^^^^^^^                                  <- DeclaredItems
-	      begin
-	        tmp := c;
-	      --^^^^^^^^^                                                <- Statements
-	        return tmp;
-	      end function;
+	      procedure proc(signal s : in bit; variable v : out bit);
+	      --        ^^^^                                               <- Identifier
+	      --             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^       <- ParameterItems
 
 	.. seealso::
 
-	   * :class:`Function instantiation <pyVHDLModel.Instantiation.FunctionInstantiation>`
-	   * :class:`Generic function interface item <pyVHDLModel.Interface.GenericFunctionInterfaceItem>`
-	   * :class:`Function method <pyVHDLModel.Subprogram.FunctionMethod>`
-	   * :class:`Procedure <pyVHDLModel.Subprogram.Procedure>`
+	   * :class:`Procedure body <pyVHDLModel.Subprogram.ProcedureBody>`
+	   * :class:`Procedure method <pyVHDLModel.Subprogram.ProcedureMethod>`
+	   * :class:`Function declaration <pyVHDLModel.Subprogram.FunctionDeclaration>`
 	"""
-
-	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Function,)  #: Reserved words after ``end``.
-	_END_KEYWORDS_OPTIONAL: ClassVar[bool] =                     True                      #: The reserved words after ``end`` are optional.
-
-	_SUBPROGRAM_KEYWORD: ClassVar[str] = "function"  #: The VHDL keyword introducing this subprogram kind.
-	_returnType:         SubtypeSymbol               #: Reference to the subtype of the function's return value.
 
 	def __init__(
 		self,
 		identifier:      str,
-		returnType:      SubtypeSymbol,
-		isPure:          bool =                                            True,
+		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		documentation:   Nullable[str] =                                   None,
+		parent:          Nullable[ModelEntity] =                           None,
+		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+	) -> None:
+		"""
+		Initializes a procedure declaration.
+
+		:param identifier:      The identifier of a model entity.
+		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
+		                        Default: ``None``, one unnamed generic group.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		"""
+		super().__init__(identifier, documentation, parent)
+		SubprogramDeclarationMixin.__init__(self, genericItems, parameterItems, genericGroups, parameterGroups)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this procedure declaration, its generic clause and its parameters with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitProcedureDeclaration(self)
+		self._VisitGenericClause(visitor)
+		self._VisitFormalParameterList(visitor)
+		visitor.VisitTerminator(self)
+		visitor.DepartProcedureDeclaration(self)
+
+
+@export
+class ProcedureBody(Procedure, SubprogramBodyMixin):
+	"""
+	Represents a procedure body (IEEE Std 1076-2008, 4.3).
+
+	Besides its parameters, it has its own declarative part (:data:`DeclaredItems`) and statements (:data:`Statements`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      procedure proc(signal s : in bit; variable v : out bit) is
+	      --        ^^^^                                               <- Identifier
+	      --             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^       <- ParameterItems
+	        variable tmp : bit;
+	      --^^^^^^^^^^^^^^^^^^^                                        <- DeclaredItems
+	      begin
+	        tmp := s;
+	      --^^^^^^^^^                                                  <- Statements
+	        v := tmp;
+	      end procedure;
+
+	.. seealso::
+
+	   * :class:`Procedure declaration <pyVHDLModel.Subprogram.ProcedureDeclaration>`
+	   * :class:`Function body <pyVHDLModel.Subprogram.FunctionBody>`
+	"""
+
+	def __init__(
+		self,
+		identifier:      str,
 		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
 		declaredItems:   Nullable[Iterable] =                              None,
@@ -780,11 +904,9 @@ class Function(Subprogram):
 		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
 	) -> None:
 		"""
-		Initializes a function.
+		Initializes a procedure body.
 
 		:param identifier:      The identifier of a model entity.
-		:param returnType:      Reference to the subtype of the function's return value.
-		:param isPure:          Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
 		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
 		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
 		:param declaredItems:   Optional, list of all declared items in this sequential declaration region.
@@ -799,20 +921,75 @@ class Function(Subprogram):
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
 		"""
-		super().__init__(
-			identifier,
-			isPure,
+		super().__init__(identifier, documentation, parent)
+		SubprogramBodyMixin.__init__(
+			self,
 			genericItems,
 			parameterItems,
 			declaredItems,
 			statements,
-			documentation,
-			parent,
 			genericGroups,
 			parameterGroups
 		)
 
-		self._returnType = returnType
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this procedure body, its generic clause, its parameters, its declared items and its statements with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitProcedureBody(self)
+		self._VisitGenericClause(visitor)
+		self._VisitFormalParameterList(visitor)
+		self._VisitDeclarativeAndStatementPart(visitor)
+		visitor.VisitEnd(self)
+		visitor.VisitTerminator(self)
+		visitor.DepartProcedureBody(self)
+
+
+@export
+@abstractclass
+class Function(Subprogram):
+	"""
+	Represents the base-class of functions: function declarations and function bodies.
+
+	A function returns a value of its return type (:data:`ReturnType`) and is either pure or impure (:data:`IsPure`).
+
+	.. seealso::
+
+	   * :class:`Function declaration <pyVHDLModel.Subprogram.FunctionDeclaration>`
+	   * :class:`Function body <pyVHDLModel.Subprogram.FunctionBody>`
+	   * :class:`Function instantiation <pyVHDLModel.Instantiation.FunctionInstantiation>`
+	   * :class:`Generic function interface item <pyVHDLModel.Interface.GenericFunctionInterfaceItem>`
+	   * :class:`Procedure <pyVHDLModel.Subprogram.Procedure>`
+	"""
+
+	_END_KEYWORDS: ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Function,)  #: Reserved words after ``end``.
+
+	_SUBPROGRAM_KEYWORD: ClassVar[str] = "function"  #: The VHDL keyword introducing this subprogram kind.
+	_returnType:         SubtypeSymbol               #: Reference to the subtype of the function's return value.
+
+	def __init__(
+		self,
+		identifier:    str,
+		returnType:    SubtypeSymbol,
+		isPure:        bool =                  True,
+		documentation: Nullable[str] =         None,
+		parent:        Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a function.
+
+		:param identifier:    The identifier of a model entity.
+		:param returnType:    Reference to the subtype of the function's return value.
+		:param isPure:        Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
+		:param documentation: Optional, the documentation comment associated with this declaration.
+		                      Default: ``None``, no documentation.
+		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		"""
+		super().__init__(identifier, isPure, documentation, parent)
+
+		self._returnType =  returnType
 		returnType.Parent = self
 
 	def Copy(self) -> Self:
@@ -837,22 +1014,16 @@ class Function(Subprogram):
 			parameterGroups=parameterGroups
 		)
 
-	def Visit(self, visitor: Visitor) -> None:
+	def _VisitSpecification(self, visitor: Visitor) -> None:
 		"""
-		Walk this function, its generic clause, its parameters, its return type, its declared items and its statements with
-		a visitor.
+		Walk the generic clause, the parameters and the return type of this function with a visitor.
 
 		:param visitor: The visitor receiving the events.
 		"""
-		visitor.VisitFunction(self)
 		self._VisitGenericClause(visitor)
 		self._VisitFormalParameterList(visitor)
 		visitor.VisitReturn(self)
 		self._returnType.Visit(visitor)
-		self._VisitDeclarativeAndStatementPart(visitor)
-		visitor.VisitEnd(self)
-		visitor.VisitTerminator(self)
-		visitor.DepartFunction(self)
 
 	def IterateTypeMarks(
 		self,
@@ -861,14 +1032,13 @@ class Function(Subprogram):
 		"""
 		Iterate the type marks of this function: its return type.
 
-		The return type is looked up in the function's own region, before the function's declared items: at its first
+		The return type is looked up in the function's own region, before a function body's declared items: at its first
 		declared item, or at the function itself. The function's parameters are declarations of its own region.
 
 		:param region: The declarative region declaring this function.
 		:returns:      A generator to iterate (region, place, type mark) tuples: the return type.
 		"""
-		place = self._declaredItems[0] if len(self._declaredItems) > 0 else self
-		yield self, place, self._returnType
+		yield self, self._SpecificationPlace(), self._returnType
 
 	@readonly
 	def ReturnType(self) -> SubtypeSymbol:
@@ -938,39 +1108,101 @@ class Function(Subprogram):
 
 
 @export
-class Operator(Function):
+class FunctionDeclaration(Function, SubprogramDeclarationMixin):
 	"""
-	Represents an operator: a function whose designator is an operator symbol (IEEE Std 1076-2008, 4.2).
-
-	Its identifier is the operator symbol without quotation marks, as pyGHDL reads it from VHDL code (``+``, ``and``).
-	The word operators are normalized to lower case, as identifiers.
+	Represents a function declaration (IEEE Std 1076-2008, 4.2).
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
-	      function "and" (L, R : my_logic) return my_logic is
-	      --       ^^^^^                                        <- Identifier (and)
+	      function fun(constant c : in positive) return integer;
+	      --       ^^^                                               <- Identifier
+	      --           ^^^^^^^^^^^^^^^^^^^^^^^^                      <- ParameterItems
+	      --                                            ^^^^^^^      <- ReturnType
+
+	.. seealso::
+
+	   * :class:`Function body <pyVHDLModel.Subprogram.FunctionBody>`
+	   * :class:`Function method <pyVHDLModel.Subprogram.FunctionMethod>`
+	   * :class:`Procedure declaration <pyVHDLModel.Subprogram.ProcedureDeclaration>`
+	"""
+
+	def __init__(
+		self,
+		identifier:      str,
+		returnType:      SubtypeSymbol,
+		isPure:          bool =                                            True,
+		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		documentation:   Nullable[str] =                                   None,
+		parent:          Nullable[ModelEntity] =                           None,
+		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+	) -> None:
+		"""
+		Initializes a function declaration.
+
+		:param identifier:      The identifier of a model entity.
+		:param returnType:      Reference to the subtype of the function's return value.
+		:param isPure:          Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
+		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
+		                        Default: ``None``, one unnamed generic group.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		"""
+		super().__init__(identifier, returnType, isPure, documentation, parent)
+		SubprogramDeclarationMixin.__init__(self, genericItems, parameterItems, genericGroups, parameterGroups)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this function declaration, its generic clause, its parameters and its return type with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitFunctionDeclaration(self)
+		self._VisitSpecification(visitor)
+		visitor.VisitTerminator(self)
+		visitor.DepartFunctionDeclaration(self)
+
+
+@export
+class FunctionBody(Function, SubprogramBodyMixin):
+	"""
+	Represents a function body (IEEE Std 1076-2008, 4.3).
+
+	Besides its parameters, it has its own declarative part (:data:`DeclaredItems`) and statements (:data:`Statements`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      function fun(constant c : in positive) return integer is
+	      --       ^^^                                               <- Identifier
+	      --           ^^^^^^^^^^^^^^^^^^^^^^^^                      <- ParameterItems
+	      --                                            ^^^^^^^      <- ReturnType
+	        variable tmp : integer;
+	      --^^^^^^^^^^^^^^^^^^^^^^^                                  <- DeclaredItems
 	      begin
-	        return resolve_and(L, R);
+	        tmp := c;
+	      --^^^^^^^^^                                                <- Statements
+	        return tmp;
 	      end function;
 
 	.. seealso::
 
-	   * :class:`Function <pyVHDLModel.Subprogram.Function>`
-	   * :class:`Predefined operator <pyVHDLModel.Subprogram.PredefinedOperator>`
+	   * :class:`Function declaration <pyVHDLModel.Subprogram.FunctionDeclaration>`
+	   * :class:`Procedure body <pyVHDLModel.Subprogram.ProcedureBody>`
 	"""
-
-	_OPERATOR_SYMBOLS: ClassVar[frozenset[str]] = frozenset((
-		"and", "or", "nand", "nor", "xor", "xnor",
-		"=", "/=", "<", "<=", ">", ">=", "?=", "?/=", "?<", "?<=", "?>", "?>=",
-		"sll", "srl", "sla", "sra", "rol", "ror",
-		"+", "-", "&", "*", "/", "mod", "rem", "**", "abs", "not", "??"
-	))  #: The operator symbols an operator function may declare (IEEE Std 1076-2008, 9.2).
 
 	def __init__(
 		self,
-		operatorSymbol:  str,
+		identifier:      str,
 		returnType:      SubtypeSymbol,
 		isPure:          bool =                                            True,
 		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
@@ -983,9 +1215,9 @@ class Operator(Function):
 		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
 	) -> None:
 		"""
-		Initializes an operator.
+		Initializes a function body.
 
-		:param operatorSymbol:  The operator symbol without quotation marks.
+		:param identifier:      The identifier of a model entity.
 		:param returnType:      Reference to the subtype of the function's return value.
 		:param isPure:          Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
 		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
@@ -1001,21 +1233,75 @@ class Operator(Function):
 		                        Default: ``None``, one unnamed generic group.
 		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
 		                        Default: ``None``, one unnamed parameter group.
-		:raises ValueError:     If parameter ``operatorSymbol`` isn't an operator symbol of VHDL.
 		"""
-		super().__init__(
-			operatorSymbol,
-			returnType,
-			isPure,
+		super().__init__(identifier, returnType, isPure, documentation, parent)
+		SubprogramBodyMixin.__init__(
+			self,
 			genericItems,
 			parameterItems,
 			declaredItems,
 			statements,
-			documentation,
-			parent,
 			genericGroups,
 			parameterGroups
 		)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this function body, its generic clause, its parameters, its return type, its declared items and its statements
+		with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitFunctionBody(self)
+		self._VisitSpecification(visitor)
+		self._VisitDeclarativeAndStatementPart(visitor)
+		visitor.VisitEnd(self)
+		visitor.VisitTerminator(self)
+		visitor.DepartFunctionBody(self)
+
+
+@export
+@abstractclass
+class Operator(Function):
+	"""
+	Represents the base-class of operators: functions whose designator is an operator symbol (IEEE Std 1076-2008, 4.2).
+
+	Its identifier is the operator symbol without quotation marks, as pyGHDL reads it from VHDL code (``+``, ``and``).
+	The word operators are normalized to lower case, as identifiers.
+
+	.. seealso::
+
+	   * :class:`Operator declaration <pyVHDLModel.Subprogram.OperatorDeclaration>`
+	   * :class:`Predefined operator <pyVHDLModel.Subprogram.PredefinedOperator>`
+	"""
+
+	_OPERATOR_SYMBOLS: ClassVar[frozenset[str]] = frozenset((
+		"and", "or", "nand", "nor", "xor", "xnor",
+		"=", "/=", "<", "<=", ">", ">=", "?=", "?/=", "?<", "?<=", "?>", "?>=",
+		"sll", "srl", "sla", "sra", "rol", "ror",
+		"+", "-", "&", "*", "/", "mod", "rem", "**", "abs", "not", "??"
+	))  #: The operator symbols an operator function may declare (IEEE Std 1076-2008, 9.2).
+
+	def __init__(
+		self,
+		operatorSymbol: str,
+		returnType:     SubtypeSymbol,
+		isPure:         bool =                  True,
+		documentation:  Nullable[str] =         None,
+		parent:         Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes an operator.
+
+		:param operatorSymbol: The operator symbol without quotation marks.
+		:param returnType:     Reference to the subtype of the function's return value.
+		:param isPure:         Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
+		:param documentation:  Optional, the documentation comment associated with this declaration.
+		                       Default: ``None``, no documentation.
+		:param parent:         Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:    If parameter ``operatorSymbol`` isn't an operator symbol of VHDL.
+		"""
+		super().__init__(operatorSymbol, returnType, isPure, documentation, parent)
 
 		if self._normalizedIdentifier not in self._OPERATOR_SYMBOLS:
 			ex = ValueError("Parameter 'operatorSymbol' isn't an operator symbol.")
@@ -1025,12 +1311,75 @@ class Operator(Function):
 
 
 @export
+class OperatorDeclaration(Operator, SubprogramDeclarationMixin):
+	"""
+	Represents an operator declaration: a function declaration, whose designator is an operator symbol
+	(IEEE Std 1076-2008, 4.2).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      function "and" (L, R : my_logic) return my_logic;
+	      --       ^^^^^                                        <- Identifier (and)
+
+	.. seealso::
+
+	   * :class:`Function declaration <pyVHDLModel.Subprogram.FunctionDeclaration>`
+	"""
+
+	def __init__(
+		self,
+		operatorSymbol:  str,
+		returnType:      SubtypeSymbol,
+		isPure:          bool =                                            True,
+		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		documentation:   Nullable[str] =                                   None,
+		parent:          Nullable[ModelEntity] =                           None,
+		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+	) -> None:
+		"""
+		Initializes an operator declaration.
+
+		:param operatorSymbol:  The operator symbol without quotation marks.
+		:param returnType:      Reference to the subtype of the function's return value.
+		:param isPure:          Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
+		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
+		                        Default: ``None``, one unnamed generic group.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		:raises ValueError:     If parameter ``operatorSymbol`` isn't an operator symbol of VHDL.
+		"""
+		super().__init__(operatorSymbol, returnType, isPure, documentation, parent)
+		SubprogramDeclarationMixin.__init__(self, genericItems, parameterItems, genericGroups, parameterGroups)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this operator declaration, its generic clause, its parameters and its return type with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitOperatorDeclaration(self)
+		self._VisitSpecification(visitor)
+		visitor.VisitTerminator(self)
+		visitor.DepartOperatorDeclaration(self)
+
+
+
+@export
 class PredefinedSubprogramMixin(metaclass=ExtendedType, mixin=True):
 	"""
 	A ``PredefinedSubprogramMixin`` is a mixin class for all subprograms a type declaration declares implicitly
 	(IEEE Std 1076-2008, 5).
 
-	The declaring type is the subprogram's parent; the subprogram has neither declared items nor statements.
+	The declaring type is the subprogram's parent; the subprogram is a subprogram declaration.
 
 	.. seealso::
 
@@ -1042,7 +1391,7 @@ class PredefinedSubprogramMixin(metaclass=ExtendedType, mixin=True):
 
 
 @export
-class PredefinedOperator(Operator, PredefinedSubprogramMixin):
+class PredefinedOperator(OperatorDeclaration, PredefinedSubprogramMixin):
 	"""
 	Represents an operator a type declaration declares implicitly (IEEE Std 1076-2008, 9.2).
 
@@ -1058,7 +1407,7 @@ class PredefinedOperator(Operator, PredefinedSubprogramMixin):
 
 	.. seealso::
 
-	   * :class:`Operator <pyVHDLModel.Subprogram.Operator>`
+	   * :class:`Operator declaration <pyVHDLModel.Subprogram.OperatorDeclaration>`
 	   * :class:`Predefined function <pyVHDLModel.Subprogram.PredefinedFunction>`
 	   * :class:`Predefined procedure <pyVHDLModel.Subprogram.PredefinedProcedure>`
 	"""
@@ -1084,7 +1433,7 @@ class PredefinedOperator(Operator, PredefinedSubprogramMixin):
 
 
 @export
-class PredefinedFunction(Function, PredefinedSubprogramMixin):
+class PredefinedFunction(FunctionDeclaration, PredefinedSubprogramMixin):
 	"""
 	Represents a function a type declaration declares implicitly (IEEE Std 1076-2008, 5).
 
@@ -1100,7 +1449,7 @@ class PredefinedFunction(Function, PredefinedSubprogramMixin):
 
 	.. seealso::
 
-	   * :class:`Function <pyVHDLModel.Subprogram.Function>`
+	   * :class:`Function declaration <pyVHDLModel.Subprogram.FunctionDeclaration>`
 	   * :class:`Predefined operator <pyVHDLModel.Subprogram.PredefinedOperator>`
 	   * :class:`Predefined procedure <pyVHDLModel.Subprogram.PredefinedProcedure>`
 	"""
@@ -1127,7 +1476,7 @@ class PredefinedFunction(Function, PredefinedSubprogramMixin):
 
 
 @export
-class PredefinedProcedure(Procedure, PredefinedSubprogramMixin):
+class PredefinedProcedure(ProcedureDeclaration, PredefinedSubprogramMixin):
 	"""
 	Represents a procedure a type declaration declares implicitly (IEEE Std 1076-2008, 5).
 
@@ -1143,7 +1492,7 @@ class PredefinedProcedure(Procedure, PredefinedSubprogramMixin):
 
 	.. seealso::
 
-	   * :class:`Procedure <pyVHDLModel.Subprogram.Procedure>`
+	   * :class:`Procedure declaration <pyVHDLModel.Subprogram.ProcedureDeclaration>`
 	   * :class:`Predefined operator <pyVHDLModel.Subprogram.PredefinedOperator>`
 	   * :class:`Predefined function <pyVHDLModel.Subprogram.PredefinedFunction>`
 	"""
@@ -1203,7 +1552,7 @@ class MethodMixin(metaclass=ExtendedType, mixin=True):
 
 
 @export
-class ProcedureMethod(Procedure, MethodMixin):
+class ProcedureMethod(ProcedureDeclaration, MethodMixin):
 	"""
 	Represents a procedure declared as a method of a protected type.
 
@@ -1218,8 +1567,6 @@ class ProcedureMethod(Procedure, MethodMixin):
 		identifier:      str,
 		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
-		declaredItems:   Nullable[Iterable] =                              None,
-		statements:      Nullable[Iterable[SequentialStatement]] =         None,
 		documentation:   Nullable[str] =                                   None,
 		protectedType:   Nullable[ProtectedType] =                         None,
 		parent:          Nullable[ModelEntity] =                           None,
@@ -1232,10 +1579,6 @@ class ProcedureMethod(Procedure, MethodMixin):
 		:param identifier:      The identifier of a model entity.
 		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
 		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
-		:param declaredItems:   Optional, list of all declared items in this sequential declaration region.
-		                        Default: ``None``, no declared items.
-		:param statements:      Optional, list of all sequential statements in the subprogram's body.
-		                        Default: ``None``, no statements.
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param protectedType:   Optional, reference to the protected type this method belongs to. Default: ``None``.
@@ -1249,8 +1592,6 @@ class ProcedureMethod(Procedure, MethodMixin):
 			identifier,
 			genericItems,
 			parameterItems,
-			declaredItems,
-			statements,
 			documentation,
 			parent,
 			genericGroups,
@@ -1260,7 +1601,7 @@ class ProcedureMethod(Procedure, MethodMixin):
 
 
 @export
-class FunctionMethod(Function, MethodMixin):
+class FunctionMethod(FunctionDeclaration, MethodMixin):
 	"""
 	Represents a function declared as a method of a protected type.
 
@@ -1277,8 +1618,6 @@ class FunctionMethod(Function, MethodMixin):
 		isPure:          bool =                                            True,
 		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
 		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
-		declaredItems:   Nullable[Iterable] =                              None,
-		statements:      Nullable[Iterable[SequentialStatement]] =         None,
 		documentation:   Nullable[str] =                                   None,
 		protectedType:   Nullable[ProtectedType] =                         None,
 		parent:          Nullable[ModelEntity] =                           None,
@@ -1293,10 +1632,6 @@ class FunctionMethod(Function, MethodMixin):
 		:param isPure:          Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
 		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
 		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
-		:param declaredItems:   Optional, list of all declared items in this sequential declaration region.
-		                        Default: ``None``, no declared items.
-		:param statements:      Optional, list of all sequential statements in the subprogram's body.
-		                        Default: ``None``, no statements.
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param protectedType:   Optional, reference to the protected type this method belongs to. Default: ``None``.
@@ -1312,11 +1647,10 @@ class FunctionMethod(Function, MethodMixin):
 			isPure,
 			genericItems,
 			parameterItems,
-			declaredItems,
-			statements,
 			documentation,
 			parent,
 			genericGroups,
 			parameterGroups
 		)
 		MethodMixin.__init__(self, protectedType)
+

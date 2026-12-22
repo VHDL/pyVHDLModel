@@ -46,7 +46,7 @@ from pyVHDLModel.Type       import AccessType, ArrayType, EnumeratedType, Record
 from pyVHDLModel.Object     import Constant
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterSimpleSignalInterfaceItem, \
                                    ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -297,7 +297,7 @@ class VITAL_Memory(PredefinedPackage):
 			:param identifier:     The procedure's identifier.
 			:param parameterItems: The parameters, in declaration order.
 			"""
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=parameterItems), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=parameterItems), self._procedures)
 
 		# Kinds, X01 arrays, schedule and timing data, port flags
 		enumeration("VitalMemoryArcType", "ParallelArc", "CrossArc", "SubwordArc")
@@ -403,7 +403,7 @@ class VITAL_Memory(PredefinedPackage):
 
 		# Timing checks
 		self._DeclareSubprogram(
-			Function("VitalMemoryTimingDataInit", self._TypeMark("VitalMemoryTimingDataType")),
+			FunctionDeclaration("VitalMemoryTimingDataInit", self._TypeMark("VitalMemoryTimingDataType")),
 			self._functions
 		)
 
@@ -501,7 +501,7 @@ class VITAL_Memory(PredefinedPackage):
 
 		# Memory declaration, table, cross ports, violation
 		for sizes in (("NoOfWords", "NoOfBitsPerWord", "NoOfBitsPerSubWord"), ("NoOfWords", "NoOfBitsPerWord")):
-			self._DeclareSubprogram(Function(
+			self._DeclareSubprogram(FunctionDeclaration(
 				"VitalDeclareMemory",
 				self._TypeMark("VitalMemoryDataType"),
 				isPure=False,

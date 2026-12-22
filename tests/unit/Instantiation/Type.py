@@ -46,8 +46,8 @@ from pyVHDLModel.Expression import IntegerLiteral, FloatingPointLiteral, Enumera
 from pyVHDLModel.Object     import Variable
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                    ParameterFileInterfaceItem
-from pyVHDLModel.Subprogram import Procedure, Function, Operator, PredefinedOperator, PredefinedFunction, \
-                                   PredefinedProcedure
+from pyVHDLModel.Subprogram import ProcedureDeclaration, Function, FunctionDeclaration, Operator, PredefinedOperator, \
+                                   PredefinedFunction, PredefinedProcedure, SubprogramDeclarationMixin
 from pyVHDLModel.Type       import BaseType, Subtype, RangedScalarType, EnumeratedType, IntegerType, RealType, \
                                    PhysicalType, PhysicalUnit, ArrayType, RecordTypeElement, RecordType, \
                                    ProtectedType, ProtectedTypeBody, AccessType, FileType
@@ -303,7 +303,7 @@ class Subtypes(Testcase):
 
 		self.assertIsNone(subtype.ResolutionFunction)
 
-		function =            Function("resolved", SimpleSubtypeSymbol(SimpleName("std_ulogic")))
+		function =            FunctionDeclaration("resolved", SimpleSubtypeSymbol(SimpleName("std_ulogic")))
 		resolution.Function = function
 
 		self.assertIs(function, subtype.ResolutionFunction)
@@ -311,7 +311,7 @@ class Subtypes(Testcase):
 	def test_ResolutionFunction_ArrayElementResolution(self) -> None:
 		"""``subtype std_logic_vector is (resolved) std_ulogic_vector;``: the resolution function resolves the elements."""
 		function =          ResolutionFunctionSymbol(SimpleName("resolved"))
-		function.Function = Function("resolved", SimpleSubtypeSymbol(SimpleName("std_ulogic")))
+		function.Function = FunctionDeclaration("resolved", SimpleSubtypeSymbol(SimpleName("std_ulogic")))
 		resolution =        ArrayElementResolution(function)
 		subtype =           Subtype(
 			"std_logic_vector",
@@ -568,7 +568,7 @@ class ProtectedTypes(Testcase):
 	"""
 
 	def test_WithMethods(self) -> None:
-		method = Procedure("increment")
+		method =        ProcedureDeclaration("increment")
 		protectedType = ProtectedType("my_protected", [method])
 
 		self.assertEqual(1, len(protectedType.DeclaredItems))
@@ -583,7 +583,7 @@ class ProtectedTypes(Testcase):
 		self.assertEqual(0, len(protectedType.Methods))
 
 	def test_IndexDeclaredItems(self) -> None:
-		method = Procedure("increment")
+		method =        ProcedureDeclaration("increment")
 		protectedType = ProtectedType("my_protected", [method])
 		protectedType.IndexDeclaredItems()
 
@@ -597,8 +597,8 @@ class ProtectedTypeBodies(Testcase):
 
 	def test_WithDeclaredItems(self) -> None:
 		variable = Variable(["count"], _subtypeSymbol("natural"))
-		method = Procedure("increment")
-		body = ProtectedTypeBody("my_protected", [variable, method])
+		method =   ProcedureDeclaration("increment")
+		body =     ProtectedTypeBody("my_protected", [variable, method])
 
 		self.assertEqual(2, len(body.DeclaredItems))
 		self.assertEqual(1, len(body.Methods))
@@ -614,8 +614,8 @@ class ProtectedTypeBodies(Testcase):
 
 	def test_IndexDeclaredItems(self) -> None:
 		variable = Variable(["count"], _subtypeSymbol("natural"))
-		method = Procedure("increment")
-		body = ProtectedTypeBody("my_protected", [variable, method])
+		method =   ProcedureDeclaration("increment")
+		body =     ProtectedTypeBody("my_protected", [variable, method])
 		body.IndexDeclaredItems()
 
 		self.assertIn("count", body.Variables)
@@ -904,8 +904,7 @@ class ImplicitOperations(Testcase):
 		self.assertIs(Mode.InOut, parameter.Mode)
 		self.assertIs(accessType, parameter.Subtype.Reference)
 		self.assertIsNone(parameter.DefaultExpression)
-		self.assertListEqual([], deallocate.DeclaredItems)
-		self.assertListEqual([], deallocate.Statements)
+		self.assertIsInstance(deallocate, SubprogramDeclarationMixin)
 
 	def test_FileType(self) -> None:
 		"""A file type of a scalar type: the file operations, no equality."""
@@ -942,8 +941,7 @@ class ImplicitOperations(Testcase):
 		self.assertIs(integerType, left.Subtype.Reference)
 		self.assertIs(integerType, right.Subtype.Reference)
 		self.assertFalse(equal.ReturnType.IsResolved)
-		self.assertListEqual([], equal.DeclaredItems)
-		self.assertListEqual([], equal.Statements)
+		self.assertIsInstance(equal, SubprogramDeclarationMixin)
 
 	def test_Function(self) -> None:
 		"""``MINIMUM`` is a predefined function of its type, no operator."""

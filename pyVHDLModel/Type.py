@@ -2316,7 +2316,7 @@ class ProtectedType(FullType, ProtectedTypeDeclarationRegionMixin, WithoutStatem
 	(:data:`Methods`). The implementation lives in a separate :class:`ProtectedTypeBody`.
 
 	It is a declarative region and owns a namespace. VHDL's ``protected_type_declarative_item`` admits
-	subprogram declarations and nothing else - the narrowest declarative region in the language - so
+	subprogram declarations and instantiations, but no bodies - the narrowest declarative region in the language - so
 	:data:`DeclaredItems` and :data:`Methods` hold the same items. The markers below name list elements,
 	because the model has no distinct field per method.
 
@@ -2404,7 +2404,7 @@ class ProtectedTypeBody(FullType, SequentialDeclarationRegionMixin, WithoutState
 	A protected type body implements the methods (:data:`Methods`) declared by the
 	:class:`ProtectedType` of the same identifier (:data:`Identifier`).
 
-	It is a declarative region and owns a namespace. Its declarative part matches a subprogram's, so it
+	It is a declarative region and owns a namespace. Its declarative part matches a subprogram body's, so it
 	shares :class:`~pyVHDLModel.Regions.SequentialDeclarationRegionMixin` with subprogram bodies.
 	Everything declared is available as :data:`DeclaredItems`; :data:`Methods` is its subprogram subset.
 

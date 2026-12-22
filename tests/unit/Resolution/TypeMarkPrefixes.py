@@ -156,7 +156,7 @@ class Elements(Testcase):
 
 		self.assertEqual(1, len(warnings))
 		self.assertEqual(
-			"Prefix 'f' of type mark 'f(0)'subtype' is neither an object, a type nor a package: Function.",
+			"Prefix 'f' of type mark 'f(0)'subtype' is neither an object, a type nor a package: FunctionDeclaration.",
 			str(warnings[0])
 		)
 

@@ -38,7 +38,7 @@ from pyVHDLModel.Base       import Mode
 from pyVHDLModel.Expression import FloatingPointLiteral, StringLiteral
 from pyVHDLModel.Object     import Constant
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram import Procedure, Function, Operator
+from pyVHDLModel.Subprogram import ProcedureDeclaration, FunctionDeclaration, OperatorDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -77,7 +77,7 @@ class Math_Real(PredefinedPackage):
 			:param identifier:     The function's identifier.
 			:param parameterItems: The function's parameters, in declaration order.
 			"""
-			declaration = Function(identifier, self._TypeMark("real"), parameterItems=parameterItems)
+			declaration = FunctionDeclaration(identifier, self._TypeMark("real"), parameterItems=parameterItems)
 			self._DeclareSubprogram(declaration, self._functions)
 
 		if vhdlVersion is VHDLVersion.VHDL2019:
@@ -120,14 +120,18 @@ class Math_Real(PredefinedPackage):
 			function(identifier, self._InParameter(("X",), self._TypeMark("real")))
 
 		self._DeclareSubprogram(
-			Operator("mod", self._TypeMark("real"), parameterItems=(self._InParameter(("X", "Y"), self._TypeMark("real")),)),
+			OperatorDeclaration(
+				"mod",
+				self._TypeMark("real"),
+				parameterItems=(self._InParameter(("X", "Y"), self._TypeMark("real")),)
+			),
 			self._functions
 		)
 		for identifier in ("realmax", "realmin"):
 			function(identifier, self._InParameter(("X", "Y"), self._TypeMark("real")))
 
 		self._DeclareSubprogram(
-			Procedure("uniform", parameterItems=(
+			ProcedureDeclaration("uniform", parameterItems=(
 				ParameterVariableInterfaceItem(("SEED1", "SEED2"), Mode.InOut, self._TypeMark("positive")),
 				self._OutParameter(("X",), self._TypeMark("real"))
 			)),
@@ -138,14 +142,14 @@ class Math_Real(PredefinedPackage):
 			function(identifier, self._InParameter(("X",), self._TypeMark("real")))
 
 		self._DeclareSubprogram(
-			Operator("**", self._TypeMark("real"), parameterItems=(
+			OperatorDeclaration("**", self._TypeMark("real"), parameterItems=(
 				self._InParameter(("X",), self._TypeMark("integer")),
 				self._InParameter(("Y",), self._TypeMark("real"))
 			)),
 			self._functions
 		)
 		self._DeclareSubprogram(
-			Operator("**", self._TypeMark("real"), parameterItems=(
+			OperatorDeclaration("**", self._TypeMark("real"), parameterItems=(
 				self._InParameter(("X",), self._TypeMark("real")),
 				self._InParameter(("Y",), self._TypeMark("real"))
 			)),

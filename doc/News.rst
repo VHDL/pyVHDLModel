@@ -51,6 +51,22 @@ Version 0.47.0 (2026)
      ``documentation``, ``parameterGroups`` and ``parent`` follow ``default``.
    * Sequential statements have a ``Copy()``, as have their parts: branches, case alternatives, choices, waveform
      elements and the alternatives of conditional and selected assignments (:mod:`~pyVHDLModel.Common`).
+   * Subprogram declarations and subprogram bodies are separate classes (IEEE Std 1076-2008, 4.2 and 4.3):
+     :class:`~pyVHDLModel.Subprogram.Procedure`, :class:`~pyVHDLModel.Subprogram.Function` and
+     :class:`~pyVHDLModel.Subprogram.Operator` are abstract; a declaration
+     (:class:`~pyVHDLModel.Subprogram.SubprogramDeclarationMixin`, e.g.
+     :class:`~pyVHDLModel.Subprogram.ProcedureDeclaration`, :class:`~pyVHDLModel.Subprogram.OperatorDeclaration`) or a
+     body (:class:`~pyVHDLModel.Subprogram.SubprogramBodyMixin`, e.g. :class:`~pyVHDLModel.Subprogram.FunctionBody`)
+     derives from them, new; only a body has declared items and statements. The methods of a protected type and the
+     predefined subprograms are declarations. A package declaration and a protected type declaration accept no
+     subprogram body. The VHDL writer writes a subprogram by its class; before, it wrote every subprogram without
+     declared items and statements outside of a package and a protected type declaration as an empty body. The walk
+     reports ``Visit``/``Depart`` events per class kind, e.g.
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitProcedureDeclaration` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitFunctionBody`. Breaking change: construct a declaration or a body instead
+     of ``Procedure``, ``Function``, ``Operator``; a declaration, a subprogram instantiation and an interface subprogram
+     take no ``declaredItems`` and ``statements``: pass ``documentation``, ``parent`` and the groups by keyword. The
+     events ``VisitProcedure``, ``VisitFunction`` and their ``Depart`` events are removed.
 
    .. rubric:: Changes
 

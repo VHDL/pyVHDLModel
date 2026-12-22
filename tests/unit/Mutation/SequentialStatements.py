@@ -42,7 +42,7 @@ from pyVHDLModel.Exception  import AlreadyInDesignError, DuplicateLabelError, No
 from pyVHDLModel.Expression import EnumerationLiteral
 from pyVHDLModel.Sequential import Case, CaseStatement, EndlessLoopStatement, IfBranch, IfStatement, IndexedChoice, \
                                    NullStatement
-from pyVHDLModel.Subprogram import Procedure
+from pyVHDLModel.Subprogram import ProcedureBody
 
 from tests.unit.Mutation    import _parameter, _variable
 
@@ -291,12 +291,12 @@ class Labels(Testcase):
 
 	def test_LabelVsParameter(self) -> None:
 		"""A subprogram's parameters share its declarative region with the labels of its body."""
-		procedure = Procedure("proc", parameterItems=[_parameter("x")])
+		procedure = ProcedureBody("proc", parameterItems=[_parameter("x")])
 
 		with self.assertRaises(DuplicateLabelError) as context:
 			procedure.AddStatement(_null("x"))
 
-		self.assertEqual("Procedure already declares 'x'.", str(context.exception))
+		self.assertEqual("ProcedureBody already declares 'x'.", str(context.exception))
 
 	def test_DetachedBranch(self) -> None:
 		"""A branch not in a process checks the labels of its own statements."""

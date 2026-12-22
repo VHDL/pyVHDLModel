@@ -105,7 +105,9 @@ from pyVHDLModel.Sequential    import IndexedChoice, SequentialProcedureCall, Se
                                       ElseBranch, IfStatement, SequentialCase, Case, OthersCase, CaseStatement, \
                                       LoopStatement, EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, \
                                       LoopControlStatement, NextStatement, ExitStatement
-from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, Operator, SubprogramSignature
+from pyVHDLModel.Subprogram    import Subprogram, SubprogramBodyMixin, Function, Operator, ProcedureDeclaration, \
+                                      ProcedureBody, FunctionDeclaration, FunctionBody, OperatorDeclaration, \
+                                      SubprogramSignature
 from pyVHDLModel.Symbol        import SubtypeSymbol, ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                       ConstrainedRecordSubtypeSymbol, ArrayElementConstraint, \
                                       RecordElementConstraint, AggregateSymbol, ArrayElementResolution, \
@@ -2195,23 +2197,20 @@ class VHDLWriter(Visitor):
 
 	def VisitIs(
 		self,
-		element: ModeViewDeclaration | Alias | AttributeSpecification | File | Subprogram | Architecture | Configuration |
-		         ProcessStatement | CaseStatement
+		element: ModeViewDeclaration | Alias | AttributeSpecification | File | SubprogramBodyMixin | Architecture |
+		         Configuration | ProcessStatement | CaseStatement
 	) -> None:
 		"""
 		Write the reserved word ``is`` ending the header of a declaration; its body is indented.
 
 		In an alias declaration, an attribute specification and a file declaration, the name, the expression or the file
-		logical name follows on the same line. A subprogram without declared items and statements is a subprogram
-		declaration, which has no ``is``.
+		logical name follows on the same line.
 
 		:param element: The declaration.
 		"""
 		if isinstance(element, (Alias, AttributeSpecification, File)):
 			self._Write(f" {self._Keyword(ReservedWord.Is)} ")
 			self._minimum = OperatorPrecedence.Range
-		elif isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
-			return
 		else:
 			self._Write(f" {self._Keyword(ReservedWord.Is)}\n")
 			self._indentation += 1
@@ -2591,7 +2590,8 @@ class VHDLWriter(Visitor):
 		element: Context | Package | PackageBody | Entity | Architecture | Configuration | Component |
 		         ModeViewDeclaration | PhysicalType | RecordType | ProtectedType | ProtectedTypeBody | BlockConfiguration |
 		         ComponentConfiguration | ProcessStatement | ConcurrentBlockStatement | IfGenerateStatement |
-		         CaseGenerateStatement | ForGenerateStatement | IfStatement | CaseStatement | LoopStatement | Subprogram
+		         CaseGenerateStatement | ForGenerateStatement | IfStatement | CaseStatement | LoopStatement |
+		         SubprogramBodyMixin
 	) -> None:
 		"""
 		Leave the indented body and write the reserved word ``end``, the reserved words of the element and its name.
@@ -2601,13 +2601,11 @@ class VHDLWriter(Visitor):
 		The reserved words after ``end`` are the element's ``_END_KEYWORDS``. Where they are optional
 		(``_END_KEYWORDS_OPTIONAL``: design units and subprogram bodies), they are written by
 		:attr:`VHDLStyle.EndKeyword`. A matching case statement ends with ``end case?``. The identifier or label, if any,
-		is written by :attr:`VHDLStyle.EndName`. A subprogram declaration has no end.
+		is written by :attr:`VHDLStyle.EndName`.
 
 		:param element: The element closed by ``end``.
 		"""
-		if isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
-			return
-		elif isinstance(element, ComponentConfiguration):
+		if isinstance(element, ComponentConfiguration):
 			self._Write("\n")
 		elif not isinstance(element, (IfStatement, IfGenerateStatement)):
 			self._indentation -= 1
@@ -2966,20 +2964,17 @@ class VHDLWriter(Visitor):
 
 	def VisitBegin(
 		self,
-		element: Subprogram | Entity | Architecture | ProcessStatement | ConcurrentBlockStatement | GenerateBranch |
-		         ConcurrentCase | ForGenerateStatement
+		element: SubprogramBodyMixin | Entity | Architecture | ProcessStatement | ConcurrentBlockStatement |
+		         GenerateBranch | ConcurrentCase | ForGenerateStatement
 	) -> None:
 		"""
 		Write the reserved word ``begin`` before the statement part on its own line.
 
-		A subprogram declaration, an entity without statements and the body of a generate statement without declared items
-		have no ``begin``.
+		An entity without statements and the body of a generate statement without declared items have no ``begin``.
 
 		:param element: The element with a statement part.
 		"""
-		if isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
-			return
-		elif isinstance(element, Entity) and len(element.Statements) == 0:
+		if isinstance(element, Entity) and len(element.Statements) == 0:
 			return
 		elif isinstance(element, (GenerateBranch, ConcurrentCase, ForGenerateStatement)):
 			if len(element.DeclaredItems) == 0:
@@ -2989,22 +2984,6 @@ class VHDLWriter(Visitor):
 		self._WriteIndentation()
 		self._Write(f"{self._Keyword(ReservedWord.Begin)}\n")
 		self._indentation += 1
-
-	@staticmethod
-	def _IsSubprogramBody(subprogram: Subprogram) -> bool:
-		"""
-		Check if a subprogram is written as a subprogram body.
-
-		A subprogram is a body, if it has declared items or statements, or if its parent is neither a package declaration
-		nor a protected type declaration (e.g. a package body or an architecture).
-
-		:param subprogram: The subprogram.
-		:returns:          ``True``, if the subprogram is written as a subprogram body.
-		"""
-		if len(subprogram.DeclaredItems) > 0 or len(subprogram.Statements) > 0:
-			return True
-
-		return subprogram.Parent is not None and not isinstance(subprogram.Parent, (Package, ProtectedType))
 
 	def VisitReturn(self, function: Function | GenericFunctionInterfaceItem | SubprogramSignature) -> None:
 		"""
@@ -3103,28 +3082,57 @@ class VHDLWriter(Visitor):
 		else:
 			self._indentation -= 1
 
-	def VisitProcedure(self, procedure: Procedure) -> None:
+	def VisitProcedureDeclaration(self, procedure: ProcedureDeclaration) -> None:
 		"""
-		Write the reserved word ``procedure`` and the designator of a procedure declaration or body.
+		Write the reserved word ``procedure`` and the designator of a procedure declaration.
 
-		**Format:** ``procedure reset;`` or ``procedure reset is`` ... ``begin`` ... ``end procedure reset;``
+		**Format:** ``procedure reset;``
 
-		A procedure without declared items and statements is written as a procedure declaration.
-
-		:param procedure: The procedure.
+		:param procedure: The procedure declaration.
 		"""
 		self._WriteIndentation()
 		self._Write(f"{self._Keyword(ReservedWord.Procedure)} {procedure.Identifier}")
 
-	def VisitFunction(self, function: Function) -> None:
+	def VisitProcedureBody(self, procedure: ProcedureBody) -> None:
 		"""
-		Write the reserved word ``impure``, if impure, ``function`` and the designator of a function declaration or body.
+		Write the reserved word ``procedure`` and the designator of a procedure body.
 
-		**Format:** ``function parity return bit;`` or ``function parity return bit is`` ... ``end function parity;``
+		**Format:** ``procedure reset is`` ... ``begin`` ... ``end procedure reset;``
 
-		A function without declared items and statements is written as a function declaration.
+		:param procedure: The procedure body.
+		"""
+		self._WriteIndentation()
+		self._Write(f"{self._Keyword(ReservedWord.Procedure)} {procedure.Identifier}")
 
-		:param function: The function.
+	def VisitFunctionDeclaration(self, function: FunctionDeclaration) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the designator of a function declaration.
+
+		**Format:** ``function parity return bit;``
+
+		:param function: The function declaration.
+		"""
+		self._WriteIndentation()
+		self._WriteFunctionDesignator(function)
+
+	def VisitOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the operator symbol of an operator declaration.
+
+		**Format:** ``function "+" (l, r : T) return T;``
+
+		:param operator: The operator declaration.
+		"""
+		self._WriteIndentation()
+		self._WriteFunctionDesignator(operator)
+
+	def VisitFunctionBody(self, function: FunctionBody) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the designator of a function body.
+
+		**Format:** ``function parity return bit is`` ... ``begin`` ... ``end function parity;``
+
+		:param function: The function body.
 		"""
 		self._WriteIndentation()
 		self._WriteFunctionDesignator(function)

@@ -47,7 +47,7 @@ from pyVHDLModel.Interface  import GenericConstantInterfaceItem, GenericTypeInte
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Object     import Signal
 from pyVHDLModel.Regions    import DeclarativeRegionMixin, DeclarativePartMixin, DeclarationRegionMixin
-from pyVHDLModel.Subprogram import Procedure
+from pyVHDLModel.Subprogram import ProcedureDeclaration
 from pyVHDLModel.Symbol     import EntitySymbol, SignalSymbol, SimpleSubtypeSymbol, VariableSymbol
 
 from tests.unit             import _subtypeSymbol
@@ -253,7 +253,7 @@ class SubprogramInterfaceItems(Testcase):
 
 	def test_ParameterIsIndexed(self) -> None:
 		parameter = ParameterVariableInterfaceItem(("p", ), Mode.In, _subtypeSymbol("natural"))
-		procedure = Procedure("helper", parameterItems=[parameter])
+		procedure = ProcedureDeclaration("helper", parameterItems=[parameter])
 		procedure.IndexDeclaredItems()
 
 		self.assertIs(parameter, procedure.Namespace.Elements["p"])
@@ -261,16 +261,16 @@ class SubprogramInterfaceItems(Testcase):
 
 	def test_EveryIdentifierOfAMultiIdentifierParameterIsIndexed(self) -> None:
 		parameter = ParameterVariableInterfaceItem(("p", "q"), Mode.In, _subtypeSymbol("natural"))
-		procedure = Procedure("helper", parameterItems=[parameter])
+		procedure = ProcedureDeclaration("helper", parameterItems=[parameter])
 		procedure.IndexDeclaredItems()
 
 		self.assertIs(parameter, procedure.Namespace.Elements["p"])
 		self.assertIs(parameter, procedure.Namespace.Elements["q"])
 
 	def test_GenericAndParameterShareTheNamespace(self) -> None:
-		generic = _generic("g")
+		generic =   _generic("g")
 		parameter = ParameterVariableInterfaceItem(("p", ), Mode.In, _subtypeSymbol("natural"))
-		procedure = Procedure("helper", genericItems=[generic], parameterItems=[parameter])
+		procedure = ProcedureDeclaration("helper", genericItems=[generic], parameterItems=[parameter])
 		procedure.IndexDeclaredItems()
 
 		self.assertEqual({"g", "p"}, set(procedure.Namespace.Elements.keys()))

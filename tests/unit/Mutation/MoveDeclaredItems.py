@@ -40,7 +40,7 @@ from pyTooling.Warning      import WarningCollector
 from pyVHDLModel.Concurrent import ProcessStatement
 from pyVHDLModel.DesignUnit import Architecture
 from pyVHDLModel.Exception  import NotAChildError
-from pyVHDLModel.Subprogram import Procedure
+from pyVHDLModel.Subprogram import ProcedureBody
 from pyVHDLModel.Type       import ProtectedType
 
 from tests.unit             import _entitySymbol
@@ -366,9 +366,9 @@ class SequentialDeclaredItems(Testcase):
 
 	def test_Move_Subprogram(self) -> None:
 		"""A subprogram's parameters precede its declared items."""
-		a = _variable("a")
-		b = _variable("b")
-		procedure = Procedure("p", parameterItems=[_parameter("x")], declaredItems=[a, b])
+		a =         _variable("a")
+		b =         _variable("b")
+		procedure = ProcedureBody("p", parameterItems=[_parameter("x")], declaredItems=[a, b])
 		procedure.IndexDeclaredItems()
 
 		procedure.MoveDeclaredItemAfter(a, b)

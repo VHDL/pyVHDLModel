@@ -40,7 +40,7 @@ from pyTooling.Warning      import WarningCollector
 from pyVHDLModel.DesignUnit import Component, Entity
 from pyVHDLModel.Exception  import NotAChildError, NotInNamespaceError
 from pyVHDLModel.Interface  import GenericFunctionInterfaceItem
-from pyVHDLModel.Subprogram import Procedure
+from pyVHDLModel.Subprogram import ProcedureDeclaration
 
 from tests.unit             import _subtypeSymbol
 from tests.unit.Mutation    import _function, _generic, _parameter, _port, _reindexed
@@ -332,10 +332,10 @@ class PortItems(Testcase):
 
 class ParameterItems(Testcase):
 	def test_Move(self) -> None:
-		a = _parameter("a")
-		b = _parameter("b")
-		c = _parameter("c")
-		procedure = Procedure("p", parameterItems=[a, b, c])
+		a =         _parameter("a")
+		b =         _parameter("b")
+		c =         _parameter("c")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, b, c])
 
 		procedure.MoveParameterItem(a, 1)
 
@@ -343,9 +343,9 @@ class ParameterItems(Testcase):
 		self.assertIs(procedure, a.Parent)
 
 	def test_Move_Indexed(self) -> None:
-		a = _parameter("a")
-		b = _parameter("b")
-		procedure = Procedure("p", parameterItems=[a, b])
+		a =         _parameter("a")
+		b =         _parameter("b")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, b])
 		procedure.IndexDeclaredItems()
 
 		procedure.MoveParameterItem(b, -2)
@@ -355,7 +355,7 @@ class ParameterItems(Testcase):
 		self.assertDictEqual(*_reindexed(procedure))
 
 	def test_Move_None(self) -> None:
-		procedure = Procedure("p", parameterItems=[_parameter("a")])
+		procedure = ProcedureDeclaration("p", parameterItems=[_parameter("a")])
 
 		with self.assertRaises(ValueError) as context:
 			procedure.MoveParameterItem(None, 0)
@@ -363,7 +363,7 @@ class ParameterItems(Testcase):
 		self.assertEqual("Parameter 'parameterItem' is None.", str(context.exception))
 
 	def test_Move_WrongType(self) -> None:
-		procedure = Procedure("p", parameterItems=[_parameter("a")])
+		procedure = ProcedureDeclaration("p", parameterItems=[_parameter("a")])
 
 		with self.assertRaises(TypeError) as context:
 			procedure.MoveParameterItem(_port("Clock"), 0)
@@ -378,22 +378,22 @@ class ParameterItems(Testcase):
 		)
 
 	def test_Move_NotAChild(self) -> None:
-		procedure = Procedure("p", parameterItems=[_parameter("a")])
-		b = _parameter("b")
+		procedure = ProcedureDeclaration("p", parameterItems=[_parameter("a")])
+		b =         _parameter("b")
 
 		with self.assertRaises(NotAChildError) as context:
 			procedure.MoveParameterItem(b, 0)
 
 		self.assertEqual(
-			"ParameterConstantInterfaceItem 'b' is not a parameter of this Procedure.",
+			"ParameterConstantInterfaceItem 'b' is not a parameter of this ProcedureDeclaration.",
 			str(context.exception)
 		)
 		self.assertIs(b, context.exception.Element)
 		self.assertIs(procedure, context.exception.Parent)
 
 	def test_Move_IndexOutOfRange(self) -> None:
-		a = _parameter("a")
-		procedure = Procedure("p", parameterItems=[a, _parameter("b")])
+		a =         _parameter("a")
+		procedure = ProcedureDeclaration("p", parameterItems=[a, _parameter("b")])
 
 		with self.assertRaises(ValueError) as context:
 			procedure.MoveParameterItem(a, -3)

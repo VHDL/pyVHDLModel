@@ -42,7 +42,7 @@ from pyVHDLModel.Expression import FloatingPointLiteral, StringLiteral, Negation
                                    Aggregate, SimpleAggregateElement
 from pyVHDLModel.Object     import Constant
 from pyVHDLModel.Type       import RecordType, RecordTypeElement, Subtype
-from pyVHDLModel.Subprogram import Function, Operator
+from pyVHDLModel.Subprogram import FunctionDeclaration, OperatorDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -153,7 +153,7 @@ class Math_Complex(PredefinedPackage):
 
 		for operatorSymbol in ("=", "/="):
 			self._DeclareSubprogram(
-				Operator(operatorSymbol, self._TypeMark("boolean"), parameterItems=(
+				OperatorDeclaration(operatorSymbol, self._TypeMark("boolean"), parameterItems=(
 					self._InParameter(("L",), self._TypeMark("complex_polar")),
 					self._InParameter(("R",), self._TypeMark("complex_polar"))
 				)),
@@ -161,26 +161,26 @@ class Math_Complex(PredefinedPackage):
 			)
 
 		self._DeclareSubprogram(
-			Function("cmplx", self._TypeMark("complex"), parameterItems=(
+			FunctionDeclaration("cmplx", self._TypeMark("complex"), parameterItems=(
 				self._InParameter(("X",), self._TypeMark("real")),
 				self._InParameter(("Y",), self._TypeMark("real"), FloatingPointLiteral(0.0))
 			)),
 			self._functions
 		)
 		self._DeclareSubprogram(
-			Function("get_principal_value", self._TypeMark("principal_value"), parameterItems=(
+			FunctionDeclaration("get_principal_value", self._TypeMark("principal_value"), parameterItems=(
 				self._InParameter(("X",), self._TypeMark("real")),
 			)),
 			self._functions
 		)
 		self._DeclareSubprogram(
-			Function("complex_to_polar", self._TypeMark("complex_polar"), parameterItems=(
+			FunctionDeclaration("complex_to_polar", self._TypeMark("complex_polar"), parameterItems=(
 				self._InParameter(("Z",), self._TypeMark("complex")),
 			)),
 			self._functions
 		)
 		self._DeclareSubprogram(
-			Function("polar_to_complex", self._TypeMark("complex"), parameterItems=(
+			FunctionDeclaration("polar_to_complex", self._TypeMark("complex"), parameterItems=(
 				self._InParameter(("Z",), self._TypeMark("complex_polar")),
 			)),
 			self._functions
@@ -188,7 +188,7 @@ class Math_Complex(PredefinedPackage):
 
 		for complexType in ("complex", "complex_polar"):
 			self._DeclareSubprogram(
-				Operator("abs", self._TypeMark("positive_real"), parameterItems=(
+				OperatorDeclaration("abs", self._TypeMark("positive_real"), parameterItems=(
 					self._InParameter(("Z",), self._TypeMark(complexType)),
 				)),
 				self._functions
@@ -196,7 +196,7 @@ class Math_Complex(PredefinedPackage):
 
 		for complexType in ("complex", "complex_polar"):
 			self._DeclareSubprogram(
-				Function("arg", self._TypeMark("principal_value"), parameterItems=(
+				FunctionDeclaration("arg", self._TypeMark("principal_value"), parameterItems=(
 					self._InParameter(("Z",), self._TypeMark(complexType)),
 				)),
 				self._functions
@@ -204,7 +204,7 @@ class Math_Complex(PredefinedPackage):
 
 		for complexType in ("complex", "complex_polar"):
 			self._DeclareSubprogram(
-				Operator("-", self._TypeMark(complexType), parameterItems=(
+				OperatorDeclaration("-", self._TypeMark(complexType), parameterItems=(
 					self._InParameter(("Z",), self._TypeMark(complexType)),
 				)),
 				self._functions
@@ -213,7 +213,7 @@ class Math_Complex(PredefinedPackage):
 		for identifier in ("conj", "sqrt", "exp"):
 			for complexType in ("complex", "complex_polar"):
 				self._DeclareSubprogram(
-					Function(identifier, self._TypeMark(complexType), parameterItems=(
+					FunctionDeclaration(identifier, self._TypeMark(complexType), parameterItems=(
 						self._InParameter(("Z",), self._TypeMark(complexType)),
 					)),
 					self._functions
@@ -222,7 +222,7 @@ class Math_Complex(PredefinedPackage):
 		for complexType in ("complex", "complex_polar"):
 			for identifier in ("log", "log2", "log10"):
 				self._DeclareSubprogram(
-					Function(identifier, self._TypeMark(complexType), parameterItems=(
+					FunctionDeclaration(identifier, self._TypeMark(complexType), parameterItems=(
 						self._InParameter(("Z",), self._TypeMark(complexType)),
 					)),
 					self._functions
@@ -230,7 +230,7 @@ class Math_Complex(PredefinedPackage):
 
 		for complexType in ("complex", "complex_polar"):
 			self._DeclareSubprogram(
-				Function("log", self._TypeMark(complexType), parameterItems=(
+				FunctionDeclaration("log", self._TypeMark(complexType), parameterItems=(
 					self._InParameter(("Z",), self._TypeMark(complexType)),
 					self._InParameter(("BASE",), self._TypeMark("real"))
 				)),
@@ -240,7 +240,7 @@ class Math_Complex(PredefinedPackage):
 		for identifier in ("sin", "cos", "sinh", "cosh"):
 			for complexType in ("complex", "complex_polar"):
 				self._DeclareSubprogram(
-					Function(identifier, self._TypeMark(complexType), parameterItems=(
+					FunctionDeclaration(identifier, self._TypeMark(complexType), parameterItems=(
 						self._InParameter(("Z",), self._TypeMark(complexType)),
 					)),
 					self._functions
@@ -254,7 +254,7 @@ class Math_Complex(PredefinedPackage):
 					(complexType, "real")
 				):
 					self._DeclareSubprogram(
-						Operator(operatorSymbol, self._TypeMark(complexType), parameterItems=(
+						OperatorDeclaration(operatorSymbol, self._TypeMark(complexType), parameterItems=(
 							self._InParameter(("L",), self._TypeMark(left)),
 							self._InParameter(("R",), self._TypeMark(right))
 						)),

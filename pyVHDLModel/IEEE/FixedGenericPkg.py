@@ -45,7 +45,7 @@ from pyVHDLModel.Object      import Constant
 from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, ParameterConstantInterfaceItem, \
                                     ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram  import Function, Operator, Procedure
+from pyVHDLModel.Subprogram  import FunctionDeclaration, OperatorDeclaration, ProcedureDeclaration
 from pyVHDLModel.Predefined  import PredefinedPackage, PredefinedPackageBody
 
 
@@ -158,7 +158,10 @@ class Fixed_Generic_Pkg(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Operator(operatorSymbol, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				OperatorDeclaration(operatorSymbol, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def function(
 			identifier:     str,
@@ -172,7 +175,10 @@ class Fixed_Generic_Pkg(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def indexParameters(rightIndexDefault: Nullable[int]) -> tuple[ParameterConstantInterfaceItem, ...]:
 			"""
@@ -198,7 +204,7 @@ class Fixed_Generic_Pkg(PredefinedPackage):
 			:param identifier:     The procedure's identifier.
 			:param parameterItems: The parameters, in declaration order.
 			"""
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=parameterItems), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=parameterItems), self._procedures)
 
 		styleParameters = {
 			"overflow_style": ("fixed_overflow_style_type", "fixed_overflow_style"),

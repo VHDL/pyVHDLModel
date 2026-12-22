@@ -57,7 +57,7 @@ from pyVHDLModel.Symbol        import Symbol, PackageSymbol, EntitySymbol, Libra
 from pyVHDLModel.Interface     import GenericInterfaceItemMixin, PortInterfaceItemMixin, GenericGroup, PortGroup, \
                                       GenericPackageInterfaceItem
 from pyVHDLModel.Object        import DeferredConstant
-from pyVHDLModel.Type          import AnonymousType, Subtype, RecordType
+from pyVHDLModel.Type          import AnonymousType, Subtype
 from pyVHDLModel.Concurrent    import ConcurrentStatement, ConcurrentStatementsMixin
 from pyVHDLModel.Configuration import BlockConfiguration
 from pyVHDLModel.Visitor       import Visitor
@@ -1054,8 +1054,8 @@ class Package(
 
 		These are the declarations of the package with the member's identifier, e.g. all overloads of a subprogram, and the
 		declarations they imply with the member's designator
-		(:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. an enumeration literal or a range record
-		(IEEE Std 1076-2019, 12.4). Each is visible by the member's identifier and brings the declarations of
+		(:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. an enumeration literal (IEEE Std
+		1076-2008, 12.4). Each is visible by the member's identifier and brings the declarations of
 		:meth:`IterateMemberImplicitDeclarations` along.
 
 		:param memberIdentifier: The normalized (lower case) identifier of the package member.
@@ -1074,9 +1074,7 @@ class Package(
 		Iterate the declarations a use clause naming a package member makes potentially visible along with the member.
 
 		A type brings its enumeration literals or physical units along (IEEE Std 1076-2008, 12.4), a subtype those of its
-		base type: the known base type, else the type its type marks lead to, followed by simple names in the package. The
-		range record of a scalar type isn't brought along (IEEE Std 1076-2019, 12.4), but its implicit operations are
-		(:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`).
+		base type: the known base type, else the type its type marks lead to, followed by simple names in the package.
 
 		:param member: A declaration of this package (:meth:`IterateMemberDeclarations`).
 		:returns:      A generator to iterate the implied declarations, in declaration order.
@@ -1093,9 +1091,7 @@ class Package(
 				baseType = None
 
 		if baseType is not None:
-			for declaration in baseType.IterateImplicitDeclarations():
-				if not isinstance(declaration, RecordType):
-					yield declaration
+			yield from baseType.IterateImplicitDeclarations()
 
 	def FindMemberDeclarations(self, normalizedIdentifier: str) -> tuple[ModelEntity, ...]:
 		"""

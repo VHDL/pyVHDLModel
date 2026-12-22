@@ -60,9 +60,24 @@ Version 0.47.0 (2026)
 
    .. rubric:: Bug Fixes
 
+   * Breaking change: the range record of a scalar type (VHDL-2019) was denoted by a name, ``T_range_record``: an
+     implicit declaration of the type's region (:data:`Namespace.ImplicitDeclarations
+     <pyVHDLModel.Namespace.Namespace.ImplicitDeclarations>`), imported by a use clause. IEEE Std 1076-2019, 5.3.3.2
+     declares it unnamed (``<unnamed_range_record>``), and GHDL and nvc don't know the name. A type mark
+     ``T_range_record`` is now an :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, and a user declaration ``type
+     T_range_record`` beside ``type T`` denotes the user's type. ``T'range'record`` denotes the range record
+     (:data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`); its implicit operations are visible
+     with the type as before. ``RecordType.NormalizedDesignator`` is removed: use
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifier`.
    * An implicit operation imported by a use clause stayed directly visible beside an explicit homograph imported by
      another one, e.g. an explicit ``"="`` of a type declared in another package than the type; beside a homograph,
      which isn't overloadable, e.g. ``constant minimum``, neither was visible (IEEE Std 1076-2008, 12.4 b)).
+   * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
+     region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
+     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
+     12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
+     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
+     GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
 
    .. rubric:: Documentation
 
@@ -70,15 +85,6 @@ Version 0.47.0 (2026)
      PSL design unit hooks of :class:`~pyVHDLModel.Document`; the normalized identifiers of exceptions refer to the
      glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
      classes (``condensed-class``).
-
-   .. rubric:: Bug Fixes
-
-   * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
-     region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
-     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
-     12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
-     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
-     GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
 
 
 Version 0.46.0 (2026)

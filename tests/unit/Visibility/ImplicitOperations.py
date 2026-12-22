@@ -831,10 +831,8 @@ class RangeRecords(Testcase):
 
 	def test_Reset(self) -> None:
 		"""
-		Resetting the analysis keeps the range record of a user type and forgets its resolved references.
-
-		The range record stays the namespace's implicit declaration; the reference of ``Direction`` and the record's
-		operations are forgotten. ``std.standard`` keeps everything.
+		Resetting the analysis forgets the range record of a user type and its operations; ``std.standard`` keeps its
+		range records.
 		"""
 		design =      _design(self._package, vhdlVersion=VHDLVersion.VHDL2019)
 		integer =     design.Libraries["std"].Packages["standard"].Types["integer"]
@@ -845,18 +843,15 @@ class RangeRecords(Testcase):
 
 		design.ResetAnalysis()
 
-		self.assertIs(rangeRecord, self._type.RangeRecord)
-		self.assertIsNone(rangeRecord.Elements[2].Subtype.Reference)
-		self.assertIsNone(rangeRecord._implicitOperations)
+		self.assertIsNone(self._type._rangeRecord)
 		self.assertIs(direction, standard.Elements[2].Subtype.Reference)
 
 		design.Analyze()
 
-		self.assertIs(rangeRecord, self._type.RangeRecord)
-		self.assertListEqual([rangeRecord], self._package._namespace.ImplicitDeclarations["i_range_record"])
-		self.assertIs(direction, rangeRecord.Elements[2].Subtype.Reference)
-		self.assertIsNot(operations, rangeRecord.ImplicitOperations)
-		self.assertIn(rangeRecord.ImplicitOperations[0], self._package._namespace.ImplicitOperations["="])
+		self.assertIsNot(rangeRecord, self._type.RangeRecord)
+		self.assertIs(direction, self._type.RangeRecord.Elements[2].Subtype.Reference)
+		self.assertIn(self._type.RangeRecord.ImplicitOperations[0], self._package._namespace.ImplicitOperations["="])
+		self.assertNotIn(operations[0], self._package._namespace.ImplicitOperations["="])
 		self.assertIs(standard, integer.RangeRecord)
 
 	def test_StandardVHDL2008(self) -> None:
@@ -896,7 +891,7 @@ class RangeRecords(Testcase):
 						count += 1
 						name =        f"{package.Identifier}.{fullType.Identifier}"
 						rangeRecord = fullType.RangeRecord
-						self.assertIn(rangeRecord, package._namespace.ImplicitDeclarations[rangeRecord.NormalizedDesignator], name)
+						self.assertIn(rangeRecord.ImplicitOperations[0], package._namespace.ImplicitOperations["="], name)
 						for element in rangeRecord.Elements:
 							self.assertIsNotNone(element.Subtype.Reference, name)
 

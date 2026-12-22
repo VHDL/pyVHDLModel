@@ -11,12 +11,15 @@ Subprogram Declarations
 .. inheritance-diagram:: pyVHDLModel.Subprogram.ProcedureDeclaration
                          pyVHDLModel.Subprogram.ProcedureBody
                          pyVHDLModel.Subprogram.ProcedureMethod
+                         pyVHDLModel.Subprogram.ProcedureMethodBody
                          pyVHDLModel.Instantiation.ProcedureInstantiation
                          pyVHDLModel.Interface.GenericProcedureInterfaceItem
                          pyVHDLModel.Subprogram.FunctionDeclaration
                          pyVHDLModel.Subprogram.FunctionBody
                          pyVHDLModel.Subprogram.FunctionMethod
+                         pyVHDLModel.Subprogram.FunctionMethodBody
                          pyVHDLModel.Subprogram.OperatorDeclaration
+                         pyVHDLModel.Subprogram.OperatorBody
                          pyVHDLModel.Instantiation.FunctionInstantiation
                          pyVHDLModel.Interface.GenericFunctionInterfaceItem
    :parts: 1
@@ -70,6 +73,7 @@ Procedures
 .. inheritance-diagram:: pyVHDLModel.Subprogram.ProcedureDeclaration
                          pyVHDLModel.Subprogram.ProcedureBody
                          pyVHDLModel.Subprogram.ProcedureMethod
+                         pyVHDLModel.Subprogram.ProcedureMethodBody
                          pyVHDLModel.Instantiation.ProcedureInstantiation
                          pyVHDLModel.Interface.GenericProcedureInterfaceItem
    :parts: 1
@@ -114,6 +118,10 @@ Procedure as Method
 
 .. condensed-class:: pyVHDLModel.Subprogram.ProcedureMethod
 
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.ProcedureMethodBody`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.ProcedureMethodBody
+
 
 .. _vhdlmodel-sub-genericprocedure:
 
@@ -136,7 +144,9 @@ Functions
 .. inheritance-diagram:: pyVHDLModel.Subprogram.FunctionDeclaration
                          pyVHDLModel.Subprogram.FunctionBody
                          pyVHDLModel.Subprogram.FunctionMethod
+                         pyVHDLModel.Subprogram.FunctionMethodBody
                          pyVHDLModel.Subprogram.OperatorDeclaration
+                         pyVHDLModel.Subprogram.OperatorBody
                          pyVHDLModel.Instantiation.FunctionInstantiation
                          pyVHDLModel.Interface.GenericFunctionInterfaceItem
    :parts: 1
@@ -172,6 +182,10 @@ Operator
 
 .. condensed-class:: pyVHDLModel.Subprogram.OperatorDeclaration
 
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.OperatorBody`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.OperatorBody
+
 
 .. _vhdlmodel-functioninstantiation:
 
@@ -192,6 +206,10 @@ Function as Method
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.FunctionMethod`:
 
 .. condensed-class:: pyVHDLModel.Subprogram.FunctionMethod
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.FunctionMethodBody`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.FunctionMethodBody
 
 
 .. _vhdlmodel-sub-genericfunction:

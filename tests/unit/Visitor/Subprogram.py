@@ -41,7 +41,7 @@ from pyVHDLModel.Name          import SimpleName
 from pyVHDLModel.Object        import Variable
 from pyVHDLModel.Sequential    import NullStatement
 from pyVHDLModel.Subprogram    import ProcedureDeclaration, ProcedureBody, FunctionDeclaration, FunctionBody, \
-                                      OperatorDeclaration
+                                      OperatorDeclaration, OperatorBody, ProcedureMethodBody
 from pyVHDLModel.Symbol        import SimpleSubtypeSymbol, SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Type          import ProtectedType, ProtectedTypeBody
 
@@ -171,6 +171,19 @@ class Subprograms(Testcase):
 			[event[0] for event in recorder.Events]
 		)
 
+	def test_OperatorBody(self) -> None:
+		"""An operator body reports its own events."""
+		operator = OperatorBody("+", SimpleSubtypeSymbol(SimpleName("T")))
+		recorder = FullRecorder()
+
+		operator.Visit(recorder)
+
+		self.assertEqual(
+			["VisitOperatorBody", "VisitReturn", "VisitSymbol", "VisitSimpleName", "DepartSimpleName", "DepartSymbol",
+			 "VisitIs", "VisitBegin", "VisitEnd", "VisitTerminator", "DepartOperatorBody"],
+			[event[0] for event in recorder.Events]
+		)
+
 	def test_GenericFunction(self) -> None:
 		"""A generic function walks no declarative or statement part."""
 		returnType = SimpleSubtypeSymbol(SimpleName("boolean"))
@@ -278,5 +291,19 @@ class ProtectedTypes(Testcase):
 		self.assertEqual(
 			["VisitProtectedTypeBody", "VisitVariable", "VisitSymbol", "VisitSimpleName", "DepartSimpleName",
 			 "DepartSymbol", "VisitTerminator", "DepartVariable", "VisitEnd", "VisitTerminator", "DepartProtectedTypeBody"],
+			[event[0] for event in recorder.Events]
+		)
+
+	def test_Body_Method(self) -> None:
+		"""A method body reports the events of a procedure body."""
+		method =   ProcedureMethodBody("increment")
+		body =     ProtectedTypeBody("counter", [method])
+		recorder = FullRecorder()
+
+		body.Visit(recorder)
+
+		self.assertEqual(
+			["VisitProtectedTypeBody", "VisitProcedureBody", "VisitIs", "VisitBegin", "VisitEnd", "VisitTerminator",
+			 "DepartProcedureBody", "VisitEnd", "VisitTerminator", "DepartProtectedTypeBody"],
 			[event[0] for event in recorder.Events]
 		)

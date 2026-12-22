@@ -2425,6 +2425,7 @@ class ProtectedTypeBody(FullType, SequentialDeclarationRegionMixin, WithoutState
 	.. seealso::
 
 	   * :class:`Protected type declaration <pyVHDLModel.Type.ProtectedType>`
+	   * :class:`Method body of a protected type <pyVHDLModel.Subprogram.ProcedureMethodBody>`
 	"""
 
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Protected, ReservedWord.Body)  #: Reserved words after ``end``.

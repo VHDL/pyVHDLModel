@@ -67,6 +67,10 @@ Version 0.47.0 (2026)
      of ``Procedure``, ``Function``, ``Operator``; a declaration, a subprogram instantiation and an interface subprogram
      take no ``declaredItems`` and ``statements``: pass ``documentation``, ``parent`` and the groups by keyword. The
      events ``VisitProcedure``, ``VisitFunction`` and their ``Depart`` events are removed.
+   * Operator bodies and method bodies (IEEE Std 1076-2008, 4.3): :class:`~pyVHDLModel.Subprogram.OperatorBody`, the
+     body of a function whose designator is an operator symbol, and :class:`~pyVHDLModel.Subprogram.ProcedureMethodBody`
+     and :class:`~pyVHDLModel.Subprogram.FunctionMethodBody`, the bodies of the methods in a protected type body (new).
+     An operator body reports the events of a function body.
 
    .. rubric:: Changes
 

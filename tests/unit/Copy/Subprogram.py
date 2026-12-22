@@ -42,8 +42,8 @@ from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Interface     import ParameterConstantInterfaceItem, ParameterGroup
 from pyVHDLModel.Object        import Variable
 from pyVHDLModel.Sequential    import NullStatement
-from pyVHDLModel.Subprogram    import FunctionDeclaration, FunctionBody, OperatorDeclaration, ProcedureDeclaration, \
-                                      ProcedureBody
+from pyVHDLModel.Subprogram    import FunctionDeclaration, FunctionBody, OperatorDeclaration, OperatorBody, \
+                                      ProcedureDeclaration, ProcedureBody
 from pyVHDLModel.Symbol        import SimpleSubtypeSymbol
 
 from tests.unit                import _subtypeSymbol
@@ -138,6 +138,14 @@ class Functions(Testcase):
 		self.assertFalse(copy.IsPure)
 		self.assertIsNot(original.ParameterItems[0], copy.ParameterItems[0])
 		self.assertListEqual([], copy.DeclaredItems)
+		self.assertListEqual([], copy.Statements)
+
+	def test_Copy_OperatorBody(self) -> None:
+		original = OperatorBody("+", _subtypeSymbol("T"), statements=[NullStatement()])
+
+		copy = original.Copy()
+
+		self.assertIs(OperatorBody, type(copy))
 		self.assertListEqual([], copy.Statements)
 
 	def test_Copy_DerivedConstructor(self) -> None:

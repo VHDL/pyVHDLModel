@@ -107,7 +107,7 @@ from pyVHDLModel.Sequential    import IndexedChoice, SequentialProcedureCall, Se
                                       LoopControlStatement, NextStatement, ExitStatement
 from pyVHDLModel.Subprogram    import Subprogram, SubprogramBodyMixin, Function, Operator, ProcedureDeclaration, \
                                       ProcedureBody, FunctionDeclaration, FunctionBody, OperatorDeclaration, \
-                                      SubprogramSignature
+                                      OperatorBody, SubprogramSignature
 from pyVHDLModel.Symbol        import SubtypeSymbol, ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                       ConstrainedRecordSubtypeSymbol, ArrayElementConstraint, \
                                       RecordElementConstraint, AggregateSymbol, ArrayElementResolution, \
@@ -3136,6 +3136,17 @@ class VHDLWriter(Visitor):
 		"""
 		self._WriteIndentation()
 		self._WriteFunctionDesignator(function)
+
+	def VisitOperatorBody(self, operator: OperatorBody) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the operator symbol of an operator body.
+
+		**Format:** ``function "+" (l, r : T) return T is`` ... ``begin`` ... ``end function "+";``
+
+		:param operator: The operator body.
+		"""
+		self._WriteIndentation()
+		self._WriteFunctionDesignator(operator)
 
 	def _WriteFunctionDesignator(self, function: Function) -> None:
 		"""

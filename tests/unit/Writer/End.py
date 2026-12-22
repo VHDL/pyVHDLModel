@@ -46,7 +46,8 @@ from pyVHDLModel.Interface       import PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name            import SimpleName
 from pyVHDLModel.Object          import Variable
 from pyVHDLModel.Sequential      import IfBranch, IfStatement, ForLoopStatement, NullStatement, WaitStatement
-from pyVHDLModel.Subprogram      import ProcedureDeclaration, ProcedureBody, FunctionBody, ProcedureMethod
+from pyVHDLModel.Subprogram      import ProcedureDeclaration, ProcedureBody, FunctionBody, OperatorBody, \
+                                        ProcedureMethod, ProcedureMethodBody
 from pyVHDLModel.Symbol          import EntitySymbol, ArchitectureSymbol, PackageSymbol
 from pyVHDLModel.Type            import RecordTypeElement, RecordType, ProtectedType, ProtectedTypeBody
 
@@ -73,7 +74,10 @@ def _process() -> ProcessStatement:
 class EndKeywordConstants(Testcase):
 	def test_Optional(self) -> None:
 		"""The reserved words after ``end`` of design units and subprogram bodies are optional."""
-		for cls in (Context, Package, PackageBody, Entity, Architecture, Configuration, ProcedureBody, FunctionBody):
+		for cls in (
+			Context, Package, PackageBody, Entity, Architecture, Configuration, ProcedureBody, FunctionBody, OperatorBody,
+			ProcedureMethodBody
+		):
 			with self.subTest(cls=cls.__name__):
 				self.assertTrue(cls._END_KEYWORDS_OPTIONAL)
 
@@ -166,7 +170,7 @@ class GHDLOracle(Testcase):
 			PackageBody(PackageSymbol(SimpleName("utilities")), declaredItems=[
 				ProtectedTypeBody("counter", [
 					Variable(["count"], _subtypeSymbol("natural"), IntegerLiteral(0)),
-					ProcedureBody("increment", statements=[NullStatement()])
+					ProcedureMethodBody("increment", statements=[NullStatement()])
 				]),
 				ProcedureBody("reset", statements=[NullStatement()])
 			]),

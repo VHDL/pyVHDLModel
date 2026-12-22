@@ -93,8 +93,8 @@ from pyVHDLModel.Sequential      import IndexedChoice, RangedChoice, SequentialP
                                         EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \
                                         ExitStatement
 from pyVHDLModel.Subprogram      import Procedure, ProcedureDeclaration, ProcedureBody, Function, FunctionDeclaration, \
-                                        FunctionBody, OperatorDeclaration, ProcedureMethod, FunctionMethod, \
-                                        SubprogramSignature
+                                        FunctionBody, OperatorDeclaration, OperatorBody, ProcedureMethod, \
+                                        ProcedureMethodBody, FunctionMethod, FunctionMethodBody, SubprogramSignature
 from pyVHDLModel.Symbol          import RecordElementSymbol, SimpleSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                         ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                         ConstrainedRecordSubtypeSymbol, ModeViewSymbol, SubprogramReferenceSymbol, \
@@ -706,7 +706,7 @@ class GHDLOracleDeclarations(Testcase):
 			withBody(genericProcedure(ProcedureBody)),
 			withBody(genericFunction(FunctionBody)),
 			withBody(reporter(ProcedureBody)),
-			FunctionBody("and", _integer("bit_vector"), parameterItems=operands(), declaredItems=body()),
+			OperatorBody("and", _integer("bit_vector"), parameterItems=operands(), declaredItems=body()),
 			ProcedureInstantiation("tick_8", SubprogramReferenceSymbol(SimpleName("tick")), [
 				GenericAssociationItem(SimpleName("N"), IntegerLiteral(8))
 			]),
@@ -720,8 +720,8 @@ class GHDLOracleDeclarations(Testcase):
 			]),
 			ProtectedTypeBody("counter", [
 				Variable(["counter"], _integer("natural"), IntegerLiteral(0)),
-				ProcedureBody("increment", declaredItems=body()),
-				FunctionBody("count", _integer("natural"), False, declaredItems=body())
+				ProcedureMethodBody("increment", declaredItems=body()),
+				FunctionMethodBody("count", _integer("natural"), False, declaredItems=body())
 			]),
 		)
 

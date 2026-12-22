@@ -680,6 +680,7 @@ class SubprogramBodyMixin(SequentialDeclarationRegionMixin, SequentialStatements
 
 	   * :class:`Procedure body <pyVHDLModel.Subprogram.ProcedureBody>`
 	   * :class:`Function body <pyVHDLModel.Subprogram.FunctionBody>`
+	   * :class:`Operator body <pyVHDLModel.Subprogram.OperatorBody>`
 	   * :class:`Subprogram declaration mixin <pyVHDLModel.Subprogram.SubprogramDeclarationMixin>`
 	"""
 
@@ -888,6 +889,7 @@ class ProcedureBody(Procedure, SubprogramBodyMixin):
 	.. seealso::
 
 	   * :class:`Procedure declaration <pyVHDLModel.Subprogram.ProcedureDeclaration>`
+	   * :class:`Procedure method body <pyVHDLModel.Subprogram.ProcedureMethodBody>`
 	   * :class:`Function body <pyVHDLModel.Subprogram.FunctionBody>`
 	"""
 
@@ -1197,6 +1199,7 @@ class FunctionBody(Function, SubprogramBodyMixin):
 	.. seealso::
 
 	   * :class:`Function declaration <pyVHDLModel.Subprogram.FunctionDeclaration>`
+	   * :class:`Function method body <pyVHDLModel.Subprogram.FunctionMethodBody>`
 	   * :class:`Procedure body <pyVHDLModel.Subprogram.ProcedureBody>`
 	"""
 
@@ -1272,6 +1275,7 @@ class Operator(Function):
 	.. seealso::
 
 	   * :class:`Operator declaration <pyVHDLModel.Subprogram.OperatorDeclaration>`
+	   * :class:`Operator body <pyVHDLModel.Subprogram.OperatorBody>`
 	   * :class:`Predefined operator <pyVHDLModel.Subprogram.PredefinedOperator>`
 	"""
 
@@ -1325,6 +1329,7 @@ class OperatorDeclaration(Operator, SubprogramDeclarationMixin):
 
 	.. seealso::
 
+	   * :class:`Operator body <pyVHDLModel.Subprogram.OperatorBody>`
 	   * :class:`Function declaration <pyVHDLModel.Subprogram.FunctionDeclaration>`
 	"""
 
@@ -1371,6 +1376,87 @@ class OperatorDeclaration(Operator, SubprogramDeclarationMixin):
 		visitor.VisitTerminator(self)
 		visitor.DepartOperatorDeclaration(self)
 
+
+@export
+class OperatorBody(Operator, SubprogramBodyMixin):
+	"""
+	Represents an operator body: a function body, whose designator is an operator symbol (IEEE Std 1076-2008, 4.3).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      function "and" (L, R : my_logic) return my_logic is
+	      --       ^^^^^                                        <- Identifier (and)
+	      begin
+	        return resolve_and(L, R);
+	      end function;
+
+	.. seealso::
+
+	   * :class:`Operator declaration <pyVHDLModel.Subprogram.OperatorDeclaration>`
+	   * :class:`Function body <pyVHDLModel.Subprogram.FunctionBody>`
+	"""
+
+	def __init__(
+		self,
+		operatorSymbol:  str,
+		returnType:      SubtypeSymbol,
+		isPure:          bool =                                            True,
+		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		declaredItems:   Nullable[Iterable] =                              None,
+		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		documentation:   Nullable[str] =                                   None,
+		parent:          Nullable[ModelEntity] =                           None,
+		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+	) -> None:
+		"""
+		Initializes an operator body.
+
+		:param operatorSymbol:  The operator symbol without quotation marks.
+		:param returnType:      Reference to the subtype of the function's return value.
+		:param isPure:          Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
+		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param declaredItems:   Optional, list of all declared items in this sequential declaration region.
+		                        Default: ``None``, no declared items.
+		:param statements:      Optional, list of all sequential statements in the subprogram's body.
+		                        Default: ``None``, no statements.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
+		                        Default: ``None``, one unnamed generic group.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		:raises ValueError:     If parameter ``operatorSymbol`` isn't an operator symbol of VHDL.
+		"""
+		super().__init__(operatorSymbol, returnType, isPure, documentation, parent)
+		SubprogramBodyMixin.__init__(
+			self,
+			genericItems,
+			parameterItems,
+			declaredItems,
+			statements,
+			genericGroups,
+			parameterGroups
+		)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this operator body, its generic clause, its parameters, its return type, its declared items and its statements
+		with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitOperatorBody(self)
+		self._VisitSpecification(visitor)
+		self._VisitDeclarativeAndStatementPart(visitor)
+		visitor.VisitEnd(self)
+		visitor.VisitTerminator(self)
+		visitor.DepartOperatorBody(self)
 
 
 @export
@@ -1527,6 +1613,8 @@ class MethodMixin(metaclass=ExtendedType, mixin=True):
 
 	   * :class:`Procedure method <pyVHDLModel.Subprogram.ProcedureMethod>`
 	   * :class:`Function method <pyVHDLModel.Subprogram.FunctionMethod>`
+	   * :class:`Procedure method body <pyVHDLModel.Subprogram.ProcedureMethodBody>`
+	   * :class:`Function method body <pyVHDLModel.Subprogram.FunctionMethodBody>`
 	"""
 
 	_protectedType: ProtectedType  #: Reference to the protected type this method belongs to.
@@ -1561,6 +1649,7 @@ class ProcedureMethod(ProcedureDeclaration, MethodMixin):
 	.. seealso::
 
 	   * :class:`Protected type <pyVHDLModel.Type.ProtectedType>`
+	   * :class:`Procedure method body <pyVHDLModel.Subprogram.ProcedureMethodBody>`
 	"""
 	def __init__(
 		self,
@@ -1610,6 +1699,7 @@ class FunctionMethod(FunctionDeclaration, MethodMixin):
 	.. seealso::
 
 	   * :class:`Protected type <pyVHDLModel.Type.ProtectedType>`
+	   * :class:`Function method body <pyVHDLModel.Subprogram.FunctionMethodBody>`
 	"""
 	def __init__(
 		self,
@@ -1654,3 +1744,124 @@ class FunctionMethod(FunctionDeclaration, MethodMixin):
 		)
 		MethodMixin.__init__(self, protectedType)
 
+
+@export
+class ProcedureMethodBody(ProcedureBody, MethodMixin):
+	"""
+	Represents the body of a procedure declared as a method of a protected type, in the protected type body.
+
+	The protected type is available as :data:`ProtectedType`.
+
+	.. seealso::
+
+	   * :class:`Protected type body <pyVHDLModel.Type.ProtectedTypeBody>`
+	   * :class:`Procedure method <pyVHDLModel.Subprogram.ProcedureMethod>`
+	"""
+	def __init__(
+		self,
+		identifier:      str,
+		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		declaredItems:   Nullable[Iterable] =                              None,
+		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		documentation:   Nullable[str] =                                   None,
+		protectedType:   Nullable[ProtectedType] =                         None,
+		parent:          Nullable[ModelEntity] =                           None,
+		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+	) -> None:
+		"""
+		Initializes the body of a procedure declared as a method of a protected type.
+
+		:param identifier:      The identifier of a model entity.
+		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param declaredItems:   Optional, list of all declared items in this sequential declaration region.
+		                        Default: ``None``, no declared items.
+		:param statements:      Optional, list of all sequential statements in the subprogram's body.
+		                        Default: ``None``, no statements.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param protectedType:   Optional, reference to the protected type this method belongs to. Default: ``None``.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
+		                        Default: ``None``, one unnamed generic group.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		"""
+		super().__init__(
+			identifier,
+			genericItems,
+			parameterItems,
+			declaredItems,
+			statements,
+			documentation,
+			parent,
+			genericGroups,
+			parameterGroups
+		)
+		MethodMixin.__init__(self, protectedType)
+
+
+@export
+class FunctionMethodBody(FunctionBody, MethodMixin):
+	"""
+	Represents the body of a function declared as a method of a protected type, in the protected type body.
+
+	The protected type is available as :data:`ProtectedType`.
+
+	.. seealso::
+
+	   * :class:`Protected type body <pyVHDLModel.Type.ProtectedTypeBody>`
+	   * :class:`Function method <pyVHDLModel.Subprogram.FunctionMethod>`
+	"""
+	def __init__(
+		self,
+		identifier:      str,
+		returnType:      SubtypeSymbol,
+		isPure:          bool =                                            True,
+		genericItems:    Nullable[Iterable[GenericInterfaceItemMixin]] =   None,
+		parameterItems:  Nullable[Iterable[ParameterInterfaceItemMixin]] = None,
+		declaredItems:   Nullable[Iterable] =                              None,
+		statements:      Nullable[Iterable[SequentialStatement]] =         None,
+		documentation:   Nullable[str] =                                   None,
+		protectedType:   Nullable[ProtectedType] =                         None,
+		parent:          Nullable[ModelEntity] =                           None,
+		genericGroups:   Nullable[Iterable[GenericGroup]] =                None,
+		parameterGroups: Nullable[Iterable[ParameterGroup]] =              None
+	) -> None:
+		"""
+		Initializes the body of a function declared as a method of a protected type.
+
+		:param identifier:      The identifier of a model entity.
+		:param returnType:      Reference to the subtype of the function's return value.
+		:param isPure:          Optional, ``True`` if the subprogram was declared pure. Default: ``True``.
+		:param genericItems:    Optional, list of all generics, in declaration order. Default: ``None``, no generics.
+		:param parameterItems:  Optional, list of all parameters, in declaration order. Default: ``None``, no parameters.
+		:param declaredItems:   Optional, list of all declared items in this sequential declaration region.
+		                        Default: ``None``, no declared items.
+		:param statements:      Optional, list of all sequential statements in the subprogram's body.
+		                        Default: ``None``, no statements.
+		:param documentation:   Optional, the documentation comment associated with this declaration.
+		                        Default: ``None``, no documentation.
+		:param protectedType:   Optional, reference to the protected type this method belongs to. Default: ``None``.
+		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:param genericGroups:   Optional, list of generic groups partitioning the generics, in declaration order.
+		                        Default: ``None``, one unnamed generic group.
+		:param parameterGroups: Optional, list of parameter groups partitioning the parameters, in declaration order.
+		                        Default: ``None``, one unnamed parameter group.
+		"""
+		super().__init__(
+			identifier,
+			returnType,
+			isPure,
+			genericItems,
+			parameterItems,
+			declaredItems,
+			statements,
+			documentation,
+			parent,
+			genericGroups,
+			parameterGroups
+		)
+		MethodMixin.__init__(self, protectedType)

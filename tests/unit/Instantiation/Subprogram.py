@@ -38,13 +38,15 @@ from pyVHDLModel.Instantiation import ProcedureInstantiation
 from pyVHDLModel.Interface     import ParameterConstantInterfaceItem, GenericTypeInterfaceItem
 from pyVHDLModel.Name          import SelectedName, SimpleName
 from pyVHDLModel.Object        import Variable
-from pyVHDLModel.Symbol        import PackageSymbol, SimpleSubtypeSymbol, SubprogramReferenceSymbol
-from pyVHDLModel.Sequential    import NullStatement
+from pyVHDLModel.Symbol        import PackageSymbol, SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
+                                      SubprogramReferenceSymbol
+from pyVHDLModel.Sequential    import NullStatement, ReturnStatement
 from pyVHDLModel.Type          import IntegerType, ProtectedType, ProtectedTypeBody, RecordType, Subtype
 from pyVHDLModel.Subprogram    import Procedure, ProcedureDeclaration, ProcedureBody, Function, FunctionDeclaration, \
-                                      FunctionBody, Operator, OperatorDeclaration, PredefinedOperator, \
+                                      FunctionBody, Operator, OperatorDeclaration, OperatorBody, PredefinedOperator, \
                                       PredefinedFunction, PredefinedSubprogramMixin, ProcedureMethod, FunctionMethod, \
-                                      SubprogramDeclarationMixin, SubprogramBodyMixin, SubprogramSignature
+                                      ProcedureMethodBody, FunctionMethodBody, SubprogramDeclarationMixin, \
+                                      SubprogramBodyMixin, SubprogramSignature
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -218,6 +220,30 @@ class OperatorDeclarations(Testcase):
 		self.assertEqual("Got value 'func'.", context.exception.__notes__[0])
 
 
+class OperatorBodies(Testcase):
+	def test_Construction(self) -> None:
+		"""``function "and" (L, R : bit) return bit is begin return L; end function;``"""
+		statement = ReturnStatement(SimpleObjectOrFunctionCallSymbol(SimpleName("L")))
+		operator =  OperatorBody(
+			"and",
+			_returnType("bit"),
+			parameterItems=[_parameter(("L", "R"), _returnType("bit"))],
+			statements=[statement]
+		)
+
+		self.assertEqual("and", operator.Identifier)
+		self.assertListEqual([statement], operator.Statements)
+		self.assertIsInstance(operator, Operator)
+		self.assertIsInstance(operator, SubprogramBodyMixin)
+		self.assertNotIsInstance(operator, FunctionBody)
+
+	def test_NoOperatorSymbol(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			OperatorBody("func", _returnType())
+
+		self.assertEqual("Parameter 'operatorSymbol' isn't an operator symbol.", str(context.exception))
+
+
 class PredefinedOperators(Testcase):
 	def test_Construction(self) -> None:
 		"""A predefined operator of a type: parameters, no body."""
@@ -300,6 +326,35 @@ class MethodMixinHosts(Testcase):
 		self.assertIs(protectedType, method.ProtectedType)
 		self.assertIs(method, protectedType.Parent)
 
+	def test_ProcedureMethodBody(self) -> None:
+		statement = NullStatement()
+		method =    ProcedureMethodBody("proc", statements=[statement], documentation="Increments.")
+
+		self.assertIsNone(method.ProtectedType)
+		self.assertListEqual([statement], method.Statements)
+		self.assertEqual("Increments.", method.Documentation)
+		self.assertIsInstance(method, ProcedureBody)
+
+	def test_ProcedureMethodBody_WithProtectedType(self) -> None:
+		protectedType = ProtectedType("pt")
+		method =        ProcedureMethodBody("proc", protectedType=protectedType)
+
+		self.assertIs(protectedType, method.ProtectedType)
+
+	def test_FunctionMethodBody(self) -> None:
+		declaredItem = Variable(("v", ), _returnType())
+		method =       FunctionMethodBody("func", _returnType(), declaredItems=[declaredItem], documentation="Gets.")
+
+		self.assertIsNone(method.ProtectedType)
+		self.assertListEqual([declaredItem], method.DeclaredItems)
+		self.assertEqual("Gets.", method.Documentation)
+		self.assertIsInstance(method, FunctionBody)
+
+	def test_FunctionMethodBody_WithProtectedType(self) -> None:
+		protectedType = ProtectedType("pt")
+		method =        FunctionMethodBody("func", _returnType(), protectedType=protectedType)
+
+		self.assertIs(protectedType, method.ProtectedType)
 
 
 class AcceptedDeclaredItems(Testcase):
@@ -340,13 +395,13 @@ class AcceptedDeclaredItems(Testcase):
 		protectedType = ProtectedType("pt")
 
 		with self.assertRaises(TypeError) as context:
-			protectedType.AddDeclaredItem(FunctionBody("get", _returnType()))
+			protectedType.AddDeclaredItem(FunctionMethodBody("get", _returnType()))
 
 		self.assertEqual(
 			"Parameter 'declaredItem' is not a declaration allowed in ProtectedType.",
 			str(context.exception)
 		)
-		self.assertListEqual(["Got type 'pyVHDLModel.Subprogram.FunctionBody'."], context.exception.__notes__)
+		self.assertListEqual(["Got type 'pyVHDLModel.Subprogram.FunctionMethodBody'."], context.exception.__notes__)
 
 	def test_ProtectedType_Declaration(self) -> None:
 		protectedType = ProtectedType("pt")
@@ -368,7 +423,7 @@ class AcceptedDeclaredItems(Testcase):
 
 	def test_ProtectedTypeBody(self) -> None:
 		body =   ProtectedTypeBody("pt")
-		method = ProcedureBody("increment")
+		method = ProcedureMethodBody("increment")
 
 		body.AddDeclaredItem(method)
 
@@ -377,7 +432,7 @@ class AcceptedDeclaredItems(Testcase):
 	def test_SubprogramBody(self) -> None:
 		outer =       FunctionBody("f", _returnType())
 		declaration = ProcedureDeclaration("q")
-		subprogram =  FunctionBody("+", _returnType())
+		subprogram =  OperatorBody("+", _returnType())
 
 		outer.AddDeclaredItem(declaration)
 		outer.AddDeclaredItem(subprogram)

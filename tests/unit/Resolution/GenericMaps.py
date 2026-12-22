@@ -46,7 +46,8 @@ from pyVHDLModel.Base          import CopyMixin, Direction, ModelEntity, Mode, M
                                       NamedEntityMixin, SimpleRange
 from pyVHDLModel               import DependencyGraphEdgeKind
 from pyVHDLModel.Declaration   import Alias, Attribute, AttributeSpecification, EntityClass
-from pyVHDLModel.DesignUnit    import Component, Entity, LibraryClause, Package, PackageBody, Reference, UseClause
+from pyVHDLModel.DesignUnit    import Component, ContextReference, Entity, LibraryClause, Package, PackageBody, \
+                                      UseClause
 from pyVHDLModel.Exception     import GenericMapWarning, NotImplementedWarning, PackageInstantiationNotLinkedError, \
                                       UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, PhysicalIntegerLiteral, SubtractionExpression
@@ -61,8 +62,8 @@ from pyVHDLModel.Object        import Constant, DeferredConstant, Obj, Variable
 from pyVHDLModel.PSLModel      import PSLEntity
 from pyVHDLModel.Sequential    import ReturnStatement, SequentialVariableAssignment
 from pyVHDLModel.Subprogram    import Function, FunctionDeclaration, FunctionBody, Subprogram, SubprogramSignature
-from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, PackageSymbol, \
-                                      SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
+from pyVHDLModel.Symbol        import ContextReferenceSymbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
+                                      PackageSymbol, SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
                                       ConstrainedArraySubtypeSymbol, VariableSymbol
 from pyVHDLModel.Type          import AccessType, AnonymousType, ArrayType, BaseType, EnumeratedType, PhysicalType, \
                                       PhysicalUnit, ProtectedType, ProtectedTypeBody, RecordType, RecordTypeElement, \
@@ -511,11 +512,11 @@ class CopyMixins(Testcase):
 	def test_Hosts(self) -> None:
 		"""
 		Objects, types and subtypes, subprograms, aliases, interface packages, attribute declarations and specifications,
-		components, mode views, packages, package bodies, clauses and PSL declarations: every kind of declared item.
+		components, mode views, packages, package bodies, use clauses and PSL declarations: every kind of declared item.
 		"""
 		for cls in (
 			Obj, BaseType, Subprogram, Alias, InterfacePackage, Attribute, AttributeSpecification, Component,
-			ModeViewDeclaration, Package, PackageBody, Reference, PSLEntity
+			ModeViewDeclaration, Package, PackageBody, UseClause, PSLEntity
 		):
 			with self.subTest(cls.__name__):
 				self.assertTrue(issubclass(cls, CopyMixin))
@@ -540,8 +541,11 @@ class CopyMixins(Testcase):
 						self.assertTrue(issubclass(cls, CopyMixin))
 
 	def test_NoHosts(self) -> None:
-		"""A name, a symbol, an expression or an entity has no original."""
-		for entity in (SimpleName("a"), _subtypeSymbol("bit"), IntegerLiteral(1), Entity("e")):
+		"""A name, a symbol, an expression, an entity, a library clause or a context reference has no original."""
+		for entity in (
+			SimpleName("a"), _subtypeSymbol("bit"), IntegerLiteral(1), Entity("e"), _libraryClause("ieee"),
+			ContextReference([ContextReferenceSymbol(SelectedName("ieee_std_context", SimpleName("ieee")))])
+		):
 			with self.subTest(entity.__class__.__name__):
 				self.assertNotIsInstance(entity, CopyMixin)
 				self.assertFalse(hasattr(entity, "Original"))

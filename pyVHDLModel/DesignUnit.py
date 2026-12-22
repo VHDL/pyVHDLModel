@@ -70,7 +70,7 @@ if TYPE_CHECKING:
 
 @export
 @abstractclass
-class Reference(ModelEntity, CopyMixin):
+class Reference(ModelEntity):
 	"""
 	A base-class for all references.
 
@@ -92,13 +92,12 @@ class Reference(ModelEntity, CopyMixin):
 		:param parent:  Optional, reference to the logical parent in the model hierarchy. Default: ``None``, no parent.
 		"""
 		super().__init__(parent)
-		CopyMixin.__init__(self)
 
 		self._symbols = list(symbols)
 
 	def Copy(self) -> Self:
 		"""
-		Create a copy of this reference.
+		Create a copy of this reference, e.g. as a context item of a copied package.
 
 		The copy has no parent. Its symbols are copies of this reference's symbols.
 
@@ -184,9 +183,11 @@ class LibraryClause(Reference):
 
 
 @export
-class UseClause(Reference):
+class UseClause(Reference, CopyMixin):
 	"""
 	Represents a use clause.
+
+	A use clause is a context item and a declared item; as declared item, a package instantiation can copy it.
 
 	.. admonition:: Example
 
@@ -196,6 +197,26 @@ class UseClause(Reference):
 	"""
 
 	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Use  #: The reserved word introducing the clause.
+
+	def __init__(self, symbols: Iterable[Symbol], parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes a use clause by taking a list of symbols and a parent reference.
+
+		:param symbols: A list of symbols this use clause references to.
+		:param parent:  Optional, reference to the logical parent in the model hierarchy. Default: ``None``, no parent.
+		"""
+		super().__init__(symbols, parent)
+		CopyMixin.__init__(self)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this use clause.
+
+		The copy has no parent. Its symbols are copies of this use clause's symbols.
+
+		:returns: The new use clause.
+		"""
+		return self._ModelClass()([symbol.Copy() for symbol in self._symbols])
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""

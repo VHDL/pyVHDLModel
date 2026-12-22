@@ -44,7 +44,7 @@ from pyVHDLModel.Expression import EnumerationLiteral, IntegerLiteral, StringLit
 from pyVHDLModel.Type       import EnumeratedType, ArrayType, AccessType, RecordType, RecordTypeElement
 from pyVHDLModel.Object     import Constant, DeferredConstant
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram import Procedure, Function, Operator
+from pyVHDLModel.Subprogram import ProcedureDeclaration, FunctionDeclaration, OperatorDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -93,10 +93,10 @@ class Env(PredefinedPackage):
 
 		for identifier in ("stop", "finish"):
 			status = self._InParameter(("STATUS",), self._TypeMark("integer"))
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=(status,)), self._procedures)
-			self._DeclareSubprogram(Procedure(identifier), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=(status,)), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier), self._procedures)
 
-		self._DeclareSubprogram(Function("resolution_limit", self._TypeMark("delay_length")), self._functions)
+		self._DeclareSubprogram(FunctionDeclaration("resolution_limit", self._TypeMark("delay_length")), self._functions)
 
 		if vhdlVersion is VHDLVersion.VHDL2019:
 			self._DeclareVHDL2019Additions()
@@ -119,7 +119,10 @@ class Env(PredefinedPackage):
 			:param parameterItems: Optional, the parameters, in declaration order. Default: ``None``, no parameters.
 			:param isPure:         Optional, ``False`` for an impure function. Default: ``True``, a pure function.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, isPure, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, isPure, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def procedure(
 			identifier:     str,
@@ -131,7 +134,7 @@ class Env(PredefinedPackage):
 			:param identifier:     The procedure's identifier.
 			:param parameterItems: Optional, the parameters, in declaration order. Default: ``None``, no parameters.
 			"""
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=parameterItems), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=parameterItems), self._procedures)
 
 		def enumeration(identifier: str, literals: Iterable[str]) -> None:
 			"""
@@ -198,13 +201,13 @@ class Env(PredefinedPackage):
 			("+", "DELTA", "real",        "TREC",  "time_record"),
 			("-", "TREC",  "time_record", "DELTA", "real")
 		):
-			operator = Operator(operatorSymbol, self._TypeMark("time_record"), parameterItems=(
+			operator = OperatorDeclaration(operatorSymbol, self._TypeMark("time_record"), parameterItems=(
 				self._InParameter((left, ), self._TypeMark(leftType)),
 				self._InParameter((right, ), self._TypeMark(rightType))
 			))
 			self._DeclareSubprogram(operator, self._functions)
 
-		difference = Operator("-", self._TypeMark("real"), parameterItems=(
+		difference = OperatorDeclaration("-", self._TypeMark("real"), parameterItems=(
 			self._InParameter(("TR1", "TR2"), self._TypeMark("time_record")),
 		))
 		self._DeclareSubprogram(difference, self._functions)
@@ -296,8 +299,7 @@ class Env(PredefinedPackage):
 		), isPure=False)
 
 		dirSeparator = DeferredConstant(("dir_separator", ), self._TypeMark("string"))
-		self._deferredConstants[dirSeparator._normalizedIdentifiers[0]] = dirSeparator
-		self.AddDeclaredItem(dirSeparator)
+		self._DeclareItem(dirSeparator, self._deferredConstants)
 
 		# Call path
 		self._DeclareItem(
@@ -402,5 +404,4 @@ class Env_Body(PredefinedPackageBody):
 		if vhdlVersion is VHDLVersion.VHDL2019:
 			separator =    StringLiteral(CurrentPlatform.PathSeperator)
 			dirSeparator = Constant(("dir_separator", ), self._TypeMark("string"), separator)
-			self._constants[dirSeparator._normalizedIdentifiers[0]] = dirSeparator
-			self.AddDeclaredItem(dirSeparator)
+			self._DeclareItem(dirSeparator, self._constants)

@@ -54,7 +54,7 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Visitor    import Visitor
 
 
-__all__ = ["SignalTargetSymbols", "VariableTargetSymbols"]
+__all__ = ["SignalTargetSymbols", "VariableTargetSymbols", "InterfaceSubprogramDefaultSymbols"]
 
 
 @export
@@ -433,6 +433,73 @@ class SubprogramReferenceSymbol(Symbol):
 		copy =            self._ModelClass()(self._name.Copy())
 		copy._reference = self._reference
 		return copy
+
+
+@export
+class SubprogramBoxSymbol(Symbol):
+	"""
+	Represents the box (``<>``) of an interface subprogram default.
+
+	The box has no name (:attr:`~pyVHDLModel.Symbol.Symbol.Name` is ``None``). It denotes the subprogram, which is
+	directly visible at the place of a generic association list and has the designator of the generic subprogram and a
+	conforming profile (IEEE Std 1076-2008, 6.5.6.2).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      generic (function compare(a, b : integer) return boolean is <>);
+	      --                                                          ^^     <- the subprogram box symbol
+	"""
+
+	def __init__(self, *, parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes a box of an interface subprogram default.
+
+		:param parent: Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		"""
+		super().__init__(None, PossibleReference.SubProgram, parent=parent)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this subprogram box symbol.
+
+		The copy has no parent. The reference, if resolved, is the same.
+
+		:returns: The new subprogram box symbol.
+		"""
+		copy =            self._ModelClass()()
+		copy._reference = self._reference
+		return copy
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this subprogram box symbol with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitSubprogramBoxSymbol(self)
+		visitor.DepartSubprogramBoxSymbol(self)
+
+	def __repr__(self) -> str:
+		"""
+		Formats a representation of the subprogram box symbol.
+
+		**Format:** ``SubprogramBoxSymbol: <>``
+
+		:returns: String representation of the subprogram box symbol.
+		"""
+		return f"{getTypeName(self)}: <>"
+
+	def __str__(self) -> str:
+		"""
+		Formats the subprogram box symbol.
+
+		**Format:** ``<>``
+
+		:returns: Formatted subprogram box symbol.
+		"""
+		return "<>"
 
 
 @export
@@ -2789,4 +2856,9 @@ Target of a signal assignment: a signal name, or an aggregate of signal names (I
 VariableTargetSymbols = Union[VariableSymbol, AggregateSymbol]
 """
 Target of a variable assignment: a variable name, or an aggregate of variable names (IEEE Std 1076-2008, 10.6.1).
+"""
+
+InterfaceSubprogramDefaultSymbols = Union[SubprogramReferenceSymbol, SubprogramBoxSymbol]
+"""
+Interface subprogram default of a generic subprogram: a subprogram name, or a box (IEEE Std 1076-2008, 6.5.4).
 """

@@ -46,7 +46,7 @@ from pyVHDLModel.Expression import CharacterEnumerationLiteral, EnumerationLiter
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
 from pyVHDLModel.Name       import AllName, SelectedName, SimpleName
 from pyVHDLModel.Object     import Constant
-from pyVHDLModel.Subprogram import Function
+from pyVHDLModel.Subprogram import Function, FunctionDeclaration
 from pyVHDLModel.Symbol     import AllPackageMembersReferenceSymbol, PackageMemberReferenceSymbol, \
                                    PackageReferenceSymbol, PackageSymbol
 from pyVHDLModel.Type       import EnumeratedType, PhysicalType, PhysicalUnit
@@ -130,7 +130,7 @@ def _constant(identifier: str, subtypeName: str) -> Constant:
 def _function(identifier: str, parameterType: str) -> Function:
 	"""A function with one parameter, returning an integer."""
 	parameter = ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol(parameterType))
-	return Function(identifier, _subtypeSymbol("integer"), parameterItems=[parameter])
+	return FunctionDeclaration(identifier, _subtypeSymbol("integer"), parameterItems=[parameter])
 
 
 def _packageSymbol(identifier: str) -> PackageSymbol:

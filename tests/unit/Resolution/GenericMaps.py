@@ -44,24 +44,30 @@ from pyTooling.Warning         import WarningCollector
 from pyVHDLModel.Association   import GenericAssociationItem
 from pyVHDLModel.Base          import CopyMixin, Direction, ModelEntity, Mode, MultipleNamedEntityMixin, \
                                       NamedEntityMixin, SimpleRange
-from pyVHDLModel.Declaration   import Alias
-from pyVHDLModel.DesignUnit    import LibraryClause, Package
+from pyVHDLModel               import DependencyGraphEdgeKind
+from pyVHDLModel.Declaration   import Alias, Attribute, AttributeSpecification, EntityClass
+from pyVHDLModel.DesignUnit    import Component, ContextReference, Entity, LibraryClause, Package, PackageBody, \
+                                      UseClause
 from pyVHDLModel.Exception     import GenericMapWarning, NotImplementedWarning, PackageInstantiationNotLinkedError, \
                                       UnresolvedNameWarning, UnresolvedTypeMarkWarning
-from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, SubtractionExpression
+from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, PhysicalIntegerLiteral, SubtractionExpression
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import CompositeModeViewElement, GenericConstantInterfaceItem, \
                                       GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
-                                      GenericTypeInterfaceItem, InterfacePackage, ParameterConstantInterfaceItem, \
+                                      GenericTypeInterfaceItem, InterfacePackage, ModeViewDeclaration, \
+                                      ParameterConstantInterfaceItem, PortSimpleSignalInterfaceItem, \
                                       SimpleModeViewElement
-from pyVHDLModel.Name          import AttributeKind, AttributeName, OpenName, SelectedName, SimpleName
-from pyVHDLModel.Object        import Constant, Obj
-from pyVHDLModel.Subprogram    import Function, Subprogram, SubprogramSignature
-from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, \
-                                      SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
-                                      ConstrainedArraySubtypeSymbol
-from pyVHDLModel.Type          import AccessType, AnonymousType, ArrayType, BaseType, ProtectedType, RecordType, \
-                                      RecordTypeElement, Subtype
+from pyVHDLModel.Name          import AttributeKind, AttributeName, IndexedName, OpenName, SelectedName, SimpleName
+from pyVHDLModel.Object        import Constant, DeferredConstant, Obj, Variable
+from pyVHDLModel.PSLModel      import PSLEntity
+from pyVHDLModel.Sequential    import ReturnStatement, SequentialVariableAssignment
+from pyVHDLModel.Subprogram    import Function, FunctionDeclaration, FunctionBody, Subprogram, SubprogramSignature
+from pyVHDLModel.Symbol        import ContextReferenceSymbol, LibraryReferenceSymbol, PackageReferenceSymbol, \
+                                      PackageSymbol, SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol, \
+                                      ConstrainedArraySubtypeSymbol, VariableSymbol
+from pyVHDLModel.Type          import AccessType, AnonymousType, ArrayType, BaseType, EnumeratedType, PhysicalType, \
+                                      PhysicalUnit, ProtectedType, ProtectedTypeBody, RecordType, RecordTypeElement, \
+                                      Subtype
 
 from tests.unit                import _subtypeSymbol
 from tests.unit.Visibility     import _constant, _design, _enumeration, _use
@@ -126,7 +132,7 @@ def _interfacePackage(identifier: str, package: str) -> GenericPackageInterfaceI
 def _function(identifier: str, typeMark: str) -> Function:
 	"""``function <identifier>(a : <typeMark>) return <typeMark>;``."""
 	parameter = ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol(typeMark))
-	return Function(identifier, _subtypeSymbol(typeMark), parameterItems=[parameter])
+	return FunctionDeclaration(identifier, _subtypeSymbol(typeMark), parameterItems=[parameter])
 
 
 def _analyze(*designUnits) -> list:
@@ -504,15 +510,26 @@ class CopyMixins(Testcase):
 	"""The declarations a package instantiation can copy point to their original (:class:`CopyMixin`), no other entity."""
 
 	def test_Hosts(self) -> None:
-		"""Objects, types and subtypes, subprograms, aliases and interface packages."""
-		for cls in (Obj, BaseType, Subprogram, Alias, InterfacePackage):
+		"""
+		Objects, types and subtypes, subprograms, aliases, interface packages, attribute declarations and specifications,
+		components, mode views, packages, package bodies, use clauses and PSL declarations: every kind of declared item.
+		"""
+		for cls in (
+			Obj, BaseType, Subprogram, Alias, InterfacePackage, Attribute, AttributeSpecification, Component,
+			ModeViewDeclaration, Package, PackageBody, UseClause, PSLEntity
+		):
 			with self.subTest(cls.__name__):
 				self.assertTrue(issubclass(cls, CopyMixin))
 
 	def test_Copyable(self) -> None:
-		"""Every declaration class with ``Copy()`` has the mixin, except the elements of a record type or a mode view."""
-		parts = (RecordTypeElement, SimpleModeViewElement, CompositeModeViewElement)
-		for moduleName in ("Object", "Interface", "Declaration", "Type", "Subprogram", "Instantiation"):
+		"""
+		Every declaration class with ``Copy()`` has the mixin, except the elements of a record type or a mode view and the
+		units of a physical type.
+		"""
+		parts = (RecordTypeElement, SimpleModeViewElement, CompositeModeViewElement, PhysicalUnit)
+		for moduleName in (
+			"Object", "Interface", "Declaration", "Type", "Subprogram", "Instantiation", "DesignUnit", "PSLModel"
+		):
 			module = import_module(f"pyVHDLModel.{moduleName}")
 			for cls in vars(module).values():
 				if (
@@ -524,8 +541,11 @@ class CopyMixins(Testcase):
 						self.assertTrue(issubclass(cls, CopyMixin))
 
 	def test_NoHosts(self) -> None:
-		"""A name, a symbol, an expression or a package has no original."""
-		for entity in (SimpleName("a"), _subtypeSymbol("bit"), IntegerLiteral(1), Package("p")):
+		"""A name, a symbol, an expression, an entity, a library clause or a context reference has no original."""
+		for entity in (
+			SimpleName("a"), _subtypeSymbol("bit"), IntegerLiteral(1), Entity("e"), _libraryClause("ieee"),
+			ContextReference([ContextReferenceSymbol(SelectedName("ieee_std_context", SimpleName("ieee")))])
+		):
 			with self.subTest(entity.__class__.__name__):
 				self.assertNotIsInstance(entity, CopyMixin)
 				self.assertFalse(hasattr(entity, "Original"))
@@ -608,22 +628,21 @@ class Copies(Testcase):
 		self.assertIs(self._items["g"], self._instance.MapToInstance(self._items["g"]))
 		self.assertIs(integer, self._instance.MapToInstance(copies[self._items["T"]]))
 
-	def test_NotCopyable(self) -> None:
-		"""A protected type depending on ``T`` can't be copied yet: it's shared, a non-critical warning."""
-		protectedType =  ProtectedType("pt", [_function("get", "T")])
-		genericPackage = Package("gq", genericItems=[GenericTypeInterfaceItem("T")], declaredItems=[protectedType])
+	def test_Attribute(self) -> None:
+		"""An attribute declaration depending on ``T`` is copied, no warning; the copy's subtype is the actual."""
+		attribute =      Attribute("width", _subtypeSymbol("T"))
+		genericPackage = Package("gq", genericItems=[GenericTypeInterfaceItem("T")], declaredItems=[attribute])
 		instantiation =  _instantiation("p", "gq", _association("T", _name("integer")))
-		warnings =       _analyze(genericPackage, instantiation)
+		with WarningCollector() as collector:
+			design = _design(genericPackage, instantiation, analyze=False)
+			design.Analyze()
 
-		self.assertEqual(1, len(warnings))
-		self.assertIsInstance(warnings[0], NotImplementedWarning)
-		self.assertEqual(
-			"Declared item 'type pt' of package 'gq' depends on a generic, but can't be copied yet: package instantiation "
-			"'p' shares it.",
-			str(warnings[0])
-		)
-		self.assertIs(protectedType, warnings[0].Item)
-		self.assertNotIn(protectedType, instantiation.Copies)
+		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
+		copy =    instantiation.Copies[attribute]
+		self.assertListEqual([], list(collector.Warnings))
+		self.assertIs(Attribute, type(copy))
+		self.assertIs(attribute, copy.Original)
+		self.assertIs(integer, copy.Subtype.Reference)
 
 	def test_ResetAnalysis(self) -> None:
 		"""The reset removes the copies; a new analysis copies the same declarations again."""
@@ -641,6 +660,513 @@ class Copies(Testcase):
 			self.assertIs(original, copy.Original)
 
 		self.assertIs(copies[self._items["arr"]], copies[self._items["f"]].ParameterItems[0].Subtype.Reference)
+
+
+def _genericPackageWithBody() -> tuple[Package, PackageBody, dict]:
+	"""
+	``package gb is generic (type T; constant N : natural := 8); ... end package;`` and its package body.
+
+	Dependent: ``f`` (names ``T``), ``g`` (its body names ``N``), the deferred constant ``C`` (its full declaration names
+	``N``), the bodies of ``f`` and ``g``, the constant ``C`` and the body-only constant ``K``. Shared: ``h``, its body
+	and ``D``. The body of ``f`` declares the array type ``store`` and the variable ``v``.
+	"""
+	items = {
+		"T":       GenericTypeInterfaceItem("T"),
+		"N":       _constantGeneric(("N", ), 8),
+		"f":       _function("f", "T"),
+		"g":       FunctionDeclaration("g", _subtypeSymbol("natural")),
+		"h":       FunctionDeclaration("h", _subtypeSymbol("natural")),
+		"C":       DeferredConstant(("C", ), _subtypeSymbol("natural")),
+		"store":   ArrayType(
+			"store",
+			[SimpleRange(IntegerLiteral(0), SubtractionExpression(_name("N"), IntegerLiteral(1)), Direction.To)],
+			_subtypeSymbol("T")
+		),
+		"v":       Variable(("v", ), _subtypeSymbol("store"))
+	}
+	items["f body"] = FunctionBody(
+		"f",
+		_subtypeSymbol("T"),
+		parameterItems=[ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("T"))],
+		declaredItems=[items["store"], items["v"]],
+		statements=[
+			SequentialVariableAssignment(VariableSymbol(IndexedName(SimpleName("v"), [IntegerLiteral(0)])), _name("a")),
+			ReturnStatement(_name("a"))
+		]
+	)
+	items["g body"] = FunctionBody("g", _subtypeSymbol("natural"), statements=[ReturnStatement(_name("N"))])
+	items["h body"] = FunctionBody("h", _subtypeSymbol("natural"), statements=[ReturnStatement(IntegerLiteral(1))])
+	items["C full"] = Constant(("C", ), _subtypeSymbol("natural"), AdditionExpression(_name("N"), IntegerLiteral(1)))
+	items["K"] =      Constant(("K", ), _subtypeSymbol("natural"), _name("N"))
+	items["D"] =      Constant(("D", ), _subtypeSymbol("natural"), IntegerLiteral(2))
+
+	genericPackage = Package(
+		"gb",
+		genericItems=[items["T"], items["N"]],
+		declaredItems=[items[key] for key in ("f", "g", "h", "C")]
+	)
+	packageBody = PackageBody(
+		PackageSymbol(SimpleName("gb")),
+		declaredItems=[items[key] for key in ("f body", "g body", "h body", "C full", "K", "D")]
+	)
+	return genericPackage, packageBody, items
+
+
+class BodyDependentDeclarations(Testcase):
+	"""A declared item of the package body depends as one of the package; it makes the item it completes dependent."""
+
+	def setUp(self) -> None:
+		self._genericPackage, self._packageBody, self._items = _genericPackageWithBody()
+
+	def test_Rule(self) -> None:
+		"""The package's dependent items, then the package body's, each in declaration order."""
+		_design(self._genericPackage, self._packageBody)
+
+		self.assertTupleEqual(
+			tuple(self._items[key] for key in ("f", "g", "C", "f body", "g body", "C full", "K")),
+			self._genericPackage.FindDependentDeclarations()
+		)
+
+	def test_Completion(self) -> None:
+		"""``g`` and ``C`` name no generic: their completions in the package body do."""
+		_design(self._genericPackage, self._packageBody)
+
+		dependents = self._genericPackage.FindDependentDeclarations()
+		self.assertIn(self._items["g"], dependents)
+		self.assertIn(self._items["C"], dependents)
+
+	def test_Shared(self) -> None:
+		"""``h``, its body and ``D`` name neither a generic nor a dependent item."""
+		_design(self._genericPackage, self._packageBody)
+
+		dependents = self._genericPackage.FindDependentDeclarations()
+		for key in ("h", "h body", "D"):
+			self.assertNotIn(self._items[key], dependents)
+
+	def test_WithoutPackageBody(self) -> None:
+		"""Before the package body is linked, only the package's items are searched."""
+		_design(self._genericPackage, self._packageBody, analyze=False)
+
+		self.assertTupleEqual((self._items["f"], ), self._genericPackage.FindDependentDeclarations())
+
+	def test_UseClause(self) -> None:
+		"""``use ip.all;`` of an instance of ``gb`` doesn't make the package body's ``K`` potentially visible."""
+		dependent = Constant(("X", ), _subtypeSymbol("natural"), _name("C"))
+		shared =    Constant(("Y", ), _subtypeSymbol("natural"), _name("K"))
+		outerPackage = Package(
+			"gp2",
+			genericItems=[_interfacePackage("ip", "gb")],
+			declaredItems=[_use("ip.all"), dependent, shared]
+		)
+		_design(self._genericPackage, self._packageBody, outerPackage)
+
+		self.assertTupleEqual((dependent, ), outerPackage.FindDependentDeclarations())
+
+
+class BodyCopies(Testcase):
+	"""A package instantiation owns copies of the dependent declarations of the package body, subprogram bodies whole."""
+
+	def setUp(self) -> None:
+		self._genericPackage, self._packageBody, self._items = _genericPackageWithBody()
+		self._instance = _instantiation(
+			"p",
+			"gb",
+			_association("T", _name("integer")),
+			_association("N", IntegerLiteral(4))
+		)
+
+	def test_PackageBody(self) -> None:
+		"""The package body of the instance is the package body of the uninstantiated package."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		self.assertIs(self._packageBody, self._instance.PackageBody)
+
+	def test_PackageBody_None(self) -> None:
+		"""An uninstantiated package without package body: the instance has none."""
+		genericPackage = Package("gq", genericItems=[GenericTypeInterfaceItem("T")])
+		instance =       _instantiation("q", "gq", _association("T", _name("integer")))
+		_design(genericPackage, instance)
+
+		self.assertIsNone(instance.PackageBody)
+
+	def test_Copies(self) -> None:
+		"""The generics, the dependent items of the package and of its body, each followed by the copies nested in it."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		copies = self._instance.Copies
+		self.assertListEqual(
+			[self._items[key] for key in ("T", "N", "f", "g", "C", "f body", "store", "v", "g body", "C full", "K")],
+			list(copies)
+		)
+		for original, copy in copies.items():
+			self.assertIs(original.__class__, copy.__class__)
+			self.assertIs(original, copy.Original)
+
+		for key in ("f", "f body", "g body", "C full", "K"):
+			self.assertIs(self._instance, copies[self._items[key]].Parent)
+
+		for key in ("store", "v"):
+			self.assertIs(copies[self._items["f body"]], copies[self._items[key]].Parent)
+
+	def test_SubprogramBody(self) -> None:
+		"""The copy of a subprogram body has copies of the declared items and of the statements."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		original = self._items["f body"]
+		copy =     self._instance.Copies[original]
+		self.assertEqual(2, len(copy.DeclaredItems))
+		self.assertEqual(2, len(copy.Statements))
+		for originalStatement, statement in zip(original.Statements, copy.Statements):
+			self.assertIs(originalStatement.__class__, statement.__class__)
+			self.assertIsNot(originalStatement, statement)
+			self.assertIs(copy, statement.Parent)
+
+	def test_References(self) -> None:
+		"""A type mark in a copied subprogram body names the actual or the copy of a declaration of the body."""
+		design = _design(self._genericPackage, self._packageBody, self._instance)
+
+		standard = design.Libraries["std"].Packages["standard"]
+		integer =  standard.Types["integer"]
+		copies =   self._instance.Copies
+		items =    self._items
+		self.assertIs(integer, copies[items["f body"]].ReturnType.Reference)
+		self.assertIs(integer, copies[items["f body"]].ParameterItems[0].Subtype.Reference)
+		self.assertIs(integer, copies[items["store"]].ElementType.Reference)
+		self.assertIs(copies[items["store"]], copies[items["v"]].Subtype.Reference)
+		self.assertIs(items["store"], items["v"].Subtype.Reference)
+		self.assertIs(standard.Subtypes["natural"], copies[items["g body"]].ReturnType.Reference)
+
+	def test_DeferredConstant(self) -> None:
+		"""The copy of the deferred constant ``C`` references the copy of its full declaration."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		copies = self._instance.Copies
+		self.assertIs(self._items["C full"], self._items["C"].ConstantReference)
+		self.assertIs(copies[self._items["C full"]], copies[self._items["C"]].ConstantReference)
+
+	def test_ImplicitOperations(self) -> None:
+		"""The implicit operations of the copy of ``store``, declared in a subprogram body, operate on the copy."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		copy =     self._instance.Copies[self._items["store"]]
+		equality = next(operation for operation in copy.ImplicitOperations if operation.Identifier == "=")
+		self.assertIs(copy, equality.ParameterItems[0].Subtype.Reference)
+
+	def test_MapToInstance(self) -> None:
+		"""A copied declaration of the package body or of a copied subprogram denotes its copy, a shared one itself."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		copies = self._instance.Copies
+		for key in ("f body", "store", "v", "C full"):
+			with self.subTest(key):
+				self.assertIs(copies[self._items[key]], self._instance.MapToInstance(self._items[key]))
+
+		for key in ("h body", "D"):
+			with self.subTest(key):
+				self.assertIs(self._items[key], self._instance.MapToInstance(self._items[key]))
+
+	def test_SubprogramBody_Attribute(self) -> None:
+		"""A subprogram body declaring an attribute is copied with a copy of the attribute, no warning."""
+		attribute = Attribute("width", _subtypeSymbol("natural"))
+		self._items["f body"].AddDeclaredItem(attribute)
+		warnings = _analyze(self._genericPackage, self._packageBody, self._instance)
+
+		copies = self._instance.Copies
+		self.assertListEqual([], warnings)
+		self.assertIs(copies[self._items["f body"]], copies[attribute].Parent)
+		self.assertIs(attribute, copies[attribute].Original)
+		self.assertIs(copies[attribute], copies[self._items["f body"]].DeclaredItems[-1])
+
+	def test_DependencyGraph(self) -> None:
+		"""The instance depends on the package body: GHDL and nvc analyze the package body before the instance."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		edges = [
+			edge for edge in self._instance.DependencyVertex.IterateOutboundEdges()
+			if edge.Destination is self._packageBody.DependencyVertex
+		]
+		self.assertEqual(1, len(edges))
+		self.assertIs(DependencyGraphEdgeKind.PackageInstantiation, edges[0]["kind"])
+
+	def test_ResetAnalysis(self) -> None:
+		"""The reset unlinks the package body and removes the copies; a new analysis creates them again."""
+		design = _design(self._genericPackage, self._packageBody, self._instance)
+		first =  dict(self._instance.Copies)
+
+		design.ResetAnalysis()
+		self.assertIsNone(self._instance.PackageBody)
+		self.assertDictEqual({}, self._instance.Copies)
+
+		design.Analyze()
+		copies = self._instance.Copies
+		self.assertIs(self._packageBody, self._instance.PackageBody)
+		self.assertListEqual(list(first), list(copies))
+		self.assertIs(copies[self._items["store"]], copies[self._items["v"]].Subtype.Reference)
+
+
+def _genericPackageWithTypes() -> tuple[Package, PackageBody, dict]:
+	"""
+	``package gt is generic (type T; constant N : natural := 8); ... end package;`` and its package body.
+
+	Dependent: the protected type ``pt`` (its method ``get`` returns ``T``) and its body (declares ``value : T``), the
+	physical type ``distance`` (its range names ``N``) and the function ``f`` (its body declares the enumerated type
+	``state`` and returns ``T``).
+	"""
+	items = {
+		"T":        GenericTypeInterfaceItem("T"),
+		"N":        _constantGeneric(("N", ), 8),
+		"get":      FunctionDeclaration("get", _subtypeSymbol("T")),
+		"distance": PhysicalType(
+			"distance",
+			SimpleRange(IntegerLiteral(0), _name("N"), Direction.To),
+			PhysicalUnit("um"),
+			[PhysicalUnit("mm", PhysicalIntegerLiteral(1000, "um"))]
+		),
+		"f":        _function("f", "T"),
+		"value":    Variable(("value", ), _subtypeSymbol("T")),
+		"get body": FunctionBody("get", _subtypeSymbol("T"), statements=[ReturnStatement(_name("value"))]),
+		"state":    _enumeration("state", "idle", "busy")
+	}
+	items["pt"] =      ProtectedType("pt", [items["get"]])
+	items["pt body"] = ProtectedTypeBody("pt", [items["value"], items["get body"]])
+	items["f body"] =  FunctionBody(
+		"f",
+		_subtypeSymbol("T"),
+		parameterItems=[ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("T"))],
+		declaredItems=[items["state"]],
+		statements=[ReturnStatement(_name("a"))]
+	)
+	genericPackage = Package(
+		"gt",
+		genericItems=[items["T"], items["N"]],
+		declaredItems=[items[key] for key in ("pt", "distance", "f")]
+	)
+	packageBody = PackageBody(PackageSymbol(SimpleName("gt")), declaredItems=[items["pt body"], items["f body"]])
+	return genericPackage, packageBody, items
+
+
+class TypeCopies(Testcase):
+	"""Protected types and their bodies, physical and enumerated types are copied, no longer shared."""
+
+	def setUp(self) -> None:
+		self._genericPackage, self._packageBody, self._items = _genericPackageWithTypes()
+		self._instance = _instantiation("p", "gt", _association("T", _name("integer")))
+
+	def test_Copies(self) -> None:
+		"""The dependent types, each followed by the copies of its declared items."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		self.assertListEqual(
+			[
+				self._items[key]
+				for key in ("T", "N", "pt", "get", "distance", "f", "pt body", "value", "get body", "f body", "state")
+			],
+			list(self._instance.Copies)
+		)
+
+	def test_Warnings(self) -> None:
+		"""Every dependent declared item can be copied: no warning."""
+		self.assertListEqual([], _analyze(self._genericPackage, self._packageBody, self._instance))
+
+	def test_ProtectedType(self) -> None:
+		"""The copy of ``pt`` declares the copy of ``get``, returning the actual."""
+		design = _design(self._genericPackage, self._packageBody, self._instance)
+
+		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
+		copies =  self._instance.Copies
+		copy =    copies[self._items["pt"]]
+		self.assertIs(ProtectedType, type(copy))
+		self.assertIs(self._instance, copy.Parent)
+		self.assertListEqual([copies[self._items["get"]]], copy.Methods)
+		self.assertIs(copy, copies[self._items["get"]].Parent)
+		self.assertIs(integer, copies[self._items["get"]].ReturnType.Reference)
+
+	def test_ProtectedTypeBody(self) -> None:
+		"""The copy of the body of ``pt`` declares the copies of ``value`` and of the body of ``get``."""
+		design = _design(self._genericPackage, self._packageBody, self._instance)
+
+		integer = design.Libraries["std"].Packages["standard"].Types["integer"]
+		copies =  self._instance.Copies
+		copy =    copies[self._items["pt body"]]
+		self.assertIs(ProtectedTypeBody, type(copy))
+		self.assertListEqual([copies[self._items["value"]], copies[self._items["get body"]]], copy.DeclaredItems)
+		self.assertIs(integer, copies[self._items["value"]].Subtype.Reference)
+		self.assertIs(integer, copies[self._items["get body"]].ReturnType.Reference)
+		self.assertEqual(1, len(copies[self._items["get body"]].Statements))
+
+	def test_PhysicalType(self) -> None:
+		"""The copy of ``distance`` has copies of its range and units; its implicit operations operate on the copy."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		original = self._items["distance"]
+		copy =     self._instance.Copies[original]
+		self.assertIs(PhysicalType, type(copy))
+		self.assertIsNot(original.Range, copy.Range)
+		self.assertIsNot(original.PrimaryUnit, copy.PrimaryUnit)
+		self.assertIs(copy, copy.PrimaryUnit.Parent)
+		self.assertEqual("mm", copy.SecondaryUnits[0].Identifier)
+		self.assertIs(copy, copy.SecondaryUnits[0].Parent)
+		addition = next(operation for operation in copy.ImplicitOperations if operation.Identifier == "+")
+		self.assertIs(copy, addition.ParameterItems[0].Subtype.Reference)
+
+	def test_EnumeratedType(self) -> None:
+		"""The enumerated type ``state`` of the copied body of ``f`` is a copy, with copies of its literals."""
+		_design(self._genericPackage, self._packageBody, self._instance)
+
+		original = self._items["state"]
+		copy =     self._instance.Copies[original]
+		self.assertIs(EnumeratedType, type(copy))
+		self.assertIs(self._instance.Copies[self._items["f body"]], copy.Parent)
+		for originalLiteral, literal in zip(original.Literals, copy.Literals):
+			self.assertIsNot(originalLiteral, literal)
+			self.assertIs(copy, literal.Parent)
+
+	def test_UseClause(self) -> None:
+		"""``use work.p.all;`` imports the copy of ``distance`` and the copies of its units."""
+		user = Package("user", contextItems=[_use("work.p.all")])
+		_design(self._genericPackage, self._packageBody, self._instance, user)
+
+		copy = self._instance.Copies[self._items["distance"]]
+		self.assertTupleEqual((copy, ), user._namespace.Lookup("distance").Declarations)
+		self.assertTupleEqual((copy.SecondaryUnits[0], ), user._namespace.Lookup("mm").Declarations)
+
+
+def _genericPackageWithDeclarations() -> tuple[Package, PackageBody, dict]:
+	"""
+	``package gd is generic (type T); ... end package;`` and its package body, with the other kinds of declared items.
+
+	Dependent: the attribute ``width``, the component ``comp`` (its port ``x`` is of ``T``), the attribute specification
+	of ``width`` for ``comp``, the record type ``rec``, the mode view ``v`` of ``rec``, the local package ``local``
+	(its generic ``M`` and its constant ``K`` are of ``T``), the package instantiation ``inner`` of ``other`` (it maps
+	``U`` to ``T``) and the function ``f``, whose body declares a use clause and the attribute ``size``.
+	"""
+	items = {
+		"T":      GenericTypeInterfaceItem("T"),
+		"width":  Attribute("width", _subtypeSymbol("T")),
+		"x":      PortSimpleSignalInterfaceItem(("x", ), Mode.In, _subtypeSymbol("T")),
+		"spec":   AttributeSpecification([SimpleName("comp")], SimpleName("width"), EntityClass.Component, _name("T")),
+		"rec":    RecordType("rec", [RecordTypeElement(("a", ), _subtypeSymbol("T"))]),
+		"v":      ModeViewDeclaration("v", _subtypeSymbol("rec"), [SimpleModeViewElement(("a", ), Mode.In)]),
+		"M":      GenericConstantInterfaceItem(("M", ), Mode.In, _subtypeSymbol("T")),
+		"K":      Constant(("K", ), _subtypeSymbol("T"), _name("M")),
+		"inner":  _instantiation("inner", "other", _association("U", _name("T"))),
+		"f":      FunctionDeclaration("f", _subtypeSymbol("T")),
+		"use":    _use("work.types.all"),
+		"size":   Attribute("size", _subtypeSymbol("T"))
+	}
+	items["comp"] =   Component("comp", portItems=[items["x"]], allowBlackbox=True)
+	items["local"] =  Package("local", genericItems=[items["M"]], declaredItems=[items["K"]])
+	items["f body"] = FunctionBody(
+		"f",
+		_subtypeSymbol("T"),
+		declaredItems=[items["use"], items["size"]],
+		statements=[ReturnStatement(IntegerLiteral(0))]
+	)
+	genericPackage = Package(
+		"gd",
+		genericItems=[items["T"]],
+		declaredItems=[items[key] for key in ("width", "comp", "spec", "rec", "v", "local", "inner", "f")]
+	)
+	packageBody = PackageBody(PackageSymbol(SimpleName("gd")), declaredItems=[items["f body"]])
+	return genericPackage, packageBody, items
+
+
+class DeclarationCopies(Testcase):
+	"""Attributes, components, mode views, local packages, package instantiations and clauses are copied too."""
+
+	def setUp(self) -> None:
+		self._genericPackage, self._packageBody, self._items = _genericPackageWithDeclarations()
+		self._otherPackage = Package(
+			"other",
+			genericItems=[GenericTypeInterfaceItem("U")],
+			declaredItems=[Constant(("Z", ), _subtypeSymbol("U"), IntegerLiteral(0))]
+		)
+		self._typesPackage = Package("types", declaredItems=[_constant("Y", "natural")])
+		self._instance =     _instantiation("p", "gd", _association("T", _name("integer")))
+		with WarningCollector() as collector:
+			self._design = _design(
+				self._otherPackage,
+				self._typesPackage,
+				self._genericPackage,
+				self._packageBody,
+				self._instance,
+				analyze=False
+			)
+			self._design.Analyze()
+
+		self._warnings = list(collector.Warnings)
+		self._integer =  self._design.Libraries["std"].Packages["standard"].Types["integer"]
+
+	def test_Copies(self) -> None:
+		"""Every dependent declared item is copied, each followed by the copies of its declared items; no warning."""
+		self.assertListEqual([], self._warnings)
+		self.assertListEqual(
+			[
+				self._items[key]
+				for key in ("T", "width", "comp", "spec", "rec", "v", "local", "K", "inner", "f", "f body", "use", "size")
+			],
+			list(self._instance.Copies)
+		)
+		for original, copy in self._instance.Copies.items():
+			self.assertIs(original.__class__, copy.__class__)
+			self.assertIs(original, copy.Original)
+
+	def test_Attribute(self) -> None:
+		"""The copy of ``width`` is of the actual; the copy of its specification names ``comp``."""
+		copies = self._instance.Copies
+		self.assertIs(self._integer, copies[self._items["width"]].Subtype.Reference)
+		self.assertIs(self._instance, copies[self._items["spec"]].Parent)
+		self.assertEqual(str(self._items["spec"]), str(copies[self._items["spec"]]))
+
+	def test_Component(self) -> None:
+		"""The copy of ``comp`` has a copy of the port ``x`` of the actual; it's the component of the instance."""
+		copy = self._instance.Copies[self._items["comp"]]
+		self.assertIsNot(self._items["x"], copy.PortItems[0])
+		self.assertIs(self._integer, copy.PortItems[0].Subtype.Reference)
+		self.assertIs(self._items["T"], self._items["x"].Subtype.Reference)
+		self.assertIs(copy, self._instance.Components["comp"])
+		self.assertIs(self._items["comp"], self._genericPackage.Components["comp"])
+
+	def test_ModeView(self) -> None:
+		"""The copy of ``v`` is a view of the copy of ``rec``."""
+		copies = self._instance.Copies
+		self.assertIs(copies[self._items["rec"]], copies[self._items["v"]].Subtype.Reference)
+		self.assertIs(self._items["rec"], self._items["v"].Subtype.Reference)
+
+	def test_LocalPackage(self) -> None:
+		"""The copy of ``local`` has a copy of its generic ``M`` and declares the copy of ``K``, both of the actual."""
+		copies = self._instance.Copies
+		copy =   copies[self._items["local"]]
+		self.assertIs(Package, type(copy))
+		self.assertIs(self._instance, copy.Parent)
+		self.assertIsNot(self._items["M"], copy.GenericItems[0])
+		self.assertIs(self._integer, copy.GenericItems[0].Subtype.Reference)
+		self.assertListEqual([copies[self._items["K"]]], copy.DeclaredItems)
+		self.assertIs(copy, copies[self._items["K"]].Parent)
+		self.assertIs(self._integer, copies[self._items["K"]].Subtype.Reference)
+
+	def test_PackageInstantiation(self) -> None:
+		"""The copy of ``inner`` has an unresolved copy of the generic map aspect; only the original is instantiated."""
+		original = self._items["inner"]
+		copy =     self._instance.Copies[original]
+		self.assertIs(PackageInstantiation, type(copy))
+		self.assertIs(self._instance, copy.Parent)
+		self.assertIsNot(original.GenericAssociationItems[0], copy.GenericAssociationItems[0])
+		self.assertEqual("T", str(copy.GenericAssociationItems[0].Actual.Name))
+		self.assertIs(self._items["T"], original.GenericAssociationItems[0].Actual.Reference)
+		self.assertIsNone(copy.GenericAssociationItems[0].Actual.Reference)
+		self.assertDictEqual({}, copy.Actuals)
+		self.assertDictEqual({}, copy.Copies)
+		self.assertNotEqual(0, len(original.Copies))
+
+	def test_SubprogramBody(self) -> None:
+		"""The copy of the body of ``f`` declares copies of the use clause and of the attribute ``size``."""
+		copies = self._instance.Copies
+		copy =   copies[self._items["f body"]]
+		self.assertListEqual([copies[self._items["use"]], copies[self._items["size"]]], copy.DeclaredItems)
+		self.assertIs(UseClause, type(copies[self._items["use"]]))
+		self.assertIs(copy, copies[self._items["size"]].Parent)
+		self.assertIs(self._integer, copies[self._items["size"]].Subtype.Reference)
 
 
 class InstanceVisibility(Testcase):

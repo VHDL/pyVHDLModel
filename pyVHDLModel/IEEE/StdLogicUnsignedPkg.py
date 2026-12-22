@@ -47,7 +47,7 @@ from pyTooling.Decorators   import export
 from pyVHDLModel            import VHDLVersion
 from pyVHDLModel.Symbol     import SimpleSubtypeSymbol
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
-from pyVHDLModel.Subprogram import Function, Operator
+from pyVHDLModel.Subprogram import FunctionDeclaration, OperatorDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage
 
 
@@ -103,7 +103,10 @@ class Std_Logic_Unsigned(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Operator(operatorSymbol, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				OperatorDeclaration(operatorSymbol, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def function(
 			identifier:     str,
@@ -117,7 +120,10 @@ class Std_Logic_Unsigned(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		# Arithmetic operators
 		for operatorSymbol in ("+", "-"):

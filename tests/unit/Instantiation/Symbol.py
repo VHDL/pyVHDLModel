@@ -54,7 +54,7 @@ from pyVHDLModel.Symbol     import PossibleReference, Symbol, LibraryReferenceSy
                                    ArrayElementConstraint, RecordElementConstraint, SimpleObjectOrFunctionCallSymbol, \
                                    IndexedObjectOrFunctionCallSymbol, AggregateSymbol, LoopSymbol, \
                                    ResolutionIndicationMixin, ResolutionFunctionSymbol, ArrayElementResolution, \
-                                   RecordResolution, RecordElementResolution
+                                   RecordResolution, RecordElementResolution, SubprogramBoxSymbol
 
 from tests.unit             import _Element
 
@@ -703,6 +703,27 @@ class AggregateSymbols(Testcase):
 			["A single target in parentheses is no aggregate; use the target's symbol."],
 			context.exception.__notes__
 		)
+
+
+class SubprogramBoxSymbols(Testcase):
+	"""``generic (function compare(a, b : integer) return boolean is <>);``"""
+
+	def test_Construction(self) -> None:
+		symbol = SubprogramBoxSymbol()
+
+		self.assertIsNone(symbol.Name)
+		self.assertIsNone(symbol.Parent)
+		self.assertIs(PossibleReference.SubProgram, symbol._possibleReferences)
+		self.assertIsNone(symbol.Reference)
+		self.assertFalse(symbol.IsResolved)
+		self.assertEqual("<>", str(symbol))
+		self.assertEqual("SubprogramBoxSymbol: <>", repr(symbol))
+
+	def test_Parent(self) -> None:
+		parent = _Element()
+		symbol = SubprogramBoxSymbol(parent=parent)
+
+		self.assertIs(parent, symbol.Parent)
 
 
 class ResolutionFunctionSymbols(Testcase):

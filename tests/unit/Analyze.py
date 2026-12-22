@@ -54,7 +54,7 @@ from pyVHDLModel.Exception import NotImplementedWarning, BlackboxWarning, Duplic
                                   PackageBodyPackageNotFoundError, NotLinkedError, UseClauseNotLinkedError, \
                                   NotComputedError, HierarchyNotComputedError, CompileOrderNotComputedError, \
                                   UnknownKindError, UnknownSecondaryUnitKindError, ArchitectureExistsInLibraryError, \
-                                  AmbiguousTopLevelError, UnprefixedEntityInstantiationError
+                                  AmbiguousTopLevelError, UnresolvedNameWarning
 
 from pyTooling.Exceptions      import AmbiguousError, ElementNotFoundError, UnknownKindError as CommonUnknownKindError
 from pyTooling.Warning         import UnhandledCriticalWarningError, WarningCollector
@@ -292,18 +292,18 @@ class LinkInstantiations(Testcase):
 		self.assertIs(library.Entities["entity_a"], instance.Entity.Entity)
 
 	def test_EntityInstantiation_NoLibraryPrefix(self) -> None:
+		"""``inst: entity entity_A;`` without a use clause: the entity isn't visible."""
 		design = self._designWithEntityInstantiation(SimpleName("entity_A"))
 
-		with self.assertRaises(UnprefixedEntityInstantiationError) as context:
+		with WarningCollector() as collector:
 			design.Analyze()
 
-		self.assertEqual("Direct entity instantiation 'inst' has no library prefix.", str(context.exception))
-		self.assertEqual(
-			["Use a selected name like 'work.entity_A'.", "Entities made visible by a use clause aren't supported."],
-			context.exception.__notes__
-		)
-		self.assertEqual("inst", context.exception.Instantiation.Label)
-		self.assertIsInstance(context.exception, VHDLModelException)
+		instance = design.Libraries["lib_1"].Architectures["entity_b"]["arch_b"].Statements[0]
+		warnings = _warningsOfType(collector, UnresolvedNameWarning)
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Name 'entity_A' not found in: arch_b, entity_b.", str(warnings[0]))
+		self.assertIs(instance, warnings[0].Place)
+		self.assertIsNone(instance.Entity.Entity)
 
 	def test_EntityInstantiation_LibraryNotReferenced(self) -> None:
 		design = self._designWithEntityInstantiation(SelectedName("entity_A", SimpleName("lib_2")))
@@ -867,6 +867,53 @@ class CompileOrderGraph(Testcase):
 		design.ResetAnalysis()
 		with self.assertRaises(CompileOrderNotComputedError):
 			list(design.IterateDocumentsInCompileOrder())
+
+
+class PredefinedVertices(Testcase):
+	def test_PredefinedLibrary(self) -> None:
+		"""The vertices of a library built by pyVHDLModel are predefined; its units aren't in the compile order."""
+		design =       Design("example")
+		userDocument = Document(Path("user.vhdl"), parent=None)
+		userDocument._AddDesignUnit(Entity("entity_a", [
+			LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))]),
+			UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName("std_logic_1164", SimpleName("ieee"))))])
+		], parent=None))
+		design.AddDocument(userDocument, design.GetLibrary("lib_1"))
+		std =  design.LoadStdLibrary()
+		ieee = design.LoadIEEELibrary()
+
+		design.AnalyzeDependencies()
+
+		self.assertTrue(std.DependencyVertex["predefined"])
+		self.assertTrue(std.Packages["standard"].DependencyVertex["predefined"])
+		self.assertTrue(std.PackageBodies["standard"].DependencyVertex["predefined"])
+		self.assertTrue(ieee.Packages["std_logic_1164"].DependencyVertex["predefined"])
+		self.assertFalse(design.Libraries["lib_1"].DependencyVertex["predefined"])
+		self.assertFalse(design.Libraries["lib_1"].Entities["entity_a"].DependencyVertex["predefined"])
+		self.assertListEqual([userDocument], list(design.IterateDocumentsInCompileOrder()))
+
+	def test_LibraryIeeeFromSource(self) -> None:
+		"""A library ``ieee`` read from a source file is predefined by name, but precedes its user in compile order."""
+		design =       Design("example")
+		userDocument = Document(Path("user.vhdl"), parent=None)
+		userDocument._AddDesignUnit(Entity("entity_a", [
+			LibraryClause([LibraryReferenceSymbol(SimpleName("ieee"))]),
+			UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName("pkg", SimpleName("ieee"))))])
+		], parent=None))
+		design.AddDocument(userDocument, design.GetLibrary("lib_1"))
+
+		ieeeDocument = Document(Path("ieee.vhdl"), parent=None)
+		ieeeDocument._AddDesignUnit(Package("pkg", parent=None))
+		design.AddDocument(ieeeDocument, design.GetLibrary("ieee"))
+		design.LoadStdLibrary()
+
+		design.AnalyzeDependencies()
+
+		ieee = design.Libraries["ieee"]
+		self.assertTrue(ieee.DependencyVertex["predefined"])
+		self.assertTrue(ieee.Packages["pkg"].DependencyVertex["predefined"])
+		documents = list(design.IterateDocumentsInCompileOrder())
+		self.assertLess(documents.index(ieeeDocument), documents.index(userDocument))
 
 
 class TopLevel(Testcase):

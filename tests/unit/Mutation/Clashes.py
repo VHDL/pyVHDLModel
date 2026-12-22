@@ -47,6 +47,7 @@ from pyVHDLModel.Exception  import DuplicateConstantError, DuplicateSignalError,
 from pyVHDLModel.Interface  import GenericFunctionInterfaceItem
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Object     import DeferredConstant
+from pyVHDLModel.Subprogram import FunctionBody
 from pyVHDLModel.Symbol     import PackageSymbol
 from pyVHDLModel.Type       import ProtectedType, ProtectedTypeBody
 
@@ -152,7 +153,7 @@ class DeclaredItemVsInterfaceItems(Testcase):
 		self.assertIsNone(constant.Parent)
 
 	def test_Parameter(self) -> None:
-		function = _function("f")
+		function =  FunctionBody("f", _subtypeSymbol("integer"))
 		parameter = _parameter("a")
 		function.AddParameterItem(parameter)
 		function.IndexDeclaredItems()
@@ -162,7 +163,7 @@ class DeclaredItemVsInterfaceItems(Testcase):
 		with self.assertRaises(DuplicateVariableError) as context:
 			function.AddDeclaredItem(variable)
 
-		self.assertEqual("Function already declares 'A'.", str(context.exception))
+		self.assertEqual("FunctionBody already declares 'A'.", str(context.exception))
 		self.assertEqual("A", context.exception.Identifier)
 		self.assertEqual("a", context.exception.NormalizedIdentifier)
 		self.assertIs(function._namespace, context.exception.Namespace)
@@ -411,7 +412,7 @@ class InterfaceItemVsDeclarations(Testcase):
 		self.assertDictEqual(before, _snapshot(package))
 
 	def test_Parameter_DeclaredItem(self) -> None:
-		function = _function("f")
+		function = FunctionBody("f", _subtypeSymbol("integer"))
 		variable = _variable("a")
 		function.AddDeclaredItem(variable)
 		before = _snapshot(function)
@@ -420,7 +421,7 @@ class InterfaceItemVsDeclarations(Testcase):
 		with self.assertRaises(DuplicateParameterError) as context:
 			function.AddParameterItem(parameter)
 
-		self.assertEqual("Function already declares 'A'.", str(context.exception))
+		self.assertEqual("FunctionBody already declares 'A'.", str(context.exception))
 		self.assertListEqual(
 			["Existing declaration is of type 'pyVHDLModel.Object.Variable'."],
 			context.exception.__notes__

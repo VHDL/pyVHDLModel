@@ -42,12 +42,13 @@ from pyTooling.Testing      import Testcase
 
 from pyVHDLModel.Base       import Mode
 from pyVHDLModel.Exception  import BlackboxWarning, VHDLModelWarning
-from pyVHDLModel.Name       import SimpleName, SelectedName
-from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, LibraryReferenceSymbol, SimpleSubtypeSymbol
+from pyVHDLModel.Name       import SimpleName, SelectedName, AllName
+from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, LibraryReferenceSymbol, SimpleSubtypeSymbol, \
+                                   PackageMemberReferenceSymbol, ContextReferenceSymbol
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Object     import Constant, Signal, Variable, SharedVariable, File, DeferredConstant
 from pyVHDLModel.Type       import FullType, Subtype
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.DesignUnit import Reference, LibraryClause, UseClause, ContextReference, DesignUnit, PrimaryUnit, \
                                    SecondaryUnit, Context, Package, PackageBody, Entity, Architecture, Component, \
                                    Configuration
@@ -81,6 +82,23 @@ class References(Testcase):
 		reference = ContextReference([])
 
 		self.assertIsInstance(reference, Reference)
+
+	def test_ToString(self) -> None:
+		"""
+		``library std, ieee;``, ``use ieee.numeric_std.all;``, ``context ieee.ieee_std_context;``.
+
+		The names render, not the symbols: unresolved symbols render without ``?``.
+		"""
+		std =              LibraryReferenceSymbol(SimpleName("std"))
+		ieee =             LibraryReferenceSymbol(SimpleName("ieee"))
+		libraryClause =    LibraryClause([std, ieee])
+		numericStd =       PackageMemberReferenceSymbol(AllName(SelectedName("numeric_std", SimpleName("ieee"))))
+		useClause =        UseClause([numericStd])
+		contextReference = ContextReference([ContextReferenceSymbol(SelectedName("ieee_std_context", SimpleName("ieee")))])
+
+		self.assertEqual("library std, ieee", str(libraryClause))
+		self.assertEqual("use ieee.numeric_std.all", str(useClause))
+		self.assertEqual("context ieee.ieee_std_context", str(contextReference))
 
 
 class _ConcreteDesignUnit(DesignUnit):
@@ -301,14 +319,14 @@ class Architectures(Testcase):
 		self.assertEqual(0, len(architecture.Components))
 
 	def test_IndexDeclaredItems(self) -> None:
-		fullType = FullType("my_type")
-		subtype = Subtype("my_subtype", SimpleSubtypeSymbol(SimpleName("bit")))
-		constant = Constant(["C"], SimpleSubtypeSymbol(SimpleName("natural")))
-		signal = Signal(["s"], SimpleSubtypeSymbol(SimpleName("bit")))
+		fullType =       FullType("my_type")
+		subtype =        Subtype("my_subtype", SimpleSubtypeSymbol(SimpleName("bit")))
+		constant =       Constant(["C"], SimpleSubtypeSymbol(SimpleName("natural")))
+		signal =         Signal(["s"], SimpleSubtypeSymbol(SimpleName("bit")))
 		sharedVariable = SharedVariable(["sv"], SimpleSubtypeSymbol(SimpleName("natural")))
-		file = File(["f"], SimpleSubtypeSymbol(SimpleName("text")))
-		function = Function("f_func", SimpleSubtypeSymbol(SimpleName("integer")))
-		procedure = Procedure("p_proc")
+		file =           File(["f"], SimpleSubtypeSymbol(SimpleName("text")))
+		function =       FunctionDeclaration("f_func", SimpleSubtypeSymbol(SimpleName("integer")))
+		procedure =      ProcedureDeclaration("p_proc")
 
 		architecture = Architecture(
 			"rtl", _entitySymbol("ent"),
@@ -354,8 +372,8 @@ class Architectures(Testcase):
 		could change the comparison basis). For now, ``Functions``/``Procedures`` just return every
 		overload found under a given name, unresolved.
 		"""
-		overload1 = Function("f", SimpleSubtypeSymbol(SimpleName("integer")))
-		overload2 = Function("f", SimpleSubtypeSymbol(SimpleName("boolean")))
+		overload1 =    FunctionDeclaration("f", SimpleSubtypeSymbol(SimpleName("integer")))
+		overload2 =    FunctionDeclaration("f", SimpleSubtypeSymbol(SimpleName("boolean")))
 		architecture = Architecture("rtl", _entitySymbol("ent"), declaredItems=[overload1, overload2])
 		architecture.IndexDeclaredItems()
 
@@ -364,8 +382,8 @@ class Architectures(Testcase):
 
 	def test_IndexDeclaredItems_ProcedureOverloads(self) -> None:
 		"""Same as above, but for procedures."""
-		overload1 = Procedure("p")
-		overload2 = Procedure("p")
+		overload1 =    ProcedureDeclaration("p")
+		overload2 =    ProcedureDeclaration("p")
 		architecture = Architecture("rtl", _entitySymbol("ent"), declaredItems=[overload1, overload2])
 		architecture.IndexDeclaredItems()
 

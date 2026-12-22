@@ -49,7 +49,7 @@ from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.DesignUnit  import UseClause
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, GenericPackageInterfaceItem, \
                                     ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram  import Function, Operator, Procedure
+from pyVHDLModel.Subprogram  import FunctionDeclaration, OperatorDeclaration, ProcedureDeclaration
 from pyVHDLModel.Predefined  import PredefinedPackage, PredefinedPackageBody
 
 
@@ -163,7 +163,10 @@ class Float_Generic_Pkg(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Operator(operatorSymbol, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				OperatorDeclaration(operatorSymbol, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def function(
 			identifier:     str,
@@ -177,7 +180,10 @@ class Float_Generic_Pkg(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def procedure(
 			identifier:     str,
@@ -189,7 +195,7 @@ class Float_Generic_Pkg(PredefinedPackage):
 			:param identifier:     The procedure's identifier.
 			:param parameterItems: The parameters, in declaration order.
 			"""
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=parameterItems), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=parameterItems), self._procedures)
 
 		def argument(typeName: str = floatType) -> ParameterConstantInterfaceItem:
 			"""
@@ -245,8 +251,7 @@ class Float_Generic_Pkg(PredefinedPackage):
 			self._TypeMark("string"),
 			StringLiteral(copyrightText)
 		)
-		self._constants[notice._normalizedIdentifiers[0]] = notice
-		self.AddDeclaredItem(notice)
+		self._DeclareItem(notice, self._constants)
 
 		self.AddDeclaredItem(UseClause([AllPackageMembersReferenceSymbol(AllName(SimpleName("fixed_pkg")))]))
 
@@ -304,8 +309,7 @@ class Float_Generic_Pkg(PredefinedPackage):
 		)]), self._types)
 
 		synthesisFlag = DeferredConstant(("fphdlsynth_or_real", ), self._TypeMark("boolean"))
-		self._deferredConstants[synthesisFlag._normalizedIdentifiers[0]] = synthesisFlag
-		self.AddDeclaredItem(synthesisFlag)
+		self._DeclareItem(synthesisFlag, self._deferredConstants)
 
 		# classfp, arithmetic operators and functions
 		function(
@@ -691,5 +695,4 @@ class Float_Generic_Pkg_Body(PredefinedPackageBody):
 			self._TypeMark("boolean"),
 			SimpleObjectOrFunctionCallSymbol(SimpleName("true"))
 		)
-		self._constants[synthesisFlag._normalizedIdentifiers[0]] = synthesisFlag
-		self.AddDeclaredItem(synthesisFlag)
+		self._DeclareItem(synthesisFlag, self._constants)

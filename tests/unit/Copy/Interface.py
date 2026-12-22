@@ -49,8 +49,9 @@ from pyVHDLModel.Interface       import SimpleModeViewElement, CompositeModeView
                                         ParameterFileInterfaceItem, ModeViewDeclaration, InterfaceGroup, GenericGroup, \
                                         PortGroup, ParameterGroup, InterfacePackageGenericMap
 from pyVHDLModel.Name            import SelectedName, SimpleName
-from pyVHDLModel.Subprogram      import Procedure
-from pyVHDLModel.Symbol          import ModeViewSymbol, PackageReferenceSymbol
+from pyVHDLModel.Subprogram      import ProcedureDeclaration
+from pyVHDLModel.Symbol          import ModeViewSymbol, PackageReferenceSymbol, SubprogramReferenceSymbol, \
+                                        SubprogramBoxSymbol
 
 from tests.unit                  import _Element, _subtypeSymbol
 from tests.unit.Copy             import _concreteModelClasses, _copyAboveConstructor
@@ -69,17 +70,19 @@ class _DerivedPortSimpleSignalInterfaceItem(PortSimpleSignalInterfaceItem):
 class CopyMethods(Testcase):
 	def test_Constructor(self) -> None:
 		"""
-		Every interface item and mode view element class has a ``Copy()`` calling its own constructor.
+		Every interface item, mode view element and mode view declaration class has a ``Copy()`` calling its own
+		constructor.
 
 		A single declaration is a view of one identifier of its declaration, created when iterated, and has no copy.
 		"""
-		withoutCopy = (ModeViewDeclaration, InterfaceGroup, GenericGroup, PortGroup, ParameterGroup)
+		withoutCopy = (InterfaceGroup, GenericGroup, PortGroup, ParameterGroup)
 		classes = [
 			cls for cls in _concreteModelClasses(InterfaceModule)
 			if cls not in withoutCopy and not issubclass(cls, InterfaceModule.SingleDeclarationMixin)
 		]
 
 		self.assertIn(ParameterFileInterfaceItem, classes)
+		self.assertIn(ModeViewDeclaration, classes)
 		self.assertListEqual([], _copyAboveConstructor(classes))
 
 
@@ -153,7 +156,7 @@ class Groups(Testcase):
 	def test_Parameter(self) -> None:
 		"""A copy of a parameter is in no parameter group."""
 		original =  ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("integer"))
-		procedure = Procedure("p", parameterItems=[original])
+		procedure = ProcedureDeclaration("p", parameterItems=[original])
 
 		copy = original.Copy()
 
@@ -241,7 +244,7 @@ class GenericItems(Testcase):
 
 	def test_Procedure(self) -> None:
 		parameter = ParameterConstantInterfaceItem(("msg", ), Mode.In, _subtypeSymbol("string"))
-		original =  GenericProcedureInterfaceItem("log", [parameter], "Documentation.", parent=_Element())
+		original =  GenericProcedureInterfaceItem("log", [parameter], documentation="Documentation.", parent=_Element())
 		original.IndexDeclaredItems()
 
 		copy = original.Copy()
@@ -261,7 +264,13 @@ class GenericItems(Testcase):
 	def test_Function(self) -> None:
 		returnType = _subtypeSymbol("boolean")
 		parameter =  ParameterConstantInterfaceItem(("a", "b"), Mode.In, _subtypeSymbol("integer"))
-		original =   GenericFunctionInterfaceItem("cmp", returnType, [parameter], "Documentation.", parent=_Element())
+		original =   GenericFunctionInterfaceItem(
+			"cmp",
+			returnType,
+			[parameter],
+			documentation="Documentation.",
+			parent=_Element()
+		)
 
 		copy = original.Copy()
 
@@ -302,6 +311,34 @@ class GenericItems(Testcase):
 		self.assertEqual(0, original.ParameterCount)
 		self.assertEqual(1, copy.ParameterCount)
 
+	def test_Function_DefaultSubprogram(self) -> None:
+		subprogram = SubprogramReferenceSymbol(SimpleName("less"))
+		original =   GenericFunctionInterfaceItem("cmp", _subtypeSymbol("boolean"), default=subprogram)
+
+		copy = original.Copy()
+
+		self.assertIs(SubprogramReferenceSymbol, type(copy.Default))
+		self.assertIsNot(subprogram, copy.Default)
+		self.assertIs(copy, copy.Default.Parent)
+		self.assertEqual("less", copy.Default.Name.Identifier)
+
+	def test_Procedure_Box(self) -> None:
+		box =      SubprogramBoxSymbol()
+		original = GenericProcedureInterfaceItem("log", default=box)
+
+		copy = original.Copy()
+
+		self.assertIs(SubprogramBoxSymbol, type(copy.Default))
+		self.assertIsNot(box, copy.Default)
+		self.assertIs(copy, copy.Default.Parent)
+
+	def test_Procedure_NoDefault(self) -> None:
+		original = GenericProcedureInterfaceItem("log")
+
+		copy = original.Copy()
+
+		self.assertIsNone(copy.Default)
+
 
 class ModeViewElements(Testcase):
 	def test_Simple(self) -> None:
@@ -328,3 +365,34 @@ class ModeViewElements(Testcase):
 		self.assertIsNot(modeView, copy.ModeViewName)
 		self.assertIsNot(modeView.Name, copy.ModeViewName.Name)
 		self.assertEqual("Documentation.", copy.Documentation)
+
+
+class ModeViewDeclarations(Testcase):
+	def test_Copy(self) -> None:
+		"""``view v of rec is a : in; b : view inner; end view;``: the subtype and the elements are copies."""
+		original = ModeViewDeclaration(
+			"v",
+			_subtypeSymbol("rec"),
+			[
+				SimpleModeViewElement(("a", ), Mode.In),
+				CompositeModeViewElement(("b", ), ModeViewSymbol(SimpleName("inner")))
+			],
+			"Documentation.",
+			_Element()
+		)
+
+		copy = original.Copy()
+
+		self.assertIs(ModeViewDeclaration, type(copy))
+		self.assertIsNone(copy.Parent)
+		self.assertIsNone(copy.Original)
+		self.assertEqual("v", copy.Identifier)
+		self.assertEqual("Documentation.", copy.Documentation)
+		self.assertEqual(str(original), str(copy))
+		self.assertIsNot(original.Subtype, copy.Subtype)
+		self.assertIs(copy, copy.Subtype.Parent)
+		self.assertEqual(2, len(copy.Elements))
+		for originalElement, element in zip(original.Elements, copy.Elements):
+			self.assertIs(originalElement.__class__, element.__class__)
+			self.assertIsNot(originalElement, element)
+			self.assertIs(copy, element.Parent)

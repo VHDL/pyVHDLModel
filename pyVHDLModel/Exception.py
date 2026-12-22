@@ -59,6 +59,7 @@ if TYPE_CHECKING:  # pragma: no cover
 	from pyVHDLModel.Instantiation import PackageInstantiation as _PackageInstantiation
 	from pyVHDLModel.Namespace     import Namespace as _Namespace, Import as _Import
 	from pyVHDLModel.Object        import DeferredConstant as _DeferredConstant
+	from pyVHDLModel.Sequential    import LoopControlStatement
 
 
 ElementType = TypeVar("ElementType", bound="ModelEntity")  #: Type of the model entity to remove, which is still in use.
@@ -202,6 +203,10 @@ class DuplicateDeclarationWarning(VHDLModelCriticalWarning):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -536,6 +541,46 @@ class VHDLVersionWarning(VHDLModelCriticalWarning):
 		:returns: The predefined library.
 		"""
 		return self._library
+
+
+@export
+class LoopControlWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when a next or exit statement isn't inside the loop statement it controls (IEEE Std 1076-2008, 10.11 and
+	10.12).
+
+	The analysis reports it (:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>`)
+	for a loop label, which doesn't denote an enclosing loop statement, and for a statement without loop label outside of
+	every loop statement. The statement isn't linked then
+	(:data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>`).
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_statement: LoopControlStatement  #: The next or exit statement.
+
+	def __init__(self, message: str, /, *, statement: LoopControlStatement) -> None:
+		"""
+		Initializes the warning with the next or exit statement.
+
+		:param message:   The warning's message.
+		:param statement: The next or exit statement.
+		"""
+		super().__init__(message)
+		self._statement = statement
+
+	@readonly
+	def Statement(self) -> LoopControlStatement:
+		"""
+		Read-only property to access the next or exit statement (:attr:`_statement`).
+
+		:returns: The next or exit statement.
+		"""
+		return self._statement
+
 
 @export
 class BlackboxWarning(VHDLModelWarning):
@@ -1176,6 +1221,10 @@ class NotInNamespaceError(VHDLModelException, KeyError):
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
 
+		.. seealso::
+
+		   * :term:`Normalized`
+
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
 		return self._normalizedIdentifier
@@ -1248,6 +1297,10 @@ class DuplicateGenericError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -1332,6 +1385,10 @@ class DuplicatePortError(VHDLModelException, DuplicateElementError):
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
 
+		.. seealso::
+
+		   * :term:`Normalized`
+
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
 		return self._normalizedIdentifier
@@ -1414,6 +1471,10 @@ class DuplicateParameterError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -1512,6 +1573,10 @@ class DuplicateDeclarationError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -1671,6 +1736,10 @@ class DuplicateAssociationError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) formal (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -1913,6 +1982,10 @@ class DuplicateDesignUnitError(VHDLModelException, DuplicateElementError):
 	def NormalizedIdentifier(self) -> Nullable[str]:
 		"""
 		Read-only property to access the normalized (lower case) identifier (:attr:`_normalizedIdentifier`).
+
+		.. seealso::
+
+		   * :term:`Normalized`
 
 		:returns: The normalized identifier, or ``None`` if it wasn't recorded.
 		"""
@@ -2953,34 +3026,6 @@ class AmbiguousTopLevelError(VHDLModelException, AmbiguousError):
 		:returns: Tuple of design units at the roots of the hierarchy graph.
 		"""
 		return self._topLevels
-
-
-@export
-class UnprefixedEntityInstantiationError(VHDLModelException):
-	"""
-	This exception is raised, when a direct entity instantiation names its entity without a library prefix.
-	"""
-
-	_instantiation: EntityInstantiation  #: The direct entity instantiation without a library prefix.
-
-	def __init__(self, message: str, /, *, instantiation: EntityInstantiation) -> None:
-		"""
-		Initializes the exception with a message and the direct entity instantiation without a library prefix.
-
-		:param message:       The exception message.
-		:param instantiation: The direct entity instantiation without a library prefix.
-		"""
-		super().__init__(message)
-		self._instantiation = instantiation
-
-	@readonly
-	def Instantiation(self) -> EntityInstantiation:
-		"""
-		Read-only property to access the direct entity instantiation (:attr:`_instantiation`).
-
-		:returns: The direct entity instantiation without a library prefix.
-		"""
-		return self._instantiation
 
 
 @export

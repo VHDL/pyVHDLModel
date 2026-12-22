@@ -200,6 +200,16 @@ class AnonymousType(Type):
 			incompleteType=self
 		))
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this incomplete type declaration.
+
+		The copy has no parent.
+
+		:returns: The new incomplete type declaration.
+		"""
+		return self._ModelClass()(self._identifier, self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this incomplete type declaration with a visitor.
@@ -248,6 +258,16 @@ class FullType(BaseType):
 		super().__init__(identifier, documentation, parent)
 
 		self._implicitOperations = None
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this type declaration.
+
+		The copy has no parent.
+
+		:returns: The new type declaration.
+		"""
+		return self._ModelClass()(self._identifier, self._documentation)
 
 	@readonly
 	def ImplicitOperations(self) -> tuple[PredefinedOperation, ...]:
@@ -667,8 +687,8 @@ class Subtype(BaseType):
 		"""
 		Iterate the type marks of this subtype declaration: the type mark it is derived from.
 
-		:param region:  The declarative region declaring this subtype.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the subtype's type mark.
+		:param region: The declarative region declaring this subtype.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the subtype's type mark.
 		"""
 		if isinstance(self._type, SubtypeSymbol):
 			yield region, self, self._type
@@ -759,8 +779,7 @@ class ScalarType(FullType):
 	"""
 	Represents a base-class for all scalar types: enumerated, integer, real and physical types.
 
-	Since VHDL-2019, the declaration of a scalar type defines its range record (:data:`RangeRecord`), an implicit
-	declaration following the type declaration.
+	Since VHDL-2019, the declaration of a scalar type defines its range record (:data:`RangeRecord`).
 
 	.. seealso::
 
@@ -795,16 +814,14 @@ class ScalarType(FullType):
 
 		The declaration of a scalar type defines an implicit record type, the range record, with the elements ``Left``
 		and ``Right`` of this type and ``Direction`` of type ``DIRECTION`` (IEEE Std 1076-2019, 5.3.3.2). Its
-		parent is this type, its identifier the name of the listing of package ``STANDARD`` (``INTEGER_range_record``,
-		16.3). It is an implicit declaration following the type declaration (:meth:`IterateImplicitDeclarations`): it
-		isn't a declared item, but its name denotes it in the type's region from the type declaration on, a use clause
-		``.all`` imports it, as does a use clause naming it, but not one naming the type (12.4). A subtype shares the
-		range record of its base type; a type mark reaches it by the attribute ``'RECORD`` of a range too
-		(``T'RANGE'RECORD``, 16.2.6).
+		parent is this type, its identifier the pseudo-name of the listing of package ``STANDARD``
+		(``INTEGER_range_record``, 16.3). It isn't a declared item and no name denotes it (``<unnamed_range_record>``,
+		5.3.3.2): a type mark reaches it by the attribute ``'RECORD`` of a range (``T'RANGE'RECORD``, 16.2.6). A subtype
+		shares the range record of its base type.
 
-		It is created on the first access and kept. The analysis resolves the type mark of ``Direction``
-		(:meth:`ResolveImplicitOperationTypeMarks`) and indexes the record's implicit operations with those of this type
-		(:meth:`IterateImplicitOperations`).
+		It is created on the first access and kept, until the analysis is reset (:meth:`ResetReferences`). The analysis
+		resolves the type mark of ``Direction`` (:meth:`ResolveImplicitOperationTypeMarks`) and indexes the record's
+		implicit operations with those of this type (:meth:`IterateImplicitOperations`).
 
 		:returns: The range record, or ``None`` before VHDL-2019 (the VHDL version of the declaring design unit).
 		"""
@@ -825,33 +842,18 @@ class ScalarType(FullType):
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
-		Reset the references of this type's type marks, its implicit operations, and those the analysis derived for its
-		range record (:data:`RangeRecord`).
+		Reset the references of this type's type marks, its implicit operations and its range record.
 
-		The range record is kept, as a namespace holds it: the reference of its element ``Direction`` is reset, its
-		implicit operations are created again on the next access, as are those of this type. A type of a predefined
-		library (:attr:`~pyVHDLModel.Library.IsPredefined`) keeps them.
+		The implicit operations and the range record (:data:`RangeRecord`) are created again on the next access. A type of
+		a predefined library (:attr:`~pyVHDLModel.Library.IsPredefined`) keeps them.
 
 		:param designUnit: The design unit containing this declaration.
 		:param region:     The declarative region declaring this declaration.
 		"""
 		super().ResetReferences(designUnit, region)
 
-		if not designUnit._parent.IsPredefined and (rangeRecord := self._rangeRecord) is not None:
-			direction =                       rangeRecord._elementsByIdentifier["direction"]
-			direction._subtype._reference =   None
-			rangeRecord._implicitOperations = None
-
-	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
-		"""
-		Iterate the declarations this type declaration implies: the range record (:data:`RangeRecord`), since VHDL-2019.
-
-		An enumerated type and a physical type yield their literals or units first.
-
-		:returns: A generator to iterate the implied declarations, in declaration order.
-		"""
-		if (rangeRecord := self.RangeRecord) is not None:
-			yield rangeRecord
+		if not designUnit._parent.IsPredefined:
+			self._rangeRecord = None
 
 	def IterateImplicitOperations(self) -> Generator[PredefinedOperation, None, None]:
 		"""
@@ -1115,18 +1117,26 @@ class EnumeratedType(ScalarType, DiscreteTypeMixin):
 		"""
 		return self._literals
 
-	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
+	def IterateImplicitDeclarations(self) -> Generator[EnumerationLiteral, None, None]:
 		"""
-		Iterate the declarations this type declaration implies: the enumeration literals, then the range record
-		(:meth:`ScalarType.IterateImplicitDeclarations`).
+		Iterate the enumeration literals this type declaration implies.
 
 		The implicit operations (:attr:`~FullType.ImplicitOperations`) are indexed by the analysis, after the type marks
 		are resolved.
 
-		:returns: A generator to iterate the enumeration literals and the range record, in declaration order.
+		:returns: A generator to iterate the enumeration literals, in declaration order.
 		"""
 		yield from self._literals
-		yield from super().IterateImplicitDeclarations()
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this enumerated type.
+
+		The copy has no parent. Its enumeration literals are copies of this type's enumeration literals.
+
+		:returns: The new enumerated type.
+		"""
+		return self._ModelClass()(self._identifier, [literal.Copy() for literal in self._literals], self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1394,6 +1404,17 @@ class PhysicalUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		if value is not None:
 			value.Parent = self
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this unit declaration.
+
+		The copy has no parent. Its value is a copy of this unit's value.
+
+		:returns: The new unit declaration.
+		"""
+		value = None if self._value is None else self._value.Copy()
+		return self._ModelClass()(self._identifier, value, documentation=self._documentation)
+
 	@readonly
 	def NormalizedDesignator(self) -> str:
 		"""
@@ -1585,19 +1606,33 @@ class PhysicalType(RangedScalarType, NumericTypeMixin):
 
 		return operations
 
-	def IterateImplicitDeclarations(self) -> Generator[ModelEntity, None, None]:
+	def IterateImplicitDeclarations(self) -> Generator[PhysicalUnit, None, None]:
 		"""
-		Iterate the declarations this type declaration implies: the primary unit, the secondary units, then the range
-		record (:meth:`ScalarType.IterateImplicitDeclarations`).
+		Iterate the units this type declaration implies: the primary unit, then the secondary units.
 
 		The implicit operations (:attr:`~FullType.ImplicitOperations`) are indexed by the analysis, after the type marks
 		are resolved.
 
-		:returns: A generator to iterate the units and the range record, in declaration order.
+		:returns: A generator to iterate the units, in declaration order.
 		"""
 		yield self._primaryUnit
 		yield from self._secondaryUnits
-		yield from super().IterateImplicitDeclarations()
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this physical type.
+
+		The copy has no parent. Its range and its units are copies of this type's range and units.
+
+		:returns: The new physical type.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			self._range.Copy(),
+			self._primaryUnit.Copy(),
+			[unit.Copy() for unit in self._secondaryUnits],
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1728,8 +1763,8 @@ class ArrayType(CompositeType):
 		"""
 		Iterate the type marks of this array type: its index subtypes, then its element subtype.
 
-		:param region:  The declarative region declaring this type.
-		:returns:       A generator to iterate (region, place, type mark) tuples, in declaration order.
+		:param region: The declarative region declaring this type.
+		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order.
 		"""
 		for dimension in self._dimensions:
 			if isinstance(dimension, SubtypeSymbol):
@@ -2151,21 +2186,6 @@ class RecordType(CompositeType):
 		"""
 		return self._elementsByIdentifier
 
-	@readonly
-	def NormalizedDesignator(self) -> str:
-		"""
-		Read-only property to access the normalized designator (:attr:`_normalizedIdentifier`), the key a range record is
-		indexed by in a namespace as an implicit declaration of its scalar type
-		(:meth:`ScalarType.IterateImplicitDeclarations`).
-
-		.. seealso::
-
-		   * :term:`Normalized`
-
-		:returns: The normalized identifier of the record type.
-		"""
-		return self._normalizedIdentifier
-
 	def SplitElement(self, element: RecordTypeElement) -> tuple[RecordTypeElement, ...]:
 		"""
 		Split an element with an identifier list into one element per identifier.
@@ -2224,8 +2244,8 @@ class RecordType(CompositeType):
 		"""
 		Iterate the type marks of this record type: the element subtypes.
 
-		:param region:  The declarative region declaring this type.
-		:returns:       A generator to iterate (region, place, type mark) tuples, in declaration order.
+		:param region: The declarative region declaring this type.
+		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order.
 		"""
 		for element in self._elements:
 			if isinstance(element._subtype, SubtypeSymbol):
@@ -2353,7 +2373,7 @@ class ProtectedType(FullType, ProtectedTypeDeclarationRegionMixin, WithoutStatem
 	(:data:`Methods`). The implementation lives in a separate :class:`ProtectedTypeBody`.
 
 	It is a declarative region and owns a namespace. VHDL's ``protected_type_declarative_item`` admits
-	subprogram declarations and nothing else - the narrowest declarative region in the language - so
+	subprogram declarations and instantiations, but no bodies - the narrowest declarative region in the language - so
 	:data:`DeclaredItems` and :data:`Methods` hold the same items. The markers below name list elements,
 	because the model has no distinct field per method.
 
@@ -2405,6 +2425,16 @@ class ProtectedType(FullType, ProtectedTypeDeclarationRegionMixin, WithoutStatem
 		"""
 		return []
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this protected type declaration.
+
+		The copy has no parent. Its methods are copies of this protected type's methods.
+
+		:returns: The new protected type declaration.
+		"""
+		return self._ModelClass()(self._identifier, [item.Copy() for item in self._declaredItems], self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this protected type declaration and its methods with a visitor.
@@ -2441,7 +2471,7 @@ class ProtectedTypeBody(FullType, SequentialDeclarationRegionMixin, WithoutState
 	A protected type body implements the methods (:data:`Methods`) declared by the
 	:class:`ProtectedType` of the same identifier (:data:`Identifier`).
 
-	It is a declarative region and owns a namespace. Its declarative part matches a subprogram's, so it
+	It is a declarative region and owns a namespace. Its declarative part matches a subprogram body's, so it
 	shares :class:`~pyVHDLModel.Regions.SequentialDeclarationRegionMixin` with subprogram bodies.
 	Everything declared is available as :data:`DeclaredItems`; :data:`Methods` is its subprogram subset.
 
@@ -2462,6 +2492,7 @@ class ProtectedTypeBody(FullType, SequentialDeclarationRegionMixin, WithoutState
 	.. seealso::
 
 	   * :class:`Protected type declaration <pyVHDLModel.Type.ProtectedType>`
+	   * :class:`Method body of a protected type <pyVHDLModel.Subprogram.ProcedureMethodBody>`
 	"""
 
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Protected, ReservedWord.Body)  #: Reserved words after ``end``.
@@ -2491,6 +2522,16 @@ class ProtectedTypeBody(FullType, SequentialDeclarationRegionMixin, WithoutState
 		:returns: An empty list.
 		"""
 		return []
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this protected type body.
+
+		The copy has no parent. Its declared items are copies of this body's declared items.
+
+		:returns: The new protected type body.
+		"""
+		return self._ModelClass()(self._identifier, [item.Copy() for item in self._declaredItems], self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2570,8 +2611,8 @@ class AccessType(FullType):
 		"""
 		Iterate the type marks of this access type: the subtype its values designate.
 
-		:param region:  The declarative region declaring this type.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the designated subtype.
+		:param region: The declarative region declaring this type.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the designated subtype.
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
@@ -2676,8 +2717,8 @@ class FileType(FullType):
 		"""
 		Iterate the type marks of this file type: the subtype of its values.
 
-		:param region:  The declarative region declaring this type.
-		:returns:       A generator to iterate (region, place, type mark) tuples: the designated subtype.
+		:param region: The declarative region declaring this type.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the designated subtype.
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype

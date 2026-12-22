@@ -33,7 +33,7 @@ from pyTooling.Testing      import Testcase
 
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Symbol     import SignalSymbol, VariableSymbol, AggregateSymbol, SimpleObjectOrFunctionCallSymbol
-from pyVHDLModel.Base       import WaveformElement
+from pyVHDLModel.Base       import WaveformElement, Mode, ForceMode
 from pyVHDLModel.Expression import IntegerLiteral, CharacterLiteral, SimpleAggregateElement, PhysicalIntegerLiteral
 from pyVHDLModel.Sequential import IndexedChoice, SequentialVariableAssignment, SequentialSimpleSignalAssignment, \
                                    SequentialConditionalVariableAssignment, SequentialConditionalSignalAssignment, \
@@ -176,6 +176,7 @@ class ConcurrentAssignments(Testcase):
 
 		self.assertEqual(2, len(assignment.SelectedWaveforms))
 		self.assertFalse(assignment.IsMatching)
+		self.assertFalse(assignment.IsGuarded)
 
 	def test_SelectedSignalAssignment_Matching(self) -> None:
 		"""``with sel select? s <= '1' when "1-", '0' when others;`` (VHDL-2008)"""
@@ -202,6 +203,40 @@ class ConcurrentAssignments(Testcase):
 			ConcurrentSelectedSignalAssignment("lbl", _signalSymbol("s"), IntegerLiteral(0), [osw], isMatching="?")
 
 		self.assertEqual("Parameter 'isMatching' is not of type 'bool'.", str(context.exception))
+
+	def test_SelectedSignalAssignment_Guarded(self) -> None:
+		"""``with sel select s <= guarded '0' when others;``"""
+		osw =        OthersSelectedWaveform([WaveformElement(CharacterLiteral("0"))])
+		assignment = ConcurrentSelectedSignalAssignment(None, _signalSymbol("s"), IntegerLiteral(0), [osw], isGuarded=True)
+
+		self.assertTrue(assignment.IsGuarded)
+
+	def test_ConditionalSignalAssignment_Guarded(self) -> None:
+		"""``s <= guarded '0';`` as a conditional signal assignment."""
+		cw =         ConditionalWaveform([WaveformElement(CharacterLiteral("0"))])
+		assignment = ConcurrentConditionalSignalAssignment(None, _signalSymbol("s"), [cw], isGuarded=True)
+
+		self.assertTrue(assignment.IsGuarded)
+
+	def test_SimpleSignalAssignment_Guarded(self) -> None:
+		"""``s <= guarded '0';``"""
+		waveform =   [WaveformElement(CharacterLiteral("0"))]
+		assignment = ConcurrentSimpleSignalAssignment(None, _signalSymbol("s"), waveform, isGuarded=True)
+
+		self.assertTrue(assignment.IsGuarded)
+
+	def test_Guarded_None(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			ConcurrentSimpleSignalAssignment(None, _signalSymbol("s"), [], isGuarded=None)
+
+		self.assertEqual("Parameter 'isGuarded' is None.", str(context.exception))
+
+	def test_Guarded_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			ConcurrentSimpleSignalAssignment(None, _signalSymbol("s"), [], isGuarded="guarded")
+
+		self.assertEqual("Parameter 'isGuarded' is not of type 'bool'.", str(context.exception))
+		self.assertListEqual(["Got type 'str'."], context.exception.__notes__)
 
 
 class SequentialAssignments(Testcase):
@@ -271,12 +306,57 @@ class SequentialAssignments(Testcase):
 		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"))
 
 		self.assertEqual("'1'", str(assignment.Expression))
+		self.assertIsNone(assignment.ForceMode)
+
+	def test_SignalForceAssignment_ForceModeIn(self) -> None:
+		"""``s <= force in '1';`` (VHDL-2008)"""
+		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=ForceMode.In)
+
+		self.assertIs(ForceMode.In, assignment.ForceMode)
+
+	def test_SignalForceAssignment_ForceModeOut(self) -> None:
+		"""``s <= force out '1';`` (VHDL-2008)"""
+		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=ForceMode.Out)
+
+		self.assertIs(ForceMode.Out, assignment.ForceMode)
+
+	def test_SignalForceAssignment_ForceModeNone(self) -> None:
+		assignment = SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=None)
+
+		self.assertIsNone(assignment.ForceMode)
+
+	def test_SignalForceAssignment_ForceMode_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SignalForceAssignment(_signalSymbol("s"), CharacterLiteral("1"), forceMode=Mode.In)
+
+		self.assertEqual("Parameter 'forceMode' is not of type 'ForceMode'.", str(context.exception))
+		self.assertListEqual(["Got type 'pyVHDLModel.Base.Mode'."], context.exception.__notes__)
 
 	def test_SignalReleaseAssignment(self) -> None:
 		"""``s <= release;`` (VHDL-2008) - no expression at all."""
 		assignment = SignalReleaseAssignment(_signalSymbol("s"))
 
 		self.assertIsNotNone(assignment.Target)
+		self.assertIsNone(assignment.ForceMode)
+
+	def test_SignalReleaseAssignment_ForceModeIn(self) -> None:
+		"""``s <= release in;`` (VHDL-2008)"""
+		assignment = SignalReleaseAssignment(_signalSymbol("s"), forceMode=ForceMode.In)
+
+		self.assertIs(ForceMode.In, assignment.ForceMode)
+
+	def test_SignalReleaseAssignment_ForceModeOut(self) -> None:
+		"""``s <= release out;`` (VHDL-2008)"""
+		assignment = SignalReleaseAssignment(_signalSymbol("s"), forceMode=ForceMode.Out)
+
+		self.assertIs(ForceMode.Out, assignment.ForceMode)
+
+	def test_SignalReleaseAssignment_ForceMode_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SignalReleaseAssignment(_signalSymbol("s"), forceMode="out")
+
+		self.assertEqual("Parameter 'forceMode' is not of type 'ForceMode'.", str(context.exception))
+		self.assertListEqual(["Got type 'str'."], context.exception.__notes__)
 
 
 class Documentation(Testcase):

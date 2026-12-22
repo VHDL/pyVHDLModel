@@ -45,17 +45,20 @@ from pathlib import Path
 from pyTooling.Warning      import CriticalWarning, UnhandledCriticalWarningError, WarningCollector
 from pyTooling.Testing      import Testcase
 
-from pyVHDLModel            import Design, Document, Library
+from pyVHDLModel            import Design, Document, Library, VHDLVersion
 from pyVHDLModel.Base       import Mode
-from pyVHDLModel.DesignUnit import Architecture, Component, Entity, Package, PackageBody
+from pyVHDLModel.Concurrent import ProcessStatement
+from pyVHDLModel.DesignUnit import Architecture, Component, DesignUnit, Entity, Package, PackageBody
 from pyVHDLModel.Exception  import DuplicateDeclarationWarning, VHDLModelCriticalWarning
 from pyVHDLModel.Interface  import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name       import SimpleName
-from pyVHDLModel.Object     import Constant, Signal
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Object     import Constant, Signal, Variable
+from pyVHDLModel.Subprogram import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, SimpleSubtypeSymbol
+from pyVHDLModel.Type       import RecordType, RecordTypeElement
 
 from tests.unit             import _signal, _subtypeSymbol, _warningsOfType
+from tests.unit.Visibility  import _constant, _design, _distance, _enumeration, _function
 
 
 if __name__ == "__main__":
@@ -178,7 +181,7 @@ class OverloadableDeclarations(Testcase):
 	"""Subprograms may share a name; GHDL accepts them as long as the signatures differ."""
 
 	def test_TwoProceduresSharingAName(self) -> None:
-		package = Package("pk", declaredItems=[Procedure("foo"), Procedure("foo")])
+		package = Package("pk", declaredItems=[ProcedureDeclaration("foo"), ProcedureDeclaration("foo")])
 
 		with WarningCollector() as collector:
 			package.IndexDeclaredItems()
@@ -186,7 +189,10 @@ class OverloadableDeclarations(Testcase):
 		self.assertEqual(0, len(_warningsOfType(collector, DuplicateDeclarationWarning)))
 
 	def test_FunctionAndProcedureSharingAName(self) -> None:
-		package = Package("pk", declaredItems=[Procedure("foo"), Function("foo", _subtypeSymbol("bit"))])
+		package = Package(
+			"pk",
+			declaredItems=[ProcedureDeclaration("foo"), FunctionDeclaration("foo", _subtypeSymbol("bit"))]
+		)
 
 		with WarningCollector() as collector:
 			package.IndexDeclaredItems()
@@ -195,7 +201,7 @@ class OverloadableDeclarations(Testcase):
 
 	def test_SubprogramCollidesWithASignal(self) -> None:
 		"""A subprogram is overloadable, but not against a non-overloadable declaration."""
-		items = [_signal("foo", "natural"), Procedure("foo")]
+		items =        [_signal("foo", "natural"), ProcedureDeclaration("foo")]
 		architecture = Architecture("rtl", EntitySymbol(SimpleName("ent")), declaredItems=items)
 
 		with WarningCollector() as collector:
@@ -386,3 +392,132 @@ class RegionsSpanningTwoNamespaces(Testcase):
 			design.IndexArchitectures()
 
 		self.assertEqual(0, len(_warningsOfType(collector, DuplicateDeclarationWarning)))
+
+
+class ImplicitDeclarations(Testcase):
+	"""
+	Enumeration literals and physical units are declarations of the type's declarative region (IEEE Std 1076-2008, 12.3).
+
+	An explicit declaration of the same designator is a homograph, unless both are overloadable. A range record has no
+	name (IEEE Std 1076-2019, 5.3.3.2). The expectations were established with ``ghdl -a`` and ``nvc -a``.
+	"""
+
+	def _analyze(
+		self,
+		*designUnits: DesignUnit,
+		vhdlVersion:  VHDLVersion = VHDLVersion.VHDL2008
+	) -> list[DuplicateDeclarationWarning]:
+		"""Analyze the design units and return the duplicate declarations."""
+		design = _design(*designUnits, analyze=False, vhdlVersion=vhdlVersion)
+
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		return _warningsOfType(collector, DuplicateDeclarationWarning)
+
+	def test_EnumerationLiteral(self) -> None:
+		"""``type T is (a, b); constant a : integer := 1;`` (GHDL: identifier "a" already used for a declaration)."""
+		enumeration = _enumeration("T", "a", "b")
+		constant =    _constant("a", "integer")
+		warnings =    self._analyze(Package("p", declaredItems=[enumeration, constant]))
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Identifier 'a' is already used for a declaration in 'p'.", str(warnings[0]))
+		self.assertIs(constant, warnings[0].Element)
+		self.assertIs(enumeration.Literals[0], warnings[0].Existing)
+
+	def test_EnumerationLiteral_Preceded(self) -> None:
+		"""``constant a : integer := 1; type T is (a, b);``: the literal is reported."""
+		constant =    _constant("a", "integer")
+		enumeration = _enumeration("T", "a", "b")
+		warnings =    self._analyze(Package("p", declaredItems=[constant, enumeration]))
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Identifier 'a' is already used for a declaration in 'p'.", str(warnings[0]))
+		self.assertIs(enumeration.Literals[0], warnings[0].Element)
+		self.assertIs(constant, warnings[0].Existing)
+
+	def test_EnumerationLiteral_TypeName(self) -> None:
+		"""``type T is (t, u);``: the literal ``t`` is a homograph of its type."""
+		enumeration = _enumeration("T", "t", "u")
+		warnings =    self._analyze(Package("p", declaredItems=[enumeration]))
+
+		self.assertEqual(1, len(warnings))
+		self.assertIs(enumeration.Literals[0], warnings[0].Element)
+		self.assertIs(enumeration, warnings[0].Existing)
+
+	def test_EnumerationLiteral_Overloadable(self) -> None:
+		"""``type T1 is (a, b); type T2 is (a, c); function a (x : T1) return integer;``: overloadable, accepted."""
+		items =    [_enumeration("T1", "a", "b"), _enumeration("T2", "a", "c"), _function("a", "T1")]
+		warnings = self._analyze(Package("p", declaredItems=items))
+
+		self.assertListEqual([], warnings)
+
+	def test_PhysicalUnit(self) -> None:
+		"""``type distance is range ... units mm; cm = 10 mm; end units; constant cm : integer := 1;``."""
+		distance = _distance()
+		constant = _constant("cm", "integer")
+		warnings = self._analyze(Package("p", declaredItems=[distance, constant]))
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Identifier 'cm' is already used for a declaration in 'p'.", str(warnings[0]))
+		self.assertIs(constant, warnings[0].Element)
+		self.assertIs(distance.SecondaryUnits[0], warnings[0].Existing)
+
+	def test_PhysicalUnit_EnumerationLiteral(self) -> None:
+		"""``type T is (mm, b); type distance is range ... units mm; ...``: a unit isn't overloadable (GHDL rejects)."""
+		enumeration = _enumeration("T", "mm", "b")
+		distance =    _distance()
+		warnings =    self._analyze(Package("p", declaredItems=[enumeration, distance]))
+
+		self.assertEqual(1, len(warnings))
+		self.assertIs(distance.PrimaryUnit, warnings[0].Element)
+		self.assertIs(enumeration.Literals[0], warnings[0].Existing)
+
+	def test_Architecture(self) -> None:
+		"""``entity e is type T is (a, b); end entity;`` and ``signal a : bit;`` in its architecture: one region."""
+		architecture = Architecture("rtl", EntitySymbol(SimpleName("e")), declaredItems=[_signal("a", "bit")])
+		warnings =     self._analyze(Entity("e", declaredItems=[_enumeration("T", "a", "b")]), architecture)
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Identifier 'a' is already used for a declaration in 'e'.", str(warnings[0]))
+
+	def test_Process(self) -> None:
+		"""``variable a : integer;`` in a process hides the literal ``a`` of the architecture: accepted."""
+		process =      ProcessStatement("proc", declaredItems=[Variable(("a", ), _subtypeSymbol("integer"))])
+		architecture = Architecture(
+			"rtl", EntitySymbol(SimpleName("e")), declaredItems=[_enumeration("T", "a", "b")], statements=[process]
+		)
+		warnings =     self._analyze(Entity("e"), architecture)
+
+		self.assertListEqual([], warnings)
+
+	def test_RangeRecord(self) -> None:
+		"""``type T is (x, y); type T_range_record is record ...``: no name denotes the range record of ``T`` (accepted)."""
+		record =   RecordType("T_range_record", [RecordTypeElement(("l", ), _subtypeSymbol("integer"))])
+		items =    [_enumeration("T", "x", "y"), record]
+		warnings = self._analyze(Package("p", declaredItems=items), vhdlVersion=VHDLVersion.VHDL2019)
+
+		self.assertListEqual([], warnings)
+
+	def test_RangeRecord_Preceded(self) -> None:
+		"""``type T_range_record is record ...; type T is (x, y);`` (accepted)."""
+		record =   RecordType("T_range_record", [RecordTypeElement(("l", ), _subtypeSymbol("integer"))])
+		items =    [record, _enumeration("T", "x", "y")]
+		warnings = self._analyze(Package("p", declaredItems=items), vhdlVersion=VHDLVersion.VHDL2019)
+
+		self.assertListEqual([], warnings)
+
+	def test_RemoveType_VHDLVersionChanged(self) -> None:
+		"""A type indexed before its package's document follows VHDL-2019 is removed."""
+		enumeration = _enumeration("T", "x", "y")
+		package =     Package("p", declaredItems=[enumeration])
+		package.IndexDeclaredItems()
+		Document(Path("p.vhdl"), vhdlVersion=VHDLVersion.VHDL2019)._AddDesignUnit(package)
+
+		self.assertIsNotNone(enumeration.RangeRecord)
+
+		package.RemoveDeclaredItem(enumeration)
+
+		self.assertDictEqual({}, package._namespace.ImplicitDeclarations)
+		self.assertDictEqual({}, package._namespace.Elements)

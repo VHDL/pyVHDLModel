@@ -31,7 +31,8 @@
 """Tests for the walk of alias and attribute declarations (:mod:`pyVHDLModel.Visitor`)."""
 from pyTooling.Testing       import Testcase
 
-from pyVHDLModel.Declaration import EntityClass, Alias, Attribute, AttributeSpecification
+from pyVHDLModel.Declaration import EntityClass, Alias, Attribute, AttributeSpecification, AllEntityNameList, \
+                                    OthersEntityNameList
 from pyVHDLModel.Expression  import IntegerLiteral
 from pyVHDLModel.Name        import SimpleName
 from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, SimpleObjectOrFunctionCallSymbol
@@ -134,6 +135,56 @@ class Attributes(Testcase):
 			("VisitNameListSeparator",       specification),
 			("VisitSimpleName",              second),
 			("DepartSimpleName",             second),
+			("DepartEntitySpecification",    specification),
+			("VisitIs",                      specification),
+			("VisitIntegerLiteral",          value),
+			("DepartIntegerLiteral",         value),
+			("VisitTerminator",              specification),
+			("DepartAttributeSpecification", specification),
+		], recorder.Events)
+
+	def test_Specification_NameListAll(self) -> None:
+		"""The ``all`` marker is walked inside the entity specification part instead of the names."""
+		attribute =      SimpleName("keep")
+		entityNameList = AllEntityNameList()
+		value =          IntegerLiteral(1)
+		specification =  AttributeSpecification(entityNameList, attribute, EntityClass.Signal, value)
+		recorder =       FullRecorder()
+
+		specification.Visit(recorder)
+
+		self.assertEqual([
+			("VisitAttributeSpecification",  specification),
+			("VisitSimpleName",              attribute),
+			("DepartSimpleName",             attribute),
+			("VisitEntitySpecification",     specification),
+			("VisitAllEntityNameList",       entityNameList),
+			("DepartAllEntityNameList",      entityNameList),
+			("DepartEntitySpecification",    specification),
+			("VisitIs",                      specification),
+			("VisitIntegerLiteral",          value),
+			("DepartIntegerLiteral",         value),
+			("VisitTerminator",              specification),
+			("DepartAttributeSpecification", specification),
+		], recorder.Events)
+
+	def test_Specification_NameListOthers(self) -> None:
+		"""The ``others`` marker is walked inside the entity specification part instead of the names."""
+		attribute =      SimpleName("keep")
+		entityNameList = OthersEntityNameList()
+		value =          IntegerLiteral(0)
+		specification =  AttributeSpecification(entityNameList, attribute, EntityClass.Signal, value)
+		recorder =       FullRecorder()
+
+		specification.Visit(recorder)
+
+		self.assertEqual([
+			("VisitAttributeSpecification",  specification),
+			("VisitSimpleName",              attribute),
+			("DepartSimpleName",             attribute),
+			("VisitEntitySpecification",     specification),
+			("VisitOthersEntityNameList",    entityNameList),
+			("DepartOthersEntityNameList",   entityNameList),
 			("DepartEntitySpecification",    specification),
 			("VisitIs",                      specification),
 			("VisitIntegerLiteral",          value),

@@ -40,7 +40,7 @@ from pyVHDLModel.Expression import EnumerationLiteral, IntegerLiteral, StringLit
 from pyVHDLModel.Type       import EnumeratedType, ArrayType, AccessType, FileType, Subtype
 from pyVHDLModel.Object     import File
 from pyVHDLModel.Interface  import ParameterFileInterfaceItem
-from pyVHDLModel.Subprogram import Procedure, Function
+from pyVHDLModel.Subprogram import ProcedureDeclaration, FunctionDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -88,7 +88,7 @@ class TextIO(PredefinedPackage):
 		self._DeclareItem(EnumeratedType("side", (EnumerationLiteral("right"), EnumerationLiteral("left"))), self._types)
 		self._DeclareItem(Subtype("width", self._TypeMark("natural")), self._subtypes)
 		self._DeclareSubprogram(
-			Function("justify", self._TypeMark("string"), parameterItems=(
+			FunctionDeclaration("justify", self._TypeMark("string"), parameterItems=(
 				self._InParameter(("VALUE",), self._TypeMark("string")),
 				*self._JustificationParameters()
 			)),
@@ -105,11 +105,10 @@ class TextIO(PredefinedPackage):
 				openKind=SimpleObjectOrFunctionCallSymbol(SimpleName(openKind)),
 				logicalName=StringLiteral(logicalName)
 			)
-			self._files[identifier] = file
-			self.AddDeclaredItem(file)
+			self._DeclareItem(file, self._files)
 
 		self._DeclareSubprogram(
-			Procedure("readline", parameterItems=(
+			ProcedureDeclaration("readline", parameterItems=(
 				ParameterFileInterfaceItem(("F",), self._TypeMark("text")),
 				self._LineParameter()
 			)),
@@ -117,7 +116,7 @@ class TextIO(PredefinedPackage):
 		)
 		for subtype in ("bit", "bit_vector", "boolean", "character", "integer", "real", "string", "time"):
 			self._DeclareSubprogram(
-				Procedure("read", parameterItems=(
+				ProcedureDeclaration("read", parameterItems=(
 					self._LineParameter(),
 					self._OutParameter(("VALUE",), self._TypeMark(subtype)),
 					self._OutParameter(("GOOD",), self._TypeMark("boolean"))
@@ -125,7 +124,7 @@ class TextIO(PredefinedPackage):
 				self._procedures
 			)
 			self._DeclareSubprogram(
-				Procedure("read", parameterItems=(
+				ProcedureDeclaration("read", parameterItems=(
 					self._LineParameter(),
 					self._OutParameter(("VALUE",), self._TypeMark(subtype))
 				)),
@@ -133,7 +132,7 @@ class TextIO(PredefinedPackage):
 			)
 
 		self._DeclareSubprogram(
-			Procedure("sread", parameterItems=(
+			ProcedureDeclaration("sread", parameterItems=(
 				self._LineParameter(),
 				self._OutParameter(("VALUE",), self._TypeMark("string")),
 				self._OutParameter(("STRLEN",), self._TypeMark("natural"))
@@ -158,7 +157,7 @@ class TextIO(PredefinedPackage):
 			("hread", "hex_read")
 		):
 			self._DeclareSubprogram(
-				Procedure(identifier, parameterItems=(
+				ProcedureDeclaration(identifier, parameterItems=(
 					self._LineParameter(),
 					self._OutParameter(("VALUE",), self._TypeMark("bit_vector")),
 					self._OutParameter(("GOOD",), self._TypeMark("boolean"))
@@ -166,7 +165,7 @@ class TextIO(PredefinedPackage):
 				self._procedures
 			)
 			self._DeclareSubprogram(
-				Procedure(identifier, parameterItems=(
+				ProcedureDeclaration(identifier, parameterItems=(
 					self._LineParameter(),
 					self._OutParameter(("VALUE",), self._TypeMark("bit_vector"))
 				)),
@@ -181,7 +180,7 @@ class TextIO(PredefinedPackage):
 
 		for identifier in ("writeline", "tee"):
 			self._DeclareSubprogram(
-				Procedure(identifier, parameterItems=(
+				ProcedureDeclaration(identifier, parameterItems=(
 					ParameterFileInterfaceItem(("F",), self._TypeMark("text")),
 					self._LineParameter()
 				)),
@@ -190,7 +189,7 @@ class TextIO(PredefinedPackage):
 
 		for subtype in ("bit", "bit_vector", "boolean", "character", "integer"):
 			self._DeclareSubprogram(
-				Procedure("write", parameterItems=(
+				ProcedureDeclaration("write", parameterItems=(
 					self._LineParameter(),
 					self._InParameter(("VALUE",), self._TypeMark(subtype)),
 					*self._JustificationParameters()
@@ -199,7 +198,7 @@ class TextIO(PredefinedPackage):
 			)
 
 		self._DeclareSubprogram(
-			Procedure("write", parameterItems=(
+			ProcedureDeclaration("write", parameterItems=(
 				self._LineParameter(),
 				self._InParameter(("VALUE",), self._TypeMark("real")),
 				*self._JustificationParameters(),
@@ -208,7 +207,7 @@ class TextIO(PredefinedPackage):
 			self._procedures
 		)
 		self._DeclareSubprogram(
-			Procedure("write", parameterItems=(
+			ProcedureDeclaration("write", parameterItems=(
 				self._LineParameter(),
 				self._InParameter(("VALUE",), self._TypeMark("real")),
 				self._InParameter(("FORMAT",), self._TypeMark("string"))
@@ -216,7 +215,7 @@ class TextIO(PredefinedPackage):
 			self._procedures
 		)
 		self._DeclareSubprogram(
-			Procedure("write", parameterItems=(
+			ProcedureDeclaration("write", parameterItems=(
 				self._LineParameter(),
 				self._InParameter(("VALUE",), self._TypeMark("string")),
 				*self._JustificationParameters()
@@ -224,7 +223,7 @@ class TextIO(PredefinedPackage):
 			self._procedures
 		)
 		self._DeclareSubprogram(
-			Procedure("write", parameterItems=(
+			ProcedureDeclaration("write", parameterItems=(
 				self._LineParameter(),
 				self._InParameter(("VALUE",), self._TypeMark("time")),
 				*self._JustificationParameters(),
@@ -249,7 +248,7 @@ class TextIO(PredefinedPackage):
 			("hwrite", "hex_write")
 		):
 			self._DeclareSubprogram(
-				Procedure(identifier, parameterItems=(
+				ProcedureDeclaration(identifier, parameterItems=(
 					self._LineParameter(),
 					self._InParameter(("VALUE",), self._TypeMark("bit_vector")),
 					*self._JustificationParameters()

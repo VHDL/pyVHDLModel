@@ -42,7 +42,7 @@ from pyVHDLModel.DesignUnit import Architecture
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Namespace  import ExtendedKeyError
 from pyVHDLModel.Object     import Constant, Signal, Variable
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import FunctionBody, ProcedureDeclaration, ProcedureBody
 from pyVHDLModel.Symbol     import EntitySymbol, PossibleReference, SignalSymbol, SimpleSubtypeSymbol, Symbol, \
                                    VariableSymbol
 from pyVHDLModel.Type       import IntegerType
@@ -84,10 +84,10 @@ class ProcessNamespaces(Testcase):
 		self.assertIs(variable, process.Namespace.Elements["counter"])
 
 	def test_IndexDeclaredItemsPopulatesEveryKind(self) -> None:
-		integerType = IntegerType("nibble", None)
-		constant = Constant(("width", ), _subtypeSymbol("natural"))
-		variable = _variable("index", "natural")
-		nestedProcedure = Procedure("helper")
+		integerType =     IntegerType("nibble", None)
+		constant =        Constant(("width", ), _subtypeSymbol("natural"))
+		variable =        _variable("index", "natural")
+		nestedProcedure = ProcedureDeclaration("helper")
 
 		process = ProcessStatement("proc", declaredItems=[integerType, constant, variable, nestedProcedure])
 		process.IndexDeclaredItems()
@@ -141,21 +141,21 @@ class ProcessNamespaces(Testcase):
 
 class SubprogramNamespaces(Testcase):
 	def test_NamespaceIsNamedAfterTheIdentifier(self) -> None:
-		procedure = Procedure("DoIt")
+		procedure = ProcedureDeclaration("DoIt")
 
 		self.assertEqual("doit", procedure.Namespace.Name)
 
 	def test_IndexDeclaredItemsPopulatesVariables(self) -> None:
 		variable = _variable("temp", "natural")
-		function = Function("compute", _subtypeSymbol("natural"), declaredItems=[variable])
+		function = FunctionBody("compute", _subtypeSymbol("natural"), declaredItems=[variable])
 		function.IndexDeclaredItems()
 
 		self.assertIs(variable, function.Variables["temp"])
 		self.assertIs(variable, function.Namespace.Elements["temp"])
 
 	def test_NamespaceNestsInsideTheArchitecture(self) -> None:
-		architecture = _architecture()
-		procedure = Procedure("helper")
+		architecture =     _architecture()
+		procedure =        ProcedureDeclaration("helper")
 		procedure.Parent = architecture
 
 		self.assertIs(architecture._namespace, procedure.Namespace.ParentNamespace)
@@ -165,8 +165,8 @@ class SubprogramNamespaces(Testcase):
 		architecture = _architecture(architectureSignal)
 
 		subprogramVariable = _variable("x", "natural")
-		procedure = Procedure("helper", declaredItems=[subprogramVariable])
-		procedure.Parent = architecture
+		procedure =          ProcedureBody("helper", declaredItems=[subprogramVariable])
+		procedure.Parent =   architecture
 		procedure.IndexDeclaredItems()
 
 		self.assertIs(subprogramVariable, procedure.Namespace.FindObject(VariableSymbol(SimpleName("x"))))
@@ -176,7 +176,7 @@ class SubprogramNamespaces(Testcase):
 		constant = Constant(("width", ), _subtypeSymbol("natural"))
 		architecture = _architecture(constant)
 
-		procedure = Procedure("helper")
+		procedure =        ProcedureDeclaration("helper")
 		procedure.Parent = architecture
 
 		symbol = Symbol(SimpleName("width"), PossibleReference.Constant)
@@ -186,8 +186,8 @@ class SubprogramNamespaces(Testcase):
 	def test_NestedSubprogramNestsInsideTheOuterSubprogram(self) -> None:
 		"""A subprogram is itself a sequential declaration region, so subprograms nest."""
 		outerVariable = _variable("outer", "natural")
-		inner = Procedure("inner")
-		outer = Procedure("outer", declaredItems=[outerVariable, inner])
+		inner =         ProcedureDeclaration("inner")
+		outer =         ProcedureBody("outer", declaredItems=[outerVariable, inner])
 		outer.IndexDeclaredItems()
 
 		self.assertIs(outer._namespace, inner.Namespace.ParentNamespace)
@@ -196,8 +196,8 @@ class SubprogramNamespaces(Testcase):
 	def test_NestedSubprogramVariableHidesTheOuterOne(self) -> None:
 		outerVariable = _variable("x", "natural")
 		innerVariable = _variable("x", "natural")
-		inner = Procedure("inner", declaredItems=[innerVariable])
-		outer = Procedure("outer", declaredItems=[outerVariable, inner])
+		inner =         ProcedureBody("inner", declaredItems=[innerVariable])
+		outer =         ProcedureBody("outer", declaredItems=[outerVariable, inner])
 		outer.IndexDeclaredItems()
 		inner.IndexDeclaredItems()
 
@@ -205,11 +205,11 @@ class SubprogramNamespaces(Testcase):
 		self.assertIs(outerVariable, outer.Namespace.FindObject(VariableSymbol(SimpleName("x"))))
 
 	def test_UnresolvedNameReportsTheWholeChain(self) -> None:
-		architecture = _architecture()
-		procedure = Procedure("helper")
+		architecture =     _architecture()
+		procedure =        ProcedureDeclaration("helper")
 		procedure.Parent = architecture
-		process = ProcessStatement("proc")
-		process.Parent = architecture
+		process =          ProcessStatement("proc")
+		process.Parent =   architecture
 
 		with self.assertRaises(ExtendedKeyError) as context:
 			procedure.Namespace.FindObject(VariableSymbol(SimpleName("missing")))

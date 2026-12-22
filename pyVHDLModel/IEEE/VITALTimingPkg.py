@@ -48,7 +48,7 @@ from pyVHDLModel.Object      import Constant
 from pyVHDLModel.Declaration import Attribute
 from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, ParameterSimpleSignalInterfaceItem, \
                                     ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram  import Function, Procedure
+from pyVHDLModel.Subprogram  import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Predefined  import PredefinedPackage, PredefinedPackageBody
 
 
@@ -128,9 +128,7 @@ class VITAL_Timing(PredefinedPackage):
 			:param typeName:          The name of the constant's type.
 			:param defaultExpression: The constant's value.
 			"""
-			declaration = Constant((identifier, ), self._TypeMark(typeName), defaultExpression)
-			self._constants[declaration._normalizedIdentifiers[0]] = declaration
-			self.AddDeclaredItem(declaration)
+			self._DeclareItem(Constant((identifier, ), self._TypeMark(typeName), defaultExpression), self._constants)
 
 		def record(identifier: str, *elements: tuple[str, str]) -> None:
 			"""
@@ -253,7 +251,7 @@ class VITAL_Timing(PredefinedPackage):
 			:param identifier:     The procedure's identifier.
 			:param parameterItems: The parameters, in declaration order.
 			"""
-			self._DeclareSubprogram(Procedure(identifier, parameterItems=parameterItems), self._procedures)
+			self._DeclareSubprogram(ProcedureDeclaration(identifier, parameterItems=parameterItems), self._procedures)
 
 		# Transition and delay types, zero delays
 		self._DeclareItem(EnumeratedType("VitalTransitionType", [EnumerationLiteral(literal) for literal in (
@@ -329,7 +327,7 @@ class VITAL_Timing(PredefinedPackage):
 			("TestTimeA", "VitalTimeArrayPT"), ("HoldEnA", "VitalBoolArrayPT"), ("SetupEnA", "VitalBoolArrayPT")
 		)
 		self._DeclareSubprogram(
-			Function("VitalTimingDataInit", self._TypeMark("VitalTimingDataType")),
+			FunctionDeclaration("VitalTimingDataInit", self._TypeMark("VitalTimingDataType")),
 			self._functions
 		)
 		record("VitalPeriodDataType", ("Last", "X01"), ("Rise", "TIME"), ("Fall", "TIME"), ("NotFirstFlag", "BOOLEAN"))
@@ -381,14 +379,14 @@ class VITAL_Timing(PredefinedPackage):
 
 		# VitalExtendToFillDelay, VitalCalcDelay
 		for suffix in ("", "01", "01Z"):
-			self._DeclareSubprogram(Function(
+			self._DeclareSubprogram(FunctionDeclaration(
 				"VitalExtendToFillDelay",
 				self._TypeMark("VitalDelayType01Z"),
 				parameterItems=(parameter("Delay", f"VitalDelayType{suffix}"), )
 			), self._functions)
 
 		for suffix in ("", "01", "01Z"):
-			self._DeclareSubprogram(Function("VitalCalcDelay", self._TypeMark("TIME"), parameterItems=(
+			self._DeclareSubprogram(FunctionDeclaration("VitalCalcDelay", self._TypeMark("TIME"), parameterItems=(
 				parameter("NewVal", "std_ulogic", CharacterLiteral("X")),
 				parameter("OldVal", "std_ulogic", CharacterLiteral("X")),
 				parameter("Delay", f"VitalDelayType{suffix}")

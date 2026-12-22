@@ -41,7 +41,7 @@ from pyVHDLModel.Concurrent      import ComponentInstantiation, EntityInstantiat
                                         RangedGenerateChoice, GenerateCase, OthersGenerateCase, CaseGenerateStatement, \
                                         ForGenerateStatement, ConcurrentSimpleSignalAssignment
 from pyVHDLModel.Exception       import VHDLWriterError
-from pyVHDLModel.Expression      import IntegerLiteral, GreaterThanExpression
+from pyVHDLModel.Expression      import IntegerLiteral, CharacterLiteral, GreaterThanExpression, EqualExpression
 from pyVHDLModel.Formatting.VHDL import KeywordCase, IndentStyle, VHDLStyle, VHDLWriter
 from pyVHDLModel.Interface       import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name            import SimpleName, SelectedName, OpenName
@@ -172,6 +172,22 @@ class Blocks(Testcase):
 
 	def test_Block_Empty(self) -> None:
 		self.assertEqual("empty : block\nbegin\nend block empty;\n", VHDLWriter().Format(ConcurrentBlockStatement("empty")))
+
+	def test_Block_GuardCondition(self) -> None:
+		block = ConcurrentBlockStatement(
+			"guarded",
+			declaredItems=[Signal(["local"], _subtypeSymbol("bit"))],
+			statements=[_assign("q", "d")],
+			guardCondition=EqualExpression(_object("en"), CharacterLiteral("1"))
+		)
+
+		self.assertEqual(dedent("""\
+			guarded : block (en = '1')
+			  signal local : bit;
+			begin
+			  q <= d;
+			end block guarded;
+			"""), VHDLWriter().Format(block))
 
 	def test_Block_SmartTabs(self) -> None:
 		block = ConcurrentBlockStatement("inner", statements=[_assign("q", "d")])

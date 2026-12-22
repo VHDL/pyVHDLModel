@@ -29,8 +29,8 @@
 # ==================================================================================================================== #
 #
 """
-Range records in namespaces (VHDL-2019): the implicit declaration ``<type>_range_record`` of a scalar type, its
-visibility by name and by use clauses, and its implicit operations.
+Range records in namespaces (VHDL-2019): no name denotes the range record of a scalar type, the attribute ``'RECORD``
+does; its implicit operations are visible with the type.
 
 The expected results follow nvc's verdicts (``nvc --std=2019 -a``) for the same VHDL code, except where noted.
 """
@@ -40,14 +40,14 @@ from pyTooling.Warning      import WarningCollector
 from pyVHDLModel            import VHDLVersion
 from pyVHDLModel.Base       import Mode
 from pyVHDLModel.DesignUnit import Entity, Package
-from pyVHDLModel.Exception  import UnresolvedTypeMarkWarning
+from pyVHDLModel.Exception  import UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
 from pyVHDLModel.Name       import AttributeName, SelectedName, SimpleName
 from pyVHDLModel.Object     import Constant
-from pyVHDLModel.Subprogram import Operator, PredefinedOperation
+from pyVHDLModel.Subprogram import OperatorDeclaration, PredefinedOperation
 from pyVHDLModel.Symbol     import SimpleSubtypeSymbol
-from pyVHDLModel.Type       import ScalarType, Subtype
+from pyVHDLModel.Type       import RecordType, RecordTypeElement, ScalarType, Subtype
 
 from tests.unit             import _subtypeSymbol, _warningsOfType
 from tests.unit.Visibility  import _constant, _design, _enumeration, _use
@@ -66,107 +66,92 @@ def _operationOf(fullType: ScalarType, designator: str) -> PredefinedOperation:
 			return operation
 
 
-class Declared(Testcase):
-	"""``type T is (a, b);`` declares ``T_range_record`` right after ``T`` (IEEE Std 1076-2019, 5.3.3.2, 16.3)."""
+def _rangeRecordMark(typeName: str, attribute: str = "range") -> SimpleSubtypeSymbol:
+	"""The type mark ``T'range'record`` (or ``T'reverse_range'record``)."""
+	return SimpleSubtypeSymbol(AttributeName("record", AttributeName(attribute, SimpleName(typeName))))
+
+
+class Unnamed(Testcase):
+	"""``type T is (a, b);`` defines a range record, which no name denotes (IEEE Std 1076-2019, 5.3.3.2)."""
 
 	def setUp(self) -> None:
 		self._type = _enumeration("T", "a", "b")
 
 	def test_Namespace(self) -> None:
-		"""The range record is an implicit declaration of the package, no declared item."""
-		package = Package("p", declaredItems=[self._type])
-		_design(package, vhdlVersion=VHDLVersion.VHDL2019)
-		rangeRecord = self._type.RangeRecord
-
-		self.assertListEqual([rangeRecord], package._namespace.ImplicitDeclarations["t_range_record"])
-		self.assertTupleEqual((rangeRecord, ), package._namespace.Lookup("t_range_record").Declarations)
-		self.assertTupleEqual((rangeRecord, ), package._namespace.FindDeclarations("t_range_record"))
-		self.assertNotIn(rangeRecord, package.DeclaredItems)
-		self.assertNotIn("t_range_record", package.Types)
-
-	def test_ImplicitDeclarations(self) -> None:
-		"""The range record follows the enumeration literals."""
+		"""The range record is neither a declared item nor an implicit declaration of the package."""
 		package = Package("p", declaredItems=[self._type])
 		_design(package, vhdlVersion=VHDLVersion.VHDL2019)
 
-		self.assertListEqual(
-			[*self._type.Literals, self._type.RangeRecord],
-			list(self._type.IterateImplicitDeclarations())
-		)
-		self.assertEqual("t_range_record", self._type.RangeRecord.NormalizedDesignator)
-
-	def test_VHDL2008(self) -> None:
-		"""VHDL-2008 has no range records: the name isn't declared."""
-		package = Package("p", declaredItems=[self._type])
-		_design(package)
-
+		self.assertIsNotNone(self._type.RangeRecord)
+		self.assertListEqual(self._type.Literals, list(self._type.IterateImplicitDeclarations()))
 		self.assertNotIn("t_range_record", package._namespace.ImplicitDeclarations)
 		self.assertFalse(package._namespace.Lookup("t_range_record").IsVisible)
-		self.assertListEqual(self._type.Literals, list(self._type.IterateImplicitDeclarations()))
+		self.assertTupleEqual((), package._namespace.FindDeclarations("t_range_record"))
+		self.assertNotIn(self._type.RangeRecord, package.DeclaredItems)
+		self.assertNotIn("t_range_record", package.Types)
 
 	def test_TypeMark(self) -> None:
-		"""``constant C : T_range_record;`` references the range record."""
+		"""``constant C : T_range_record;`` doesn't resolve, which is reported (GHDL and nvc reject it too)."""
 		constant = _constant("C", "T_range_record")
-		_design(Package("p", declaredItems=[self._type, constant]), vhdlVersion=VHDLVersion.VHDL2019)
-
-		self.assertIs(self._type.RangeRecord, constant.Subtype.Reference)
-
-	def test_Position(self) -> None:
-		"""
-		``constant C0 : T_range_record;`` before ``T`` doesn't see the range record; ``C1`` after ``T`` does.
-
-		nvc 1.23.1 doesn't make the range record visible in the type's region at all, not even ``T'range'record``.
-		"""
-		before =  _constant("C0", "T_range_record")
-		after =   _constant("C1", "T_range_record")
-		package = Package("p", declaredItems=[before, self._type, after])
-		design =  _design(package, analyze=False, vhdlVersion=VHDLVersion.VHDL2019)
+		design =   _design(
+			Package("p", declaredItems=[self._type, constant]), analyze=False, vhdlVersion=VHDLVersion.VHDL2019
+		)
 		with WarningCollector() as collector:
 			design.Analyze()
 
 		warnings = _warningsOfType(collector, UnresolvedTypeMarkWarning)
 		self.assertEqual(1, len(warnings))
-		self.assertIs(before.Subtype, warnings[0].Symbol)
-		self.assertIsNone(before.Subtype.Reference)
-		self.assertIs(self._type.RangeRecord, after.Subtype.Reference)
+		self.assertEqual("Type mark 'T_range_record' not found in: p.", str(warnings[0]))
+		self.assertIs(constant.Subtype, warnings[0].Symbol)
+		self.assertIsNone(constant.Subtype.Reference)
 
 	def test_Attribute(self) -> None:
-		"""``T'range'record`` and ``T'reverse_range'record`` denote the range record ``T_range_record`` names."""
-		constant = _constant("C", "T_range_record")
+		"""``T'range'record`` and ``T'reverse_range'record`` denote the range record."""
 		subtypes = [
-			Subtype(f"R{index}", SimpleSubtypeSymbol(AttributeName("record", AttributeName(attribute, SimpleName("T")))))
+			Subtype(f"R{index}", _rangeRecordMark("T", attribute))
 			for index, attribute in enumerate(("range", "reverse_range"))
 		]
-		_design(Package("p", declaredItems=[self._type, constant, *subtypes]), vhdlVersion=VHDLVersion.VHDL2019)
+		_design(Package("p", declaredItems=[self._type, *subtypes]), vhdlVersion=VHDLVersion.VHDL2019)
 
 		for subtype in subtypes:
-			self.assertIs(constant.Subtype.Reference, subtype.Type.Reference)
+			self.assertIs(self._type.RangeRecord, subtype.Type.Reference)
 
-	def test_Subtype(self) -> None:
-		"""``subtype S is T;`` shares the range record of ``T``: ``S_range_record`` isn't declared."""
-		subtype = Subtype("S", _subtypeSymbol("T"))
-		package = Package("p", declaredItems=[self._type, subtype])
-		_design(package, vhdlVersion=VHDLVersion.VHDL2019)
+	def test_UserRecord(self) -> None:
+		"""
+		``type T_range_record is record ...`` beside ``type T`` is accepted (GHDL, nvc): ``T_range_record`` denotes it,
+		``T'range'record`` the range record.
+		"""
+		record =   RecordType("T_range_record", [RecordTypeElement(("l", ), _subtypeSymbol("integer"))])
+		constant = _constant("C", "T_range_record")
+		subtype =  Subtype("R", _rangeRecordMark("T"))
+		package =  Package("p", declaredItems=[self._type, record, constant, subtype])
+		entity =   Entity("e", [_use("work.p.all")])
+		design =   _design(package, entity, analyze=False, vhdlVersion=VHDLVersion.VHDL2019)
+		with WarningCollector() as collector:
+			design.Analyze()
 
-		self.assertNotHasAttr(subtype, "RangeRecord")
-		self.assertFalse(package._namespace.Lookup("s_range_record").IsVisible)
+		self.assertListEqual([], list(collector.Warnings))
+		self.assertIs(record, constant.Subtype.Reference)
+		self.assertIs(self._type.RangeRecord, subtype.Type.Reference)
+		self.assertTupleEqual((record, ), entity._namespace.Lookup("t_range_record").Declarations)
 
 	def test_RemoveType(self) -> None:
-		"""Removing the type removes its range record and the record's operations from the namespace."""
+		"""Removing the type removes the implicit operations of its range record from the namespace."""
 		package = Package("p", declaredItems=[self._type])
 		_design(package, vhdlVersion=VHDLVersion.VHDL2019)
-		rangeRecord = self._type.RangeRecord
+		equality = _operationOf(self._type, "=")
+
+		self.assertIn(equality, package._namespace.ImplicitOperations["="])
 
 		package.RemoveDeclaredItem(self._type)
 
-		self.assertNotIn("t_range_record", package._namespace.ImplicitDeclarations)
 		for operations in package._namespace.ImplicitOperations.values():
 			for operation in operations:
-				self.assertIsNot(rangeRecord, operation.Parent)
+				self.assertIsNot(self._type.RangeRecord, operation.Parent)
 
 
 class UseClauses(Testcase):
-	"""A use clause and the range record ``T_range_record`` (IEEE Std 1076-2019, 12.4)."""
+	"""A use clause and the range record of ``T`` (IEEE Std 1076-2019, 12.4)."""
 
 	def _entity(self, *selectedNames: str) -> Entity:
 		"""An entity with a use clause; the package ``p`` declares ``T`` and ``subtype S is T;``."""
@@ -183,46 +168,59 @@ class UseClauses(Testcase):
 			self.assertIn(_operationOf(self._type, designator), entity._namespace.Lookup(designator).Declarations)
 
 	def test_All(self) -> None:
-		"""``use work.p.all;`` makes the range record and its implicit operations visible."""
+		"""``use work.p.all;`` makes the implicit operations of the range record visible, but no name of it."""
 		entity = self._entity("work.p.all")
 
-		self.assertTupleEqual((self._type.RangeRecord, ), entity._namespace.Lookup("t_range_record").Declarations)
+		self.assertFalse(entity._namespace.Lookup("t_range_record").IsVisible)
 		self._assertOperationsImported(entity)
 
 	def test_Type(self) -> None:
 		"""
-		``use work.p.T;`` doesn't make the range record visible by its name, but imports its implicit operations.
+		``use work.p.T;`` imports the implicit operations of the range record.
 
-		nvc 1.23.1 imports neither.
+		nvc 1.23.1 doesn't import them.
 		"""
 		entity = self._entity("work.p.T")
 
-		self.assertFalse(entity._namespace.Lookup("t_range_record").IsVisible)
 		self._assertOperationsImported(entity)
 
 	def test_Subtype(self) -> None:
 		"""``use work.p.S;`` imports the implicit operations of the range record of the base type ``T``."""
 		entity = self._entity("work.p.S")
 
-		self.assertFalse(entity._namespace.Lookup("t_range_record").IsVisible)
 		self._assertOperationsImported(entity)
 
 	def test_RangeRecord(self) -> None:
-		"""``use work.p.T_range_record;`` makes the range record and its implicit operations visible."""
-		entity = self._entity("work.p.T_range_record")
+		"""``use work.p.T_range_record;`` names no declaration of the package, which is reported."""
+		self._type = _enumeration("T", "a", "b")
+		entity =     Entity("e", [_use("work.p.T_range_record")])
+		design =     _design(
+			Package("p", declaredItems=[self._type]), entity, analyze=False, vhdlVersion=VHDLVersion.VHDL2019
+		)
+		with WarningCollector() as collector:
+			design.Analyze()
 
-		self.assertTupleEqual((self._type.RangeRecord, ), entity._namespace.Lookup("t_range_record").Declarations)
-		self.assertFalse(entity._namespace.Lookup("t").IsVisible)
-		self._assertOperationsImported(entity)
+		warnings = _warningsOfType(collector, UnresolvedNameWarning)
+		self.assertEqual(1, len(warnings))
+		self.assertEqual("Package 'p' has no declaration 'T_range_record'.", str(warnings[0]))
+		self.assertFalse(entity._namespace.Lookup("t_range_record").IsVisible)
+		self.assertNotIn(_operationOf(self._type, "to_string"), entity._namespace.Lookup("to_string").Declarations)
 
 	def test_ExpandedName(self) -> None:
-		"""``constant C : work.p.T_range_record;`` without a use clause."""
+		"""``constant C : work.p.T_range_record;`` doesn't resolve, which is reported."""
 		self._type = _enumeration("T", "a", "b")
 		typeMark =   SimpleSubtypeSymbol(SelectedName("T_range_record", SelectedName("p", SimpleName("work"))))
 		entity =     Entity("e", declaredItems=[Constant(("C", ), typeMark, IntegerLiteral(1))])
-		_design(Package("p", declaredItems=[self._type]), entity, vhdlVersion=VHDLVersion.VHDL2019)
+		design =     _design(
+			Package("p", declaredItems=[self._type]), entity, analyze=False, vhdlVersion=VHDLVersion.VHDL2019
+		)
+		with WarningCollector() as collector:
+			design.Analyze()
 
-		self.assertIs(self._type.RangeRecord, typeMark.Reference)
+		warnings = _warningsOfType(collector, UnresolvedTypeMarkWarning)
+		self.assertEqual(1, len(warnings))
+		self.assertIs(typeMark, warnings[0].Symbol)
+		self.assertIsNone(typeMark.Reference)
 
 
 class Operations(Testcase):
@@ -232,7 +230,7 @@ class Operations(Testcase):
 		self._type = _enumeration("T", "a", "b")
 
 	def test_Indexed(self) -> None:
-		"""The namespace of the package holds the operations of ``T`` and of ``T_range_record``."""
+		"""The namespace of the package holds the operations of ``T`` and of its range record."""
 		package = Package("p", declaredItems=[self._type])
 		_design(package, vhdlVersion=VHDLVersion.VHDL2019)
 
@@ -241,7 +239,7 @@ class Operations(Testcase):
 			self.assertIn(_operationOf(self._type, designator), package._namespace.Lookup(designator).Declarations)
 
 	def test_Position(self) -> None:
-		"""The operations of the range record are visible after ``T``, like the record."""
+		"""The operations of the range record are visible after ``T``."""
 		before =  _constant("C0", "integer")
 		after =   _constant("C1", "integer")
 		package = Package("p", declaredItems=[before, self._type, after])
@@ -252,12 +250,12 @@ class Operations(Testcase):
 		self.assertIn(equality, package._namespace.Lookup("=", after).Declarations)
 
 	def test_Hidden(self) -> None:
-		"""An explicit ``"="`` of ``T_range_record`` hides the implicit one, also from a use clause."""
+		"""An explicit ``"="`` of ``T'range'record`` hides the implicit one, also from a use clause."""
 		parameters = [
-			ParameterConstantInterfaceItem((identifier, ), Mode.In, _subtypeSymbol("T_range_record"))
+			ParameterConstantInterfaceItem((identifier, ), Mode.In, _rangeRecordMark("T"))
 			for identifier in ("L", "R")
 		]
-		equality = Operator("=", _subtypeSymbol("boolean"), parameterItems=parameters)
+		equality = OperatorDeclaration("=", _subtypeSymbol("boolean"), parameterItems=parameters)
 		package =  Package("p", declaredItems=[self._type, equality])
 		entity =   Entity("e", [_use("work.p.all")])
 		_design(package, entity, vhdlVersion=VHDLVersion.VHDL2019)
@@ -273,34 +271,24 @@ class Standard(Testcase):
 	"""The range records of ``std.standard`` (IEEE Std 1076-2019, 16.3)."""
 
 	def test_ImplicitUse(self) -> None:
-		"""The implicit ``use std.standard.all;`` makes ``integer_range_record`` and its operations visible."""
+		"""The implicit ``use std.standard.all;`` makes the operations of the range record of ``integer`` visible."""
 		entity =   Entity("e")
 		design =   _design(entity, vhdlVersion=VHDLVersion.VHDL2019)
 		integer =  design.Libraries["std"].Packages["standard"].Types["integer"]
-		equality = _operationOf(integer, "=")
 
-		self.assertTupleEqual((integer.RangeRecord, ), entity._namespace.Lookup("integer_range_record").Declarations)
-		self.assertIn(equality, entity._namespace.Lookup("=").Declarations)
-
-	def test_Natural(self) -> None:
-		"""The subtype ``natural`` has no range record of its own."""
-		entity = Entity("e")
-		_design(entity, vhdlVersion=VHDLVersion.VHDL2019)
-
-		self.assertFalse(entity._namespace.Lookup("natural_range_record").IsVisible)
+		self.assertFalse(entity._namespace.Lookup("integer_range_record").IsVisible)
+		for designator in ("=", "/=", "to_string"):
+			self.assertIn(_operationOf(integer, designator), entity._namespace.Lookup(designator).Declarations)
 
 	def test_AnonymousTypes(self) -> None:
 		"""
-		``universal_integer_range_record`` and ``universal_real_range_record`` are visible, by the implicit use clause and
-		by an expanded name, although no name denotes their anonymous types.
+		The range records of *universal_integer* and *universal_real* have no name; ``std.standard`` holds their
+		operations.
 		"""
 		entity =   Entity("e")
 		design =   _design(entity, vhdlVersion=VHDLVersion.VHDL2019)
 		standard = design.Libraries["std"].Packages["standard"]
 		for identifier, anonymousType in standard.AnonymousTypes.items():
-			rangeRecord = anonymousType.RangeRecord
-
-			self.assertTupleEqual((rangeRecord, ), entity._namespace.Lookup(f"{identifier}_range_record").Declarations)
-			self.assertTupleEqual((rangeRecord, ), standard._namespace.FindDeclarations(f"{identifier}_range_record"))
-			self.assertIn(_operationOf(anonymousType, "="), entity._namespace.Lookup("=").Declarations)
-			self.assertFalse(entity._namespace.Lookup(identifier).IsVisible)
+			self.assertFalse(entity._namespace.Lookup(f"{identifier}_range_record").IsVisible)
+			self.assertTupleEqual((), standard._namespace.FindDeclarations(f"{identifier}_range_record"))
+			self.assertIn(_operationOf(anonymousType, "="), standard._namespace.ImplicitOperations["="])

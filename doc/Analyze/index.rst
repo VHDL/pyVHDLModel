@@ -334,7 +334,7 @@ The same as pyVHDLModel instances, without the package body:
    from pyVHDLModel.Interface     import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                          ParameterConstantInterfaceItem
    from pyVHDLModel.Name          import SelectedName, SimpleName
-   from pyVHDLModel.Subprogram    import Function
+   from pyVHDLModel.Subprogram    import FunctionDeclaration
    from pyVHDLModel.Symbol        import PackageReferenceSymbol, SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
 
    genericPackage = Package(
@@ -346,7 +346,7 @@ The same as pyVHDLModel instances, without the package body:
        ))
      ],
      declaredItems=[
-       (functionF := Function(
+       (functionF := FunctionDeclaration(
          "f",
          (returnType := SimpleSubtypeSymbol(SimpleName("T"))),
          parameterItems=[ParameterConstantInterfaceItem(["a"], Mode.In, SimpleSubtypeSymbol(SimpleName("T")))]
@@ -404,8 +404,12 @@ generic ``fixed_round_style``, but not the type ``unresolved_ufixed`` used as it
 
 A declared item of the uninstantiated package depends on a generic, if its type marks, subtype indications, constraints,
 default expressions or signatures name a generic, or a declared item depending on a generic, which makes the rule
-transitive (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`). A
-declaration in a package declaration has no body; the bodies of a package body aren't instantiated yet.
+transitive (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`). The
+declared items of its package body follow the same rule, a subprogram body with its declared items and statements: the
+package instantiation has a generic-mapped package body too (4.9). A dependent declared item of the package body makes
+the declarations of the package it completes dependent, e.g. a subprogram body its subprogram declaration, a constant
+its deferred constant: a subprogram, whose body names a generic, differs between two instances, even if its declaration
+names none.
 
 The rule runs, before the names are resolved: a package instantiation is copied when it's linked to its uninstantiated
 package, so use clauses can import the copies. Names in expressions aren't resolved by the model at all. So the rule
@@ -424,7 +428,9 @@ an item dependent too. An item may be copied, which could be shared; no item is 
   designators of the generic package's uninstantiated package potentially visible: its generics and its dependent
   declarations. If the uninstantiated package isn't found by its name, every later item naming anything is dependent.
 * Overloads are compared by their designator only: an item naming ``to_ufixed`` depends on every copied overload of
-  ``to_ufixed``.
+  ``to_ufixed``, and a dependent subprogram body makes every subprogram declaration of its designator dependent.
+* The package body's declarations aren't visible to a use clause: a use clause naming a generic package makes only the
+  dependent declarations of the uninstantiated package potentially visible.
 
 .. rubric:: Copies
 
@@ -434,12 +440,24 @@ package, by the ``Copy()`` method of each declaration. A copy's parent is the pa
 original (:attr:`CopyMixin.Original <pyVHDLModel.Base.CopyMixin.Original>`). The copies are kept in
 :attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`, indexed by the original;
 they are no declared items of the package instantiation, which a user or a parser builds, and they aren't indexed in its
-namespace, which resolves the actuals of the generic map aspect. A declaration without ``Copy()``, e.g. a protected
-type, is shared and reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+namespace, which resolves the actuals of the generic map aspect. Every kind of declared item has
+:class:`~pyVHDLModel.Base.CopyMixin` and a ``Copy()``: objects, types and subtypes (protected types and their bodies
+too), subprograms, aliases, interface packages, attribute declarations and specifications, components, mode views, use
+clauses, local packages, their package bodies and package instantiations, PSL declarations. A copied package
+instantiation isn't instantiated itself: its generic map aspect is a copy, which isn't resolved.
+
+The package body of the package instantiation (:attr:`Package.PackageBody <pyVHDLModel.DesignUnit.Package.PackageBody>`)
+is the package body of the uninstantiated package: its shared declarations are the declarations of the generic-mapped
+package body, the copies of its dependent declarations are kept with the other copies. A declarative part is copied
+whole, e.g. a subprogram body with its declared items and statements, a local package with its generics and declared
+items: the copies of its declared items are kept with the other copies too, at every nesting level, their parent is the
+copied declarative part. A copied component is the component of the package instantiation (:attr:`Package.Components
+<pyVHDLModel.DesignUnit.Package.Components>`). The package instantiation depends on the package body in the dependency
+graph, as GHDL and nvc analyze the package body before the package instantiation.
 
 A copy is an object of the pyVHDLModel class of its original: the copy of a ``pyGHDL.dom`` object is an object of
 the pyVHDLModel class it derives from, without IIR node; a pyVHDLModel class, e.g.
-:class:`~pyVHDLModel.Subprogram.Operator`, is kept.
+:class:`~pyVHDLModel.Subprogram.OperatorDeclaration`, is kept.
 
 The references of the copies are set, when :meth:`~pyVHDLModel.Design.ResolveTypeMarks` resolves the generic map aspect,
 after the uninstantiated package was resolved (:meth:`PackageInstantiation.ResolveCopies
@@ -492,6 +510,58 @@ the copy of ``f``; ``bits``, ``L`` and ``g`` are the declarations of ``gp``:
 naming a generic, e.g. in the default of a parameter. ``ieee.float_pkg`` copies its 8 generics and 71 of the 275
 declared items of ``ieee.float_generic_pkg``: 63 subprograms naming a generic and 8 aliases naming one of them.
 
+.. code-block:: vhdl
+
+   package gb is
+     generic (
+       type T;
+       constant N : natural := 8
+     );
+     function f(a : T) return T;                   -- copied: names T
+     function g return natural;                    -- copied: its body names N
+     function h return natural;                    -- shared
+     constant C : natural;                         -- copied: its full declaration names N
+   end package;
+
+   package body gb is
+     function f(a : T) return T is                 -- copied: names T
+       type store  is array (0 to N - 1) of T;     -- copied with f
+       variable v : store;                         -- copied with f
+     begin
+       v(0) := a;
+       return v(0);
+     end function;
+
+     function g return natural is                  -- copied: names N
+     begin
+       return N;
+     end function;
+
+     function h return natural is                  -- shared
+     begin
+       return 1;
+     end function;
+
+     constant C : natural := N + 1;                -- copied: names N
+     constant D : natural := 2;                    -- shared
+   end package body;
+
+   package p is new work.gb generic map (T => integer, N => 4);
+
+In ``p``, the copy of the body of ``f`` declares the copies of ``store`` and ``v``; the copy of ``v`` has the subtype of
+the copy of ``store``, whose element type is ``integer``. The copy of the deferred constant ``C`` references the copy of
+its full declaration:
+
+.. code-block:: python
+
+   copies = instantiation.Copies
+   assert instantiation.PackageBody is packageBody
+   assert copies[storeType].Parent is copies[functionFBody]
+   assert copies[variableV].Subtype.Reference is copies[storeType]
+   assert copies[storeType].ElementType.Reference is integer
+   assert copies[constantC].ConstantReference is copies[constantCFull]
+   assert instantiation.MapToInstance(functionHBody) is functionHBody
+
 .. rubric:: Visibility
 
 A package instantiation provides its declarations to use clauses and expanded names, as GHDL and nvc do
@@ -518,3 +588,30 @@ expression naming it is resolved.
 
 A shared declaration is one declaration in all instances of a package: two use clauses importing ``bits`` from two
 instances import the same declaration, which is no conflict in the model, while VHDL declares one type per instance.
+
+
+Loop Control Statements
+***********************
+
+:meth:`Design.AnalyzeStatements <pyVHDLModel.Design.AnalyzeStatements>` runs last; its first step
+:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>` links each next
+and exit statement of a process or subprogram to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12;
+:data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>`):
+
+.. code-block:: VHDL
+
+   outer : for i in 0 to 3 loop
+     inner : loop
+       next outer when i = 1;  -- controls loop 'outer'
+       exit;                   -- controls loop 'inner', the innermost enclosing loop
+     end loop;
+   end loop;
+
+* A loop label denotes an enclosing loop statement of that label; the loop symbol references it too
+  (:data:`LoopSymbol.Loop <pyVHDLModel.Symbol.LoopSymbol.Loop>`). A loop label naming another statement, a loop
+  statement not enclosing the next or exit statement, or no statement at all is reported as
+  :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+* A statement without loop label controls the innermost enclosing loop statement. Outside of every loop statement, it's
+  reported as :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+* The search ends at the process or subprogram containing the statement: a procedure declared in a process can't leave
+  a loop of the process.

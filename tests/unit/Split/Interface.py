@@ -48,7 +48,7 @@ from pyVHDLModel.Interface       import SimpleModeViewElement, CompositeModeView
                                         ParameterFileInterfaceItem, ModeViewDeclaration, GenericGroup, PortGroup, \
                                         ParameterGroup, GenericTypeInterfaceItem
 from pyVHDLModel.Name            import SimpleName
-from pyVHDLModel.Subprogram      import Procedure
+from pyVHDLModel.Subprogram      import ProcedureDeclaration
 from pyVHDLModel.Symbol          import ModeViewSymbol
 
 from tests.unit                  import _subtypeSymbol
@@ -305,8 +305,8 @@ class Ports(Testcase):
 
 class Parameters(Testcase):
 	def test_Split(self) -> None:
-		original = _parameter("a", "b")
-		procedure = Procedure("p", parameterItems=[original])
+		original =  _parameter("a", "b")
+		procedure = ProcedureDeclaration("p", parameterItems=[original])
 		procedure.IndexDeclaredItems()
 		signature = procedure.Signature
 
@@ -324,8 +324,8 @@ class Parameters(Testcase):
 		)
 
 	def test_Split_Variable(self) -> None:
-		original = ParameterVariableInterfaceItem(("a", "b"), Mode.InOut, _subtypeSymbol("natural"))
-		procedure = Procedure("p", parameterItems=[original])
+		original =  ParameterVariableInterfaceItem(("a", "b"), Mode.InOut, _subtypeSymbol("natural"))
+		procedure = ProcedureDeclaration("p", parameterItems=[original])
 		procedure.IndexDeclaredItems()
 
 		declarations = original.Split()
@@ -334,8 +334,8 @@ class Parameters(Testcase):
 		self.assertIs(declarations[1], procedure.Namespace._elements["b"])
 
 	def test_Split_SimpleSignal(self) -> None:
-		original = ParameterSimpleSignalInterfaceItem(("a", "b"), Mode.In, _subtypeSymbol("bit"))
-		procedure = Procedure("p", parameterItems=[original])
+		original =  ParameterSimpleSignalInterfaceItem(("a", "b"), Mode.In, _subtypeSymbol("bit"))
+		procedure = ProcedureDeclaration("p", parameterItems=[original])
 		procedure.IndexDeclaredItems()
 
 		declarations = original.Split()
@@ -344,8 +344,8 @@ class Parameters(Testcase):
 		self.assertIs(declarations[1], procedure.Namespace._elements["b"])
 
 	def test_Split_ViewSignal(self) -> None:
-		original = ParameterViewSignalInterfaceItem(("a", "b"), _modeView("view1"))
-		procedure = Procedure("p", parameterItems=[original])
+		original =  ParameterViewSignalInterfaceItem(("a", "b"), _modeView("view1"))
+		procedure = ProcedureDeclaration("p", parameterItems=[original])
 		procedure.IndexDeclaredItems()
 
 		declarations = original.Split()
@@ -354,8 +354,8 @@ class Parameters(Testcase):
 		self.assertIs(declarations[1], procedure.Namespace._elements["b"])
 
 	def test_Split_File(self) -> None:
-		original = ParameterFileInterfaceItem(("a", "b"), _subtypeSymbol("text"))
-		procedure = Procedure("p", parameterItems=[original])
+		original =  ParameterFileInterfaceItem(("a", "b"), _subtypeSymbol("text"))
+		procedure = ProcedureDeclaration("p", parameterItems=[original])
 		procedure.IndexDeclaredItems()
 
 		declarations = original.Split()
@@ -365,12 +365,12 @@ class Parameters(Testcase):
 
 	def test_Split_Group(self) -> None:
 		"""The new parameters follow the split parameter in its parameter group."""
-		first = _parameter("first")
-		original = _parameter("a", "b")
-		last = _parameter("last")
-		group = ParameterGroup([first, original])
-		other = ParameterGroup([last])
-		procedure = Procedure("p", parameterItems=[first, original, last], parameterGroups=[group, other])
+		first =     _parameter("first")
+		original =  _parameter("a", "b")
+		last =      _parameter("last")
+		group =     ParameterGroup([first, original])
+		other =     ParameterGroup([last])
+		procedure = ProcedureDeclaration("p", parameterItems=[first, original, last], parameterGroups=[group, other])
 
 		declarations = original.Split()
 
@@ -380,15 +380,15 @@ class Parameters(Testcase):
 		self.assertIs(group, declarations[1].Group)
 
 	def test_Split_NotAChild(self) -> None:
-		original = _parameter("a", "b")
-		procedure = Procedure("p")
+		original =        _parameter("a", "b")
+		procedure =       ProcedureDeclaration("p")
 		original.Parent = procedure
 
 		with self.assertRaises(NotAChildError) as context:
 			original.Split()
 
 		self.assertEqual(
-			"ParameterConstantInterfaceItem 'a, b' is not a parameter of this Procedure.",
+			"ParameterConstantInterfaceItem 'a, b' is not a parameter of this ProcedureDeclaration.",
 			str(context.exception)
 		)
 		self.assertTupleEqual(("a", "b"), original.Identifiers)
@@ -546,8 +546,8 @@ class SplitPortItem(Testcase):
 
 class SplitParameterItem(Testcase):
 	def test_Split(self) -> None:
-		original = _parameter("a", "b")
-		container = Procedure("p", parameterItems=[original])
+		original =  _parameter("a", "b")
+		container = ProcedureDeclaration("p", parameterItems=[original])
 
 		declarations = container.SplitParameterItem(original)
 
@@ -558,13 +558,13 @@ class SplitParameterItem(Testcase):
 
 	def test_Split_OneIdentifier(self) -> None:
 		"""A parameter declaring one identifier is returned unchanged."""
-		original = _parameter("a")
-		container = Procedure("p", parameterItems=[original])
+		original =  _parameter("a")
+		container = ProcedureDeclaration("p", parameterItems=[original])
 
 		self.assertTupleEqual((original, ), container.SplitParameterItem(original))
 
 	def test_Split_None(self) -> None:
-		container = Procedure("p")
+		container = ProcedureDeclaration("p")
 
 		with self.assertRaises(ValueError) as context:
 			container.SplitParameterItem(None)
@@ -572,7 +572,7 @@ class SplitParameterItem(Testcase):
 		self.assertEqual("Parameter 'parameterItem' is None.", str(context.exception))
 
 	def test_Split_WrongType(self) -> None:
-		container = Procedure("p")
+		container = ProcedureDeclaration("p")
 
 		with self.assertRaises(TypeError) as context:
 			container.SplitParameterItem(_port("p"))
@@ -584,14 +584,14 @@ class SplitParameterItem(Testcase):
 		)
 
 	def test_Split_NotAChild(self) -> None:
-		original = _parameter("a", "b")
-		container = Procedure("p")
+		original =  _parameter("a", "b")
+		container = ProcedureDeclaration("p")
 
 		with self.assertRaises(NotAChildError) as context:
 			container.SplitParameterItem(original)
 
 		self.assertEqual(
-			"ParameterConstantInterfaceItem 'a, b' is not a parameter of this Procedure.",
+			"ParameterConstantInterfaceItem 'a, b' is not a parameter of this ProcedureDeclaration.",
 			str(context.exception)
 		)
 		self.assertTupleEqual(("a", "b"), original.Identifiers)

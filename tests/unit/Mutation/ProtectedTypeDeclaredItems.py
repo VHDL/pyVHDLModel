@@ -92,7 +92,7 @@ class ProtectedTypeDeclaredItems(Testcase):
 		with self.assertRaises(AlreadyInDesignError) as context:
 			protectedType.AddDeclaredItem(procedure)
 
-		self.assertEqual("Procedure 'increment' already has a parent.", str(context.exception))
+		self.assertEqual("ProcedureDeclaration 'increment' already has a parent.", str(context.exception))
 		self.assertIs(procedure, context.exception.Element)
 		self.assertIs(first, context.exception.Parent)
 
@@ -134,6 +134,6 @@ class ProtectedTypeDeclaredItems(Testcase):
 		with self.assertRaises(NotAChildError) as context:
 			protectedType.RemoveDeclaredItem(function)
 
-		self.assertEqual("Function 'get' is not a declared item of this ProtectedType.", str(context.exception))
+		self.assertEqual("FunctionDeclaration 'get' is not a declared item of this ProtectedType.", str(context.exception))
 		self.assertIs(function, context.exception.Element)
 		self.assertIs(protectedType, context.exception.Parent)

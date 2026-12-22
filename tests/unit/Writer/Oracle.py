@@ -52,7 +52,8 @@ from pyVHDLModel.Concurrent      import ProcessStatement, ConcurrentProcedureCal
                                         ElsifGenerateBranch, ElseGenerateBranch, IfGenerateStatement, \
                                         IndexedGenerateChoice, RangedGenerateChoice, GenerateCase, OthersGenerateCase, \
                                         CaseGenerateStatement, ForGenerateStatement
-from pyVHDLModel.Declaration     import EntityClass, Alias, Attribute, AttributeSpecification
+from pyVHDLModel.Declaration     import EntityClass, Alias, Attribute, AttributeSpecification, AllEntityNameList, \
+                                        OthersEntityNameList
 from pyVHDLModel.Configuration   import EntityAspectEntity, EntityAspectOpen, BindingIndication, AllInstantiationList, \
                                         OthersInstantiationList, ComponentConfiguration, BlockConfiguration
 from pyVHDLModel.DesignUnit      import LibraryClause, UseClause, ContextReference, Context, Package, PackageBody, \
@@ -92,8 +93,9 @@ from pyVHDLModel.Sequential      import IndexedChoice, RangedChoice, SequentialP
                                         ElseBranch, IfStatement, Case, OthersCase, CaseStatement, \
                                         EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \
                                         ExitStatement
-from pyVHDLModel.Subprogram      import Procedure, Function, Operator, ProcedureMethod, FunctionMethod, \
-                                        SubprogramSignature
+from pyVHDLModel.Subprogram      import Procedure, ProcedureDeclaration, ProcedureBody, Function, FunctionDeclaration, \
+                                        FunctionBody, OperatorDeclaration, OperatorBody, ProcedureMethod, \
+                                        ProcedureMethodBody, FunctionMethod, FunctionMethodBody, SubprogramSignature
 from pyVHDLModel.Symbol          import RecordElementSymbol, SimpleSubtypeSymbol, IndexedObjectOrFunctionCallSymbol, \
                                         ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                         ConstrainedRecordSubtypeSymbol, ModeViewSymbol, SubprogramReferenceSymbol, \
@@ -632,6 +634,31 @@ class GHDLOracleDeclarations(Testcase):
 
 		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
 
+	def test_AttributeSpecifications(self) -> None:
+		writer =       VHDLWriter()
+		declarations = (
+			Attribute("keep", _integer("boolean")),
+			Attribute("bits", _integer("natural")),
+			AttributeSpecification([SimpleName("clk")], SimpleName("keep"), EntityClass.Signal, EnumerationLiteral("true")),
+			AttributeSpecification(
+				OthersEntityNameList(),
+				SimpleName("keep"),
+				EntityClass.Signal,
+				EnumerationLiteral("false")
+			),
+			AttributeSpecification(AllEntityNameList(), SimpleName("bits"), EntityClass.Signal, IntegerLiteral(1)),
+		)
+		source =       dedent("""\
+			package declarations is
+				signal clk : bit;
+				signal data : bit_vector(7 downto 0);
+			{declarations}end package;
+			""").format(declarations="".join(writer.Format(declaration) for declaration in declarations))
+
+		result = _analyze(source)
+
+		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
+
 	def test_Subprograms(self) -> None:
 		def parameters() -> list:
 			"""Nested function returning a constant and a variable parameter."""
@@ -644,26 +671,26 @@ class GHDLOracleDeclarations(Testcase):
 			"""Nested function returning the declared items of a subprogram body."""
 			return [Constant(["ONE"], _integer("integer"), IntegerLiteral(1))]
 
-		def genericProcedure() -> Procedure:
-			"""Nested function returning a generic procedure."""
-			return Procedure(
+		def genericProcedure(kind: type[Procedure]) -> Procedure:
+			"""Nested function returning a generic procedure declaration or body."""
+			return kind(
 				"tick",
 				genericItems=[GenericConstantInterfaceItem(["N"], Mode.Default, _integer("natural"))],
 				parameterItems=[ParameterConstantInterfaceItem(["x"], Mode.Default, _integer("integer"))]
 			)
 
-		def genericFunction() -> Function:
-			"""Nested function returning a generic function with a generic type and a generic function."""
+		def genericFunction(kind: type[Function]) -> Function:
+			"""Nested function returning a generic function declaration or body with a generic type and a generic function."""
 			greater = GenericFunctionInterfaceItem("greater", _integer("boolean"))
 			greater.AddParameterItem(ParameterConstantInterfaceItem(["l", "r"], Mode.Default, _integer("T")))
-			return Function(
+			return kind(
 				"largest",
 				_integer("T"),
 				genericItems=[GenericTypeInterfaceItem("T"), greater],
 				parameterItems=[ParameterConstantInterfaceItem(["l", "r"], Mode.Default, _integer("T"))]
 			)
 
-		def withBody(subprogram: Procedure | Function) -> Procedure | Function:
+		def withBody(subprogram: ProcedureBody | FunctionBody) -> ProcedureBody | FunctionBody:
 			"""Nested function adding the declared items of a body to a subprogram."""
 			for item in body():
 				subprogram.AddDeclaredItem(item)
@@ -674,38 +701,38 @@ class GHDLOracleDeclarations(Testcase):
 			"""Nested function returning two constant parameters of type ``bit_vector``."""
 			return [ParameterConstantInterfaceItem(["l", "r"], Mode.Default, _integer("bit_vector"))]
 
-		def reporter() -> Procedure:
-			"""Nested function returning a procedure with a generic procedure."""
+		def reporter(kind: type[Procedure]) -> Procedure:
+			"""Nested function returning a procedure declaration or body with a generic procedure."""
 			logger = GenericProcedureInterfaceItem("log")
 			logger.AddParameterItem(ParameterConstantInterfaceItem(["message"], Mode.In, _integer("string")))
-			return Procedure("report_all", genericItems=[logger])
+			return kind("report_all", genericItems=[logger])
 
 		declarations = (
-			Procedure("reset"),
-			Procedure("p", parameterItems=parameters()),
-			Function("parity", _integer("bit"), parameterItems=[
+			ProcedureDeclaration("reset"),
+			ProcedureDeclaration("p", parameterItems=parameters()),
+			FunctionDeclaration("parity", _integer("bit"), parameterItems=[
 				ParameterSimpleSignalInterfaceItem(["data"], Mode.In, _integer("bit_vector"))
 			]),
-			Function("value", _integer("natural"), False),
-			genericProcedure(),
-			genericFunction(),
-			reporter(),
-			Operator("and", _integer("bit_vector"), parameterItems=operands()),
+			FunctionDeclaration("value", _integer("natural"), False),
+			genericProcedure(ProcedureDeclaration),
+			genericFunction(FunctionDeclaration),
+			reporter(ProcedureDeclaration),
+			OperatorDeclaration("and", _integer("bit_vector"), parameterItems=operands()),
 			ProtectedType("counter", [ProcedureMethod("increment"), FunctionMethod("count", _integer("natural"), False)]),
 		)
 		bodies = (
-			Procedure("reset", declaredItems=body()),
-			Procedure("p", parameterItems=parameters(), declaredItems=[
-				Procedure("inner", declaredItems=[Variable(["v"], _integer("bit"))])
+			ProcedureBody("reset", declaredItems=body()),
+			ProcedureBody("p", parameterItems=parameters(), declaredItems=[
+				ProcedureBody("inner", declaredItems=[Variable(["v"], _integer("bit"))])
 			]),
-			Function("parity", _integer("bit"), declaredItems=body(), parameterItems=[
+			FunctionBody("parity", _integer("bit"), declaredItems=body(), parameterItems=[
 				ParameterSimpleSignalInterfaceItem(["data"], Mode.In, _integer("bit_vector"))
 			]),
-			Function("value", _integer("natural"), False, declaredItems=body()),
-			withBody(genericProcedure()),
-			withBody(genericFunction()),
-			withBody(reporter()),
-			Operator("and", _integer("bit_vector"), parameterItems=operands(), declaredItems=body()),
+			FunctionBody("value", _integer("natural"), False, declaredItems=body()),
+			withBody(genericProcedure(ProcedureBody)),
+			withBody(genericFunction(FunctionBody)),
+			withBody(reporter(ProcedureBody)),
+			OperatorBody("and", _integer("bit_vector"), parameterItems=operands(), declaredItems=body()),
 			ProcedureInstantiation("tick_8", SubprogramReferenceSymbol(SimpleName("tick")), [
 				GenericAssociationItem(SimpleName("N"), IntegerLiteral(8))
 			]),
@@ -719,8 +746,8 @@ class GHDLOracleDeclarations(Testcase):
 			]),
 			ProtectedTypeBody("counter", [
 				Variable(["counter"], _integer("natural"), IntegerLiteral(0)),
-				ProcedureMethod("increment", declaredItems=body()),
-				FunctionMethod("count", _integer("natural"), False, declaredItems=body())
+				ProcedureMethodBody("increment", declaredItems=body()),
+				FunctionMethodBody("count", _integer("natural"), False, declaredItems=body())
 			]),
 		)
 
@@ -769,11 +796,13 @@ class GHDLOracleDesignUnits(Testcase):
 				genericAssociationItems=[GenericAssociationItem(SimpleName("DEPTH"), IntegerLiteral(4))]
 			),
 			Package("utilities", [ieee(), useAll("ieee", "numeric_std")], declaredItems=[
-				Function("ones", _integer("natural")),
+				FunctionDeclaration("ones", _integer("natural")),
 				Component("sub", portItems=[PortSimpleSignalInterfaceItem(["a"], Mode.In, _integer("bit"))])
 			]),
 			PackageBody(PackageSymbol(SimpleName("utilities")), declaredItems=[
-				Function("ones", _integer("natural"), declaredItems=[Constant(["ONE"], _integer("natural"), IntegerLiteral(1))])
+				FunctionBody("ones", _integer("natural"), declaredItems=[
+					Constant(["ONE"], _integer("natural"), IntegerLiteral(1))
+				])
 			]),
 			Entity(
 				"counter",
@@ -864,7 +893,7 @@ class GHDLOracleConcurrentStatements(Testcase):
 			),
 			ConcurrentProcedureCall(None, _object("check"), [ParameterAssociationItem(None, _object("a"))]),
 			ConcurrentProcedureCall("tick", _object("tock")),
-			ConcurrentAssertStatement(_object("en"), StringLiteral("disabled"), _object("note"), "check_en"),
+			ConcurrentAssertStatement(_object("en"), StringLiteral("disabled"), _object("note"), label="check_en"),
 			ProcessStatement("p", [Variable(["v"], _integer("bit"))], sensitivityList=[SimpleName("a"), SimpleName("b")]),
 			ProcessStatement(sensitivityList=[AllName(None)]),
 		)
@@ -1086,12 +1115,12 @@ class GHDLOracleSequentialStatements(Testcase):
 			Variable(["x", "y"], _integer("integer")),
 			Variable(["z"], _integer("pair"))
 		], statements)
-		check =   Procedure(
+		check =   ProcedureBody(
 			"check",
 			parameterItems=[ParameterConstantInterfaceItem(["x"], Mode.In, _integer("natural"))],
 			statements=[ReturnStatement()]
 		)
-		twice =   Function(
+		twice =   FunctionBody(
 			"twice",
 			_integer("natural"),
 			parameterItems=[ParameterConstantInterfaceItem(["x"], Mode.Default, _integer("natural"))],

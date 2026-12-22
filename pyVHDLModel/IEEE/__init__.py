@@ -171,6 +171,17 @@ class Ieee(PredefinedLibrary):
 		return self._flavor
 
 	def LoadSynopsysPackages(self) -> None:
+		"""
+		Add the Synopsys packages to this library and change its flavor from :attr:`~pyVHDLModel.IEEEFlavor.IEEE` to
+		:attr:`~pyVHDLModel.IEEEFlavor.Synopsys`.
+
+		The Synopsys packages are e.g. ``std_logic_arith``, ``std_logic_unsigned`` and ``std_logic_misc``.
+
+		To load a design's ``ieee`` library with the Synopsys packages, use
+		:meth:`Design.LoadIEEELibrary() <pyVHDLModel.Design.LoadIEEELibrary>` with this flavor.
+
+		:raises IEEEFlavorChangeError: If the library's flavor isn't :attr:`~pyVHDLModel.IEEEFlavor.IEEE`.
+		"""
 		if IEEEFlavor.IEEE not in self._flavor:
 			raise IEEEFlavorChangeError(
 				f"IEEE library flavor is '{self._flavor}' and can't be changed to '{IEEEFlavor.Synopsys}'.",
@@ -182,6 +193,15 @@ class Ieee(PredefinedLibrary):
 		self.AddPackages(SYNOPSYS_PACKAGES)
 
 	def LoadMentorGraphicsPackages(self) -> None:
+		"""
+		Add the Mentor Graphics package ``std_logic_arith`` to this library and change its flavor from
+		:attr:`~pyVHDLModel.IEEEFlavor.IEEE` to :attr:`~pyVHDLModel.IEEEFlavor.MentorGraphics`.
+
+		To load a design's ``ieee`` library with the Mentor Graphics package, use
+		:meth:`Design.LoadIEEELibrary() <pyVHDLModel.Design.LoadIEEELibrary>` with this flavor.
+
+		:raises IEEEFlavorChangeError: If the library's flavor isn't :attr:`~pyVHDLModel.IEEEFlavor.IEEE`.
+		"""
 		if IEEEFlavor.IEEE not in self._flavor:
 			raise IEEEFlavorChangeError(
 				f"IEEE library flavor is '{self._flavor}' and can't be changed to '{IEEEFlavor.MentorGraphics}'.",

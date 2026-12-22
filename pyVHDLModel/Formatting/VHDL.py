@@ -60,11 +60,13 @@ from pyVHDLModel.Concurrent    import ProcessStatement, ConcurrentProcedureCall,
                                       ConfigurationInstantiation, ConcurrentBlockStatement, GenerateBranch, \
                                       IfGenerateBranch, ElsifGenerateBranch, ElseGenerateBranch, IfGenerateStatement, \
                                       IndexedGenerateChoice, ConcurrentCase, GenerateCase, OthersGenerateCase, \
-                                      CaseGenerateStatement, ForGenerateStatement
+                                      CaseGenerateStatement, ForGenerateStatement, PostponableMixin, \
+                                      ConcurrentSignalAssignment
 from pyVHDLModel.Configuration import EntityAspectEntity, EntityAspectConfiguration, EntityAspectOpen, \
                                       BindingIndication, AllInstantiationList, OthersInstantiationList, \
                                       ComponentConfiguration, BlockConfiguration
-from pyVHDLModel.Declaration   import EntityClass, Attribute, AttributeSpecification, Alias
+from pyVHDLModel.Declaration   import EntityClass, Attribute, AttributeSpecification, AllEntityNameList, \
+                                      OthersEntityNameList, Alias
 from pyVHDLModel.DesignUnit    import Reference, LibraryClause, UseClause, ContextReference, DesignUnit, Context, \
                                       Package, PackageBody, Entity, Architecture, Configuration, Component
 from pyVHDLModel.Exception     import VHDLWriterError
@@ -90,7 +92,7 @@ from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement
                                       ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                       ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
                                       ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
-                                      GenericFunctionInterfaceItem
+                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
 from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 from pyVHDLModel.Object        import Obj, WithDefaultExpressionMixin, Constant, DeferredConstant, Variable, \
                                       SharedVariable, Signal, File
@@ -104,11 +106,13 @@ from pyVHDLModel.Sequential    import IndexedChoice, SequentialProcedureCall, Se
                                       ElseBranch, IfStatement, SequentialCase, Case, OthersCase, CaseStatement, \
                                       LoopStatement, EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, \
                                       LoopControlStatement, NextStatement, ExitStatement
-from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, Operator, SubprogramSignature
+from pyVHDLModel.Subprogram    import Subprogram, SubprogramBodyMixin, Function, Operator, ProcedureDeclaration, \
+                                      ProcedureBody, FunctionDeclaration, FunctionBody, OperatorDeclaration, \
+                                      OperatorBody, SubprogramSignature
 from pyVHDLModel.Symbol        import SubtypeSymbol, ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                       ConstrainedRecordSubtypeSymbol, ArrayElementConstraint, \
                                       RecordElementConstraint, AggregateSymbol, ArrayElementResolution, \
-                                      RecordResolution, RecordElementResolution
+                                      RecordResolution, RecordElementResolution, SubprogramBoxSymbol
 from pyVHDLModel.Type          import AnonymousType, FullType, Subtype, EnumeratedType, IntegerType, RealType, \
                                       PhysicalType, ArrayType, RecordTypeElement, RecordType, AccessType, FileType, \
                                       ProtectedType, ProtectedTypeBody
@@ -1791,6 +1795,16 @@ class VHDLWriter(Visitor):
 		"""
 		self._Write(")")
 
+	def VisitSubprogramBoxSymbol(self, symbol: SubprogramBoxSymbol) -> None:
+		"""
+		Write the box (``<>``) of an interface subprogram default.
+
+		**Format:** ``<>``
+
+		:param symbol: The subprogram box symbol.
+		"""
+		self._Write("<>")
+
 	def VisitIndexedAggregateElement(self, element: IndexedAggregateElement) -> None:
 		"""
 		Enter an aggregate element chosen by an index; the index is a simple expression.
@@ -2184,23 +2198,20 @@ class VHDLWriter(Visitor):
 
 	def VisitIs(
 		self,
-		element: ModeViewDeclaration | Alias | AttributeSpecification | File | Subprogram | Architecture | Configuration |
-		         ProcessStatement | CaseStatement
+		element: ModeViewDeclaration | Alias | AttributeSpecification | File | SubprogramBodyMixin | Architecture |
+		         Configuration | ProcessStatement | CaseStatement
 	) -> None:
 		"""
 		Write the reserved word ``is`` ending the header of a declaration; its body is indented.
 
 		In an alias declaration, an attribute specification and a file declaration, the name, the expression or the file
-		logical name follows on the same line. A subprogram without declared items and statements is a subprogram
-		declaration, which has no ``is``.
+		logical name follows on the same line.
 
 		:param element: The declaration.
 		"""
 		if isinstance(element, (Alias, AttributeSpecification, File)):
 			self._Write(f" {self._Keyword(ReservedWord.Is)} ")
 			self._minimum = OperatorPrecedence.Range
-		elif isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
-			return
 		else:
 			self._Write(f" {self._Keyword(ReservedWord.Is)}\n")
 			self._indentation += 1
@@ -2580,7 +2591,8 @@ class VHDLWriter(Visitor):
 		element: Context | Package | PackageBody | Entity | Architecture | Configuration | Component |
 		         ModeViewDeclaration | PhysicalType | RecordType | ProtectedType | ProtectedTypeBody | BlockConfiguration |
 		         ComponentConfiguration | ProcessStatement | ConcurrentBlockStatement | IfGenerateStatement |
-		         CaseGenerateStatement | ForGenerateStatement | IfStatement | CaseStatement | LoopStatement | Subprogram
+		         CaseGenerateStatement | ForGenerateStatement | IfStatement | CaseStatement | LoopStatement |
+		         SubprogramBodyMixin
 	) -> None:
 		"""
 		Leave the indented body and write the reserved word ``end``, the reserved words of the element and its name.
@@ -2590,13 +2602,11 @@ class VHDLWriter(Visitor):
 		The reserved words after ``end`` are the element's ``_END_KEYWORDS``. Where they are optional
 		(``_END_KEYWORDS_OPTIONAL``: design units and subprogram bodies), they are written by
 		:attr:`VHDLStyle.EndKeyword`. A matching case statement ends with ``end case?``. The identifier or label, if any,
-		is written by :attr:`VHDLStyle.EndName`. A subprogram declaration has no end.
+		is written by :attr:`VHDLStyle.EndName`.
 
 		:param element: The element closed by ``end``.
 		"""
-		if isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
-			return
-		elif isinstance(element, ComponentConfiguration):
+		if isinstance(element, ComponentConfiguration):
 			self._Write("\n")
 		elif not isinstance(element, (IfStatement, IfGenerateStatement)):
 			self._indentation -= 1
@@ -2953,22 +2963,39 @@ class VHDLWriter(Visitor):
 		self._WriteIndentation()
 		self._Write(f"{self._Keyword(ReservedWord.Attribute)} ")
 
+	def VisitAllEntityNameList(self, entityNameList: AllEntityNameList) -> None:
+		"""
+		Write the reserved word ``all`` of an entity name list.
+
+		**Format:** ``all``
+
+		:param entityNameList: The entity name list.
+		"""
+		self._Write(self._Keyword(entityNameList._RESERVED_WORD))
+
+	def VisitOthersEntityNameList(self, entityNameList: OthersEntityNameList) -> None:
+		"""
+		Write the reserved word ``others`` of an entity name list.
+
+		**Format:** ``others``
+
+		:param entityNameList: The entity name list.
+		"""
+		self._Write(self._Keyword(entityNameList._RESERVED_WORD))
+
 	def VisitBegin(
 		self,
-		element: Subprogram | Entity | Architecture | ProcessStatement | ConcurrentBlockStatement | GenerateBranch |
-		         ConcurrentCase | ForGenerateStatement
+		element: SubprogramBodyMixin | Entity | Architecture | ProcessStatement | ConcurrentBlockStatement |
+		         GenerateBranch | ConcurrentCase | ForGenerateStatement
 	) -> None:
 		"""
 		Write the reserved word ``begin`` before the statement part on its own line.
 
-		A subprogram declaration, an entity without statements and the body of a generate statement without declared items
-		have no ``begin``.
+		An entity without statements and the body of a generate statement without declared items have no ``begin``.
 
 		:param element: The element with a statement part.
 		"""
-		if isinstance(element, Subprogram) and not self._IsSubprogramBody(element):
-			return
-		elif isinstance(element, Entity) and len(element.Statements) == 0:
+		if isinstance(element, Entity) and len(element.Statements) == 0:
 			return
 		elif isinstance(element, (GenerateBranch, ConcurrentCase, ForGenerateStatement)):
 			if len(element.DeclaredItems) == 0:
@@ -2978,22 +3005,6 @@ class VHDLWriter(Visitor):
 		self._WriteIndentation()
 		self._Write(f"{self._Keyword(ReservedWord.Begin)}\n")
 		self._indentation += 1
-
-	@staticmethod
-	def _IsSubprogramBody(subprogram: Subprogram) -> bool:
-		"""
-		Check if a subprogram is written as a subprogram body.
-
-		A subprogram is a body, if it has declared items or statements, or if its parent is neither a package declaration
-		nor a protected type declaration (e.g. a package body or an architecture).
-
-		:param subprogram: The subprogram.
-		:returns:          ``True``, if the subprogram is written as a subprogram body.
-		"""
-		if len(subprogram.DeclaredItems) > 0 or len(subprogram.Statements) > 0:
-			return True
-
-		return subprogram.Parent is not None and not isinstance(subprogram.Parent, (Package, ProtectedType))
 
 	def VisitReturn(self, function: Function | GenericFunctionInterfaceItem | SubprogramSignature) -> None:
 		"""
@@ -3092,31 +3103,71 @@ class VHDLWriter(Visitor):
 		else:
 			self._indentation -= 1
 
-	def VisitProcedure(self, procedure: Procedure) -> None:
+	def VisitProcedureDeclaration(self, procedure: ProcedureDeclaration) -> None:
 		"""
-		Write the reserved word ``procedure`` and the designator of a procedure declaration or body.
+		Write the reserved word ``procedure`` and the designator of a procedure declaration.
 
-		**Format:** ``procedure reset;`` or ``procedure reset is`` ... ``begin`` ... ``end procedure reset;``
+		**Format:** ``procedure reset;``
 
-		A procedure without declared items and statements is written as a procedure declaration.
-
-		:param procedure: The procedure.
+		:param procedure: The procedure declaration.
 		"""
 		self._WriteIndentation()
 		self._Write(f"{self._Keyword(ReservedWord.Procedure)} {procedure.Identifier}")
 
-	def VisitFunction(self, function: Function) -> None:
+	def VisitProcedureBody(self, procedure: ProcedureBody) -> None:
 		"""
-		Write the reserved word ``impure``, if impure, ``function`` and the designator of a function declaration or body.
+		Write the reserved word ``procedure`` and the designator of a procedure body.
 
-		**Format:** ``function parity return bit;`` or ``function parity return bit is`` ... ``end function parity;``
+		**Format:** ``procedure reset is`` ... ``begin`` ... ``end procedure reset;``
 
-		A function without declared items and statements is written as a function declaration.
+		:param procedure: The procedure body.
+		"""
+		self._WriteIndentation()
+		self._Write(f"{self._Keyword(ReservedWord.Procedure)} {procedure.Identifier}")
 
-		:param function: The function.
+	def VisitFunctionDeclaration(self, function: FunctionDeclaration) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the designator of a function declaration.
+
+		**Format:** ``function parity return bit;``
+
+		:param function: The function declaration.
 		"""
 		self._WriteIndentation()
 		self._WriteFunctionDesignator(function)
+
+	def VisitOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the operator symbol of an operator declaration.
+
+		**Format:** ``function "+" (l, r : T) return T;``
+
+		:param operator: The operator declaration.
+		"""
+		self._WriteIndentation()
+		self._WriteFunctionDesignator(operator)
+
+	def VisitFunctionBody(self, function: FunctionBody) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the designator of a function body.
+
+		**Format:** ``function parity return bit is`` ... ``begin`` ... ``end function parity;``
+
+		:param function: The function body.
+		"""
+		self._WriteIndentation()
+		self._WriteFunctionDesignator(function)
+
+	def VisitOperatorBody(self, operator: OperatorBody) -> None:
+		"""
+		Write the reserved word ``impure``, if impure, ``function`` and the operator symbol of an operator body.
+
+		**Format:** ``function "+" (l, r : T) return T is`` ... ``begin`` ... ``end function "+";``
+
+		:param operator: The operator body.
+		"""
+		self._WriteIndentation()
+		self._WriteFunctionDesignator(operator)
 
 	def _WriteFunctionDesignator(self, function: Function) -> None:
 		"""
@@ -3148,6 +3199,17 @@ class VHDLWriter(Visitor):
 		:param item: The generic function.
 		"""
 		self._WriteFunctionDesignator(item)
+
+	def VisitInterfaceSubprogramDefault(self, item: GenericSubprogramInterfaceItemMixin) -> None:
+		"""
+		Write the reserved word ``is`` of the interface subprogram default of a generic subprogram; its subprogram name or
+		box follows.
+
+		**Format:** ``procedure log (`` ... ``) is <>`` or ``function compare (`` ... ``) return boolean is less``
+
+		:param item: The generic subprogram.
+		"""
+		self._Write(f" {self._Keyword(ReservedWord.Is)} ")
 
 	def VisitProcedureInstantiation(self, instantiation: ProcedureInstantiation) -> None:
 		"""
@@ -3460,7 +3522,7 @@ class VHDLWriter(Visitor):
 
 		:param instantiationList: The instantiation list.
 		"""
-		self._Write(self._Keyword(ReservedWord.All))
+		self._Write(self._Keyword(instantiationList._RESERVED_WORD))
 
 	def VisitOthersInstantiationList(self, instantiationList: OthersInstantiationList) -> None:
 		"""
@@ -3470,20 +3532,29 @@ class VHDLWriter(Visitor):
 
 		:param instantiationList: The instantiation list.
 		"""
-		self._Write(self._Keyword(ReservedWord.Others))
+		self._Write(self._Keyword(instantiationList._RESERVED_WORD))
 
 	def VisitSignalAssignment(self, element: SignalAssignmentMixin) -> None:
 		"""
 		Write the signal assignment delimiter (``<=``) between the target and the waveform of a signal assignment.
 
-		In a force assignment, the reserved word ``force`` follows, in a release assignment the reserved word ``release``.
+		In a force assignment, the reserved word ``force`` follows, in a release assignment the reserved word ``release``,
+		each with the force mode, if any. In a guarded concurrent signal assignment, the reserved word ``guarded`` follows.
+
+		**Format:** ``q <= force in '1'``, ``q <= release out`` or ``q <= guarded d``
 
 		:param element: The signal assignment.
 		"""
 		if isinstance(element, SignalForceAssignment):
 			self._Write(f" <= {self._Keyword(ReservedWord.Force)} ")
+			if (forceMode := element.ForceMode) is not None:
+				self._Write(f"{self._Keyword(forceMode.ReservedWord)} ")
 		elif isinstance(element, SignalReleaseAssignment):
 			self._Write(f" <= {self._Keyword(ReservedWord.Release)}")
+			if (forceMode := element.ForceMode) is not None:
+				self._Write(f" {self._Keyword(forceMode.ReservedWord)}")
+		elif isinstance(element, ConcurrentSignalAssignment) and element.IsGuarded:
+			self._Write(f" <= {self._Keyword(ReservedWord.Guarded)} ")
 		else:
 			self._Write(" <= ")
 
@@ -3621,6 +3692,7 @@ class VHDLWriter(Visitor):
 		:param process: The process.
 		"""
 		self._WriteStatementStart(process)
+		self._WritePostponed(process)
 		self._Write(self._Keyword(ReservedWord.Process))
 
 	def _WriteStatementStart(self, statement: Statement) -> None:
@@ -3633,6 +3705,15 @@ class VHDLWriter(Visitor):
 		if statement.Label is not None:
 			self._Write(f"{statement.Label} : ")
 
+	def _WritePostponed(self, statement: PostponableMixin) -> None:
+		"""
+		Write the reserved word ``postponed``, if the concurrent statement is postponed.
+
+		:param statement: The concurrent statement.
+		"""
+		if statement.IsPostponed:
+			self._Write(f"{self._Keyword(ReservedWord.Postponed)} ")
+
 	def VisitConcurrentProcedureCall(self, call: ConcurrentProcedureCall) -> None:
 		"""
 		Write the label, if any, of a concurrent procedure call.
@@ -3642,6 +3723,7 @@ class VHDLWriter(Visitor):
 		:param call: The procedure call.
 		"""
 		self._WriteStatementStart(call)
+		self._WritePostponed(call)
 
 	def VisitConcurrentSimpleSignalAssignment(self, assignment: ConcurrentSimpleSignalAssignment) -> None:
 		"""
@@ -3652,6 +3734,7 @@ class VHDLWriter(Visitor):
 		:param assignment: The signal assignment.
 		"""
 		self._WriteStatementStart(assignment)
+		self._WritePostponed(assignment)
 
 	def VisitConcurrentSelectedSignalAssignment(self, assignment: ConcurrentSelectedSignalAssignment) -> None:
 		"""
@@ -3662,6 +3745,7 @@ class VHDLWriter(Visitor):
 		:param assignment: The signal assignment.
 		"""
 		self._WriteStatementStart(assignment)
+		self._WritePostponed(assignment)
 		self._Write(f"{self._Keyword(ReservedWord.With)} ")
 		self._minimum = OperatorPrecedence.Range
 
@@ -3674,6 +3758,7 @@ class VHDLWriter(Visitor):
 		:param assignment: The signal assignment.
 		"""
 		self._WriteStatementStart(assignment)
+		self._WritePostponed(assignment)
 
 	def VisitConcurrentAssertStatement(self, assertion: ConcurrentAssertStatement) -> None:
 		"""
@@ -3684,6 +3769,7 @@ class VHDLWriter(Visitor):
 		:param assertion: The assertion.
 		"""
 		self._WriteStatementStart(assertion)
+		self._WritePostponed(assertion)
 		self._Write(f"{self._Keyword(ReservedWord.Assert)} ")
 		self._minimum = OperatorPrecedence.Range
 
@@ -3759,6 +3845,8 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``inner : block`` ... ``begin`` ... ``end block inner;``
 
+		A guard condition follows the reserved word ``block`` (:meth:`VisitGuardCondition`).
+
 		:param block:            The block statement.
 		:raises VHDLWriterError: If the block statement has no label.
 		"""
@@ -3766,7 +3854,29 @@ class VHDLWriter(Visitor):
 			raise VHDLWriterError("Block statement has no label.", block)
 
 		self._WriteStatementStart(block)
-		self._Write(f"{self._Keyword(ReservedWord.Block)}\n")
+		self._Write(self._Keyword(ReservedWord.Block))
+		if block.GuardCondition is None:
+			self._Write("\n")
+			self._indentation += 1
+
+	def VisitGuardCondition(self, block: ConcurrentBlockStatement) -> None:
+		"""
+		Write the left parenthesis of the guard condition of a block statement.
+
+		**Format:** ``inner : block (enable = '1')``
+
+		:param block: The block statement.
+		"""
+		self._Write(" (")
+		self._minimum = OperatorPrecedence.Range
+
+	def DepartGuardCondition(self, block: ConcurrentBlockStatement) -> None:
+		"""
+		Write the right parenthesis of the guard condition of a block statement; its header and declarations are indented.
+
+		:param block: The block statement.
+		"""
+		self._Write(")\n")
 		self._indentation += 1
 
 	def VisitIfGenerateStatement(self, statement: IfGenerateStatement) -> None:

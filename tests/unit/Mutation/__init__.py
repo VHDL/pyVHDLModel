@@ -40,7 +40,7 @@ from pyVHDLModel.Base       import Mode
 from pyVHDLModel.Interface  import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem, \
                                    ParameterConstantInterfaceItem
 from pyVHDLModel.Object     import Constant, Signal, Variable
-from pyVHDLModel.Subprogram import Function, Procedure
+from pyVHDLModel.Subprogram import Function, FunctionDeclaration, Procedure, ProcedureDeclaration
 
 from tests.unit             import _subtypeSymbol
 
@@ -70,11 +70,11 @@ def _variable(*identifiers: str) -> Variable:
 
 
 def _function(identifier: str) -> Function:
-	return Function(identifier, _subtypeSymbol("integer"))
+	return FunctionDeclaration(identifier, _subtypeSymbol("integer"))
 
 
 def _procedure(identifier: str) -> Procedure:
-	return Procedure(identifier)
+	return ProcedureDeclaration(identifier)
 
 
 _LOOKUP_TABLES = (

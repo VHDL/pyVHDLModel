@@ -89,7 +89,8 @@ if TYPE_CHECKING:
 	from pyVHDLModel.Configuration import EntityAspectEntity, EntityAspectConfiguration, EntityAspectOpen, \
 	                                      BindingIndication, AllInstantiationList, OthersInstantiationList, \
 	                                      ComponentConfiguration, BlockConfiguration
-	from pyVHDLModel.Declaration   import Attribute, AttributeSpecification, Alias
+	from pyVHDLModel.Declaration   import Attribute, AttributeSpecification, AllEntityNameList, OthersEntityNameList, \
+	                                      Alias
 	from pyVHDLModel.DesignUnit    import Reference, LibraryClause, UseClause, ContextReference, DesignUnit, Context, \
 	                                      Package, PackageBody, Entity, Architecture, Configuration, Component
 	from pyVHDLModel.Expression    import NullLiteral, EnumerationLiteral, IntegerLiteral, FloatingPointLiteral, \
@@ -109,7 +110,7 @@ if TYPE_CHECKING:
 	                                      ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
 	                                      ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
 	                                      ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
-	                                      GenericFunctionInterfaceItem
+	                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
 	from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 	from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
 	                                      AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
@@ -128,11 +129,14 @@ if TYPE_CHECKING:
 	                                      ElseBranch, IfStatement, SequentialCase, Case, OthersCase, CaseStatement, \
 	                                      LoopStatement, EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, \
 	                                      LoopControlStatement, NextStatement, ExitStatement
-	from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, SubprogramSignature
+	from pyVHDLModel.Subprogram    import SubprogramBodyMixin, Function, ProcedureDeclaration, ProcedureBody, \
+	                                      FunctionDeclaration, FunctionBody, OperatorDeclaration, OperatorBody, \
+	                                      SubprogramSignature
 	from pyVHDLModel.Symbol        import Symbol, SubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
 	                                      ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
 	                                      ArrayElementConstraint, RecordElementConstraint, AggregateSymbol, \
-	                                      ArrayElementResolution, RecordResolution, RecordElementResolution
+	                                      ArrayElementResolution, RecordResolution, RecordElementResolution, \
+	                                      SubprogramBoxSymbol
 	from pyVHDLModel.Type          import AnonymousType, Subtype, EnumeratedType, IntegerType, RealType, PhysicalType, \
 	                                      ArrayType, RecordTypeElement, RecordType, AccessType, FileType, ProtectedType, \
 	                                      ProtectedTypeBody
@@ -287,8 +291,8 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitIs(
 		self,
-		element: ModeViewDeclaration | Alias | AttributeSpecification | File | Subprogram | Architecture | Configuration |
-		         ProcessStatement | CaseStatement
+		element: ModeViewDeclaration | Alias | AttributeSpecification | File | SubprogramBodyMixin | Architecture |
+		         Configuration | ProcessStatement | CaseStatement
 	) -> None:
 		"""
 		Visit the reserved word ``is`` between the header and the body of a declaration or statement, or before the file
@@ -320,8 +324,8 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitBegin(
 		self,
-		element: Subprogram | Entity | Architecture | ProcessStatement | ConcurrentBlockStatement | GenerateBranch |
-		         ConcurrentCase | ForGenerateStatement
+		element: SubprogramBodyMixin | Entity | Architecture | ProcessStatement | ConcurrentBlockStatement |
+		         GenerateBranch | ConcurrentCase | ForGenerateStatement
 	) -> None:
 		"""
 		Visit the reserved word ``begin`` between the declarative part and the statement part of an element.
@@ -334,14 +338,14 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		element: Context | Package | PackageBody | Entity | Architecture | Configuration | Component |
 		         ModeViewDeclaration | PhysicalType | RecordType | ProtectedType | ProtectedTypeBody | BlockConfiguration |
 		         ComponentConfiguration | ProcessStatement | ConcurrentBlockStatement | IfGenerateStatement |
-		         CaseGenerateStatement | ForGenerateStatement | IfStatement | CaseStatement | LoopStatement | Subprogram
+		         CaseGenerateStatement | ForGenerateStatement | IfStatement | CaseStatement | LoopStatement |
+		         SubprogramBodyMixin
 	) -> None:
 		"""
 		Visit the end of an element: the reserved word ``end``, the reserved words of the element and its name or label.
 
 		The reserved words after ``end`` are the class constant ``_END_KEYWORDS`` of the element's class;
-		``_END_KEYWORDS_OPTIONAL`` tells if they are optional. A subprogram reports it whether it's written as a subprogram
-		body or as a subprogram declaration.
+		``_END_KEYWORDS_OPTIONAL`` tells if they are optional.
 
 		:param element: The element.
 		"""
@@ -893,6 +897,20 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		Depart from a group of targets written as an aggregate, after its element associations.
 
 		:param symbol: The group of targets.
+		"""
+
+	def VisitSubprogramBoxSymbol(self, symbol: SubprogramBoxSymbol) -> None:
+		"""
+		Visit the box (``<>``) of an interface subprogram default.
+
+		:param symbol: The subprogram box symbol.
+		"""
+
+	def DepartSubprogramBoxSymbol(self, symbol: SubprogramBoxSymbol) -> None:
+		"""
+		Depart from the box (``<>``) of an interface subprogram default.
+
+		:param symbol: The subprogram box symbol.
 		"""
 
 	def VisitAssociationItem(self, item: AssociationItem) -> None:
@@ -2010,6 +2028,34 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param specification: The attribute specification.
 		"""
 
+	def VisitAllEntityNameList(self, entityNameList: AllEntityNameList) -> None:
+		"""
+		Visit an ``all`` entity name list.
+
+		:param entityNameList: The entity name list.
+		"""
+
+	def DepartAllEntityNameList(self, entityNameList: AllEntityNameList) -> None:
+		"""
+		Depart from an ``all`` entity name list.
+
+		:param entityNameList: The entity name list.
+		"""
+
+	def VisitOthersEntityNameList(self, entityNameList: OthersEntityNameList) -> None:
+		"""
+		Visit an ``others`` entity name list.
+
+		:param entityNameList: The entity name list.
+		"""
+
+	def DepartOthersEntityNameList(self, entityNameList: OthersEntityNameList) -> None:
+		"""
+		Depart from an ``others`` entity name list.
+
+		:param entityNameList: The entity name list.
+		"""
+
 	def VisitFormalParameterList(self, element: WithParametersMixin) -> None:
 		"""
 		Visit the formal parameter list of a subprogram, before its first parameter.
@@ -2038,32 +2084,88 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param element: The element with a generic map aspect.
 		"""
 
-	def VisitProcedure(self, procedure: Procedure) -> None:
+	def VisitProcedureDeclaration(self, procedure: ProcedureDeclaration) -> None:
 		"""
-		Visit a procedure declaration or body, before its generic clause.
+		Visit a procedure declaration, before its generic clause.
 
-		:param procedure: The procedure.
-		"""
-
-	def DepartProcedure(self, procedure: Procedure) -> None:
-		"""
-		Depart from a procedure declaration or body, after its statements.
-
-		:param procedure: The procedure.
+		:param procedure: The procedure declaration.
 		"""
 
-	def VisitFunction(self, function: Function) -> None:
+	def DepartProcedureDeclaration(self, procedure: ProcedureDeclaration) -> None:
 		"""
-		Visit a function declaration or body, before its generic clause.
+		Depart from a procedure declaration, after its terminator.
 
-		:param function: The function.
+		:param procedure: The procedure declaration.
 		"""
 
-	def DepartFunction(self, function: Function) -> None:
+	def VisitProcedureBody(self, procedure: ProcedureBody) -> None:
 		"""
-		Depart from a function declaration or body, after its statements.
+		Visit a procedure body, before its generic clause.
 
-		:param function: The function.
+		:param procedure: The procedure body.
+		"""
+
+	def DepartProcedureBody(self, procedure: ProcedureBody) -> None:
+		"""
+		Depart from a procedure body, after its terminator.
+
+		:param procedure: The procedure body.
+		"""
+
+	def VisitFunctionDeclaration(self, function: FunctionDeclaration) -> None:
+		"""
+		Visit a function declaration, before its generic clause.
+
+		:param function: The function declaration.
+		"""
+
+	def DepartFunctionDeclaration(self, function: FunctionDeclaration) -> None:
+		"""
+		Depart from a function declaration, after its terminator.
+
+		:param function: The function declaration.
+		"""
+
+	def VisitFunctionBody(self, function: FunctionBody) -> None:
+		"""
+		Visit a function body, before its generic clause.
+
+		:param function: The function body.
+		"""
+
+	def DepartFunctionBody(self, function: FunctionBody) -> None:
+		"""
+		Depart from a function body, after its terminator.
+
+		:param function: The function body.
+		"""
+
+	def VisitOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Visit an operator declaration, before its generic clause.
+
+		:param operator: The operator declaration.
+		"""
+
+	def DepartOperatorDeclaration(self, operator: OperatorDeclaration) -> None:
+		"""
+		Depart from an operator declaration, after its terminator.
+
+		:param operator: The operator declaration.
+		"""
+
+	def VisitOperatorBody(self, operator: OperatorBody) -> None:
+		"""
+		Visit an operator body, before its generic clause.
+
+		:param operator: The operator body.
+		"""
+
+	def DepartOperatorBody(self, operator: OperatorBody) -> None:
+		"""
+		Depart from an operator body, after its terminator.
+
+		:param operator: The operator body.
 		"""
 
 	def VisitGenericProcedureInterfaceItem(self, item: GenericProcedureInterfaceItem) -> None:
@@ -2075,7 +2177,7 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def DepartGenericProcedureInterfaceItem(self, item: GenericProcedureInterfaceItem) -> None:
 		"""
-		Depart from a generic procedure, after its parameters.
+		Depart from a generic procedure, after its parameters and its default.
 
 		:param item: The generic procedure.
 		"""
@@ -2089,9 +2191,16 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def DepartGenericFunctionInterfaceItem(self, item: GenericFunctionInterfaceItem) -> None:
 		"""
-		Depart from a generic function, after its return type.
+		Depart from a generic function, after its return type and its default.
 
 		:param item: The generic function.
+		"""
+
+	def VisitInterfaceSubprogramDefault(self, item: GenericSubprogramInterfaceItemMixin) -> None:
+		"""
+		Visit the interface subprogram default of a generic subprogram, before its subprogram name or box.
+
+		:param item: The generic subprogram.
 		"""
 
 	def VisitProcedureInstantiation(self, instantiation: ProcedureInstantiation) -> None:
@@ -2712,7 +2821,7 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitConcurrentBlockStatement(self, block: ConcurrentBlockStatement) -> None:
 		"""
-		Visit a block statement, before its generic clause.
+		Visit a block statement, before its guard condition and its generic clause.
 
 		:param block: The block statement.
 		"""
@@ -2720,6 +2829,20 @@ class Visitor(metaclass=ExtendedType, slots=True):
 	def DepartConcurrentBlockStatement(self, block: ConcurrentBlockStatement) -> None:
 		"""
 		Depart from a block statement, after its last statement.
+
+		:param block: The block statement.
+		"""
+
+	def VisitGuardCondition(self, block: ConcurrentBlockStatement) -> None:
+		"""
+		Visit the guard condition of a block statement, before its expression.
+
+		:param block: The block statement.
+		"""
+
+	def DepartGuardCondition(self, block: ConcurrentBlockStatement) -> None:
+		"""
+		Depart from the guard condition of a block statement, after its expression.
 
 		:param block: The block statement.
 		"""

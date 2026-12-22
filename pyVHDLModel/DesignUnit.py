@@ -36,7 +36,7 @@ Design units are contexts, entities, architectures, packages and their bodies as
 """
 from __future__                import annotations
 
-from typing                    import TYPE_CHECKING, ClassVar, Generator, Iterable, Union, Optional as Nullable
+from typing                    import TYPE_CHECKING, ClassVar, Generator, Iterable, Union, Optional as Nullable, Self
 
 from pyTooling.Common          import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators      import export, readonly
@@ -48,7 +48,7 @@ from pyVHDLModel.Common        import AllowBlackboxMixin
 from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError, DeferredConstantWarning, \
                                       NotImplementedWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
-                                      normalizedIdentifiersOf, ReservedWord
+                                      CopyMixin, ReservedWord
 from pyVHDLModel.Name          import Name
 from pyVHDLModel.Namespace     import Namespace
 from pyVHDLModel.Regions       import DeclarativeRegionMixin, ConcurrentDeclarationRegionMixin, WithGenericsMixin, \
@@ -57,14 +57,15 @@ from pyVHDLModel.Symbol        import Symbol, PackageSymbol, EntitySymbol, Libra
 from pyVHDLModel.Interface     import GenericInterfaceItemMixin, PortInterfaceItemMixin, GenericGroup, PortGroup, \
                                       GenericPackageInterfaceItem
 from pyVHDLModel.Object        import DeferredConstant
-from pyVHDLModel.Type          import AnonymousType, Subtype, RecordType
+from pyVHDLModel.Type          import AnonymousType, Subtype
 from pyVHDLModel.Concurrent    import ConcurrentStatement, ConcurrentStatementsMixin
 from pyVHDLModel.Configuration import BlockConfiguration
 from pyVHDLModel.Visitor       import Visitor
 
 if TYPE_CHECKING:
-	from pyVHDLModel.Expression  import BinaryExpression, UnaryExpression
-	from pyVHDLModel.Name        import SelectedName, SimpleName
+	from pyVHDLModel.Expression    import BinaryExpression, UnaryExpression
+	from pyVHDLModel.Instantiation import PackageInstantiation
+	from pyVHDLModel.Name          import SelectedName, SimpleName
 
 
 @export
@@ -80,7 +81,8 @@ class Reference(ModelEntity):
 	   * :class:`Context reference <pyVHDLModel.DesignUnit.ContextReference>`
 	"""
 
-	_symbols:       list[Symbol]  #: List of all symbols referenced by this clause.
+	_RESERVED_WORD: ClassVar[ReservedWord]  #: The reserved word introducing the clause.
+	_symbols:       list[Symbol]            #: List of all symbols referenced by this clause.
 
 	def __init__(self, symbols: Iterable[Symbol], parent: Nullable[ModelEntity] = None) -> None:
 		"""
@@ -92,6 +94,16 @@ class Reference(ModelEntity):
 		super().__init__(parent)
 
 		self._symbols = list(symbols)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this reference, e.g. as a context item of a copied package.
+
+		The copy has no parent. Its symbols are copies of this reference's symbols.
+
+		:returns: The new reference.
+		"""
+		return self._ModelClass()([symbol.Copy() for symbol in self._symbols])
 
 	@readonly
 	def Symbols(self) -> list[Symbol]:
@@ -114,6 +126,17 @@ class Reference(ModelEntity):
 
 			symbol.Visit(visitor)
 
+	def __str__(self) -> str:
+		"""
+		Formats the reference with the names of its symbols.
+
+		**Format:** ``use ieee.std_logic_1164.all, ieee.numeric_std.all``
+
+		:returns: Formatted reference.
+		"""
+		names = ", ".join(str(symbol._name) for symbol in self._symbols)
+		return f"{self._RESERVED_WORD} {names}"
+
 
 @export
 class LibraryClause(Reference):
@@ -126,6 +149,8 @@ class LibraryClause(Reference):
 
 	      library std, ieee;
 	"""
+
+	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Library  #: The reserved word introducing the clause.
 
 	@readonly
 	def Symbols(self) -> list[LibraryReferenceSymbol]:
@@ -158,9 +183,11 @@ class LibraryClause(Reference):
 
 
 @export
-class UseClause(Reference):
+class UseClause(Reference, CopyMixin):
 	"""
 	Represents a use clause.
+
+	A use clause is a context item and a declared item; as declared item, a package instantiation can copy it.
 
 	.. admonition:: Example
 
@@ -168,6 +195,28 @@ class UseClause(Reference):
 
 	      use std.text_io.all, ieee.numeric_std.all;
 	"""
+
+	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Use  #: The reserved word introducing the clause.
+
+	def __init__(self, symbols: Iterable[Symbol], parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes a use clause by taking a list of symbols and a parent reference.
+
+		:param symbols: A list of symbols this use clause references to.
+		:param parent:  Optional, reference to the logical parent in the model hierarchy. Default: ``None``, no parent.
+		"""
+		super().__init__(symbols, parent)
+		CopyMixin.__init__(self)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this use clause.
+
+		The copy has no parent. Its symbols are copies of this use clause's symbols.
+
+		:returns: The new use clause.
+		"""
+		return self._ModelClass()([symbol.Copy() for symbol in self._symbols])
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
@@ -206,6 +255,8 @@ class ContextReference(Reference):
 
 	      context ieee.ieee_std_context;
 	"""
+
+	_RESERVED_WORD: ClassVar[ReservedWord] = ReservedWord.Context  #: The reserved word introducing the clause.
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -900,7 +951,8 @@ class Package(
 	WithGenericsMixin,
 	ConcurrentDeclarationRegionMixin,
 	WithoutStatementsMixin,
-	AllowBlackboxMixin
+	AllowBlackboxMixin,
+	CopyMixin
 ):
 	"""
 	Represents a package declaration.
@@ -966,6 +1018,7 @@ class Package(
 		)
 		WithGenericsMixin.__init__(self, genericItems, genericGroups)
 		AllowBlackboxMixin.__init__(self, allowBlackbox)
+		CopyMixin.__init__(self)
 
 		self._packageBody = None
 
@@ -976,6 +1029,43 @@ class Package(
 	def Parent(self, parent: ModelEntity) -> None:
 		ModelEntity.Parent.fset(self, parent)
 		self._ConnectParentNamespace(parent)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this package declaration.
+
+		The copy has no parent. Its context items, generics and declared items are copies of this package's context items,
+		generics and declared items, the generics grouped as these are.
+
+		:returns: The new package declaration.
+		"""
+		genericItems, genericGroups = self._CopyGenericItems()
+		return self._ModelClass()(
+			self._identifier,
+			[item.Copy() for item in self._contextItems],
+			genericItems,
+			[item.Copy() for item in self._declaredItems],
+			documentation=self._documentation,
+			allowBlackbox=self._allowBlackbox,
+			genericGroups=genericGroups
+		)
+
+	def MapReferences(self, original: Package, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of the type marks of this copy's generics to what those of its original denote in a package
+		instantiation.
+
+		The copies of the declared items are copies of the package instantiation
+		(:attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`), which map their own
+		references.
+
+		:param original: The package this package is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		for originalItem, item in zip(original._genericItems, self._genericItems):
+			item.MapReferences(originalItem, instance)
 
 	@readonly
 	def PackageBody(self) -> Nullable[PackageBody]:
@@ -1018,7 +1108,7 @@ class Package(
 		Iterate the declarations of this package a use clause can make potentially visible.
 
 		These are the declared items; an incomplete type is completed by its full type declaration, so it's skipped. Each
-		declaration is visible by its normalized identifiers (:func:`~pyVHDLModel.Base.normalizedIdentifiersOf`) and brings
+		declaration is visible by its normalized identifiers (``NormalizedIdentifiers``) and brings
 		the declarations it implies along (:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. the
 		enumeration literals of a type (:meth:`~pyVHDLModel.Namespace.Namespace.AddImports`).
 
@@ -1036,15 +1126,15 @@ class Package(
 
 		These are the declarations of the package with the member's identifier, e.g. all overloads of a subprogram, and the
 		declarations they imply with the member's designator
-		(:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. an enumeration literal or a range record
-		(IEEE Std 1076-2019, 12.4). Each is visible by the member's identifier and brings the declarations of
+		(:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. an enumeration literal (IEEE Std
+		1076-2008, 12.4). Each is visible by the member's identifier and brings the declarations of
 		:meth:`IterateMemberImplicitDeclarations` along.
 
 		:param memberIdentifier: The normalized (lower case) identifier of the package member.
 		:returns:                A generator to iterate the declarations, in declaration order.
 		"""
 		for declaration in self.IterateDeclarations():
-			if memberIdentifier in normalizedIdentifiersOf(declaration):
+			if memberIdentifier in declaration.NormalizedIdentifiers:
 				yield declaration
 
 			for implicitDeclaration in declaration.IterateImplicitDeclarations():
@@ -1056,9 +1146,7 @@ class Package(
 		Iterate the declarations a use clause naming a package member makes potentially visible along with the member.
 
 		A type brings its enumeration literals or physical units along (IEEE Std 1076-2008, 12.4), a subtype those of its
-		base type: the known base type, else the type its type marks lead to, followed by simple names in the package. The
-		range record of a scalar type isn't brought along (IEEE Std 1076-2019, 12.4), but its implicit operations are
-		(:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`).
+		base type: the known base type, else the type its type marks lead to, followed by simple names in the package.
 
 		:param member: A declaration of this package (:meth:`IterateMemberDeclarations`).
 		:returns:      A generator to iterate the implied declarations, in declaration order.
@@ -1075,9 +1163,7 @@ class Package(
 				baseType = None
 
 		if baseType is not None:
-			for declaration in baseType.IterateImplicitDeclarations():
-				if not isinstance(declaration, RecordType):
-					yield declaration
+			yield from baseType.IterateImplicitDeclarations()
 
 	def FindMemberDeclarations(self, normalizedIdentifier: str) -> tuple[ModelEntity, ...]:
 		"""
@@ -1095,27 +1181,31 @@ class Package(
 
 	def FindDependentDeclarations(self) -> tuple[ModelEntity, ...]:
 		"""
-		Return the declared items of this generic package, which depend on a generic.
+		Return the declared items of this generic package and of its package body, which depend on a generic.
 
-		A package instantiation copies them and shares the others with the uninstantiated package
+		A package instantiation copies them and shares the others with the uninstantiated package and its package body
 		(:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`). The names
 		aren't resolved yet, so the rule works on the designators an item names (:class:`DesignatorCollector`), in its
-		type marks, subtype indications, default expressions, signatures and constraints alike. A designator is dependent,
-		if it's the identifier of a generic, or of a dependent declared item. An algorithm and an example are in
-		:ref:`analyze/genericcopies`.
+		type marks, subtype indications, default expressions, signatures and constraints alike, and in the declared items
+		and statements of a subprogram body. A designator is dependent, if it's the identifier of a generic, or of a
+		dependent declared item. An algorithm and an example are in :ref:`analyze/genericcopies`.
 
 		.. rubric:: Algorithm
 
 		1. Collect the identifiers of the generics as dependent designators.
-		2. Iterate the declared items in declaration order, until no item is added: an item naming a dependent designator
-		   is dependent, its identifiers become dependent designators. A later declaration naming an earlier one is found
-		   in the same pass, an access type naming the full type of an incomplete type in the next one.
-		3. A dependent use clause (``use fixed_pkg.all;`` of a generic package ``fixed_pkg``) makes the dependent
+		2. Iterate the declared items of the package, then those of its package body (:attr:`PackageBody`), in declaration
+		   order, until no item is added: an item naming a dependent designator is dependent, its identifiers become
+		   dependent designators. A later declaration naming an earlier one is found in the same pass, an access type
+		   naming the full type of an incomplete type in the next one.
+		3. A dependent declared item of the package body completes the declarations of the package with its identifier,
+		   e.g. a subprogram body its subprogram declaration, a constant its deferred constant: these are dependent too.
+		4. A dependent use clause (``use fixed_pkg.all;`` of a generic package ``fixed_pkg``) makes the dependent
 		   designators of the generic package's uninstantiated package potentially visible: its generics and its dependent
 		   declarations become dependent designators. If the uninstantiated package isn't found, each later declared item
 		   naming anything is dependent.
 
-		:returns: Tuple of dependent declared items in declaration order, without use clauses.
+		:returns: Tuple of dependent declared items in declaration order, the package's first, then its package body's,
+		          without use clauses.
 		"""
 		from pyVHDLModel import Library
 
@@ -1144,21 +1234,29 @@ class Package(
 
 		dependentDesignators = set()
 		for genericItem in self._genericItems:
-			dependentDesignators.update(normalizedIdentifiersOf(genericItem))
+			dependentDesignators.update(genericItem.NormalizedIdentifiers)
 
+		bodyItems =     () if self._packageBody is None else tuple(self._packageBody._declaredItems)
+		items =         (*self._declaredItems, *bodyItems)
 		designatorsOf = {}
-		for item in self._declaredItems:
+		for item in items:
 			collector = DesignatorCollector()
 			item.Visit(collector)
 			designatorsOf[item] = collector._designators
 
-		dependents =       {}
-		opaqueUseClauses = set()
-		isChanged =        True
+		completableIdentifiersOf = {
+			item: item.NormalizedIdentifiers for item in self._declaredItems
+			if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin))
+		}
+
+		dependents =           {}
+		completedDesignators = set()
+		opaqueUseClauses =     set()
+		isChanged =            True
 		while isChanged:
 			isChanged =             False
 			isEverythingDependent = False
-			for item in self._declaredItems:
+			for item in items:
 				if item in opaqueUseClauses:
 					isEverythingDependent = True
 					continue
@@ -1169,14 +1267,18 @@ class Package(
 				if isEverythingDependent:
 					if len(designators) == 0:
 						continue
-				elif dependentDesignators.isdisjoint(designators):
+				elif dependentDesignators.isdisjoint(designators) and (
+					item not in completableIdentifiersOf or completedDesignators.isdisjoint(completableIdentifiersOf[item])
+				):
 					continue
 
 				dependents[item] = None
 				isChanged =        True
 				if not isinstance(item, UseClause):
 					if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin)):
-						dependentDesignators.update(normalizedIdentifiersOf(item))
+						dependentDesignators.update(item.NormalizedIdentifiers)
+						if item._parent is not self:
+							completedDesignators.update(item.NormalizedIdentifiers)
 
 					continue
 
@@ -1193,16 +1295,19 @@ class Package(
 						break
 
 					for genericItem in uninstantiatedPackage._genericItems:
-						dependentDesignators.update(normalizedIdentifiersOf(genericItem))
+						dependentDesignators.update(genericItem.NormalizedIdentifiers)
 
 					for declaration in uninstantiatedPackage.FindDependentDeclarations():
-						if isinstance(declaration, (NamedEntityMixin, MultipleNamedEntityMixin)):
-							dependentDesignators.update(normalizedIdentifiersOf(declaration))
+						if (
+							declaration._parent is uninstantiatedPackage
+							and isinstance(declaration, (NamedEntityMixin, MultipleNamedEntityMixin))
+						):
+							dependentDesignators.update(declaration.NormalizedIdentifiers)
 
 				if item in opaqueUseClauses:
 					isEverythingDependent = True
 
-		return tuple(item for item in self._declaredItems if item in dependents and not isinstance(item, UseClause))
+		return tuple(item for item in items if item in dependents and not isinstance(item, UseClause))
 
 	def DenoteBy(
 		self,
@@ -1226,7 +1331,8 @@ class Package(
 		"""
 		Index a declared item, which a concurrent declaration region doesn't handle itself.
 
-		A deferred constant is added to :attr:`_deferredConstants`.
+		A deferred constant is added to :attr:`_deferredConstants` (indexed by each of its normalized identifiers). Other
+		items are passed to the hook of the base class.
 
 		:param item: The declared item.
 		"""
@@ -1322,7 +1428,13 @@ class Package(
 
 
 @export
-class PackageBody(SecondaryUnit, DesignUnitWithContextMixin, ConcurrentDeclarationRegionMixin, WithoutStatementsMixin):
+class PackageBody(
+	SecondaryUnit,
+	DesignUnitWithContextMixin,
+	ConcurrentDeclarationRegionMixin,
+	WithoutStatementsMixin,
+	CopyMixin
+):
 	"""
 	Represents a package body declaration.
 
@@ -1373,8 +1485,26 @@ class PackageBody(SecondaryUnit, DesignUnitWithContextMixin, ConcurrentDeclarati
 			self, self._normalizedIdentifier, declaredItems, self._CONTINUES_PARENT_REGION
 		)
 
+		CopyMixin.__init__(self)
+
 		self._package = packageSymbol
 		packageSymbol.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this package body.
+
+		The copy has no parent. Its package symbol, context items and declared items are copies of this package body's
+		package symbol, context items and declared items.
+
+		:returns: The new package body.
+		"""
+		return self._ModelClass()(
+			self._package.Copy(),
+			[item.Copy() for item in self._contextItems],
+			[item.Copy() for item in self._declaredItems],
+			self._documentation
+		)
 
 	@readonly
 	def Package(self) -> PackageSymbol:
@@ -1798,7 +1928,8 @@ class Component(
 	WithPortsMixin,
 	DeclarativeRegionMixin,
 	WithoutStatementsMixin,
-	AllowBlackboxMixin
+	AllowBlackboxMixin,
+	CopyMixin
 ):
 	"""
 	Represents a component declaration.
@@ -1867,6 +1998,7 @@ class Component(
 		WithGenericsMixin.__init__(self, genericItems, genericGroups)
 		WithPortsMixin.__init__(self, portItems, portGroups)
 		AllowBlackboxMixin.__init__(self, allowBlackbox)
+		CopyMixin.__init__(self)
 
 		self._isBlackbox = None
 		self._entity =     None
@@ -1875,6 +2007,40 @@ class Component(
 	def Parent(self, parent: ModelEntity) -> None:
 		ModelEntity.Parent.fset(self, parent)
 		self._ConnectParentNamespace(parent)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this component declaration.
+
+		The copy has no parent and isn't linked to an entity. Its generics and ports are copies of this component's
+		generics and ports, grouped as these are.
+
+		:returns: The new component declaration.
+		"""
+		genericItems, genericGroups = self._CopyGenericItems()
+		portItems, portGroups =       self._CopyPortItems()
+		return self._ModelClass()(
+			self._identifier,
+			genericItems,
+			portItems,
+			documentation=self._documentation,
+			allowBlackbox=self._allowBlackbox,
+			genericGroups=genericGroups,
+			portGroups=portGroups
+		)
+
+	def MapReferences(self, original: Component, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of the type marks of this copy's generics and ports to what those of its original denote in a
+		package instantiation.
+
+		:param original: The component this component is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		for originalItem, item in zip(original._Declarations(), self._Declarations()):
+			item.MapReferences(originalItem, instance)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

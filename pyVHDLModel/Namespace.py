@@ -43,7 +43,7 @@ from pyTooling.Decorators  import export, readonly
 from pyTooling.MetaClasses import ExtendedType
 from pyTooling.Warning     import WarningCollector
 
-from pyVHDLModel.Base      import ModelEntity, normalizedIdentifiersOf
+from pyVHDLModel.Base      import ModelEntity
 from pyVHDLModel.Object    import Obj, Signal, Constant, Variable
 from pyVHDLModel.Symbol    import ComponentInstantiationSymbol, Symbol, PossibleReference
 from pyVHDLModel.Exception import DuplicateDeclarationWarning, NotInNamespaceError
@@ -406,8 +406,10 @@ class Namespace(Generic[K, O]):
 		An item imported into a namespace (e.g. by a use clause) is no declaration of that namespace's region: it's kept
 		apart (:meth:`AddImport`), so it never clashes with a declaration, and a lookup finds the declaration first.
 
-		The enumeration literals of an enumerated type, the units of a physical type and the range record of a scalar type
-		are added as implicit declarations (:meth:`AddImplicitDeclarations`).
+		The enumeration literals of an enumerated type and the units of a physical type are added as implicit declarations
+		(:meth:`AddImplicitDeclarations`). They are declarations of the region too (IEEE Std 1076-2008, 12.3): an
+		enumeration literal or a physical unit of the identifier is reported as well, unless both declarations are
+		overloadable.
 
 		:param normalizedIdentifier:           The normalized (lower case) identifier being declared.
 		:param element:                        The declared item.
@@ -423,7 +425,14 @@ class Namespace(Generic[K, O]):
 			# `existing is element` means the region is being re-indexed, not that the name is declared twice.
 			isReindex =  existing is element
 			isOverload = overloadable and existing is not None and existing.IsOverloadable
-			if existing is not None and not isReindex and not isOverload:
+			if existing is None or isReindex or isOverload:
+				existing = None
+				for declaration in namespace._implicitDeclarations.get(normalizedIdentifier, ()):
+					if declaration._parent is not element and not (overloadable and declaration.IsOverloadable):
+						existing = declaration
+						break
+
+			if existing is not None:
 				WarningCollector.Raise(DuplicateDeclarationWarning(
 					f"Identifier '{normalizedIdentifier}' is already used for a declaration in '{namespace._name}'.",
 					identifier=element.GetIdentifier(normalizedIdentifier),
@@ -443,11 +452,18 @@ class Namespace(Generic[K, O]):
 		Add the declarations an element of this namespace's region implies (:data:`ImplicitDeclarations`).
 
 		These are the declarations of :meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`, e.g. the
-		enumeration literals of an enumerated type. :meth:`AddElement` adds those of a declared item; an element, which
-		isn't declared, adds its own, e.g. an anonymous type of ``std.standard`` its range record. Adding them again
+		enumeration literals of an enumerated type; :meth:`AddElement` adds those of a declared item. Adding them again
 		changes nothing.
 
-		:param element: The element implying the declarations.
+		An enumeration literal or a physical unit, whose designator is already used for a declaration of the declarative
+		region (:meth:`AddElement`), also for an enumeration literal or a physical unit of another type, is reported,
+		unless both declarations are overloadable (IEEE Std 1076-2008, 12.3).
+
+		:param element:                        The element implying the declarations.
+		:raises UnhandledCriticalWarningError: If the designator of an implied declaration is already used for a
+		                                       declaration in the declarative region and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 		"""
 		for declaration in element.IterateImplicitDeclarations():
 			normalizedDesignator = declaration.NormalizedDesignator
@@ -455,19 +471,46 @@ class Namespace(Generic[K, O]):
 				self._implicitDeclarations[normalizedDesignator] = [declaration]
 			elif not any(existing is declaration for existing in declarations):
 				declarations.append(declaration)
+			else:
+				continue
+
+			isOverloadable = declaration.IsOverloadable
+			namespace =      self
+			while namespace is not None:
+				existing = namespace._elements.get(normalizedDesignator)
+				if existing is None or (isOverloadable and existing.IsOverloadable):
+					existing = None
+					for other in namespace._implicitDeclarations.get(normalizedDesignator, ()):
+						if other is not declaration and not (isOverloadable and other.IsOverloadable):
+							existing = other
+							break
+
+				if existing is not None:
+					WarningCollector.Raise(DuplicateDeclarationWarning(
+						f"Identifier '{normalizedDesignator}' is already used for a declaration in '{namespace._name}'.",
+						identifier=declaration.GetIdentifier(normalizedDesignator),
+						namespace=namespace,
+						element=declaration,
+						existing=existing
+					))
+					break
+
+				namespace = namespace._parentNamespace if namespace._sharesRegionWithParent else None
 
 	def RemoveElement(self, normalizedIdentifier: K, element: O) -> None:
 		"""
 		Remove a declared item from this namespace.
 
-		The enumeration literals, physical units and the range record declared by the item are removed too, as are the
-		implicit operations of the item and of its range record.
+		The enumeration literals and physical units declared by the item, which this namespace holds, are removed too, as
+		are the implicit operations of the item and of its range record.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier of the declared item.
 		:param element:              The declared item.
 		:raises NotInNamespaceError: If the identifier isn't declared in this namespace.
 		:raises NotInNamespaceError: If the identifier refers to another element, e.g. a duplicate declaration.
 		"""
+		from pyVHDLModel.Type import ScalarType
+
 		if (existing := self._elements.get(normalizedIdentifier)) is None:
 			raise NotInNamespaceError(
 				f"Namespace '{self._name}' has no element '{normalizedIdentifier}'.",
@@ -485,16 +528,19 @@ class Namespace(Generic[K, O]):
 
 		del self._elements[normalizedIdentifier]
 
-		declaringTypes = {id(element)}
-		for declaration in element.IterateImplicitDeclarations():
-			declaringTypes.add(id(declaration))
-			normalizedDesignator = declaration.NormalizedDesignator
-			declarations =         self._implicitDeclarations[normalizedDesignator]
-			declarations.remove(declaration)
-			if len(declarations) == 0:
+		# The declarations the item implied when it was added.
+		for normalizedDesignator, declarations in list(self._implicitDeclarations.items()):
+			keptDeclarations = [declaration for declaration in declarations if declaration._parent is not element]
+			if len(keptDeclarations) == 0:
 				del self._implicitDeclarations[normalizedDesignator]
+			else:
+				declarations[:] = keptDeclarations
 
 		# The analysis indexed the implicit operations of a full type and of its range record, if it ran.
+		declaringTypes = {id(element)}
+		if isinstance(element, ScalarType) and (rangeRecord := element._rangeRecord) is not None:
+			declaringTypes.add(id(rangeRecord))
+
 		for normalizedDesignator, operations in list(self._implicitOperations.items()):
 			operations[:] = [operation for operation in operations if id(operation._parent) not in declaringTypes]
 			if len(operations) == 0:
@@ -532,7 +578,7 @@ class Namespace(Generic[K, O]):
 		"""
 		Add declarations imported by a use clause to this namespace, each with the declarations it implies.
 
-		A declaration is imported by each of its normalized identifiers (:func:`~pyVHDLModel.Base.normalizedIdentifiersOf`),
+		A declaration is imported by each of its normalized identifiers (``NormalizedIdentifiers``),
 		an implied declaration (:meth:`~pyVHDLModel.Base.ModelEntity.IterateImplicitDeclarations`), e.g. an enumeration
 		literal, by its normalized designator.
 
@@ -542,7 +588,7 @@ class Namespace(Generic[K, O]):
 		                     ``use std.standard.all;``.
 		"""
 		for declaration in declarations:
-			for normalizedIdentifier in normalizedIdentifiersOf(declaration):
+			for normalizedIdentifier in declaration.NormalizedIdentifiers:
 				self.AddImport(normalizedIdentifier, declaration, useClause)
 
 			for implicitDeclaration in declaration.IterateImplicitDeclarations():
@@ -599,22 +645,53 @@ class Namespace(Generic[K, O]):
 		The analysis adds them after the type marks are resolved (:meth:`~pyVHDLModel.Design.IndexImplicitOperations`):
 		the operations of an array type depend on its element type. Adding them again changes nothing.
 
-		An implicit operation, whose homograph - a subprogram of the same designator and the same parameter and result type
-		profile (:meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile`) - is declared explicitly in the
-		type's region, is hidden by it (IEEE Std 1076-2008, 12.3): it's kept apart (:data:`HiddenOperations`), neither
-		found in this namespace nor imported by a use clause (:meth:`ImportImplicitOperations`).
+		An implicit operation, whose homograph - a declaration of the same designator, which isn't overloadable, or a
+		subprogram of the same designator and the same parameter and result type profile
+		(:meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile`) - is declared explicitly in the type's
+		region, is hidden by it (IEEE Std 1076-2008, 12.3): it's kept apart (:data:`HiddenOperations`), neither found in
+		this namespace nor imported by a use clause (:meth:`ImportImplicitOperations`).
 
-		:param fullType: The full type declaring the operations (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
+		A homograph, which isn't overloadable, is reported too, once per designator and type.
+
+		:param fullType:                       The full type declaring the operations
+		                                       (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
+		:raises UnhandledCriticalWarningError: If a declaration, which isn't overloadable, uses the designator of an
+		                                       implicit operation and no :class:`~pyTooling.Warning.WarningCollector`
+		                                       collects the :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 		"""
 		from pyVHDLModel.Subprogram import Subprogram
 
-		region = fullType._parent
+		region =              fullType._parent
+		reportedDesignators = set()
 		for operation in fullType.IterateImplicitOperations():
 			normalizedDesignator = operation.NormalizedDesignator
-			if normalizedDesignator in self._elements and any(
-				isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature)
-				for declaration in region._DeclarationsNamed({normalizedDesignator})
-			):
+			hidingDeclaration =    None
+			if normalizedDesignator in self._elements:
+				for declaration in region._DeclarationsNamed({normalizedDesignator}):
+					if not declaration.IsOverloadable or (
+						isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature)
+					):
+						hidingDeclaration = declaration
+						break
+
+			if hidingDeclaration is not None:
+				# Deviation from IEEE Std 1076-2008, 12.3: the LRM lets a homograph, which isn't overloadable, hide the
+				# implicit operation silently; GHDL and nvc reject it ("already used for a declaration" / "already declared in
+				# this region"). It's hidden as the LRM says, and reported as the tools do.
+				if (
+					not hidingDeclaration.IsOverloadable
+					and operation not in self._hiddenOperations
+					and normalizedDesignator not in reportedDesignators
+				):
+					reportedDesignators.add(normalizedDesignator)
+					WarningCollector.Raise(DuplicateDeclarationWarning(
+						f"Identifier '{normalizedDesignator}' is already used for a declaration in '{self._name}'.",
+						identifier=hidingDeclaration.GetIdentifier(normalizedDesignator),
+						namespace=self,
+						element=hidingDeclaration,
+						existing=operation
+					))
+
 				self._hiddenOperations.add(operation)
 			elif (operations := self._implicitOperations.get(normalizedDesignator)) is None:
 				self._implicitOperations[normalizedDesignator] = [operation]
@@ -684,11 +761,11 @@ class Namespace(Generic[K, O]):
 	@readonly
 	def ImplicitDeclarations(self) -> dict[K, list[O]]:
 		"""
-		Read-only property to access the enumeration literals, physical units and range records declared by the types of
-		this namespace (:attr:`_implicitDeclarations`).
+		Read-only property to access the enumeration literals and physical units declared by the types of this namespace
+		(:attr:`_implicitDeclarations`).
 
-		:returns: Dictionary of lists of enumeration literals, physical units and range records, indexed by normalized
-		          designator (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
+		:returns: Dictionary of lists of enumeration literals and physical units, indexed by normalized designator
+		          (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
 		"""
 		return self._implicitDeclarations
 
@@ -745,8 +822,8 @@ class Namespace(Generic[K, O]):
 		Return the declarations of an identifier in this namespace, each with the item deciding its declaration order.
 
 		An overloadable declaration (:attr:`~pyVHDLModel.Base.ModelEntity.IsOverloadable`) is expanded to all overloads of
-		its declarative region. An enumeration literal, a physical unit, a range record or an implicit operation is ordered
-		by its type, an implicit operation of a range record by the record's scalar type.
+		its declarative region. An enumeration literal, a physical unit or an implicit operation is ordered by its type, an
+		implicit operation of a range record by the record's scalar type.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier or designator.
 		:returns:                    List of (declaration, item in declaration order) pairs.
@@ -760,7 +837,7 @@ class Namespace(Generic[K, O]):
 				for declaration in region._Declarations():
 					if (
 						declaration.IsOverloadable
-						and normalizedIdentifier in normalizedIdentifiersOf(declaration)
+						and normalizedIdentifier in declaration.NormalizedIdentifiers
 					):
 						declarations.append((declaration, declaration))
 			else:
@@ -814,17 +891,22 @@ class Namespace(Generic[K, O]):
 		  if one of two different ones isn't overloadable, neither is directly visible, and both are reported as conflicts
 		  (IEEE Std 1076-2008, 12.4 c)). An alias and the declaration its name denotes are two declarations, so they
 		  conflict too, as do two aliases, unless they are overloadable. The same declaration imported twice is no conflict.
+		* An imported implicit operation isn't directly visible, if an imported explicit declaration is its homograph: a
+		  declaration of the same designator, which isn't overloadable, or a subprogram of the same parameter and result
+		  type profile (:meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile`), e.g. an explicit ``"="``
+		  of another package for the type (IEEE Std 1076-2008, 12.4 b)).
 		* Imports are those of the last analysis; an import by a removed use clause is ignored.
 
-		Overloadable declarations aren't compared by their parameter and result type profiles, so a homograph doesn't hide
-		an overloadable declaration.
+		Otherwise, overloadable declarations aren't compared by their parameter and result type profiles, so a homograph
+		doesn't hide an overloadable declaration.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier or designator
 		                             (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
 		:param place:                Optional, the model entity at which the identifier is used. Default: ``None``.
 		:returns:                    The directly visible declarations, or the conflicts, and the searched namespaces.
 		"""
-		from pyVHDLModel.Type import FullType, AnonymousType
+		from pyVHDLModel.Subprogram import PredefinedSubprogramMixin, Subprogram
+		from pyVHDLModel.Type       import FullType, AnonymousType
 
 		declarations =       []
 		imports =            []
@@ -879,6 +961,27 @@ class Namespace(Generic[K, O]):
 		for imported in imports:
 			if not any(existing._element is imported._element for existing in distinctImports):
 				distinctImports.append(imported)
+
+		# An implicit operation isn't made directly visible beside an explicit homograph (IEEE Std 1076-2008, 12.4 b)).
+		explicitImports = [
+			imported for imported in distinctImports if not isinstance(imported._element, PredefinedSubprogramMixin)
+		]
+		if 0 < len(explicitImports) < len(distinctImports):
+			if any(not imported._element.IsOverloadable for imported in explicitImports):
+				distinctImports = explicitImports
+			else:
+				typeProfiles = set()
+				for imported in explicitImports:
+					explicit = imported._element
+					if isinstance(explicit, Subprogram) and (typeProfile := explicit.Signature._TypeProfile()) is not None:
+						typeProfiles.add(typeProfile)
+
+				if len(typeProfiles) > 0:
+					distinctImports = [
+						imported for imported in distinctImports
+						if not isinstance(imported._element, PredefinedSubprogramMixin)
+						or imported._element.Signature._TypeProfile() not in typeProfiles
+					]
 
 		if len(declarations) > 0:
 			# Declared overloadable declarations hide imported declarations, which aren't overloadable.

@@ -38,8 +38,9 @@ from pyTooling.Exceptions      import ElementNotFoundError
 from pyTooling.Warning         import WarningCollector
 from pyTooling.Testing         import Testcase
 
-from pyVHDLModel               import Design, Document
+from pyVHDLModel               import Design, DependencyGraphEdgeKind, Document
 from pyVHDLModel.Association   import GenericAssociationItem
+from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Concurrent    import ConcurrentBlockStatement, EntityInstantiation, ProcessStatement
 from pyVHDLModel.DesignUnit    import Architecture, Component, Context, ContextReference, Entity, LibraryClause, \
                                       Package, PackageBody, UseClause
@@ -58,9 +59,10 @@ from pyVHDLModel.Exception     import InstantiationNotLinkedError, \
                                       NotAGenericPackageError
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Instantiation import PackageInstantiation
-from pyVHDLModel.Interface     import GenericTypeInterfaceItem
+from pyVHDLModel.Interface     import GenericTypeInterfaceItem, ParameterConstantInterfaceItem
 from pyVHDLModel.Name          import SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant
+from pyVHDLModel.Subprogram    import FunctionBody
 from pyVHDLModel.Symbol        import ContextReferenceSymbol, EntityInstantiationSymbol, LibraryReferenceSymbol, \
                                       PackageReferenceSymbol, SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Type          import Subtype
@@ -339,6 +341,93 @@ class UseLibrary(Testcase):
 
 		self.assertTupleEqual((other, ), entity._namespace.Lookup("other").Declarations)
 
+	def test_WorkAll_EntityInstantiation(self) -> None:
+		"""``use work.all; entity top ...; inst: entity counter;`` (GHDL accepts)."""
+		instantiation = EntityInstantiation("inst", EntityInstantiationSymbol(SimpleName("counter")))
+		architecture =  Architecture("rtl", _entitySymbol("top"), statements=[instantiation])
+		counter =       Entity("counter")
+		_design(counter, Entity("top", [_use("work.all")]), architecture)
+
+		self.assertIs(counter, instantiation.Entity.Entity)
+		edges = [
+			edge for edge in architecture.DependencyVertex.IterateOutboundEdges()
+			if edge.Destination is counter.DependencyVertex
+		]
+		self.assertEqual(1, len(edges))
+		self.assertIs(DependencyGraphEdgeKind.EntityInstantiation, edges[0]["kind"])
+		self.assertIs(instantiation, edges[0].Value)
+
+	def test_WorkUnit_EntityInstantiation(self) -> None:
+		"""``use work.counter; entity top ...; inst: entity counter;`` (GHDL accepts)."""
+		instantiation = EntityInstantiation("inst", EntityInstantiationSymbol(SimpleName("counter")))
+		architecture =  Architecture("rtl", _entitySymbol("top"), statements=[instantiation])
+		counter =       Entity("counter")
+		_design(counter, Entity("top", [_use("work.counter")]), architecture)
+
+		self.assertIs(counter, instantiation.Entity.Entity)
+
+	def test_LibraryUnit_EntityInstantiation(self) -> None:
+		"""``library lib2; use lib2.counter;`` in the architecture's context clause, ``inst: entity counter;``."""
+		instantiation = EntityInstantiation("inst", EntityInstantiationSymbol(SimpleName("counter")))
+		architecture =  Architecture(
+			"rtl",
+			_entitySymbol("top"),
+			[_libraryClause("lib2"), _use("lib2.counter")],
+			statements=[instantiation]
+		)
+		counter =       Entity("counter")
+		_design(Entity("top"), architecture, libraries=[("lib2", [counter])])
+
+		self.assertIs(counter, instantiation.Entity.Entity)
+
+	def test_Block_EntityInstantiation(self) -> None:
+		"""``blk: block use work.counter; begin inst: entity counter; end block;``."""
+		instantiation = EntityInstantiation("inst", EntityInstantiationSymbol(SimpleName("counter")))
+		block =         ConcurrentBlockStatement("blk", declaredItems=[_use("work.counter")], statements=[instantiation])
+		counter =       Entity("counter")
+		_design(counter, Entity("top"), Architecture("rtl", _entitySymbol("top"), statements=[block]))
+
+		self.assertIs(counter, instantiation.Entity.Entity)
+
+	def test_EntityInstantiation_NotVisible(self) -> None:
+		"""``inst: entity counter;`` without a use clause (GHDL: no declaration for "counter")."""
+		instantiation = EntityInstantiation("inst", EntityInstantiationSymbol(SimpleName("counter")))
+		architecture =  Architecture("rtl", _entitySymbol("top"), statements=[instantiation])
+		design =        _design(Entity("counter"), Entity("top"), architecture, analyze=False)
+
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertEqual(1, len(collector.Warnings))
+		self.assertIsInstance(collector.Warnings[0], UnresolvedNameWarning)
+		self.assertEqual("Name 'counter' not found in: rtl, top.", str(collector.Warnings[0]))
+		self.assertIs(instantiation, collector.Warnings[0].Place)
+		self.assertIs(instantiation.Entity, collector.Warnings[0].Symbol)
+		self.assertIsNone(instantiation.Entity.Entity)
+
+	def test_EntityInstantiation_Hidden(self) -> None:
+		"""``use work.all; ... signal counter : bit; ... inst: entity counter;``: the signal hides the entity."""
+		instantiation = EntityInstantiation("inst", EntityInstantiationSymbol(SimpleName("counter")))
+		architecture =  Architecture(
+			"rtl",
+			_entitySymbol("top"),
+			declaredItems=[_signal("counter", "bit")],
+			statements=[instantiation]
+		)
+		design =        _design(Entity("counter"), Entity("top", [_use("work.all")]), architecture, analyze=False)
+
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertEqual(1, len(collector.Warnings))
+		self.assertIsInstance(collector.Warnings[0], UnresolvedNameWarning)
+		self.assertEqual(
+			"Name 'counter' of direct entity instantiation 'inst' doesn't denote an entity (found: Signal).",
+			str(collector.Warnings[0])
+		)
+		self.assertIs(instantiation, collector.Warnings[0].Place)
+		self.assertIsNone(instantiation.Entity.Entity)
+
 
 class DeclarativeRegions(Testcase):
 	"""A use clause in a declarative part imports into its region; its scope is the rest of the region."""
@@ -398,7 +487,8 @@ class DeclarativeRegions(Testcase):
 
 	def test_Subprogram(self) -> None:
 		"""A subprogram's use clause isn't seen by its parameters, which precede it."""
-		function = _function("f", "T")
+		parameter = ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("T"))
+		function =  FunctionBody("f", _subtypeSymbol("integer"), parameterItems=[parameter])
 		function.AddDeclaredItem(_use("work.p.all"))
 		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[function])
 		warnings =     _resolve(_design(self._package, Entity("e"), architecture, analyze=False))

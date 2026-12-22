@@ -6,6 +6,145 @@ News
 See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail release notes on every release.
 
 
+Version 0.47.0 (2026)
+*********************
+
+.. topic:: :gh:`v0.47.0 - 22.12.2026 <VHDL/pyVHDLModel/releases/v0.47.0>`
+
+   .. rubric:: New Features
+
+   * A direct entity instantiation without library prefix (``inst: entity counter;``) references the entity directly
+     visible at the instantiation, e.g. made visible by ``use work.all;`` or ``use lib.counter;`` (IEEE Std 1076-2008,
+     12.4). A name, which isn't visible or doesn't denote an entity, is an
+     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`. Breaking change: ``UnprefixedEntityInstantiationError`` is
+     removed.
+   * The analysis links each next and exit statement to the loop statement it controls (IEEE Std 1076-2008, 10.11 and
+     10.12; :meth:`~pyVHDLModel.Design.LinkLoopControlStatements`, new, the first step of the new last step
+     :meth:`~pyVHDLModel.Design.AnalyzeStatements` of :meth:`~pyVHDLModel.Design.Analyze`):
+     :data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>` (new) references the enclosing
+     loop statement denoted by the loop label, which the loop symbol references too, or the innermost enclosing loop
+     statement. A loop label, which doesn't denote an enclosing loop statement, and a statement without loop label
+     outside of every loop statement are a :exc:`~pyVHDLModel.Exception.LoopControlWarning` (new).
+   * Postponed concurrent statements (IEEE Std 1076-2008, 11.3 to 11.6): a process, a concurrent procedure call, a
+     concurrent assertion and a concurrent signal assignment take ``isPostponed``
+     (:data:`PostponableMixin.IsPostponed <pyVHDLModel.Concurrent.PostponableMixin.IsPostponed>`). A block statement
+     takes a guard condition (``guardCondition``,
+     :data:`~pyVHDLModel.Concurrent.ConcurrentBlockStatement.GuardCondition`), walked between the new visitor events
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitGuardCondition` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.DepartGuardCondition`. The VHDL writer writes both. Breaking change: both
+     parameters precede ``label`` (assertion) resp. ``documentation``; pass ``label``, ``documentation`` and ``parent``
+     by keyword.
+   * Signal assignment options (IEEE Std 1076-2008, 10.5.2.1 and 11.6), written by the VHDL writer: a concurrent signal
+     assignment may be guarded (``isGuarded`` after ``isPostponed``;
+     :data:`~pyVHDLModel.Concurrent.ConcurrentSignalAssignment.IsGuarded`), a force or release assignment names a force
+     mode (``forceMode`` before ``label``, new enumeration :class:`~pyVHDLModel.Base.ForceMode`, ``None`` for none; new
+     :class:`~pyVHDLModel.Sequential.ForceModeMixin`). Breaking change: pass ``label``, ``documentation`` and ``parent``
+     by keyword.
+   * Interface subprogram defaults (IEEE Std 1076-2008, 6.5.4): a generic procedure or function takes ``default``
+     after ``parameterItems``: a :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol` (``is subprogram_name``), a
+     :class:`~pyVHDLModel.Symbol.SubprogramBoxSymbol` (new, ``is <>``) or ``None`` for none;
+     :class:`~pyVHDLModel.Interface.GenericSubprogramInterfaceItemMixin` exposes it as
+     :data:`~pyVHDLModel.Interface.GenericSubprogramInterfaceItemMixin.Default`. A copy copies it; the walk encloses the
+     default by the new visitor event :meth:`~pyVHDLModel.Visitor.Visitor.VisitInterfaceSubprogramDefault`, a box is
+     walked between the new events :meth:`~pyVHDLModel.Visitor.Visitor.VisitSubprogramBoxSymbol` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.DepartSubprogramBoxSymbol`, and the VHDL writer writes it. Breaking change:
+     ``documentation``, ``parameterGroups`` and ``parent`` follow ``default``.
+   * Sequential statements have a ``Copy()``, as have their parts: branches, case alternatives, choices, waveform
+     elements and the alternatives of conditional and selected assignments (:mod:`~pyVHDLModel.Common`).
+   * Subprogram declarations and subprogram bodies are separate classes (IEEE Std 1076-2008, 4.2 and 4.3):
+     :class:`~pyVHDLModel.Subprogram.Procedure`, :class:`~pyVHDLModel.Subprogram.Function` and
+     :class:`~pyVHDLModel.Subprogram.Operator` are abstract; a declaration
+     (:class:`~pyVHDLModel.Subprogram.SubprogramDeclarationMixin`, e.g.
+     :class:`~pyVHDLModel.Subprogram.ProcedureDeclaration`, :class:`~pyVHDLModel.Subprogram.OperatorDeclaration`) or a
+     body (:class:`~pyVHDLModel.Subprogram.SubprogramBodyMixin`, e.g. :class:`~pyVHDLModel.Subprogram.FunctionBody`)
+     derives from them, new; only a body has declared items and statements. The methods of a protected type and the
+     predefined subprograms are declarations. A package declaration and a protected type declaration accept no
+     subprogram body. The VHDL writer writes a subprogram by its class; before, it wrote every subprogram without
+     declared items and statements outside of a package and a protected type declaration as an empty body. The walk
+     reports ``Visit``/``Depart`` events per class kind, e.g.
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitProcedureDeclaration` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitFunctionBody`. Breaking change: construct a declaration or a body instead
+     of ``Procedure``, ``Function``, ``Operator``; a declaration, a subprogram instantiation and an interface subprogram
+     take no ``declaredItems`` and ``statements``: pass ``documentation``, ``parent`` and the groups by keyword. The
+     events ``VisitProcedure``, ``VisitFunction`` and their ``Depart`` events are removed.
+   * Operator bodies and method bodies (IEEE Std 1076-2008, 4.3): :class:`~pyVHDLModel.Subprogram.OperatorBody`, the
+     body of a function whose designator is an operator symbol, and :class:`~pyVHDLModel.Subprogram.ProcedureMethodBody`
+     and :class:`~pyVHDLModel.Subprogram.FunctionMethodBody`, the bodies of the methods in a protected type body (new).
+     An operator body reports the events of a function body.
+   * A package instantiation instantiates the package body of its uninstantiated package (IEEE Std 1076-2008, 4.9): it
+     copies the declared items of the package body depending on a generic, a subprogram body with its declared items and
+     statements, and the declarations of the package these complete, e.g. a subprogram declaration whose body names a
+     generic (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.Instantiate`). Its package body is the package
+     body of the uninstantiated package, on which it depends in the dependency graph.
+   * Every kind of declared item has a ``Copy()`` and :class:`~pyVHDLModel.Base.CopyMixin`: protected types and their
+     bodies, physical types (and their units), enumerated types, incomplete types, :class:`~pyVHDLModel.Type.FullType`,
+     attribute declarations and specifications, components, mode views, use clauses, local packages, their
+     package bodies and package instantiations, PSL declarations. A package instantiation copies them, if they depend on
+     a generic, instead of sharing them and reporting a :exc:`~pyVHDLModel.Exception.NotImplementedWarning`; a copied
+     component is a component of the package instantiation.
+
+   .. rubric:: Changes
+
+   * Breaking change: :class:`~pyVHDLModel.Base.NamedEntityMixin` has the read-only properties
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.Identifiers` and
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifiers` (a tuple of one identifier), like
+     :class:`~pyVHDLModel.Base.MultipleNamedEntityMixin`. The functions ``identifiersOf`` and
+     ``normalizedIdentifiersOf`` of :mod:`pyVHDLModel.Base` are removed: use ``item.Identifiers`` and
+     ``item.NormalizedIdentifiers``.
+   * The compile order (:meth:`~pyVHDLModel.Design.ComputeCompileOrder`) skips the dependencies on a library built by
+     pyVHDLModel (:data:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`); it skipped those on a library named
+     ``std`` or ``ieee``, the meaning of the unchanged key-value-pair ``predefined`` of the dependency graph's vertices.
+     A library ``std`` or ``ieee`` read from source files is ordered in the compile order like any other library.
+   * The predefined packages and package bodies declare their constants and files with the shared helper
+     ``_DeclareItem`` (moved to :class:`~pyVHDLModel.Predefined.PredefinedPackageMixin`), which enters a declaration
+     with several identifiers once per identifier; ``ieee.math_real`` and ``ieee.math_complex`` create their parameters
+     with the shared helpers ``_InParameter`` and ``_OutParameter``. The declarations are unchanged.
+
+   * ``str()`` renders an attribute specification (``attribute bits of byte : subtype is 8``), the context items
+     (``library std, ieee``, ``use ieee.numeric_std.all``, ``context ieee.ieee_std_context``) and the parts of a
+     configuration (:class:`~pyVHDLModel.Configuration.ComponentConfiguration`,
+     :class:`~pyVHDLModel.Configuration.BindingIndication`, ...) in VHDL syntax, e.g.
+     ``for U1 : comp use entity work.sub(behav)``; they rendered as ``<... object at 0x...>`` before.
+
+   .. rubric:: Bug Fixes
+
+   * Breaking change: the range record of a scalar type (VHDL-2019) was denoted by a name, ``T_range_record``: an
+     implicit declaration of the type's region (:data:`Namespace.ImplicitDeclarations
+     <pyVHDLModel.Namespace.Namespace.ImplicitDeclarations>`), imported by a use clause. IEEE Std 1076-2019, 5.3.3.2
+     declares it unnamed (``<unnamed_range_record>``), and GHDL and nvc don't know the name. A type mark
+     ``T_range_record`` is now an :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, and a user declaration ``type
+     T_range_record`` beside ``type T`` denotes the user's type. ``T'range'record`` denotes the range record
+     (:data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`); its implicit operations are visible
+     with the type as before. ``RecordType.NormalizedDesignator`` is removed: use
+     :data:`~pyVHDLModel.Base.NamedEntityMixin.NormalizedIdentifier`.
+   * An implicit operation imported by a use clause stayed directly visible beside an explicit homograph imported by
+     another one, e.g. an explicit ``"="`` of a type declared in another package than the type; beside a homograph,
+     which isn't overloadable, e.g. ``constant minimum``, neither was visible (IEEE Std 1076-2008, 12.4 b)).
+   * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
+     region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
+     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
+     12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
+     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
+     GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
+   * An attribute specification couldn't name ``others`` or ``all`` as entity name list (IEEE Std 1076-2008, 7.2);
+     only an empty list of names was possible, and :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote it as
+     ``attribute keep of  : signal is false;``, which isn't VHDL. New marker classes
+     :class:`~pyVHDLModel.Declaration.AllEntityNameList` and :class:`~pyVHDLModel.Declaration.OthersEntityNameList`
+     (:data:`~pyVHDLModel.Declaration.EntityNameListUnion`) are accepted by
+     :class:`~pyVHDLModel.Declaration.AttributeSpecification` instead of the names, walked by the visitor (new events
+     ``VisitAllEntityNameList``, ``VisitOthersEntityNameList``) and written as ``all`` resp. ``others``. The
+     constructor checks parameter ``identifiers``. Breaking change:
+     :data:`~pyVHDLModel.Declaration.AttributeSpecification.Identifiers` returns the marker instead of a list for
+     ``all`` and ``others``.
+
+   .. rubric:: Documentation
+
+   * Every method has a doc-string (interrogate 100 %), e.g. :meth:`~pyVHDLModel.Design.LinkInstantiations` and the
+     PSL design unit hooks of :class:`~pyVHDLModel.Document`; the normalized identifiers of exceptions refer to the
+     glossary; field lists are aligned; the language model pages use the four heading levels and render the literal
+     classes (``condensed-class``).
+
+
 Version 0.46.0 (2026)
 *********************
 

@@ -37,13 +37,15 @@ from pyTooling.Testing      import Testcase
 from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel            import Design, Document, VHDLVersion
-from pyVHDLModel.Base       import Direction, Mode, SimpleRange
+from pyVHDLModel.Base       import Direction, Mode, ModelEntity, SimpleRange
 from pyVHDLModel.DesignUnit import DesignUnit, Entity, LibraryClause, Package
-from pyVHDLModel.Exception  import LibraryNotFoundError, UnresolvedTypeMarkWarning
+from pyVHDLModel.Exception  import DuplicateDeclarationWarning, LibraryNotFoundError, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
 from pyVHDLModel.Name       import SimpleName
-from pyVHDLModel.Subprogram import Function, Operator, Procedure, PredefinedProcedure
+from pyVHDLModel.Namespace  import LookupResult
+from pyVHDLModel.Subprogram import Function, FunctionDeclaration, Operator, OperatorDeclaration, ProcedureDeclaration, \
+                                   PredefinedProcedure
 from pyVHDLModel.Symbol     import LibraryReferenceSymbol
 from pyVHDLModel.Type       import IntegerType, ArrayType, ScalarType, Subtype, AccessType, FileType
 
@@ -154,6 +156,68 @@ class Imported(Testcase):
 
 		for declaration in declarations:
 			self.assertIsNot(self._type, declaration.Parent)
+
+
+class ImportedHomographs(Testcase):
+	"""
+	An imported explicit homograph keeps an imported implicit operation from being directly visible (IEEE Std 1076-2008,
+	12.4 b)).
+
+	``package pa is type I is range 0 to 9; end package;``, ``package pb`` declares the homograph after
+	``use work.pa.all;``, the entity uses both packages.
+	"""
+
+	def _lookup(self, designator: str, explicit: ModelEntity, *useClauses: str) -> LookupResult:
+		"""Look up a designator in the entity, with the explicit declaration of ``pb``."""
+		self._type = _integerType("I")
+		entity =     Entity("e", [_use(*useClauses)])
+		packageB =   Package("pb", [_use("work.pa.all")], declaredItems=[explicit])
+		_design(Package("pa", declaredItems=[self._type]), packageB, entity)
+
+		return entity._namespace.Lookup(designator)
+
+	@staticmethod
+	def _equality(rightType: str) -> Operator:
+		"""``function "=" (L : I; R : <rightType>) return boolean;``."""
+		parameters = [
+			ParameterConstantInterfaceItem(("L", ), Mode.In, _subtypeSymbol("I")),
+			ParameterConstantInterfaceItem(("R", ), Mode.In, _subtypeSymbol(rightType))
+		]
+		return OperatorDeclaration("=", _subtypeSymbol("boolean"), parameterItems=parameters)
+
+	def test_Operator(self) -> None:
+		"""``function "=" (L, R : I) return boolean;`` in ``pb`` (GHDL and nvc use it)."""
+		equality = self._equality("I")
+		result =   self._lookup("=", equality, "work.pa.all", "work.pb.all")
+
+		self.assertIn(equality, result.Declarations)
+		self.assertNotIn(_operationsOf(self._type, "=")[0], result.Declarations)
+		self.assertFalse(result.HasConflicts)
+
+	def test_Operator_OtherProfile(self) -> None:
+		"""``function "=" (L : I; R : integer) return boolean;`` is no homograph: both are visible."""
+		equality = self._equality("integer")
+		result =   self._lookup("=", equality, "work.pa.all", "work.pb.all")
+
+		self.assertIn(equality, result.Declarations)
+		self.assertIn(_operationsOf(self._type, "=")[0], result.Declarations)
+
+	def test_Operator_OneUseClause(self) -> None:
+		"""Only ``use work.pa.all;``: the implicit operation is visible."""
+		result = self._lookup("=", self._equality("I"), "work.pa.all")
+
+		self.assertIn(_operationsOf(self._type, "=")[0], result.Declarations)
+
+	def test_Constant(self) -> None:
+		"""
+		``constant minimum : integer := 1;`` in ``pb``: the implicit ``minimum`` of ``I`` and of ``std.standard``'s types
+		aren't visible, the constant is (nvc uses it; GHDL reports a conflict).
+		"""
+		constant = _constant("minimum", "integer")
+		result =   self._lookup("minimum", constant, "work.pa.all", "work.pb.all")
+
+		self.assertTupleEqual((constant, ), result.Declarations)
+		self.assertFalse(result.HasConflicts)
 
 
 class Standard(Testcase):
@@ -583,7 +647,7 @@ class Hidden(Testcase):
 			ParameterConstantInterfaceItem(("R", ), Mode.In, _subtypeSymbol(right))
 		]
 		self._type =     _integerType("I")
-		self._equality = Operator("=", _subtypeSymbol("boolean"), parameterItems=parameters)
+		self._equality = OperatorDeclaration("=", _subtypeSymbol("boolean"), parameterItems=parameters)
 		self._package =  Package("p", declaredItems=[self._type, Subtype("S", _subtypeSymbol("I")), self._equality])
 		_design(self._package, *designUnits)
 
@@ -645,7 +709,7 @@ class Hidden(Testcase):
 		"""An explicit ``procedure deallocate (P: inout ptr)`` hides the implicit ``DEALLOCATE`` of ``ptr``."""
 		accessType = AccessType("ptr", _subtypeSymbol("integer"))
 		parameter =  ParameterVariableInterfaceItem(("P", ), Mode.InOut, _subtypeSymbol("ptr"))
-		deallocate = Procedure("deallocate", parameterItems=[parameter])
+		deallocate = ProcedureDeclaration("deallocate", parameterItems=[parameter])
 		package =    Package("p", declaredItems=[accessType, deallocate])
 		_design(package)
 		implicit =   _operationsOf(accessType, "deallocate")[0]
@@ -658,12 +722,51 @@ class Hidden(Testcase):
 		"""An explicit function ``deallocate`` of the same parameter type profile is no homograph of the procedure."""
 		accessType = AccessType("ptr", _subtypeSymbol("integer"))
 		parameter =  ParameterConstantInterfaceItem(("P", ), Mode.In, _subtypeSymbol("ptr"))
-		deallocate = Function("deallocate", _subtypeSymbol("boolean"), parameterItems=[parameter])
+		deallocate = FunctionDeclaration("deallocate", _subtypeSymbol("boolean"), parameterItems=[parameter])
 		package =    Package("p", declaredItems=[accessType, deallocate])
 		_design(package)
 
 		self.assertSetEqual(set(), package._namespace.HiddenOperations)
 		self.assertIn(_operationsOf(accessType, "deallocate")[0], package._namespace.Lookup("deallocate").Declarations)
+
+	def test_Constant(self) -> None:
+		"""``type I is range 0 to 9; constant minimum : integer := 1;``: a homograph, which isn't overloadable, hides.
+
+		It's reported once (GHDL and nvc reject it). A use clause imports the constant, but not the hidden operations.
+		"""
+		integerType = _integerType("I")
+		constant =    _constant("minimum", "integer")
+		package =     Package("p", declaredItems=[integerType, constant])
+		entity =      Entity("e", [_use("work.p.all")])
+		design =      _design(package, entity, analyze=False)
+
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		duplicates = _warningsOfType(collector, DuplicateDeclarationWarning)
+		self.assertEqual(1, len(duplicates))
+		self.assertEqual("Identifier 'minimum' is already used for a declaration in 'p'.", str(duplicates[0]))
+		self.assertIs(constant, duplicates[0].Element)
+		self.assertIn(duplicates[0].Existing, _operationsOf(integerType, "minimum"))
+		self.assertEqual(1, len(collector.Warnings))
+		self.assertSetEqual(set(_operationsOf(integerType, "minimum")), package._namespace.HiddenOperations)
+		self.assertTupleEqual((constant, ), package._namespace.Lookup("minimum").Declarations)
+		importedElements = [imported.Element for imported in entity._namespace.Imports["minimum"]]
+		self.assertIn(constant, importedElements)
+		for operation in _operationsOf(integerType, "minimum"):
+			self.assertNotIn(operation, importedElements)
+
+	def test_Constant_Preceded(self) -> None:
+		"""``constant minimum : integer := 1; type I is range 0 to 9;``: hidden and reported regardless of the order."""
+		integerType = _integerType("I")
+		package =     Package("p", declaredItems=[_constant("minimum", "integer"), integerType])
+		design =      _design(package, analyze=False)
+
+		with WarningCollector() as collector:
+			design.Analyze()
+
+		self.assertEqual(1, len(_warningsOfType(collector, DuplicateDeclarationWarning)))
+		self.assertSetEqual(set(_operationsOf(integerType, "minimum")), package._namespace.HiddenOperations)
 
 	def test_NumericStd(self) -> None:
 		"""``ieee.numeric_std`` declares ``"="`` of ``unresolved_unsigned``: the implicit one isn't imported."""
@@ -729,10 +832,8 @@ class RangeRecords(Testcase):
 
 	def test_Reset(self) -> None:
 		"""
-		Resetting the analysis keeps the range record of a user type and forgets its resolved references.
-
-		The range record stays the namespace's implicit declaration; the reference of ``Direction`` and the record's
-		operations are forgotten. ``std.standard`` keeps everything.
+		Resetting the analysis forgets the range record of a user type and its operations; ``std.standard`` keeps its
+		range records.
 		"""
 		design =      _design(self._package, vhdlVersion=VHDLVersion.VHDL2019)
 		integer =     design.Libraries["std"].Packages["standard"].Types["integer"]
@@ -743,18 +844,15 @@ class RangeRecords(Testcase):
 
 		design.ResetAnalysis()
 
-		self.assertIs(rangeRecord, self._type.RangeRecord)
-		self.assertIsNone(rangeRecord.Elements[2].Subtype.Reference)
-		self.assertIsNone(rangeRecord._implicitOperations)
+		self.assertIsNone(self._type._rangeRecord)
 		self.assertIs(direction, standard.Elements[2].Subtype.Reference)
 
 		design.Analyze()
 
-		self.assertIs(rangeRecord, self._type.RangeRecord)
-		self.assertListEqual([rangeRecord], self._package._namespace.ImplicitDeclarations["i_range_record"])
-		self.assertIs(direction, rangeRecord.Elements[2].Subtype.Reference)
-		self.assertIsNot(operations, rangeRecord.ImplicitOperations)
-		self.assertIn(rangeRecord.ImplicitOperations[0], self._package._namespace.ImplicitOperations["="])
+		self.assertIsNot(rangeRecord, self._type.RangeRecord)
+		self.assertIs(direction, self._type.RangeRecord.Elements[2].Subtype.Reference)
+		self.assertIn(self._type.RangeRecord.ImplicitOperations[0], self._package._namespace.ImplicitOperations["="])
+		self.assertNotIn(operations[0], self._package._namespace.ImplicitOperations["="])
 		self.assertIs(standard, integer.RangeRecord)
 
 	def test_StandardVHDL2008(self) -> None:
@@ -794,7 +892,7 @@ class RangeRecords(Testcase):
 						count += 1
 						name =        f"{package.Identifier}.{fullType.Identifier}"
 						rangeRecord = fullType.RangeRecord
-						self.assertIn(rangeRecord, package._namespace.ImplicitDeclarations[rangeRecord.NormalizedDesignator], name)
+						self.assertIn(rangeRecord.ImplicitOperations[0], package._namespace.ImplicitOperations["="], name)
 						for element in rangeRecord.Elements:
 							self.assertIsNotNone(element.Subtype.Reference, name)
 

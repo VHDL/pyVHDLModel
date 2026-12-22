@@ -30,19 +30,23 @@
 #
 #
 """
-Copy tests for subprogram declarations (:mod:`pyVHDLModel.Subprogram`).
+Copy tests for subprogram declarations and bodies (:mod:`pyVHDLModel.Subprogram`).
 
-A package instantiation copies a subprogram declaration depending on a generic: the copy has copies of the return type,
-the generics and the parameters, grouped as these are.
+A package instantiation copies a subprogram declaration or body depending on a generic: the copy has copies of the
+return type, the generics and the parameters, grouped as these are. A body's copy has copies of the declared items and
+the statements too.
 """
 from pyTooling.Testing         import Testcase
 
 from pyVHDLModel.Base          import Mode
+from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Interface     import ParameterConstantInterfaceItem, ParameterGroup
-from pyVHDLModel.Subprogram    import Function, Operator, Procedure
+from pyVHDLModel.Sequential    import NullStatement, ReturnStatement, SequentialVariableAssignment
+from pyVHDLModel.Subprogram    import FunctionDeclaration, FunctionBody, OperatorDeclaration, OperatorBody, \
+                                      ProcedureDeclaration, ProcedureBody, FunctionMethodBody
 from pyVHDLModel.Symbol        import SimpleSubtypeSymbol
 
-from tests.unit                import _subtypeSymbol
+from tests.unit                import _subtypeSymbol, _variable, _variableSymbol
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -51,7 +55,7 @@ if __name__ == "__main__":  # pragma: no cover
 	exit(1)
 
 
-class _NodeFunction(Function):
+class _NodeFunction(FunctionDeclaration):
 	"""A function of a class derived outside pyVHDLModel, whose constructor takes a node first, as ``pyGHDL.dom`` does."""
 
 	_node: object  #: The node the function was translated from.
@@ -69,11 +73,15 @@ def _parameter(identifier: str, typeMark: str) -> ParameterConstantInterfaceItem
 class Functions(Testcase):
 	def test_Copy(self) -> None:
 		"""``function f(a : T; b : natural) return T;``: return type and parameters are copies."""
-		original = Function("f", _subtypeSymbol("T"), parameterItems=[_parameter("a", "T"), _parameter("b", "natural")])
+		original = FunctionDeclaration(
+			"f",
+			_subtypeSymbol("T"),
+			parameterItems=[_parameter("a", "T"), _parameter("b", "natural")]
+		)
 
 		copy = original.Copy()
 
-		self.assertIs(Function, type(copy))
+		self.assertIs(FunctionDeclaration, type(copy))
 		self.assertIsNone(copy.Parent)
 		self.assertEqual("f", copy.Identifier)
 		self.assertIsNot(original.ReturnType, copy.ReturnType)
@@ -87,7 +95,7 @@ class Functions(Testcase):
 		"""The copied parameters are grouped as the original ones, with the groups' names."""
 		first =  _parameter("a", "T")
 		second = _parameter("b", "natural")
-		original = Function(
+		original = FunctionDeclaration(
 			"f",
 			_subtypeSymbol("T"),
 			parameterItems=[first, second],
@@ -101,13 +109,64 @@ class Functions(Testcase):
 		self.assertIs(copy.ParameterGroups[1], copy.ParameterItems[1].Group)
 
 	def test_Copy_Operator(self) -> None:
-		"""A copy of an operator, a pyVHDLModel class derived from :class:`Function`, is an operator."""
-		original = Operator("+", _subtypeSymbol("T"), parameterItems=[_parameter("l", "T"), _parameter("r", "T")])
+		"""A copy of an operator declaration, a pyVHDLModel class derived from :class:`Function`, is an operator."""
+		original = OperatorDeclaration(
+			"+",
+			_subtypeSymbol("T"),
+			parameterItems=[_parameter("l", "T"), _parameter("r", "T")]
+		)
 
 		copy = original.Copy()
 
-		self.assertIs(Operator, type(copy))
+		self.assertIs(OperatorDeclaration, type(copy))
 		self.assertEqual("+", copy.Identifier)
+
+	def test_Copy_Body(self) -> None:
+		"""``function f(a : T) return T is variable v : T; begin return 1; end function;``: copied with its body part."""
+		original = FunctionBody(
+			"f",
+			_subtypeSymbol("T"),
+			False,
+			parameterItems=[_parameter("a", "T")],
+			declaredItems=[_variable("v", "T")],
+			statements=[ReturnStatement(IntegerLiteral(1))]
+		)
+
+		copy = original.Copy()
+
+		self.assertIs(FunctionBody, type(copy))
+		self.assertFalse(copy.IsPure)
+		self.assertIsNot(original.ParameterItems[0], copy.ParameterItems[0])
+		self.assertIsNot(original.DeclaredItems[0], copy.DeclaredItems[0])
+		self.assertIs(copy, copy.DeclaredItems[0].Parent)
+		self.assertIsNone(copy.DeclaredItems[0].Original)
+		self.assertIs(ReturnStatement, type(copy.Statements[0]))
+		self.assertIsNot(original.Statements[0], copy.Statements[0])
+		self.assertIs(copy, copy.Statements[0].Parent)
+
+	def test_Copy_OperatorBody(self) -> None:
+		"""``function "+" return T is variable v : T; begin null; end function;``: declared items and statements."""
+		original = OperatorBody("+", _subtypeSymbol("T"), declaredItems=[_variable("v", "T")], statements=[NullStatement()])
+
+		copy = original.Copy()
+
+		self.assertIs(OperatorBody, type(copy))
+		self.assertEqual("+", copy.Identifier)
+		self.assertIsNot(original.DeclaredItems[0], copy.DeclaredItems[0])
+		self.assertIs(copy, copy.DeclaredItems[0].Parent)
+		self.assertIs(NullStatement, type(copy.Statements[0]))
+		self.assertIsNot(original.Statements[0], copy.Statements[0])
+		self.assertIs(copy, copy.Statements[0].Parent)
+
+	def test_Copy_MethodBody(self) -> None:
+		"""The body of a method in a protected type body copies its statements, as a function body does."""
+		original = FunctionMethodBody("f", _subtypeSymbol("T"), statements=[NullStatement()])
+
+		copy = original.Copy()
+
+		self.assertIs(FunctionMethodBody, type(copy))
+		self.assertIs(NullStatement, type(copy.Statements[0]))
+		self.assertIsNot(original.Statements[0], copy.Statements[0])
 
 	def test_Copy_DerivedConstructor(self) -> None:
 		"""A copy of a function of a class with another constructor, e.g. of ``pyGHDL.dom``, is a pyVHDLModel function."""
@@ -115,18 +174,40 @@ class Functions(Testcase):
 
 		copy = original.Copy()
 
-		self.assertIs(Function, type(copy))
+		self.assertIs(FunctionDeclaration, type(copy))
 		self.assertEqual("T", copy.ReturnType.Name.Identifier)
 
 
 class Procedures(Testcase):
 	def test_Copy(self) -> None:
 		"""``procedure p(a : T);``: the parameter is a copy."""
-		original = Procedure("p", parameterItems=[_parameter("a", "T")])
+		original = ProcedureDeclaration("p", parameterItems=[_parameter("a", "T")])
 
 		copy = original.Copy()
 
-		self.assertIs(Procedure, type(copy))
+		self.assertIs(ProcedureDeclaration, type(copy))
 		self.assertEqual("p", copy.Identifier)
 		self.assertIsNot(original.ParameterItems[0], copy.ParameterItems[0])
 		self.assertIs(copy, copy.ParameterItems[0].Parent)
+
+	def test_Copy_Body(self) -> None:
+		"""``procedure p(a : T) is variable v : T; begin v := 1; null; end procedure;``: copied with its body part."""
+		original = ProcedureBody(
+			"p",
+			parameterItems=[_parameter("a", "T")],
+			declaredItems=[_variable("v", "T")],
+			statements=[SequentialVariableAssignment(_variableSymbol("v"), IntegerLiteral(1)), NullStatement()]
+		)
+
+		copy = original.Copy()
+
+		self.assertIs(ProcedureBody, type(copy))
+		self.assertIsNot(original.ParameterItems[0], copy.ParameterItems[0])
+		self.assertIs(copy, copy.ParameterItems[0].Parent)
+		self.assertIs(copy, copy.DeclaredItems[0].Parent)
+		self.assertListEqual(
+			[SequentialVariableAssignment, NullStatement],
+			[type(statement) for statement in copy.Statements]
+		)
+		for statement in copy.Statements:
+			self.assertIs(copy, statement.Parent)

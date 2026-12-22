@@ -431,14 +431,13 @@ Alias and attribute declarations
    :exc:`~pyVHDLModel.Exception.VHDLWriterError`.
 
 Subprograms
-   The model doesn't distinguish a subprogram declaration from a subprogram body. A procedure or function with declared
-   items or statements is written as a subprogram body. One without them is written as a subprogram declaration
-   (``procedure reset;``), if its parent is a package declaration, a protected type declaration or none, otherwise as
-   an empty subprogram body (e.g. in a package body or an architecture). A subprogram body has a declarative part and a
-   statement part. By default, the parameters are written on one line, if they fit, otherwise each on its own line. A
+   A subprogram declaration (:class:`~pyVHDLModel.Subprogram.SubprogramDeclarationMixin`) is written as a subprogram
+   specification and a semicolon (``procedure reset;``), a subprogram body
+   (:class:`~pyVHDLModel.Subprogram.SubprogramBodyMixin`) with its declarative part and its statement part, also when
+   both are empty. By default, the parameters are written on one line, if they fit, otherwise each on its own line. A
    generic clause of a subprogram is followed by the reserved word ``parameter`` before the parameter list. Generic
-   procedures and functions are written in a generic clause like any other generic. A method of a protected type is
-   written like a procedure or function.
+   procedures and functions are written in a generic clause like any other generic, with their interface subprogram
+   default, if any (``is <>``, ``is less``). A method of a protected type is written like a procedure or function.
 
 Subprogram instantiations
    Procedure and function instantiations are written with their generic map aspect, by default one association per

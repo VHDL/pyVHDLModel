@@ -49,7 +49,7 @@ from pyVHDLModel.Symbol     import SimpleSubtypeSymbol, SimpleObjectOrFunctionCa
 from pyVHDLModel.Expression import AscendingRangeExpression, CharacterLiteral, EnumerationLiteral, IntegerLiteral
 from pyVHDLModel.Type       import ArrayType, EnumeratedType
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
-from pyVHDLModel.Subprogram import Function
+from pyVHDLModel.Subprogram import FunctionDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -93,7 +93,10 @@ class Std_Logic_Misc(PredefinedPackage):
 			:param parameterItems: The parameters, in declaration order.
 			:param returnType:     The type mark of the return value.
 			"""
-			self._DeclareSubprogram(Function(identifier, returnType, parameterItems=parameterItems), self._functions)
+			self._DeclareSubprogram(
+				FunctionDeclaration(identifier, returnType, parameterItems=parameterItems),
+				self._functions
+			)
 
 		def parameter(identifiers: Iterable[str], typeName: str) -> ParameterConstantInterfaceItem:
 			"""

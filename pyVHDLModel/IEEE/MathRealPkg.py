@@ -38,7 +38,7 @@ from pyVHDLModel.Base       import Mode
 from pyVHDLModel.Expression import FloatingPointLiteral, StringLiteral
 from pyVHDLModel.Object     import Constant
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
-from pyVHDLModel.Subprogram import Procedure, Function, Operator
+from pyVHDLModel.Subprogram import ProcedureDeclaration, FunctionDeclaration, OperatorDeclaration
 from pyVHDLModel.Predefined import PredefinedPackage, PredefinedPackageBody
 
 
@@ -70,15 +70,6 @@ class Math_Real(PredefinedPackage):
 		"""
 		super().__init__(vhdlVersion)
 
-		def real(*identifiers: str) -> ParameterConstantInterfaceItem:
-			"""
-			Nested function creating a constant parameter of mode ``in`` and type ``real``.
-
-			:param identifiers: The identifiers of the parameter declaration, e.g. ``X, Y``.
-			:returns:           The parameter.
-			"""
-			return ParameterConstantInterfaceItem(identifiers, Mode.In, self._TypeMark("real"))
-
 		def function(identifier: str, *parameterItems: ParameterConstantInterfaceItem) -> None:
 			"""
 			Nested function declaring a function returning ``real`` in this package.
@@ -86,7 +77,7 @@ class Math_Real(PredefinedPackage):
 			:param identifier:     The function's identifier.
 			:param parameterItems: The function's parameters, in declaration order.
 			"""
-			declaration = Function(identifier, self._TypeMark("real"), parameterItems=parameterItems)
+			declaration = FunctionDeclaration(identifier, self._TypeMark("real"), parameterItems=parameterItems)
 			self._DeclareSubprogram(declaration, self._functions)
 
 		if vhdlVersion is VHDLVersion.VHDL2019:
@@ -98,8 +89,7 @@ class Math_Real(PredefinedPackage):
 			self._TypeMark("string"),
 			StringLiteral(copyrightText)
 		)
-		self._constants["copyrightnotice"] = copyrightNotice
-		self.AddDeclaredItem(copyrightNotice)
+		self._DeclareItem(copyrightNotice, self._constants)
 
 		for identifier, value in (
 			("math_e",             2.71828_18284_59045_23536),
@@ -121,53 +111,72 @@ class Math_Real(PredefinedPackage):
 			("math_deg_to_rad",    0.01745_32925_19943_29577),
 			("math_rad_to_deg",    57.29577_95130_82320_87680)
 		):
-			constant =                    Constant((identifier,), self._TypeMark("real"), FloatingPointLiteral(value))
-			self._constants[identifier] = constant
-			self.AddDeclaredItem(constant)
+			self._DeclareItem(
+				Constant((identifier,), self._TypeMark("real"), FloatingPointLiteral(value)),
+				self._constants
+			)
 
 		for identifier in ("sign", "ceil", "floor", "round", "trunc"):
-			function(identifier, real("X"))
-
-		self._DeclareSubprogram(Operator("mod", self._TypeMark("real"), parameterItems=(real("X", "Y"),)), self._functions)
-		for identifier in ("realmax", "realmin"):
-			function(identifier, real("X", "Y"))
+			function(identifier, self._InParameter(("X",), self._TypeMark("real")))
 
 		self._DeclareSubprogram(
-			Procedure("uniform", parameterItems=(
+			OperatorDeclaration(
+				"mod",
+				self._TypeMark("real"),
+				parameterItems=(self._InParameter(("X", "Y"), self._TypeMark("real")),)
+			),
+			self._functions
+		)
+		for identifier in ("realmax", "realmin"):
+			function(identifier, self._InParameter(("X", "Y"), self._TypeMark("real")))
+
+		self._DeclareSubprogram(
+			ProcedureDeclaration("uniform", parameterItems=(
 				ParameterVariableInterfaceItem(("SEED1", "SEED2"), Mode.InOut, self._TypeMark("positive")),
-				ParameterVariableInterfaceItem(("X",), Mode.Out, self._TypeMark("real"))
+				self._OutParameter(("X",), self._TypeMark("real"))
 			)),
 			self._procedures
 		)
 
 		for identifier in ("sqrt", "cbrt"):
-			function(identifier, real("X"))
+			function(identifier, self._InParameter(("X",), self._TypeMark("real")))
 
 		self._DeclareSubprogram(
-			Operator("**", self._TypeMark("real"), parameterItems=(
-				ParameterConstantInterfaceItem(("X",), Mode.In, self._TypeMark("integer")),
-				real("Y")
+			OperatorDeclaration("**", self._TypeMark("real"), parameterItems=(
+				self._InParameter(("X",), self._TypeMark("integer")),
+				self._InParameter(("Y",), self._TypeMark("real"))
 			)),
 			self._functions
 		)
 		self._DeclareSubprogram(
-			Operator("**", self._TypeMark("real"), parameterItems=(real("X"), real("Y"))),
+			OperatorDeclaration("**", self._TypeMark("real"), parameterItems=(
+				self._InParameter(("X",), self._TypeMark("real")),
+				self._InParameter(("Y",), self._TypeMark("real"))
+			)),
 			self._functions
 		)
 
 		for identifier in ("exp", "log", "log2", "log10"):
-			function(identifier, real("X"))
+			function(identifier, self._InParameter(("X",), self._TypeMark("real")))
 
-		function("log", real("X"), real("BASE"))
+		function(
+			"log",
+			self._InParameter(("X",), self._TypeMark("real")),
+			self._InParameter(("BASE",), self._TypeMark("real"))
+		)
 
 		for identifier in ("sin", "cos", "tan", "arcsin", "arccos"):
-			function(identifier, real("X"))
+			function(identifier, self._InParameter(("X",), self._TypeMark("real")))
 
-		function("arctan", real("Y"))
-		function("arctan", real("Y"), real("X"))
+		function("arctan", self._InParameter(("Y",), self._TypeMark("real")))
+		function(
+			"arctan",
+			self._InParameter(("Y",), self._TypeMark("real")),
+			self._InParameter(("X",), self._TypeMark("real"))
+		)
 
 		for identifier in ("sinh", "cosh", "tanh", "arcsinh", "arccosh", "arctanh"):
-			function(identifier, real("X"))
+			function(identifier, self._InParameter(("X",), self._TypeMark("real")))
 
 
 @export

@@ -21,7 +21,7 @@ specific to the implementer. This chapter will cover these parts.
 .. _vhdlmodel-design:
 
 Design
-======
+******
 
 The root element in the language model is a design made out of multiple
 sourcecode files (documents). Sourcecode files are compiled into libraries. Thus
@@ -49,7 +49,7 @@ that kind and name from all libraries as a :class:`tuple`. Each design unit refe
 .. _vhdlmodel-library:
 
 Library
-=======
+*******
 
 A library contains multiple *design units*. Each design unit listed in a library
 is a *primary* design unit like: :class:`~pyVHDLModel.DesignUnit.Configuration`,
@@ -64,7 +64,7 @@ is a *primary* design unit like: :class:`~pyVHDLModel.DesignUnit.Configuration`,
 .. _vhdlmodel-document:
 
 Document
-========
+********
 
 A source file (document) contains multiple *design units*. Each design unit
 listed in a sourcecode file is a *primary* or *secondary* design unit like:
@@ -73,9 +73,10 @@ or ``context``.
 
 Design unit may be preceded by a context made of ``library``, ``use`` and
 ``context`` statements. These statements are not directly visible in the
-``Document`` object, because design unit contexts are consumed by the design
-units. See the ``Libraries`` and ``Uses`` fields of each design unit to
-investigate the consumed contexts.
+:class:`~pyVHDLModel.Document` object, because design unit contexts are consumed by the design
+units. See the properties :attr:`~pyVHDLModel.DesignUnit.DesignUnit.LibraryReferences`,
+:attr:`~pyVHDLModel.DesignUnit.DesignUnit.PackageReferences` and
+:attr:`~pyVHDLModel.DesignUnit.DesignUnit.ContextReferences` of each design unit to investigate the consumed contexts.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Document`:
 

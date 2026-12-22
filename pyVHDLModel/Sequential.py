@@ -36,17 +36,18 @@ Declarations for sequential statements.
 """
 from __future__              import annotations
 
-from typing                  import TYPE_CHECKING, ClassVar, Generator, Iterable, Optional as Nullable
+from typing                  import TYPE_CHECKING, ClassVar, Generator, Iterable, Optional as Nullable, Self
 
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
 from pyTooling.MetaClasses   import ExtendedType, abstractclass
+from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Base        import ModelEntity, ExpressionUnion, Range, BaseChoice, BaseCase, ConditionalMixin, \
                                     IfBranchMixin, ElsifBranchMixin, ElseBranchMixin, ReportStatementMixin, \
                                     AssertStatementMixin, WaveformElement, ChoicesMixin, LabeledEntityMixin, \
-                                    DocumentedEntityMixin, ReservedWord
-from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError
+                                    DocumentedEntityMixin, ReservedWord, ForceMode as _ForceMode
+from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError, LoopControlWarning
 from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, LoopSymbol, \
                                     SignalTargetSymbols, VariableTargetSymbols
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, AssignmentMixin, SignalAssignmentMixin, \
@@ -160,6 +161,28 @@ class SequentialStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_L
 				labels.extend(case._Labels())
 
 		return tuple(labels)
+
+	def IterateLoopControlStatements(self) -> Generator[LoopControlStatement, None, None]:
+		"""
+		Iterate the next and exit statements of this construct, including the statements nested in compound statements.
+
+		:returns: A generator to iterate the next and exit statements, depth-first in statement order.
+		"""
+		for statement in self._statements:
+			if isinstance(statement, LoopControlStatement):
+				yield statement
+			elif isinstance(statement, SequentialStatementsMixin):
+				yield from statement.IterateLoopControlStatements()
+			elif isinstance(statement, IfStatement):
+				yield from statement._ifBranch.IterateLoopControlStatements()
+				for branch in statement._elsifBranches:
+					yield from branch.IterateLoopControlStatements()
+
+				if statement._elseBranch is not None:
+					yield from statement._elseBranch.IterateLoopControlStatements()
+			elif isinstance(statement, CaseStatement):
+				for case in statement._cases:
+					yield from case.IterateLoopControlStatements()
 
 	def AddStatement(self, statement: SequentialStatement) -> None:
 		"""
@@ -598,6 +621,22 @@ class SequentialProcedureCall(SequentialStatement, ProcedureCallMixin):
 		super().__init__(label, documentation, parent)
 		ProcedureCallMixin.__init__(self, procedureName, parameterAssociationItems)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this procedure call.
+
+		The copy has no parent. Its procedure name and its parameter associations are copies of this call's procedure name
+		and parameter associations.
+
+		:returns: The new procedure call.
+		"""
+		return self._ModelClass()(
+			self._procedure.Copy(),
+			[item.Copy() for item in self._parameterAssociationItems],
+			self._label,
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this procedure call, its procedure and its parameters with a visitor.
@@ -640,6 +679,16 @@ class SequentialSignalAssignment(SequentialStatement, SignalAssignmentMixin):
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this signal assignment.
+
+		The copy has no parent. Its target is a copy of this assignment's target.
+
+		:returns: The new signal assignment.
+		"""
+		return self._ModelClass()(self._target.Copy(), self._label, self._documentation)
 
 
 @export
@@ -685,6 +734,22 @@ class SequentialSimpleSignalAssignment(SequentialSignalAssignment, WaveformMixin
 		"""
 		super().__init__(target, label, documentation, parent)
 		WaveformMixin.__init__(self, waveform)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this signal assignment.
+
+		The copy has no parent. Its target and its waveform elements are copies of this assignment's target and waveform
+		elements.
+
+		:returns: The new signal assignment.
+		"""
+		return self._ModelClass()(
+			self._target.Copy(),
+			[element.Copy() for element in self._waveform],
+			self._label,
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -739,6 +804,16 @@ class SequentialVariableAssignment(SequentialStatement, VariableAssignmentMixin)
 		"""
 		super().__init__(label, documentation, parent)
 		VariableAssignmentMixin.__init__(self, target, expression)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this variable assignment.
+
+		The copy has no parent. Its target and its expression are copies of this assignment's target and expression.
+
+		:returns: The new variable assignment.
+		"""
+		return self._ModelClass()(self._target.Copy(), self._expression.Copy(), self._label, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -809,6 +884,21 @@ class SequentialConditionalVariableAssignment(SequentialStatement, AssignmentMix
 		for conditionalExpression in conditionalExpressions:
 			conditionalExpressionList.append(conditionalExpression)
 			conditionalExpression.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this conditional variable assignment.
+
+		The copy has no parent. Its target and its alternatives are copies of this assignment's target and alternatives.
+
+		:returns: The new conditional variable assignment.
+		"""
+		return self._ModelClass()(
+			self._target.Copy(),
+			[alternative.Copy() for alternative in self._conditionalExpressions],
+			self._label,
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -887,6 +977,21 @@ class SequentialConditionalSignalAssignment(SequentialStatement, SignalAssignmen
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
 		ConditionalWaveformsMixin.__init__(self, conditionalWaveforms)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this conditional signal assignment.
+
+		The copy has no parent. Its target and its alternatives are copies of this assignment's target and alternatives.
+
+		:returns: The new conditional signal assignment.
+		"""
+		return self._ModelClass()(
+			self._target.Copy(),
+			[alternative.Copy() for alternative in self._conditionalWaveforms],
+			self._label,
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -969,6 +1074,24 @@ class SequentialSelectedVariableAssignment(
 		ExpressionMixin.__init__(self, expression)
 		SelectedExpressionsMixin.__init__(self, selectedExpressions)
 		MatchingMixin.__init__(self, isMatching)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this selected variable assignment.
+
+		The copy has no parent. Its target, its selecting expression and its alternatives are copies of this assignment's
+		target, selecting expression and alternatives.
+
+		:returns: The new selected variable assignment.
+		"""
+		return self._ModelClass()(
+			self._target.Copy(),
+			self._expression.Copy(),
+			[alternative.Copy() for alternative in self._selectedExpressions],
+			self._isMatching,
+			self._label,
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1053,6 +1176,24 @@ class SequentialSelectedSignalAssignment(
 		SelectedWaveformsMixin.__init__(self, selectedWaveforms)
 		MatchingMixin.__init__(self, isMatching)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this selected signal assignment.
+
+		The copy has no parent. Its target, its selecting expression and its alternatives are copies of this assignment's
+		target, selecting expression and alternatives.
+
+		:returns: The new selected signal assignment.
+		"""
+		return self._ModelClass()(
+			self._target.Copy(),
+			self._expression.Copy(),
+			[alternative.Copy() for alternative in self._selectedWaveforms],
+			self._isMatching,
+			self._label,
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this selected signal assignment, its selector, its target and its alternatives with a visitor.
@@ -1070,21 +1211,63 @@ class SequentialSelectedSignalAssignment(
 
 
 @export
-class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, ExpressionMixin):
+class ForceModeMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A mixin-class for force and release assignments with an optional force mode (IEEE Std 1076-2008, 10.5.2.1:
+	``force_mode ::= in | out``).
+
+	Without a force mode (:data:`ForceMode` is ``None``), the default force mode follows from the target.
+
+	.. seealso::
+
+	   * :class:`Signal force assignment <pyVHDLModel.Sequential.SignalForceAssignment>`
+	   * :class:`Signal release assignment <pyVHDLModel.Sequential.SignalReleaseAssignment>`
+	"""
+
+	_forceMode: Nullable[_ForceMode]  #: The force mode, or ``None`` if none was given.
+
+	def __init__(self, forceMode: Nullable[_ForceMode]) -> None:
+		"""
+		Initializes a force or release assignment with its force mode.
+
+		:param forceMode:  The force mode, or ``None`` if none was given.
+		:raises TypeError: If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.ForceMode`.
+		"""
+		if forceMode is not None:
+			if not isinstance(forceMode, _ForceMode):
+				ex = TypeError("Parameter 'forceMode' is not of type 'ForceMode'.")
+				ex.add_note(f"Got type '{getFullyQualifiedName(forceMode)}'.")
+				raise ex
+
+		self._forceMode = forceMode
+
+	@readonly
+	def ForceMode(self) -> Nullable[_ForceMode]:
+		"""
+		Read-only property to access the force mode (:attr:`_forceMode`).
+
+		:returns: The force mode, or ``None`` if none was given.
+		"""
+		return self._forceMode
+
+
+@export
+class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, ExpressionMixin, ForceModeMixin):
 	"""
 	Represents a signal force assignment.
 
 	A force assignment overrides a signal's driver until it is released. Its target is a signal name, never an aggregate
-	(IEEE Std 1076-2008, 10.5.2.1).
+	(IEEE Std 1076-2008, 10.5.2.1). It may name a force mode (:data:`ForceMode`).
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
-	        lbl : s <= force '1';
-	      --^^^                     <- optional Label
-	      --      ^                 <- Target
-	      --                 ^^^    <- Expression
+	        lbl : s <= force in '1';
+	      --^^^                        <- optional Label
+	      --      ^                    <- Target
+	      --                 ^^        <- optional ForceMode
+	      --                    ^^^    <- Expression
 	"""
 
 	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (SignalSymbol, )  #: Accepted classes of the target.
@@ -1093,6 +1276,7 @@ class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, Expressi
 		self,
 		target: SignalSymbol,
 		expression: ExpressionUnion,
+		forceMode: Nullable[_ForceMode] = None,
 		label: Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
@@ -1102,16 +1286,29 @@ class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, Expressi
 
 		:param target:        Reference to the assignment's destination: a signal.
 		:param expression:    The value forced onto the signal.
+		:param forceMode:     Optional, the force mode. Default: ``None``, no force mode.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'target' is None.
 		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol`.
+		:raises TypeError:    If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.ForceMode`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
 		ExpressionMixin.__init__(self, expression)
+		ForceModeMixin.__init__(self, forceMode)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this force assignment.
+
+		The copy has no parent. Its target and its expression are copies of this assignment's target and expression.
+
+		:returns: The new force assignment.
+		"""
+		return self._ModelClass()(self._target.Copy(), self._expression.Copy(), self._label, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1128,20 +1325,21 @@ class SignalForceAssignment(SequentialStatement, SignalAssignmentMixin, Expressi
 
 
 @export
-class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin):
+class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin, ForceModeMixin):
 	"""
 	Represents a signal release assignment.
 
 	A release assignment ends a previously applied force. Its target is a signal name, never an aggregate (IEEE Std
-	1076-2008, 10.5.2.1).
+	1076-2008, 10.5.2.1). It may name a force mode (:data:`ForceMode`).
 
 	.. admonition:: Example
 
 	   .. code-block:: VHDL
 
-	        lbl : s <= release;
-	      --^^^                   <- optional Label
-	      --      ^               <- Target
+	        lbl : s <= release out;
+	      --^^^                       <- optional Label
+	      --      ^                   <- Target
+	      --                   ^^^    <- optional ForceMode
 	"""
 
 	_TARGET_TYPES: ClassVar[tuple[type, ...]] = (SignalSymbol, )  #: Accepted classes of the target.
@@ -1149,6 +1347,7 @@ class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin):
 	def __init__(
 		self,
 		target:        SignalSymbol,
+		forceMode:     Nullable[_ForceMode] = None,
 		label:         Nullable[str] = None,
 		documentation: Nullable[str] = None,
 		parent:        Nullable[ModelEntity] = None
@@ -1157,15 +1356,28 @@ class SignalReleaseAssignment(SequentialStatement, SignalAssignmentMixin):
 		Initializes a signal release assignment.
 
 		:param target:        Reference to the assignment's destination: a signal.
+		:param forceMode:     Optional, the force mode. Default: ``None``, no force mode.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'target' is None.
 		:raises TypeError:    If parameter 'target' is not of type :class:`~pyVHDLModel.Symbol.SignalSymbol`.
+		:raises TypeError:    If parameter 'forceMode' is not of type :class:`~pyVHDLModel.Base.ForceMode`.
 		"""
 		super().__init__(label, documentation, parent)
 		SignalAssignmentMixin.__init__(self, target)
+		ForceModeMixin.__init__(self, forceMode)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this release assignment.
+
+		The copy has no parent. Its target is a copy of this assignment's target.
+
+		:returns: The new release assignment.
+		"""
+		return self._ModelClass()(self._target.Copy(), self._label, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1216,6 +1428,17 @@ class SequentialReportStatement(SequentialStatement, ReportStatementMixin):
 		"""
 		super().__init__(label, documentation, parent)
 		ReportStatementMixin.__init__(self, message, severity)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this report statement.
+
+		The copy has no parent. Its message and its severity are copies of this statement's message and severity.
+
+		:returns: The new report statement.
+		"""
+		severity = None if self._severity is None else self._severity.Copy()
+		return self._ModelClass()(self._message.Copy(), severity, self._label, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1273,6 +1496,19 @@ class SequentialAssertStatement(SequentialStatement, AssertStatementMixin):
 		"""
 		super().__init__(label, documentation, parent)
 		AssertStatementMixin.__init__(self, condition, message, severity)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this assert statement.
+
+		The copy has no parent. Its condition, its message and its severity are copies of this statement's condition,
+		message and severity.
+
+		:returns: The new assert statement.
+		"""
+		message =  None if self._message is None else self._message.Copy()
+		severity = None if self._severity is None else self._severity.Copy()
+		return self._ModelClass()(self._condition.Copy(), message, severity, self._label, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1392,6 +1628,20 @@ class IfBranch(Branch, IfBranchMixin):
 		super().__init__(statements, documentation, parent)
 		IfBranchMixin.__init__(self, condition)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this ``if`` branch.
+
+		The copy has no parent. Its condition and its statements are copies of this branch's condition and statements.
+
+		:returns: The new ``if`` branch.
+		"""
+		return self._ModelClass()(
+			self._condition.Copy(),
+			[statement.Copy() for statement in self._statements],
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this if branch, its condition and its statements with a visitor.
@@ -1449,6 +1699,20 @@ class ElsifBranch(Branch, ElsifBranchMixin):
 		super().__init__(statements, documentation, parent)
 		ElsifBranchMixin.__init__(self, condition)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this ``elsif`` branch.
+
+		The copy has no parent. Its condition and its statements are copies of this branch's condition and statements.
+
+		:returns: The new ``elsif`` branch.
+		"""
+		return self._ModelClass()(
+			self._condition.Copy(),
+			[statement.Copy() for statement in self._statements],
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this elsif branch, its condition and its statements with a visitor.
@@ -1502,6 +1766,16 @@ class ElseBranch(Branch, ElseBranchMixin):
 		"""
 		super().__init__(statements, documentation, parent)
 		ElseBranchMixin.__init__(self)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this ``else`` branch.
+
+		The copy has no parent. Its statements are copies of this branch's statements.
+
+		:returns: The new ``else`` branch.
+		"""
+		return self._ModelClass()([statement.Copy() for statement in self._statements], self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1598,6 +1872,23 @@ class IfStatement(CompoundStatement):
 		else:
 			self._elseBranch = None
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this if statement.
+
+		The copy has no parent. Its branches are copies of this statement's branches.
+
+		:returns: The new if statement.
+		"""
+		elseBranch = None if self._elseBranch is None else self._elseBranch.Copy()
+		return self._ModelClass()(
+			self._ifBranch.Copy(),
+			[branch.Copy() for branch in self._elsifBranches],
+			elseBranch,
+			self._label,
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this if statement and its branches with a visitor.
@@ -1685,6 +1976,16 @@ class IndexedChoice(SequentialChoice):
 		self._expression = expression
 		expression.Parent = self
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this choice.
+
+		The copy has no parent. Its expression is a copy of this choice's expression.
+
+		:returns: The new choice.
+		"""
+		return self._ModelClass()(self._expression.Copy())
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this choice and its value with a visitor.
@@ -1742,6 +2043,16 @@ class RangedChoice(SequentialChoice):
 
 		self._range = rng
 		rng.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this choice.
+
+		The copy has no parent. Its range is a copy of this choice's range.
+
+		:returns: The new choice.
+		"""
+		return self._ModelClass()(self._range.Copy())
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1819,6 +2130,20 @@ class SequentialCase(BaseCase, SequentialStatementsMixin, ChoicesMixin, Document
 
 		return caseStatement._parent._LabelRegion()
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this case alternative.
+
+		The copy has no parent. Its statements and its choices are copies of this alternative's statements and choices.
+
+		:returns: The new case alternative.
+		"""
+		return self._ModelClass()(
+			[statement.Copy() for statement in self._statements],
+			[choice.Copy() for choice in self._choices],
+			self._documentation
+		)
+
 
 @export
 class Case(SequentialCase):
@@ -1851,6 +2176,20 @@ class Case(SequentialCase):
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		"""
 		super().__init__(statements, choices, documentation, parent)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this case alternative.
+
+		The copy has no parent. Its choices and its statements are copies of this alternative's choices and statements.
+
+		:returns: The new case alternative.
+		"""
+		return self._ModelClass()(
+			[choice.Copy() for choice in self._choices],
+			[statement.Copy() for statement in self._statements],
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -1982,6 +2321,23 @@ class CaseStatement(CompoundStatement, MatchingMixin):
 				caseList.append(case)
 				case.Parent = self
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this case statement.
+
+		The copy has no parent. Its expression and its alternatives are copies of this statement's expression and
+		alternatives.
+
+		:returns: The new case statement.
+		"""
+		return self._ModelClass()(
+			self._expression.Copy(),
+			[case.Copy() for case in self._cases],
+			self._isMatching,
+			self._label,
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this case statement, its selector and its alternatives with a visitor.
@@ -2088,6 +2444,16 @@ class EndlessLoopStatement(LoopStatement):
 	   * :class:`While loop statement <pyVHDLModel.Sequential.WhileLoopStatement>`
 	"""
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this loop statement.
+
+		The copy has no parent. Its statements are copies of this loop's statements.
+
+		:returns: The new loop statement.
+		"""
+		return self._ModelClass()([statement.Copy() for statement in self._statements], self._label, self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this loop and its statements with a visitor.
@@ -2158,6 +2524,22 @@ class ForLoopStatement(LoopStatement):
 
 		self._range = rng
 		rng.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this for loop statement.
+
+		The copy has no parent. Its range and its statements are copies of this loop's range and statements.
+
+		:returns: The new for loop statement.
+		"""
+		return self._ModelClass()(
+			self._loopIndex,
+			self._range.Copy(),
+			[statement.Copy() for statement in self._statements],
+			self._label,
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2237,6 +2619,21 @@ class WhileLoopStatement(LoopStatement, ConditionalMixin):
 		super().__init__(statements, label, documentation, parent)
 		ConditionalMixin.__init__(self, condition)
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this while loop statement.
+
+		The copy has no parent. Its condition and its statements are copies of this loop's condition and statements.
+
+		:returns: The new while loop statement.
+		"""
+		return self._ModelClass()(
+			self._condition.Copy(),
+			[statement.Copy() for statement in self._statements],
+			self._label,
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this while-loop, its condition and its statements with a visitor.
@@ -2258,7 +2655,8 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 	"""
 	Represents the base-class of the loop control statements ``next`` and ``exit``.
 
-	An optional loop label (:data:`LoopReference`) selects which enclosing loop is affected.
+	An optional loop label (:data:`LoopReference`) selects which enclosing loop is affected. The analysis links the
+	statement to the loop statement it controls (:data:`Loop`).
 
 	.. seealso::
 
@@ -2266,7 +2664,8 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 	   * :class:`Exit statement <pyVHDLModel.Sequential.ExitStatement>`
 	"""
 
-	_loopReference: Nullable[LoopSymbol]  #: Reference to the controlled loop, or ``None`` for the innermost loop.
+	_loopReference: Nullable[LoopSymbol]     #: Reference to the controlled loop, or ``None`` for the innermost loop.
+	_loop:          Nullable[LoopStatement]  #: The controlled loop statement, or ``None`` if not linked (yet).
 
 	def __init__(
 		self,
@@ -2301,6 +2700,21 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 		if loopLabel is not None:
 			loopLabel.Parent = self
 
+		self._loop = None
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this loop control statement.
+
+		The copy has no parent. Its condition and its loop reference are copies of this statement's condition and loop
+		reference.
+
+		:returns: The new loop control statement.
+		"""
+		condition =     None if self._condition is None else self._condition.Copy()
+		loopReference = None if self._loopReference is None else self._loopReference.Copy()
+		return self._ModelClass()(condition, loopReference, self._label, self._documentation)
+
 	@readonly
 	def LoopReference(self) -> Nullable[LoopSymbol]:
 		"""
@@ -2309,6 +2723,64 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 		:returns: The reference to the controlled loop, or ``None`` if not set (the innermost loop).
 		"""
 		return self._loopReference
+
+	@readonly
+	def Loop(self) -> Nullable[LoopStatement]:
+		"""
+		Read-only property to access the controlled loop statement (:attr:`_loop`).
+
+		The analysis links it (:meth:`LinkLoop`): the enclosing loop statement denoted by the loop label, or the innermost
+		enclosing loop statement, if the statement has no loop label.
+
+		:returns: The controlled loop statement, or ``None`` if not linked (yet).
+		"""
+		return self._loop
+
+	def LinkLoop(self) -> None:
+		"""
+		Link this statement to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12).
+
+		A statement with a loop label controls the enclosing loop statement of that label: the loop symbol
+		(:data:`LoopReference`) references it too. A statement without loop label controls the innermost enclosing loop
+		statement. The enclosing loop statements are searched up to the process or subprogram containing the statement.
+
+		:raises UnhandledCriticalWarningError: If the loop label doesn't denote an enclosing loop statement, or the
+		                                       statement without loop label isn't inside a loop statement, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		"""
+		label =           None if self._loopReference is None else self._loopReference._name._normalizedIdentifier
+		enclosingLabels = []
+		node =            self._parent
+		while isinstance(node, (SequentialStatement, Branch, SequentialCase)):
+			if isinstance(node, LoopStatement):
+				if label is None or node._normalizedLabel == label:
+					self._loop = node
+					if self._loopReference is not None:
+						self._loopReference._reference = node
+
+					return
+
+				if node._label is not None:
+					enclosingLabels.append(f"'{node._label}'")
+
+			node = node._parent
+
+		if label is None:
+			warning = LoopControlWarning(f"{getTypeName(self)} isn't inside a loop statement.", statement=self)
+		else:
+			warning = LoopControlWarning(
+				f"Loop label '{self._loopReference._name._identifier}' of {getTypeName(self)} doesn't denote an enclosing loop "
+				"statement.",
+				statement=self
+			)
+			if len(enclosingLabels) == 0:
+				warning.add_note("No enclosing loop statement has a label.")
+			else:
+				warning.add_note(f"Labels of the enclosing loop statements: {', '.join(enclosingLabels)}.")
+
+		WarningCollector.Raise(warning)
+
 
 
 @export
@@ -2400,6 +2872,16 @@ class NullStatement(SequentialStatement):
 	      --      ^^^^    <- the statement
 	"""
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this null statement.
+
+		The copy has no parent.
+
+		:returns: The new null statement.
+		"""
+		return self._ModelClass()(self._label, self._documentation)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this null statement with a visitor.
@@ -2449,6 +2931,17 @@ class ReturnStatement(SequentialStatement):
 		self._returnValue = returnValue
 		if returnValue is not None:
 			returnValue.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this return statement.
+
+		The copy has no parent. Its return value is a copy of this statement's return value.
+
+		:returns: The new return statement.
+		"""
+		returnValue = None if self._returnValue is None else self._returnValue.Copy()
+		return self._ModelClass()(returnValue, self._label, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -2527,6 +3020,24 @@ class WaitStatement(SequentialStatement, ConditionalMixin):
 		self._timeout = timeout
 		if timeout is not None:
 			timeout.Parent = self
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this wait statement.
+
+		The copy has no parent. Its sensitivity list, its condition and its timeout are copies of this statement's
+		sensitivity list, condition and timeout.
+
+		:returns: The new wait statement.
+		"""
+		if self._sensitivityList is None:
+			sensitivityList = None
+		else:
+			sensitivityList = [symbol.Copy() for symbol in self._sensitivityList]
+
+		condition = None if self._condition is None else self._condition.Copy()
+		timeout =   None if self._timeout is None else self._timeout.Copy()
+		return self._ModelClass()(sensitivityList, condition, timeout, self._label, self._documentation)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

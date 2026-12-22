@@ -37,9 +37,10 @@ from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Concurrent  import ConcurrentBlockStatement
 from pyVHDLModel.DesignUnit  import Component, Entity, Package
 from pyVHDLModel.Name        import SelectedName, SimpleName
-from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol
+from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol, \
+                                    SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Expression  import IntegerLiteral
-from pyVHDLModel.Subprogram  import Function, Procedure
+from pyVHDLModel.Subprogram  import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Interface   import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
                                     PortInterfaceItemMixin, PortSignalInterfaceItem, PortSimpleSignalInterfaceItem, \
                                     PortViewSignalInterfaceItem, ParameterSignalInterfaceItem, \
@@ -202,6 +203,33 @@ class GenericInterfaceItems(Testcase):
 		item = GenericProcedureInterfaceItem("proc")
 
 		self.assertEqual("proc", item.Identifier)
+		self.assertIsNone(item.Default)
+
+	def test_GenericProcedureInterfaceItem_Box(self) -> None:
+		"""``generic (procedure proc is <>);`` (VHDL-2008)"""
+		box =  SubprogramBoxSymbol()
+		item = GenericProcedureInterfaceItem("proc", default=box)
+
+		self.assertIs(box, item.Default)
+		self.assertIs(item, box.Parent)
+
+	def test_GenericProcedureInterfaceItem_Subprogram(self) -> None:
+		"""``generic (procedure proc is log);`` (VHDL-2008)"""
+		subprogram = SubprogramReferenceSymbol(SimpleName("log"))
+		item =       GenericProcedureInterfaceItem("proc", default=subprogram)
+
+		self.assertIs(subprogram, item.Default)
+		self.assertIs(item, subprogram.Parent)
+
+	def test_GenericProcedureInterfaceItem_Default_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			GenericProcedureInterfaceItem("proc", default=SimpleName("log"))
+
+		self.assertEqual(
+			"Parameter 'default' is not of type 'SubprogramReferenceSymbol' or 'SubprogramBoxSymbol'.",
+			str(context.exception)
+		)
+		self.assertListEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
 
 	def test_GenericProcedureInterfaceItem_WithDocumentation(self) -> None:
 		"""
@@ -252,6 +280,33 @@ class GenericInterfaceItems(Testcase):
 		self.assertEqual("func", item.Identifier)
 		self.assertIs(returnType, item.ReturnType)
 		self.assertIs(item, returnType.Parent)
+		self.assertIsNone(item.Default)
+
+	def test_GenericFunctionInterfaceItem_Box(self) -> None:
+		"""``generic (function func return boolean is <>);`` (VHDL-2008)"""
+		box =  SubprogramBoxSymbol()
+		item = GenericFunctionInterfaceItem("func", _subtypeSymbol("boolean"), default=box)
+
+		self.assertIs(box, item.Default)
+		self.assertIs(item, box.Parent)
+
+	def test_GenericFunctionInterfaceItem_Subprogram(self) -> None:
+		"""``generic (function func return boolean is check);`` (VHDL-2008)"""
+		subprogram = SubprogramReferenceSymbol(SimpleName("check"))
+		item =       GenericFunctionInterfaceItem("func", _subtypeSymbol("boolean"), default=subprogram)
+
+		self.assertIs(subprogram, item.Default)
+		self.assertIs(item, subprogram.Parent)
+
+	def test_GenericFunctionInterfaceItem_Default_WrongType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			GenericFunctionInterfaceItem("func", _subtypeSymbol("boolean"), default=_subtypeSymbol("check"))
+
+		self.assertEqual(
+			"Parameter 'default' is not of type 'SubprogramReferenceSymbol' or 'SubprogramBoxSymbol'.",
+			str(context.exception)
+		)
+		self.assertListEqual(["Got type 'pyVHDLModel.Symbol.SimpleSubtypeSymbol'."], context.exception.__notes__)
 
 	def test_GenericFunctionInterfaceItem_Parameters(self) -> None:
 		"""``generic (function cmp(a, b : integer) return boolean);`` (VHDL-2008)"""
@@ -477,7 +532,7 @@ class WithGenericsPortsParametersMixins(Testcase):
 
 	def test_ParameterCount_Identifiers(self) -> None:
 		"""A parameter item with several identifiers declares several parameters."""
-		procedure = Procedure("p", parameterItems=[
+		procedure = ProcedureDeclaration("p", parameterItems=[
 			_parameter("a", "b"),
 			ParameterVariableInterfaceItem(["v"], Mode.InOut, _subtypeSymbol("integer")),
 			ParameterFileInterfaceItem(["f1", "f2"], _subtypeSymbol("text"))
@@ -544,7 +599,7 @@ class Groups(Testcase):
 	once: ``port (p1, p2 : in bit);``). ``PortGroup``/``ParameterGroup.__str__`` crashed for
 	essentially any realistic content, and ``GenericGroup.__str__`` crashed the moment a
 	``GenericConstantInterfaceItem`` was included or a group mixed both item shapes. Fixed via the
-	shared ``_identifiersOf()`` helper, which flattens either shape into a plain tuple of names.
+	``Identifiers`` property of both name mixins, a tuple of names for either shape.
 	"""
 
 	def test_GenericGroup(self) -> None:
@@ -939,7 +994,7 @@ class GenericGroups(Testcase):
 		width = _generic("WIDTH")
 		group = GenericGroup([width], name="sizes")
 
-		procedure = Procedure("p", genericItems=[width], genericGroups=[group])
+		procedure = ProcedureDeclaration("p", genericItems=[width], genericGroups=[group])
 
 		self.assertListEqual([group], procedure.GenericGroups)
 		self.assertIs(procedure, group.Parent)
@@ -1081,7 +1136,7 @@ class ParameterGroups(Testcase):
 	def test_Constructor_InGroup(self) -> None:
 		"""A parameter in a parameter group of a subprogram can't be grouped again."""
 		clock = _parameter("clock")
-		Procedure("p", parameterItems=[clock])
+		ProcedureDeclaration("p", parameterItems=[clock])
 
 		with self.assertRaises(ValueError) as context:
 			ParameterGroup([clock])
@@ -1090,14 +1145,14 @@ class ParameterGroups(Testcase):
 			"Element of parameter 'parameterItems' is in a parameter group of a subprogram.",
 			str(context.exception)
 		)
-		self.assertListEqual(["Got parameter 'clock' of Procedure."], context.exception.__notes__)
+		self.assertListEqual(["Got parameter 'clock' of ProcedureDeclaration."], context.exception.__notes__)
 
 	def test_Default(self) -> None:
 		"""Without parameter groups, all parameters form one unnamed parameter group."""
 		clock = _parameter("clock")
 		reset = _parameter("reset")
 
-		procedure = Procedure("p", parameterItems=[clock, reset])
+		procedure = ProcedureDeclaration("p", parameterItems=[clock, reset])
 
 		self.assertEqual(1, len(procedure.ParameterGroups))
 		group = procedure.ParameterGroups[0]
@@ -1110,7 +1165,7 @@ class ParameterGroups(Testcase):
 		self.assertIs(group, reset.Group)
 
 	def test_Default_NoParameters(self) -> None:
-		procedure = Procedure("p")
+		procedure = ProcedureDeclaration("p")
 
 		self.assertListEqual([], procedure.ParameterGroups)
 
@@ -1125,7 +1180,7 @@ class ParameterGroups(Testcase):
 			ParameterGroup(parameters[6:9], name="Out")
 		]
 
-		procedure = Procedure("p", parameterItems=parameters, parameterGroups=groups)
+		procedure = ProcedureDeclaration("p", parameterItems=parameters, parameterGroups=groups)
 
 		self.assertListEqual(groups, procedure.ParameterGroups)
 		self.assertListEqual([None, "In", None, "Out"], [group.Identifier for group in procedure.ParameterGroups])
@@ -1139,14 +1194,14 @@ class ParameterGroups(Testcase):
 		clock = _parameter("clock")
 		group = ParameterGroup([clock], name="clocking")
 
-		function = Function("f", _subtypeSymbol("integer"), parameterItems=[clock], parameterGroups=[group])
+		function = FunctionDeclaration("f", _subtypeSymbol("integer"), parameterItems=[clock], parameterGroups=[group])
 
 		self.assertListEqual([group], function.ParameterGroups)
 		self.assertIs(function, group.Parent)
 		self.assertIs(group, clock.Group)
 
 	def test_Partition_NoParameters(self) -> None:
-		procedure = Procedure("p", parameterGroups=[])
+		procedure = ProcedureDeclaration("p", parameterGroups=[])
 
 		self.assertListEqual([], procedure.ParameterGroups)
 
@@ -1155,7 +1210,11 @@ class ParameterGroups(Testcase):
 		reset = _parameter("reset")
 
 		with self.assertRaises(ValueError) as context:
-			Procedure("p", parameterItems=[clock, reset], parameterGroups=[ParameterGroup([reset]), ParameterGroup([clock])])
+			ProcedureDeclaration(
+				"p",
+				parameterItems=[clock, reset],
+				parameterGroups=[ParameterGroup([reset]), ParameterGroup([clock])]
+			)
 
 		self.assertEqual(
 			"Parameter 'parameterGroups' doesn't partition parameter 'parameterItems'.",
@@ -1172,7 +1231,7 @@ class ParameterGroups(Testcase):
 		error = _parameter("error")
 
 		with self.assertRaises(ValueError) as context:
-			Procedure("p", parameterItems=[clock, reset, error], parameterGroups=[ParameterGroup([clock, reset])])
+			ProcedureDeclaration("p", parameterItems=[clock, reset, error], parameterGroups=[ParameterGroup([clock, reset])])
 
 		self.assertEqual(
 			"Parameter 'parameterGroups' doesn't partition parameter 'parameterItems'.",
@@ -1189,7 +1248,7 @@ class ParameterGroups(Testcase):
 		foreign = _parameter("reset")
 
 		with self.assertRaises(ValueError) as context:
-			Procedure("p", parameterItems=[clock, reset], parameterGroups=[ParameterGroup([clock, foreign])])
+			ProcedureDeclaration("p", parameterItems=[clock, reset], parameterGroups=[ParameterGroup([clock, foreign])])
 
 		self.assertEqual(
 			"Parameter 'parameterGroups' doesn't partition parameter 'parameterItems'.",
@@ -1205,7 +1264,7 @@ class ParameterGroups(Testcase):
 		reset = _parameter("reset")
 
 		with self.assertRaises(ValueError) as context:
-			Procedure(
+			ProcedureDeclaration(
 				"p",
 				parameterItems=[clock, reset],
 				parameterGroups=[ParameterGroup([clock, reset]), ParameterGroup([reset])]
@@ -1224,7 +1283,7 @@ class ParameterGroups(Testcase):
 		clock = _parameter("clock")
 
 		with self.assertRaises(TypeError) as context:
-			Procedure("p", parameterItems=[clock], parameterGroups=[clock])
+			ProcedureDeclaration("p", parameterItems=[clock], parameterGroups=[clock])
 
 		self.assertEqual("Element of parameter 'parameterGroups' is not of type 'ParameterGroup'.", str(context.exception))
 		self.assertListEqual(
@@ -1236,7 +1295,7 @@ class ParameterGroups(Testcase):
 		clock = _parameter("clock")
 
 		with self.assertRaises(TypeError) as context:
-			Procedure("p", parameterItems=[clock], parameterGroups=1)
+			ProcedureDeclaration("p", parameterItems=[clock], parameterGroups=1)
 
 		self.assertEqual("Parameter 'parameterGroups' is not iterable.", str(context.exception))
 		self.assertListEqual(["Got type 'int'."], context.exception.__notes__)

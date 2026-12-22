@@ -47,7 +47,8 @@ from pyVHDLModel.Interface   import GenericConstantInterfaceItem, GenericTypeInt
                                     ParameterConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name        import SelectedName, SimpleName
 from pyVHDLModel.Object      import Constant, Variable
-from pyVHDLModel.Subprogram  import Function, Procedure, SubprogramSignature
+from pyVHDLModel.Subprogram  import Function, FunctionDeclaration, FunctionBody, ProcedureDeclaration, \
+                                    SubprogramSignature
 from pyVHDLModel.Symbol      import LibraryReferenceSymbol, SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
 from pyVHDLModel.Type        import AccessType, AnonymousType, ArrayType, FileType, ProtectedType, RecordType, \
                                     RecordTypeElement, Subtype
@@ -142,7 +143,7 @@ class Places(Testcase):
 	def test_Subprogram(self) -> None:
 		"""Parameter and return type marks."""
 		parameter = ParameterConstantInterfaceItem(("x", ), Mode.In, _subtypeSymbol("T"))
-		function =  Function("f", _subtypeSymbol("T"), parameterItems=[parameter])
+		function =  FunctionDeclaration("f", _subtypeSymbol("T"), parameterItems=[parameter])
 		self._architecture(function)
 
 		self.assertIs(self._type, function.ParameterItems[0].Subtype.Reference)
@@ -186,7 +187,7 @@ class Places(Testcase):
 	def test_ProtectedTypeMethod(self) -> None:
 		"""A method's parameter sees the declarations around the protected type."""
 		parameter = ParameterConstantInterfaceItem(("x", ), Mode.In, _subtypeSymbol("T"))
-		method =    Procedure("set", parameterItems=[parameter])
+		method =    ProcedureDeclaration("set", parameterItems=[parameter])
 		protected = ProtectedType("PT", [method])
 		self._architecture(protected)
 
@@ -291,7 +292,7 @@ class DeclarationTypeMarks(Testcase):
 	def test_Function(self) -> None:
 		"""The return type is looked up in the function's region, at its first declared item."""
 		variable = Variable(("v", ), _subtypeSymbol("T"))
-		function = Function("f", _subtypeSymbol("T"), declaredItems=[variable])
+		function = FunctionBody("f", _subtypeSymbol("T"), declaredItems=[variable])
 
 		self.assertListEqual(
 			[(function, variable, function.ReturnType)], list(function.IterateTypeMarks(self._region))
@@ -299,7 +300,7 @@ class DeclarationTypeMarks(Testcase):
 
 	def test_Function_WithoutDeclaredItems(self) -> None:
 		"""Without declared items, the function itself is the place of its return type."""
-		function = Function("f", _subtypeSymbol("T"))
+		function = FunctionDeclaration("f", _subtypeSymbol("T"))
 
 		self.assertListEqual(
 			[(function, function, function.ReturnType)], list(function.IterateTypeMarks(self._region))
@@ -572,7 +573,7 @@ class ReviewFindings(Testcase):
 		"""``function f return T`` with a type ``T`` in its body: the return type is the package's ``T`` (GHDL)."""
 		packageType = _enumeration("T", "a", "b")
 		localType =   _enumeration("T", "x", "y")
-		function =    Function("f", _subtypeSymbol("T"), declaredItems=[localType])
+		function =    FunctionBody("f", _subtypeSymbol("T"), declaredItems=[localType])
 		design =      _design(Package("p", declaredItems=[packageType, function]), analyze=False)
 
 		for _ in range(2):
@@ -683,7 +684,7 @@ class AliasSignatures(Testcase):
 
 	def _function(self, parameterType: str) -> Function:
 		parameter = ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol(parameterType))
-		return Function("f", _subtypeSymbol("integer"), parameterItems=[parameter])
+		return FunctionDeclaration("f", _subtypeSymbol("integer"), parameterItems=[parameter])
 
 	def _alias(self, parameterType: str, returnType: str) -> Alias:
 		signature = SubprogramSignature([_subtypeSymbol(parameterType)], _subtypeSymbol(returnType))
@@ -711,7 +712,7 @@ class AliasSignatures(Testcase):
 
 	def test_Procedure(self) -> None:
 		parameter = ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("bit"))
-		procedure = Procedure("p", parameterItems=[parameter])
+		procedure = ProcedureDeclaration("p", parameterItems=[parameter])
 		signature = SubprogramSignature([_subtypeSymbol("bit")])
 		alias =     Alias("p2", SimpleObjectOrFunctionCallSymbol(SimpleName("p")), signature=signature)
 		warnings =  _resolve(_design(Package("q", declaredItems=[procedure, alias]), analyze=False))

@@ -45,18 +45,18 @@ from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError, GenericMapWarning, NotImplementedWarning, \
                                     UnresolvedNameWarning
-from pyVHDLModel.Base        import ModelEntity, identifiersOf, normalizedIdentifiersOf
+from pyVHDLModel.Base        import ModelEntity
 from pyVHDLModel.Name        import OpenName, SimpleName
 from pyVHDLModel.DesignUnit  import DesignUnit, Package, ContextUnion
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
 from pyVHDLModel.Interface   import GenericInterfaceItemMixin, GenericSubprogramInterfaceItemMixin, \
                                     GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                     GenericPackageInterfaceItem, SingleGenericConstantDeclaration
-from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram
+from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram, SubprogramWithoutBodyMixin
+from pyVHDLModel.Regions     import DeclarativePartMixin, DeclarativeRegionMixin
 from pyVHDLModel.Symbol      import Symbol, PackageReferenceSymbol, SubprogramReferenceSymbol, SubtypeSymbol
 
 if TYPE_CHECKING:
-	from pyVHDLModel.Regions   import DeclarativeRegionMixin
 	from pyVHDLModel.Visitor   import Visitor
 
 
@@ -132,7 +132,7 @@ class SubprogramInstantiationMixin(GenericInstantiationMixin, GenericMapAspectMi
 
 
 @export
-class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
+class ProcedureInstantiation(Procedure, SubprogramWithoutBodyMixin, SubprogramInstantiationMixin):
 	"""
 	Represents the instantiation of a generic procedure.
 
@@ -152,8 +152,6 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 		genericAssociationItems: Nullable[Iterable[GenericAssociationItem]] = None,
 		genericItems: Nullable[Iterable] = None,
 		parameterItems: Nullable[Iterable] = None,
-		declaredItems: Nullable[Iterable] = None,
-		statements: Nullable[Iterable] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None,
 		genericGroups: Nullable[Iterable] = None,
@@ -170,10 +168,6 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 		                                Default: ``None``, no generics.
 		:param parameterItems:          Optional, list of all parameters, in declaration order.
 		                                Default: ``None``, no parameters.
-		:param declaredItems:           Optional, list of all declared items in this sequential declaration region.
-		                                Default: ``None``, no declared items.
-		:param statements:              Optional, list of all sequential statements in the subprogram's body.
-		                                Default: ``None``, no statements.
 		:param documentation:           Optional, the documentation comment associated with this declaration.
 		                                Default: ``None``, no documentation.
 		:param parent:                  Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -182,17 +176,8 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 		:param parameterGroups:         Optional, list of parameter groups partitioning the parameters, in declaration
 		                                order. Default: ``None``, one unnamed parameter group.
 		"""
-		super().__init__(
-			identifier,
-			genericItems,
-			parameterItems,
-			declaredItems,
-			statements,
-			documentation,
-			parent,
-			genericGroups,
-			parameterGroups
-		)
+		super().__init__(identifier, documentation, parent)
+		SubprogramWithoutBodyMixin.__init__(self, genericItems, parameterItems, genericGroups, parameterGroups)
 		SubprogramInstantiationMixin.__init__(self, subprogramReference, genericAssociationItems)
 
 	def Copy(self) -> Self:
@@ -224,7 +209,7 @@ class ProcedureInstantiation(Procedure, SubprogramInstantiationMixin):
 
 
 @export
-class FunctionInstantiation(Function, SubprogramInstantiationMixin):
+class FunctionInstantiation(Function, SubprogramWithoutBodyMixin, SubprogramInstantiationMixin):
 	"""
 	Represents the instantiation of a generic function.
 
@@ -245,8 +230,6 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 		genericAssociationItems: Nullable[Iterable[GenericAssociationItem]] = None,
 		genericItems: Nullable[Iterable] = None,
 		parameterItems: Nullable[Iterable] = None,
-		declaredItems: Nullable[Iterable] = None,
-		statements: Nullable[Iterable] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None,
 		genericGroups: Nullable[Iterable] = None,
@@ -267,10 +250,6 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 		                                Default: ``None``, no generics.
 		:param parameterItems:          Optional, list of all parameters, in declaration order.
 		                                Default: ``None``, no parameters.
-		:param declaredItems:           Optional, list of all declared items in this sequential declaration region.
-		                                Default: ``None``, no declared items.
-		:param statements:              Optional, list of all sequential statements in the subprogram's body.
-		                                Default: ``None``, no statements.
 		:param documentation:           Optional, the documentation comment associated with this declaration.
 		                                Default: ``None``, no documentation.
 		:param parent:                  Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -279,19 +258,8 @@ class FunctionInstantiation(Function, SubprogramInstantiationMixin):
 		:param parameterGroups:         Optional, list of parameter groups partitioning the parameters, in declaration
 		                                order. Default: ``None``, one unnamed parameter group.
 		"""
-		Subprogram.__init__(
-			self,
-			identifier,
-			isPure,
-			genericItems,
-			parameterItems,
-			declaredItems,
-			statements,
-			documentation,
-			parent,
-			genericGroups,
-			parameterGroups
-		)
+		Subprogram.__init__(self, identifier, isPure, documentation, parent)
+		SubprogramWithoutBodyMixin.__init__(self, genericItems, parameterItems, genericGroups, parameterGroups)
 		SubprogramInstantiationMixin.__init__(self, subprogramReference, genericAssociationItems)
 
 		self._returnType = None
@@ -383,6 +351,24 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		self._actuals =                 {}
 		self._copies =                  {}
 
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this package instantiation.
+
+		The copy has no parent, no actuals and no copies: it isn't instantiated. Its package reference, context items and
+		generic associations are copies of this package instantiation's package reference, context items and generic
+		associations.
+
+		:returns: The new package instantiation.
+		"""
+		return self._ModelClass()(
+			self._identifier,
+			self._packageReference.Copy(),
+			[item.Copy() for item in self._contextItems],
+			[item.Copy() for item in self._genericAssociationItems],
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this package instantiation, its context clause, its generic package and its generic map aspect with a visitor.
@@ -421,11 +407,14 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 	@readonly
 	def Copies(self) -> dict[ModelEntity, ModelEntity]:
 		"""
-		Read-only property to access the copies of declarations of the uninstantiated package (:attr:`_copies`).
+		Read-only property to access the copies of declarations of the uninstantiated package and its package body
+		(:attr:`_copies`).
 
-		The analysis copies the generics and the declared items depending on a generic (:meth:`Instantiate`); the other
-		declared items are shared with the uninstantiated package. A copy's parent is this package instantiation, its
-		original is the copied declaration (:attr:`~pyVHDLModel.Base.CopyMixin.Original`).
+		The analysis copies the generics and the declared items of the uninstantiated package and its package body
+		depending on a generic (:meth:`Instantiate`); the other declared items are shared. A copy's parent is this
+		package instantiation, its original is the copied declaration (:attr:`~pyVHDLModel.Base.CopyMixin.Original`). The
+		declared items of a copied declarative part, e.g. of a subprogram body or a local package, are copies too: their
+		parent is the copied declarative part.
 
 		:returns: Dictionary of copies, indexed by the copied declaration.
 		"""
@@ -479,7 +468,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		declarations =         []
 		implicitDeclarations = []
 		for declaration in self.IterateDeclarations():
-			if normalizedIdentifier in normalizedIdentifiersOf(declaration):
+			if normalizedIdentifier in declaration.NormalizedIdentifiers:
 				declarations.append(declaration)
 
 			for implicitDeclaration in declaration.IterateImplicitDeclarations():
@@ -490,27 +479,45 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 
 	def Instantiate(self) -> None:
 		"""
-		Copy the generics and the declarations depending on a generic of the generic package into this package
-		instantiation (IEEE Std 1076-2008, 4.9).
+		Copy the generics and the declarations depending on a generic of the generic package and its package body into
+		this package instantiation (IEEE Std 1076-2008, 4.9).
 
 		The analysis calls it, when it links the package instantiation to its generic package
-		(:meth:`~pyVHDLModel.Library.LinkPackageInstances`), before it links the use clauses. The references of the copies
-		are set, when the generic map aspect is resolved (:meth:`ResolveCopies`). An example is in
-		:ref:`analyze/genericcopies`.
+		(:meth:`~pyVHDLModel.Library.LinkPackageInstances`), after it linked the package bodies and before it links the
+		use clauses. The references of the copies are set, when the generic map aspect is resolved
+		(:meth:`ResolveCopies`). An example is in :ref:`analyze/genericcopies`.
 
 		.. rubric:: Algorithm
 
-		1. Clear the copies (:attr:`Copies`).
+		1. Clear the copies (:attr:`Copies`). Link the package body of the generic package as the package body of this
+		   package instantiation (:attr:`~pyVHDLModel.DesignUnit.Package.PackageBody`).
 		2. Copy each generic of the generic package: a package instantiation owns copies of its generics.
-		3. Copy each declared item depending on a generic (:meth:`Package.FindDependentDeclarations
-		   <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`); the other declared items are shared. A declared
-		   item, which can't be copied yet (it has no ``Copy()``, e.g. a protected type), is shared and reported as
-		   :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+		3. Copy each declared item of the generic package and its package body depending on a generic
+		   (:meth:`Package.FindDependentDeclarations <pyVHDLModel.DesignUnit.Package.FindDependentDeclarations>`) by its
+		   ``Copy()``; the other declared items are shared. A declarative part is copied with its declared items, e.g. a
+		   subprogram body with its declared items and statements, a local package with its generics and declared items.
 		4. A copy's parent is this package instantiation, its original the copied declaration
-		   (:attr:`~pyVHDLModel.Base.CopyMixin.Original`).
+		   (:attr:`~pyVHDLModel.Base.CopyMixin.Original`). The declared items of a copied declarative part are copies of
+		   the original's declared items, at every nesting level: their originals are set and they are added to the copies
+		   too.
+		5. The components of this package instantiation (:attr:`~pyVHDLModel.DesignUnit.Package.Components`) are the
+		   components of the generic package, each replaced by its copy, if it's copied.
 
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
 		"""
+		def addNestedCopies(original: DeclarativePartMixin, copy: DeclarativePartMixin) -> None:
+			"""
+			Nested function for recursion: add the copies of the declared items of a copied declarative part.
+
+			:param original: The copied declaration.
+			:param copy:     Its copy.
+			"""
+			for originalItem, copiedItem in zip(original._declaredItems, copy._declaredItems):
+				copiedItem._original = originalItem
+				copies[originalItem] = copiedItem
+				if isinstance(originalItem, DeclarativePartMixin):
+					addNestedCopies(originalItem, copiedItem)
+
 		genericPackage: Package = self._packageReference.Package
 		if genericPackage is None:
 			raise PackageInstantiationNotLinkedError(
@@ -520,25 +527,19 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 				genericPackageName=str(self._packageReference._name)
 			)
 
-		# TODO: components might need to be copied and derived
-		for componentName, component in genericPackage._components.items():
-			self._components[componentName] = component
-
-		copies = self._copies
+		self._packageBody = genericPackage._packageBody
+		copies =            self._copies
 		copies.clear()
 		for item in (*genericPackage._genericItems, *genericPackage.FindDependentDeclarations()):
-			if not hasattr(item, "Copy"):
-				WarningCollector.Raise(NotImplementedWarning(
-					f"Declared item '{item!s}' of package '{genericPackage._identifier}' depends on a generic, but can't be "
-					f"copied yet: package instantiation '{self._identifier}' shares it.",
-					item=item
-				))
-				continue
-
 			copy =           item.Copy()
 			copy._parent =   self
 			copy._original = item
 			copies[item] =   copy
+			if isinstance(item, DeclarativePartMixin):
+				addNestedCopies(item, copy)
+
+		for componentName, component in genericPackage._components.items():
+			self._components[componentName] = copies.get(component, component)
 
 	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
@@ -590,7 +591,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		formals =     {}
 		identifiers = {}
 		for genericItem in genericPackage._genericItems:
-			for identifier, normalizedIdentifier in zip(identifiersOf(genericItem), normalizedIdentifiersOf(genericItem)):
+			for identifier, normalizedIdentifier in zip(genericItem.Identifiers, genericItem.NormalizedIdentifiers):
 				formals[normalizedIdentifier] =     genericItem
 				identifiers[normalizedIdentifier] = identifier
 
@@ -782,8 +783,9 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		* The uninstantiated package denotes this package instantiation.
 		* A generic of the uninstantiated package denotes its actual (:attr:`Actuals`, 6.5.6.2), e.g. a generic type the
 		  actual type. A generic without actual, e.g. before the analysis, denotes itself.
-		* A declaration of the uninstantiated package, which this package instantiation copied, denotes its copy
-		  (:attr:`Copies`).
+		* A declaration of the uninstantiated package or of its package body, which this package instantiation copied,
+		  denotes its copy (:attr:`Copies`), and so does a declared item of a copied subprogram, e.g. a type declared in a
+		  subprogram body.
 		* A generic or a declaration of the uninstantiated package of a generic package denotes, what it denotes in the
 		  actual package instantiation, e.g. a generic of ``fixed_generic_pkg`` in ``float_pkg`` denotes its actual in
 		  ``fixed_pkg``.
@@ -836,7 +838,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 			normalizedIdentifier = entity._normalizedIdentifier
 		elif isinstance(entity, GenericInterfaceItemMixin):
 			owner =                entity._parent
-			normalizedIdentifier = normalizedIdentifiersOf(entity)[0]
+			normalizedIdentifier = entity.NormalizedIdentifiers[0]
 		else:
 			owner =                entity._parent
 			normalizedIdentifier = None
@@ -851,6 +853,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 				return self._copies.get(entity, entity)
 
 			return self._actuals.get(normalizedIdentifier, entity)
+		elif (copy := self._copies.get(entity)) is not None:
+			return copy
 
 		for genericItem in genericPackage._genericItems:
 			if (

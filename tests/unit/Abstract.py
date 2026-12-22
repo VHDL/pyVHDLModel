@@ -39,7 +39,8 @@ from pyVHDLModel.Base          import BaseCase, BaseChoice
 from pyVHDLModel.Common        import Statement
 from pyVHDLModel.Concurrent    import ConcurrentCase, ConcurrentChoice, ConcurrentSignalAssignment, \
                                       ConcurrentStatement, GenerateBranch, GenerateStatement, Instantiation
-from pyVHDLModel.Configuration import EntityAspect
+from pyVHDLModel.Configuration import EntityAspect, InstantiationListMarker
+from pyVHDLModel.Declaration   import EntityNameListMarker
 from pyVHDLModel.DesignUnit    import DesignUnit, PrimaryUnit, Reference, SecondaryUnit
 from pyVHDLModel.Expression    import AddingExpression, AggregateElement, Allocation, BaseExpression, \
                                       BinaryExpression, BitStringLiteral, Literal, LogicalExpression, \
@@ -55,7 +56,7 @@ from pyVHDLModel.PSLModel      import PSLEntity, PSLPrimaryUnit
 from pyVHDLModel.Predefined    import PredefinedLibrary, PredefinedPackage, PredefinedPackageBody
 from pyVHDLModel.Sequential    import Branch, CompoundStatement, LoopControlStatement, LoopStatement, \
                                       SequentialChoice, SequentialStatement
-from pyVHDLModel.Subprogram    import Subprogram
+from pyVHDLModel.Subprogram    import Subprogram, Procedure, Function, Operator
 from pyVHDLModel.Symbol        import ConstrainedCompositeSubtypeSymbol
 from pyVHDLModel.Type          import BaseType, CompositeType, RangedScalarType, ScalarType, Type
 
@@ -132,6 +133,18 @@ class ConfigurationClasses(Testcase):
 	def test_EntityAspect(self) -> None:
 		with self.assertRaises(AbstractClassError):
 			EntityAspect()
+
+	def test_InstantiationListMarker(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			InstantiationListMarker()
+
+
+class DeclarationClasses(Testcase):
+	"""Abstract base-classes of :mod:`pyVHDLModel.Declaration`."""
+
+	def test_EntityNameListMarker(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			EntityNameListMarker()
 
 
 class DesignUnitClasses(Testcase):
@@ -340,6 +353,18 @@ class SubprogramClasses(Testcase):
 	def test_Subprogram(self) -> None:
 		with self.assertRaises(AbstractClassError):
 			Subprogram()
+
+	def test_Procedure(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			Procedure()
+
+	def test_Function(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			Function()
+
+	def test_Operator(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			Operator()
 
 
 class SymbolClasses(Testcase):

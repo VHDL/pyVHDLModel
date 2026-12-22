@@ -54,7 +54,8 @@ from pyVHDLModel.Symbol          import PossibleReference, Symbol, LibraryRefere
                                         ArrayElementConstraint, RecordElementConstraint, \
                                         SimpleObjectOrFunctionCallSymbol, IndexedObjectOrFunctionCallSymbol, \
                                         AggregateSymbol, LoopSymbol, ResolutionFunctionSymbol, \
-                                        ArrayElementResolution, RecordResolution, RecordElementResolution
+                                        ArrayElementResolution, RecordResolution, RecordElementResolution, \
+                                        SubprogramBoxSymbol
 
 from tests.unit                  import _Element, _signal
 from tests.unit.Copy             import _concreteModelClasses, _copyAboveConstructor
@@ -157,6 +158,21 @@ class Symbols(Testcase):
 				self.assertIs(original._possibleReferences, copy._possibleReferences)
 				self.assertIs(declaration, copy.Reference)
 				self.assertEqual("a.b", VHDLWriter().Format(copy))
+
+	def test_Copy_SubprogramBox(self) -> None:
+		declaration =         _Element()
+		original =            SubprogramBoxSymbol(parent=_Element())
+		original._reference = declaration
+
+		copy = original.Copy()
+
+		self.assertIs(SubprogramBoxSymbol, type(copy))
+		self.assertIsNot(original, copy)
+		self.assertIsNone(copy.Parent)
+		self.assertIsNone(copy.Name)
+		self.assertIs(PossibleReference.SubProgram, copy._possibleReferences)
+		self.assertIs(declaration, copy.Reference)
+		self.assertEqual("<>", VHDLWriter().Format(copy))
 
 	def test_Copy_AllPackageMembers(self) -> None:
 		original = AllPackageMembersReferenceSymbol(AllName(SelectedName("numeric_std", SimpleName("ieee"))))

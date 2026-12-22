@@ -35,15 +35,15 @@ This module contains an abstract document language model for PSL in VHDL.
 from pyTooling.Decorators   import export
 from pyTooling.MetaClasses  import abstractclass
 
-from typing                 import Optional as Nullable
+from typing                 import Optional as Nullable, Self
 
-from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, DocumentedEntityMixin
+from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin
 from pyVHDLModel.DesignUnit import PrimaryUnit
 
 
 @export
 @abstractclass
-class PSLEntity(ModelEntity):
+class PSLEntity(ModelEntity, CopyMixin):
 	"""
 	Represents the base-class of all PSL entities.
 
@@ -54,7 +54,15 @@ class PSLEntity(ModelEntity):
 
 	   * :class:`Default clock <pyVHDLModel.PSLModel.DefaultClock>`
 	"""
-	pass
+
+	def __init__(self, parent: Nullable[ModelEntity] = None) -> None:
+		"""
+		Initializes a PSL entity, which isn't a copy.
+
+		:param parent: Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		"""
+		super().__init__(parent)
+		CopyMixin.__init__(self)
 
 
 @export
@@ -162,6 +170,16 @@ class DefaultClock(PSLEntity, NamedEntityMixin, DocumentedEntityMixin):
 		super().__init__()
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this default clock declaration.
+
+		The copy has no parent.
+
+		:returns: The new default clock declaration.
+		"""
+		return self._ModelClass()(self._identifier, self._documentation)
 
 	def __str__(self) -> str:
 		"""

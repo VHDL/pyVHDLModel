@@ -664,13 +664,13 @@ class PostponableMixin(metaclass=ExtendedType, mixin=True):
 	   * :class:`Concurrent signal assignment <pyVHDLModel.Concurrent.ConcurrentSignalAssignment>`
 	   * :class:`Concurrent assert statement <pyVHDLModel.Concurrent.ConcurrentAssertStatement>`
 	"""
-	_isPostponed: bool  #: ``True`` if the statement was declared postponed.
+	_isPostponed: bool  #: ``True`` if the statement was declared as postponed.
 
 	def __init__(self, isPostponed: bool) -> None:
 		"""
 		Initializes a concurrent statement, which can be postponed.
 
-		:param isPostponed: ``True`` if the statement was declared postponed.
+		:param isPostponed: ``True`` if the statement was declared as postponed.
 		:raises ValueError: If parameter 'isPostponed' is ``None``.
 		:raises TypeError:  If parameter 'isPostponed' is not of type :class:`bool`.
 		"""
@@ -1024,7 +1024,7 @@ class ProcessStatement(
 		                        Default: ``None``, no statements.
 		:param sensitivityList: Optional, list of all signal names in the sensitivity list.
 		                        Default: ``None``, no sensitivity list.
-		:param isPostponed:     Optional, ``True`` if the process was declared postponed. Default: ``False``.
+		:param isPostponed:     Optional, ``True`` if the process was declared as postponed. Default: ``False``.
 		:param documentation:   Optional, the documentation comment associated with this declaration.
 		                        Default: ``None``, no documentation.
 		:param parent:          Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -1132,7 +1132,7 @@ class ConcurrentProcedureCall(ConcurrentStatement, ProcedureCallMixin, Postponab
 		:param procedureName:             Reference to the called procedure.
 		:param parameterAssociationItems: Optional, list of all parameter associations of the call.
 		                                  Default: ``None``, no parameter associations.
-		:param isPostponed:               Optional, ``True`` if the procedure call was declared postponed.
+		:param isPostponed:               Optional, ``True`` if the procedure call was declared as postponed.
 		                                  Default: ``False``.
 		:param documentation:             Optional, the documentation comment associated with this declaration.
 		                                  Default: ``None``, no documentation.
@@ -2409,7 +2409,7 @@ class ConcurrentSignalAssignment(ConcurrentStatement, SignalAssignmentMixin, Pos
 
 		:param label:         The label of a model entity.
 		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
-		:param isPostponed:   Optional, ``True`` if the signal assignment was declared postponed. Default: ``False``.
+		:param isPostponed:   Optional, ``True`` if the signal assignment was declared as postponed. Default: ``False``.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2459,7 +2459,7 @@ class ConcurrentSimpleSignalAssignment(ConcurrentSignalAssignment, WaveformMixin
 		:param label:         The label of a model entity.
 		:param target:        Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param waveform:      List of all waveform elements, in the order they were written.
-		:param isPostponed:   Optional, ``True`` if the signal assignment was declared postponed. Default: ``False``.
+		:param isPostponed:   Optional, ``True`` if the signal assignment was declared as postponed. Default: ``False``.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -2538,7 +2538,7 @@ class ConcurrentSelectedSignalAssignment(
 		:param selectedWaveforms: All alternatives, in order.
 		:param isMatching:        Optional, ``True`` for a matching selected assignment (``select?``). Default:
 		                          ``False``, an ordinary selected assignment.
-		:param isPostponed:       Optional, ``True`` if the signal assignment was declared postponed.
+		:param isPostponed:       Optional, ``True`` if the signal assignment was declared as postponed.
 		                          Default: ``False``.
 		:param documentation:     Optional, the documentation comment associated with this declaration.
 		                          Default: ``None``, no documentation.
@@ -2612,7 +2612,7 @@ class ConcurrentConditionalSignalAssignment(ConcurrentSignalAssignment, Conditio
 		:param label:                The label of a model entity.
 		:param target:               Reference to the assignment's destination: a signal, or an aggregate of signals.
 		:param conditionalWaveforms: All alternatives, in order.
-		:param isPostponed:          Optional, ``True`` if the signal assignment was declared postponed.
+		:param isPostponed:          Optional, ``True`` if the signal assignment was declared as postponed.
 		                             Default: ``False``.
 		:param documentation:        Optional, the documentation comment associated with this declaration.
 		                             Default: ``None``, no documentation.
@@ -2679,7 +2679,7 @@ class ConcurrentAssertStatement(ConcurrentStatement, AssertStatementMixin, Postp
 		:param condition:     The condition guarding this statement.
 		:param message:       Optional, the reported message. Default: ``None``, no message.
 		:param severity:      Optional, the reported severity level. Default: ``None``, no severity level.
-		:param isPostponed:   Optional, ``True`` if the assertion was declared postponed. Default: ``False``.
+		:param isPostponed:   Optional, ``True`` if the assertion was declared as postponed. Default: ``False``.
 		:param label:         Optional, the label of a model entity. Default: ``None``, no label.
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.

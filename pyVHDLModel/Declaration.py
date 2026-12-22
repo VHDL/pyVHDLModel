@@ -207,6 +207,8 @@ class AllEntityNameList(ModelEntity):
 	      --                ^^^                    <- the entity name list
 	"""
 
+	_RESERVED_WORD: ClassVar[_ReservedWord] = _ReservedWord.All  #: The reserved word of this entity name list.
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this ``all`` entity name list with a visitor.
@@ -224,7 +226,7 @@ class AllEntityNameList(ModelEntity):
 
 		:returns: Formatted ``all`` entity name list.
 		"""
-		return "all"
+		return str(self._RESERVED_WORD)
 
 
 @export
@@ -239,6 +241,8 @@ class OthersEntityNameList(ModelEntity):
 	      attribute keep of others : signal is false;
 	      --                ^^^^^^                    <- the entity name list
 	"""
+
+	_RESERVED_WORD: ClassVar[_ReservedWord] = _ReservedWord.Others  #: The reserved word of this entity name list.
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -257,7 +261,7 @@ class OthersEntityNameList(ModelEntity):
 
 		:returns: Formatted ``others`` entity name list.
 		"""
-		return "others"
+		return str(self._RESERVED_WORD)
 
 
 EntityNameListUnion = Union[list[Name], AllEntityNameList, OthersEntityNameList]

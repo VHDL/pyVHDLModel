@@ -2971,7 +2971,7 @@ class VHDLWriter(Visitor):
 
 		:param entityNameList: The entity name list.
 		"""
-		self._Write(self._Keyword(ReservedWord.All))
+		self._Write(self._Keyword(entityNameList._RESERVED_WORD))
 
 	def VisitOthersEntityNameList(self, entityNameList: OthersEntityNameList) -> None:
 		"""
@@ -2981,7 +2981,7 @@ class VHDLWriter(Visitor):
 
 		:param entityNameList: The entity name list.
 		"""
-		self._Write(self._Keyword(ReservedWord.Others))
+		self._Write(self._Keyword(entityNameList._RESERVED_WORD))
 
 	def VisitBegin(
 		self,

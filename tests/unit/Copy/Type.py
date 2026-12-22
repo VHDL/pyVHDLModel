@@ -38,7 +38,7 @@ from pyVHDLModel            import Type as TypeModule
 from pyVHDLModel.Base       import Direction, SimpleRange
 from pyVHDLModel.Expression import EnumerationLiteral, IntegerLiteral, PhysicalIntegerLiteral
 from pyVHDLModel.Sequential import ReturnStatement
-from pyVHDLModel.Subprogram import Function
+from pyVHDLModel.Subprogram import FunctionDeclaration, FunctionBody
 from pyVHDLModel.Type       import AnonymousType, EnumeratedType, FullType, PhysicalType, PhysicalUnit, ProtectedType, \
                                    ProtectedTypeBody, RecordTypeElement
 
@@ -136,7 +136,7 @@ class Types(Testcase):
 
 	def test_Protected(self) -> None:
 		"""``type pt is protected function get return T; end protected;``: the methods are copies."""
-		original = ProtectedType("pt", [Function("get", _subtypeSymbol("T"))], "Documentation.")
+		original = ProtectedType("pt", [FunctionDeclaration("get", _subtypeSymbol("T"))], "Documentation.")
 
 		copy = original.Copy()
 
@@ -150,7 +150,7 @@ class Types(Testcase):
 		"""A protected type body's declared items are copies, a method body with its statements."""
 		original = ProtectedTypeBody(
 			"pt",
-			[_variable("value", "T"), Function("get", _subtypeSymbol("T"), statements=[ReturnStatement()])]
+			[_variable("value", "T"), FunctionBody("get", _subtypeSymbol("T"), statements=[ReturnStatement()])]
 		)
 
 		copy = original.Copy()

@@ -907,7 +907,7 @@ def _genericPackageWithTypes() -> tuple[Package, PackageBody, dict]:
 	items = {
 		"T":        GenericTypeInterfaceItem("T"),
 		"N":        _constantGeneric(("N", ), 8),
-		"get":      Function("get", _subtypeSymbol("T")),
+		"get":      FunctionDeclaration("get", _subtypeSymbol("T")),
 		"distance": PhysicalType(
 			"distance",
 			SimpleRange(IntegerLiteral(0), _name("N"), Direction.To),
@@ -916,12 +916,12 @@ def _genericPackageWithTypes() -> tuple[Package, PackageBody, dict]:
 		),
 		"f":        _function("f", "T"),
 		"value":    Variable(("value", ), _subtypeSymbol("T")),
-		"get body": Function("get", _subtypeSymbol("T"), statements=[ReturnStatement(_name("value"))]),
+		"get body": FunctionBody("get", _subtypeSymbol("T"), statements=[ReturnStatement(_name("value"))]),
 		"state":    _enumeration("state", "idle", "busy")
 	}
 	items["pt"] =      ProtectedType("pt", [items["get"]])
 	items["pt body"] = ProtectedTypeBody("pt", [items["value"], items["get body"]])
-	items["f body"] =  Function(
+	items["f body"] =  FunctionBody(
 		"f",
 		_subtypeSymbol("T"),
 		parameterItems=[ParameterConstantInterfaceItem(("a", ), Mode.In, _subtypeSymbol("T"))],

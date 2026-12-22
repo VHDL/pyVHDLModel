@@ -1452,7 +1452,6 @@ class PhysicalUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		return f"{self._identifier} = {self._value}"
 
 
-
 @export
 class PhysicalType(RangedScalarType, NumericTypeMixin):
 	"""

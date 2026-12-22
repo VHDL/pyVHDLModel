@@ -1173,7 +1173,7 @@ class Package(
 			designatorsOf[item] = collector._designators
 
 		completableIdentifiersOf = {
-			item: normalizedIdentifiersOf(item) for item in self._declaredItems
+			item: item.NormalizedIdentifiers for item in self._declaredItems
 			if isinstance(item, (NamedEntityMixin, MultipleNamedEntityMixin))
 		}
 

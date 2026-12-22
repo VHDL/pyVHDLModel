@@ -334,7 +334,7 @@ The same as pyVHDLModel instances, without the package body:
    from pyVHDLModel.Interface     import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                          ParameterConstantInterfaceItem
    from pyVHDLModel.Name          import SelectedName, SimpleName
-   from pyVHDLModel.Subprogram    import Function
+   from pyVHDLModel.Subprogram    import FunctionDeclaration
    from pyVHDLModel.Symbol        import PackageReferenceSymbol, SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
 
    genericPackage = Package(
@@ -346,7 +346,7 @@ The same as pyVHDLModel instances, without the package body:
        ))
      ],
      declaredItems=[
-       (functionF := Function(
+       (functionF := FunctionDeclaration(
          "f",
          (returnType := SimpleSubtypeSymbol(SimpleName("T"))),
          parameterItems=[ParameterConstantInterfaceItem(["a"], Mode.In, SimpleSubtypeSymbol(SimpleName("T")))]
@@ -439,7 +439,7 @@ type, is shared and reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarni
 
 A copy is an object of the pyVHDLModel class of its original: the copy of a ``pyGHDL.dom`` object is an object of
 the pyVHDLModel class it derives from, without IIR node; a pyVHDLModel class, e.g.
-:class:`~pyVHDLModel.Subprogram.Operator`, is kept.
+:class:`~pyVHDLModel.Subprogram.OperatorDeclaration`, is kept.
 
 The references of the copies are set, when :meth:`~pyVHDLModel.Design.ResolveTypeMarks` resolves the generic map aspect,
 after the uninstantiated package was resolved (:meth:`PackageInstantiation.ResolveCopies

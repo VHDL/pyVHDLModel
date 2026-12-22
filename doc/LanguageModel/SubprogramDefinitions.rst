@@ -8,21 +8,69 @@ Subprogram Declarations
 
 .. rubric:: Class Hierarchy
 
-.. inheritance-diagram:: pyVHDLModel.Subprogram.Procedure
+.. inheritance-diagram:: pyVHDLModel.Subprogram.ProcedureDeclaration
+                         pyVHDLModel.Subprogram.ProcedureBody
                          pyVHDLModel.Subprogram.ProcedureMethod
+                         pyVHDLModel.Instantiation.ProcedureInstantiation
                          pyVHDLModel.Interface.GenericProcedureInterfaceItem
-                         pyVHDLModel.Subprogram.Function
+                         pyVHDLModel.Subprogram.FunctionDeclaration
+                         pyVHDLModel.Subprogram.FunctionBody
                          pyVHDLModel.Subprogram.FunctionMethod
+                         pyVHDLModel.Subprogram.OperatorDeclaration
+                         pyVHDLModel.Instantiation.FunctionInstantiation
                          pyVHDLModel.Interface.GenericFunctionInterfaceItem
    :parts: 1
+
+
+Declarations and Bodies
+***********************
+
+:class:`~pyVHDLModel.Subprogram.Subprogram`, :class:`~pyVHDLModel.Subprogram.Procedure`,
+:class:`~pyVHDLModel.Subprogram.Function` and :class:`~pyVHDLModel.Subprogram.Operator` are abstract: they hold the
+subprogram specification (IEEE Std 1076-2008, 4.2) - the designator, the generics, the parameters, a function's return
+type and purity - and the signature. Derived from them are
+
+* a subprogram declaration (:class:`~pyVHDLModel.Subprogram.SubprogramDeclarationMixin`, 4.2), e.g.
+  :class:`~pyVHDLModel.Subprogram.ProcedureDeclaration`: the specification only,
+* a subprogram body (:class:`~pyVHDLModel.Subprogram.SubprogramBodyMixin`, 4.3), e.g.
+  :class:`~pyVHDLModel.Subprogram.ProcedureBody`: the specification with a declarative part and a statement part.
+
+A subprogram instantiation (4.4) and an interface subprogram (6.5.4) derive from the abstract class too. Neither has a
+declarative part nor statements: like a declaration, they use
+:class:`~pyVHDLModel.Subprogram.SubprogramWithoutBodyMixin`. ``isinstance(x, Function)`` holds for all kinds of
+functions.
+
+A package declaration and a protected type declaration accept subprogram declarations and instantiations, but no
+subprogram bodies. A package body, a protected type body, an entity, an architecture, a block, a generate statement, a
+process and a subprogram body accept both. The predefined subprograms of the packages ``std`` and ``ieee`` and the
+implicitly declared operations of a type are declarations.
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.Subprogram`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.Subprogram
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.SubprogramWithoutBodyMixin`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.SubprogramWithoutBodyMixin
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.SubprogramDeclarationMixin`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.SubprogramDeclarationMixin
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.SubprogramBodyMixin`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.SubprogramBodyMixin
+
 
 .. _vhdlmodel-procedures:
 
 Procedures
 **********
 
-.. inheritance-diagram:: pyVHDLModel.Subprogram.Procedure
+.. inheritance-diagram:: pyVHDLModel.Subprogram.ProcedureDeclaration
+                         pyVHDLModel.Subprogram.ProcedureBody
                          pyVHDLModel.Subprogram.ProcedureMethod
+                         pyVHDLModel.Instantiation.ProcedureInstantiation
                          pyVHDLModel.Interface.GenericProcedureInterfaceItem
    :parts: 1
 
@@ -36,6 +84,14 @@ Procedure
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.Procedure`:
 
 .. condensed-class:: pyVHDLModel.Subprogram.Procedure
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.ProcedureDeclaration`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.ProcedureDeclaration
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.ProcedureBody`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.ProcedureBody
 
 
 .. _vhdlmodel-procedureinstantiation:
@@ -77,8 +133,11 @@ A generic procedure is a *regular* procedure.
 Functions
 *********
 
-.. inheritance-diagram:: pyVHDLModel.Subprogram.Function
+.. inheritance-diagram:: pyVHDLModel.Subprogram.FunctionDeclaration
+                         pyVHDLModel.Subprogram.FunctionBody
                          pyVHDLModel.Subprogram.FunctionMethod
+                         pyVHDLModel.Subprogram.OperatorDeclaration
+                         pyVHDLModel.Instantiation.FunctionInstantiation
                          pyVHDLModel.Interface.GenericFunctionInterfaceItem
    :parts: 1
 
@@ -92,6 +151,26 @@ Function
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.Function`:
 
 .. condensed-class:: pyVHDLModel.Subprogram.Function
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.FunctionDeclaration`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.FunctionDeclaration
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.FunctionBody`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.FunctionBody
+
+
+Operator
+========
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.Operator`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.Operator
+
+**Condensed definition of class** :class:`~pyVHDLModel.Subprogram.OperatorDeclaration`:
+
+.. condensed-class:: pyVHDLModel.Subprogram.OperatorDeclaration
 
 
 .. _vhdlmodel-functioninstantiation:

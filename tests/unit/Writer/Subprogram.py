@@ -47,7 +47,8 @@ from pyVHDLModel.Name            import SimpleName
 from pyVHDLModel.Object          import Constant, Variable
 from pyVHDLModel.Sequential      import NullStatement
 from pyVHDLModel.Subprogram      import ProcedureDeclaration, ProcedureBody, FunctionDeclaration, FunctionBody, \
-                                        OperatorDeclaration, ProcedureMethod, FunctionMethod
+                                        OperatorDeclaration, OperatorBody, ProcedureMethod, ProcedureMethodBody, \
+                                        FunctionMethod
 from pyVHDLModel.Symbol          import SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Type            import ProtectedType, ProtectedTypeBody
 
@@ -196,7 +197,7 @@ class Bodies(Testcase):
 
 	def test_Operator(self) -> None:
 		"""The operator symbol after ``end`` is written in quotation marks."""
-		operator = FunctionBody("xor", _subtypeSymbol("bit"), parameterItems=_operands(), statements=[NullStatement()])
+		operator = OperatorBody("xor", _subtypeSymbol("bit"), parameterItems=_operands(), statements=[NullStatement()])
 
 		self.assertEqual(dedent("""\
 			function "xor" (constant l, r : bit_vector) return bit is
@@ -230,8 +231,8 @@ class Bodies(Testcase):
 		)
 
 	def test_Empty_InBody(self) -> None:
-		"""A subprogram body without declared items and statements in a body is an empty subprogram body."""
-		body = ProtectedTypeBody("counter", [ProcedureBody("stub")])
+		"""A method body without declared items and statements is an empty subprogram body."""
+		body = ProtectedTypeBody("counter", [ProcedureMethodBody("stub")])
 
 		self.assertEqual(dedent("""\
 			type counter is protected body
@@ -400,7 +401,7 @@ class ProtectedTypes(Testcase):
 	def test_Body(self) -> None:
 		body = ProtectedTypeBody("counter", [
 			Variable(["count"], _subtypeSymbol("natural"), IntegerLiteral(0)),
-			ProcedureBody("increment", declaredItems=[Constant(["STEP"], _subtypeSymbol("natural"), IntegerLiteral(1))])
+			ProcedureMethodBody("increment", declaredItems=[Constant(["STEP"], _subtypeSymbol("natural"), IntegerLiteral(1))])
 		])
 
 		self.assertEqual(dedent("""\

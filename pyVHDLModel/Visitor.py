@@ -129,7 +129,8 @@ if TYPE_CHECKING:
 	                                      LoopStatement, EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, \
 	                                      LoopControlStatement, NextStatement, ExitStatement
 	from pyVHDLModel.Subprogram    import SubprogramBodyMixin, Function, ProcedureDeclaration, ProcedureBody, \
-	                                      FunctionDeclaration, FunctionBody, OperatorDeclaration, SubprogramSignature
+	                                      FunctionDeclaration, FunctionBody, OperatorDeclaration, OperatorBody, \
+	                                      SubprogramSignature
 	from pyVHDLModel.Symbol        import Symbol, SubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
 	                                      ConstrainedArraySubtypeSymbol, ConstrainedRecordSubtypeSymbol, \
 	                                      ArrayElementConstraint, RecordElementConstraint, AggregateSymbol, \
@@ -2096,18 +2097,18 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param function: The function declaration.
 		"""
 
-	def VisitFunctionBody(self, function: FunctionBody) -> None:
+	def VisitFunctionBody(self, function: FunctionBody | OperatorBody) -> None:
 		"""
-		Visit a function body, before its generic clause.
+		Visit a function or operator body, before its generic clause.
 
-		:param function: The function body.
+		:param function: The function or operator body.
 		"""
 
-	def DepartFunctionBody(self, function: FunctionBody) -> None:
+	def DepartFunctionBody(self, function: FunctionBody | OperatorBody) -> None:
 		"""
-		Depart from a function body, after its terminator.
+		Depart from a function or operator body, after its terminator.
 
-		:param function: The function body.
+		:param function: The function or operator body.
 		"""
 
 	def VisitOperatorDeclaration(self, operator: OperatorDeclaration) -> None:

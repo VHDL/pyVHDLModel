@@ -107,7 +107,7 @@ from pyVHDLModel.Sequential    import IndexedChoice, SequentialProcedureCall, Se
                                       LoopControlStatement, NextStatement, ExitStatement
 from pyVHDLModel.Subprogram    import Subprogram, SubprogramBodyMixin, Function, Operator, ProcedureDeclaration, \
                                       ProcedureBody, FunctionDeclaration, FunctionBody, OperatorDeclaration, \
-                                      SubprogramSignature
+                                      OperatorBody, SubprogramSignature
 from pyVHDLModel.Symbol        import SubtypeSymbol, ConstrainedScalarSubtypeSymbol, ConstrainedArraySubtypeSymbol, \
                                       ConstrainedRecordSubtypeSymbol, ArrayElementConstraint, \
                                       RecordElementConstraint, AggregateSymbol, ArrayElementResolution, \
@@ -3132,7 +3132,7 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``function parity return bit is`` ... ``begin`` ... ``end function parity;``
 
-		:param function: The function body.
+		:param function: The function or operator body.
 		"""
 		self._WriteIndentation()
 		self._WriteFunctionDesignator(function)

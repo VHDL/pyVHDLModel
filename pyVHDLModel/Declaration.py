@@ -216,6 +216,16 @@ class AllEntityNameList(ModelEntity):
 		visitor.VisitAllEntityNameList(self)
 		visitor.DepartAllEntityNameList(self)
 
+	def __str__(self) -> str:
+		"""
+		Formats the ``all`` entity name list.
+
+		**Format:** ``all``
+
+		:returns: Formatted ``all`` entity name list.
+		"""
+		return "all"
+
 
 @export
 class OthersEntityNameList(ModelEntity):
@@ -238,6 +248,16 @@ class OthersEntityNameList(ModelEntity):
 		"""
 		visitor.VisitOthersEntityNameList(self)
 		visitor.DepartOthersEntityNameList(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the ``others`` entity name list.
+
+		**Format:** ``others``
+
+		:returns: Formatted ``others`` entity name list.
+		"""
+		return "others"
 
 
 EntityNameListUnion = Union[list[Name], AllEntityNameList, OthersEntityNameList]
@@ -384,11 +404,15 @@ class AttributeSpecification(ModelEntity, DocumentedEntityMixin):
 		"""
 		Formats the attribute specification.
 
-		**Format:** ``attribute TotalBits of BusType : subtype is 32``
+		**Format:** ``attribute TotalBits of BusType : subtype is 32``, ``attribute keep of all : signal is true``
 
 		:returns: Formatted attribute specification.
 		"""
-		names = ", ".join(str(name) for name in self._identifiers)
+		if isinstance(self._identifiers, list):
+			names = ", ".join(str(name) for name in self._identifiers)
+		else:
+			names = str(self._identifiers)
+
 		return f"attribute {self._attribute!s} of {names} : {self._entityClass.ReservedWord!s} is {self._expression!s}"
 
 

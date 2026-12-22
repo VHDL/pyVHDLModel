@@ -166,6 +166,20 @@ class AttributeSpecifications(Testcase):
 
 		self.assertEqual("attribute bits of byte, word : subtype is 8", str(specification))
 
+	def test_ToString_NameListAll(self) -> None:
+		"""``attribute keep of all : signal is 1;``"""
+		entityNameList = AllEntityNameList()
+		specification =  AttributeSpecification(entityNameList, SimpleName("keep"), EntityClass.Signal, IntegerLiteral(1))
+
+		self.assertEqual("attribute keep of all : signal is 1", str(specification))
+
+	def test_ToString_NameListOthers(self) -> None:
+		"""``attribute keep of others : signal is 0;``"""
+		entityNameList = OthersEntityNameList()
+		specification =  AttributeSpecification(entityNameList, SimpleName("keep"), EntityClass.Signal, IntegerLiteral(0))
+
+		self.assertEqual("attribute keep of others : signal is 0", str(specification))
+
 	def test_Construction_Tuple(self) -> None:
 		"""``attribute keep of valid, ready : signal is 1;``"""
 		valid =         SimpleName("valid")

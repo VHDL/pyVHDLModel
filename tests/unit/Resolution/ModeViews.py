@@ -293,6 +293,7 @@ class ModeViewDeclarations(Testcase):
 		"""An alias' name references the declaration it denotes: the mode view, or an alias of a mode view."""
 		items = self._items
 
+		self.assertIs(PossibleReference.View, items["A"].Name.PossibleReferences)
 		self.assertIs(items["V"], items["C"].Name.Reference)
 		self.assertIs(items["V"], items["A"].Name.Reference)
 		self.assertIs(AttributeKind.ModeView, items["A"].Name.Name.Kind)

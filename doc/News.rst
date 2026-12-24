@@ -26,6 +26,8 @@ Version 0.48.0 (2026)
      New :attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>` and
      :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`. Breaking change: pass ``documentation`` and ``parent`` of
      a composite mode view element, a port or a parameter with a mode view by keyword.
+   * :attr:`Symbol.PossibleReferences <pyVHDLModel.Symbol.Symbol.PossibleReferences>` (new): the kinds of language
+     entities a symbol's name may reference.
 
    .. rubric:: Bug Fixes
 

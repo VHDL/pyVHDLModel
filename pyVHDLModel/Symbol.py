@@ -151,6 +151,15 @@ class Symbol(ModelEntity):
 		return self._name
 
 	@readonly
+	def PossibleReferences(self) -> PossibleReference:
+		"""
+		Read-only property to access the kinds of language entities the name may reference (:attr:`_possibleReferences`).
+
+		:returns: The possible references.
+		"""
+		return self._possibleReferences
+
+	@readonly
 	def Reference(self) -> Nullable[Any]:
 		"""
 		Read-only property to access the reference (:attr:`_reference`).

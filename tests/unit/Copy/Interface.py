@@ -169,7 +169,7 @@ class InterfaceItemsWithModeView(Testcase):
 		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				modeView = ModeViewSymbol(SimpleName("MasterView"))
-				original = cls(("p", "q"), modeView, "Documentation.", _Element())
+				original = cls(("p", "q"), modeView, False, None, "Documentation.", _Element())
 
 				copy = original.Copy()
 
@@ -180,7 +180,24 @@ class InterfaceItemsWithModeView(Testcase):
 				self.assertIs(ModeViewSymbol, type(copy.ModeViewIndication))
 				self.assertIsNot(modeView, copy.ModeViewIndication)
 				self.assertIsNot(modeView.Name, copy.ModeViewIndication.Name)
+				self.assertFalse(copy.IsArrayModeView)
+				self.assertIsNone(copy.SubtypeIndication)
 				self.assertIsNone(copy.DefaultExpression)
+				self.assertEqual(str(original), str(copy))
+
+	def test_Copy_ArrayModeView(self) -> None:
+		"""``p : view (MasterView) of buses``: the copy is an array mode view with a copied subtype indication."""
+		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+			with self.subTest(cls.__name__):
+				subtype =  _subtypeSymbol("buses")
+				original = cls(("p", ), ModeViewSymbol(SimpleName("MasterView")), True, subtype, None, _Element())
+
+				copy = original.Copy()
+
+				self.assertTrue(copy.IsArrayModeView)
+				self.assertIsNot(subtype, copy.SubtypeIndication)
+				self.assertIs(copy, copy.SubtypeIndication.Parent)
+				self.assertEqual("buses", str(copy.SubtypeIndication.Name))
 				self.assertEqual(str(original), str(copy))
 
 
@@ -355,7 +372,7 @@ class ModeViewElements(Testcase):
 
 	def test_Composite(self) -> None:
 		modeView = ModeViewSymbol(SimpleName("InnerView"))
-		original = CompositeModeViewElement(("b", ), modeView, "Documentation.", _Element())
+		original = CompositeModeViewElement(("b", ), modeView, False, "Documentation.", _Element())
 
 		copy = original.Copy()
 
@@ -364,7 +381,16 @@ class ModeViewElements(Testcase):
 		self.assertTupleEqual(("b", ), copy.Identifiers)
 		self.assertIsNot(modeView, copy.ModeViewName)
 		self.assertIsNot(modeView.Name, copy.ModeViewName.Name)
+		self.assertFalse(copy.IsArrayModeView)
 		self.assertEqual("Documentation.", copy.Documentation)
+
+	def test_Composite_ArrayModeView(self) -> None:
+		"""``b : view (InnerView);``: the copy is an element array mode view indication."""
+		original = CompositeModeViewElement(("b", ), ModeViewSymbol(SimpleName("InnerView")), True)
+
+		copy = original.Copy()
+
+		self.assertTrue(copy.IsArrayModeView)
 
 
 class ModeViewDeclarations(Testcase):

@@ -154,12 +154,14 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName |
+		         CompositeModeViewElement | PortViewSignalInterfaceItem | ParameterViewSignalInterfaceItem
 	) -> None:
 		"""
 		Visit the left parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
 		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
-		discrete range of a sliced name, or the index of an indexed path name.
+		discrete range of a sliced name, the index of an indexed path name, or the mode view name of an array mode view
+		indication.
 
 		:param element: The element enclosing the item.
 		"""
@@ -308,11 +310,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param arrayType: The array type.
 		"""
 
-	def VisitOf(self, arrayType: ArrayType) -> None:
+	def VisitOf(self, element: ArrayType | PortViewSignalInterfaceItem | ParameterViewSignalInterfaceItem) -> None:
 		"""
-		Visit the reserved word ``of`` between the index ranges and the element subtype of an array type.
+		Visit the reserved word ``of`` between the index ranges and the element subtype of an array type, or between the
+		mode view name and the subtype indication of a mode view indication.
 
-		:param arrayType: The array type.
+		:param element: The array type, or the port or parameter declared with a mode view.
 		"""
 
 	def VisitUnits(self, physicalType: PhysicalType) -> None:
@@ -412,12 +415,14 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName |
+		         CompositeModeViewElement | PortViewSignalInterfaceItem | ParameterViewSignalInterfaceItem
 	) -> None:
 		"""
 		Visit the right parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
 		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
-		discrete range of a sliced name, or the index of an indexed path name.
+		discrete range of a sliced name, the index of an indexed path name, or the mode view name of an array mode view
+		indication.
 
 		:param element: The element enclosing the item.
 		"""

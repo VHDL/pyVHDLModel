@@ -556,6 +556,41 @@ class GHDLOracleDeclarations(Testcase):
 
 		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
 
+	def test_ModeView_ArrayAndConverse(self) -> None:
+		"""Array mode view indications, subtype indications and ``'converse`` are VHDL-2019."""
+		writer =      VHDLWriter()
+		declaration = ModeViewDeclaration("lanes_master", _integer("lanes_t"), [
+			CompositeModeViewElement(["single"], ModeViewSymbol(SimpleName("master"))),
+			CompositeModeViewElement(["multiple"], ModeViewSymbol(SimpleName("master")), True)
+		])
+		master =      ModeViewSymbol(SimpleName("master"))
+		converse =    ModeViewSymbol(AttributeName("converse", SimpleName("master")))
+		parameters =  "; ".join(writer.Format(parameter) for parameter in (
+			ParameterViewSignalInterfaceItem(["s"], master, True, _integer("lane_vector")),
+			ParameterViewSignalInterfaceItem(["t"], converse, False, _integer("lane_t"))
+		))
+		source =      dedent("""\
+			package views is
+				type lane_t is record
+					valid, ready : bit;
+				end record;
+				type lane_vector is array (natural range <>) of lane_t;
+				view master of lane_t is
+					valid : out;
+					ready : in;
+				end view;
+				type lanes_t is record
+					single   : lane_t;
+					multiple : lane_vector(1 downto 0);
+				end record;
+			{declaration}	procedure p({parameters});
+			end package;
+			""").format(declaration=writer.Format(declaration), parameters=parameters)
+
+		result = _analyze(source, std="19")
+
+		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
+
 	def test_Types(self) -> None:
 		def to(left: int, right: int) -> AscendingRangeExpression:
 			"""Nested function returning an ascending range of two integer literals."""

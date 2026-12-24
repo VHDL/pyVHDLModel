@@ -941,13 +941,16 @@ class VHDLWriter(Visitor):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName |
+		         CompositeModeViewElement | PortViewSignalInterfaceItem | ParameterViewSignalInterfaceItem
 	) -> None:
 		"""
 		Write the left parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name, the discrete range of a sliced name or the index of an indexed path name.
+		expression of an attribute name, the discrete range of a sliced name, the index of an indexed path name or the mode
+		view name of an array mode view indication.
 
-		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)``, ``v(3 downto 0)`` or ``gen(3)``
+		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)``, ``v(3 downto 0)``, ``gen(3)`` or
+		``view (master)``
 
 		:param element: The element enclosing the item.
 		"""
@@ -2517,7 +2520,7 @@ class VHDLWriter(Visitor):
 		"""
 		Write the identifiers and the reserved word ``view`` of a port with a mode view.
 
-		**Format:** ``link : view master``
+		**Format:** ``link : view master`` or ``links : view (master) of buses``
 
 		:param item: The port.
 		"""
@@ -2558,7 +2561,7 @@ class VHDLWriter(Visitor):
 		"""
 		Write the reserved word ``signal``, the identifiers and the reserved word ``view`` of a signal parameter.
 
-		**Format:** ``signal link : view master``
+		**Format:** ``signal link : view master`` or ``signal links : view (master) of buses``
 
 		:param item: The signal parameter.
 		"""
@@ -2656,7 +2659,7 @@ class VHDLWriter(Visitor):
 		"""
 		Write the identifiers and the reserved word ``view`` of an element of a mode view with a mode view.
 
-		**Format:** ``request : view master;``
+		**Format:** ``request : view master;`` or ``requests : view (master);``
 
 		:param element: The mode view element.
 		"""
@@ -2685,11 +2688,12 @@ class VHDLWriter(Visitor):
 		"""
 		self._Write(f" {self._Keyword(ReservedWord.Range)} <>")
 
-	def VisitOf(self, arrayType: ArrayType) -> None:
+	def VisitOf(self, element: ArrayType | PortViewSignalInterfaceItem | ParameterViewSignalInterfaceItem) -> None:
 		"""
-		Write the reserved word ``of`` before the element subtype of an array type.
+		Write the reserved word ``of`` before the element subtype of an array type or before the subtype indication of a
+		mode view indication.
 
-		:param arrayType: The array type.
+		:param element: The array type, or the port or parameter declared with a mode view.
 		"""
 		self._Write(f" {self._Keyword(ReservedWord.Of)} ")
 
@@ -3775,11 +3779,13 @@ class VHDLWriter(Visitor):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName |
+		         CompositeModeViewElement | PortViewSignalInterfaceItem | ParameterViewSignalInterfaceItem
 	) -> None:
 		"""
 		Write the right parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name, the discrete range of a sliced name or the index of an indexed path name.
+		expression of an attribute name, the discrete range of a sliced name, the index of an indexed path name or the mode
+		view name of an array mode view indication.
 
 		:param element: The element enclosing the item.
 		"""

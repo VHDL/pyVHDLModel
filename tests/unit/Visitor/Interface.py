@@ -36,8 +36,8 @@ from pyVHDLModel.DesignUnit import Component
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                    PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
-                                   ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
-                                   CompositeModeViewElement
+                                   ParameterViewSignalInterfaceItem, ParameterFileInterfaceItem, ModeViewDeclaration, \
+                                   SimpleModeViewElement, CompositeModeViewElement
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Symbol     import SimpleSubtypeSymbol, ModeViewSymbol
 
@@ -97,6 +97,33 @@ class InterfaceItems(Testcase):
 			("DepartSymbol",                      view),
 			("DepartPortViewSignalInterfaceItem", item),
 		], recorder.Events)
+
+	def test_View_Array(self) -> None:
+		"""``links : view (master) of buses``: parentheses around the mode view name, ``of`` before the subtype."""
+		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+			with self.subTest(cls.__name__):
+				view =     ModeViewSymbol(SimpleName("master"))
+				subtype =  SimpleSubtypeSymbol(SimpleName("buses"))
+				item =     cls(["links"], view, True, subtype)
+				recorder = FullRecorder()
+
+				item.Visit(recorder)
+
+				self.assertEqual([
+					(f"Visit{cls.__name__}",  item),
+					("VisitLeftParenthesis",  item),
+					("VisitSymbol",           view),
+					("VisitSimpleName",       view.Name),
+					("DepartSimpleName",      view.Name),
+					("DepartSymbol",          view),
+					("VisitRightParenthesis", item),
+					("VisitOf",               item),
+					("VisitSymbol",           subtype),
+					("VisitSimpleName",       subtype.Name),
+					("DepartSimpleName",      subtype.Name),
+					("DepartSymbol",          subtype),
+					(f"Depart{cls.__name__}", item),
+				], recorder.Events)
 
 	def test_ParameterFile(self) -> None:
 		item =     ParameterFileInterfaceItem(["input"], SimpleSubtypeSymbol(SimpleName("text")))
@@ -194,4 +221,24 @@ class ModeViews(Testcase):
 			("VisitEnd",                       declaration),
 			("VisitTerminator",                declaration),
 			("DepartModeViewDeclaration",      declaration),
+		], recorder.Events)
+
+	def test_CompositeElement_Array(self) -> None:
+		"""``lanes : view (lane_master);``: parentheses around the mode view name."""
+		view =      ModeViewSymbol(SimpleName("lane_master"))
+		composite = CompositeModeViewElement(["lanes"], view, True)
+		recorder =  FullRecorder()
+
+		composite.Visit(recorder)
+
+		self.assertEqual([
+			("VisitCompositeModeViewElement",  composite),
+			("VisitLeftParenthesis",           composite),
+			("VisitSymbol",                    view),
+			("VisitSimpleName",                view.Name),
+			("DepartSimpleName",               view.Name),
+			("DepartSymbol",                   view),
+			("VisitRightParenthesis",          composite),
+			("VisitTerminator",                composite),
+			("DepartCompositeModeViewElement", composite),
 		], recorder.Events)

@@ -116,7 +116,7 @@ class InterfaceItemsWithModeView(Testcase):
 		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				modeViewIndication = _modeView("view1")
-				original = cls(("a", "b"), modeViewIndication, "Documentation.")
+				original =           cls(("a", "b"), modeViewIndication, False, None, "Documentation.")
 
 				declarations = original.Split()
 
@@ -128,6 +128,20 @@ class InterfaceItemsWithModeView(Testcase):
 				self.assertIs(modeViewIndication, original.ModeViewIndication)
 				self.assertIsNot(modeViewIndication, declarations[1].ModeViewIndication)
 				self.assertEqual("view1", declarations[1].ModeViewIndication.Name.Identifier)
+
+	def test_Split_ArrayModeView(self) -> None:
+		"""``a, b : view (view1) of buses``: each declaration has the array mode view and a subtype indication."""
+		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+			with self.subTest(cls.__name__):
+				subtype =  _subtypeSymbol("buses")
+				original = cls(("a", "b"), _modeView("view1"), True, subtype)
+
+				declarations = original.Split()
+
+				self.assertTrue(declarations[1].IsArrayModeView)
+				self.assertIs(subtype, original.SubtypeIndication)
+				self.assertIsNot(subtype, declarations[1].SubtypeIndication)
+				self.assertEqual("buses", str(declarations[1].SubtypeIndication.Name))
 
 
 class FileParameters(Testcase):

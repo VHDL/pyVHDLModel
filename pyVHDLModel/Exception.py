@@ -342,6 +342,25 @@ class UnresolvedTypeMarkWarning(UnresolvedNameWarning):
 
 
 @export
+class UnresolvedModeViewWarning(UnresolvedNameWarning):
+	"""
+	Raised when the name of a mode view can't be resolved (VHDL-2019, :meth:`~pyVHDLModel.Design.ResolveTypeMarks`): no
+	declaration of it is visible, use clauses made conflicting declarations potentially visible, the prefix of an
+	expanded name isn't a visible package, or it denotes something else than a mode view or an alias of one.
+
+	Its place (:attr:`~UnresolvedNameWarning.Place`) is the declaration containing the name: a port, a parameter or a mode
+	view declaration.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_LABEL: ClassVar[str] = "Mode view"  #: The kind of name, which starts the messages of a mode view lookup.
+
+
+@export
 class IncompleteTypeWarning(VHDLModelCriticalWarning):
 	"""
 	Raised when an incomplete type declaration has no full type declaration later in the same declarative region.

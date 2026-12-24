@@ -36,7 +36,7 @@ from pyVHDLModel.Association import GenericAssociationItem
 from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Concurrent  import ConcurrentBlockStatement
 from pyVHDLModel.DesignUnit  import Component, Entity, Package
-from pyVHDLModel.Name        import SelectedName, SimpleName
+from pyVHDLModel.Name        import AttributeKind, AttributeName, PredefinedAttribute, SelectedName, SimpleName
 from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol, \
                                     SubprogramReferenceSymbol, SubprogramBoxSymbol
 from pyVHDLModel.Expression  import IntegerLiteral
@@ -83,6 +83,15 @@ class ModeViewSymbols(Testcase):
 		self.assertTrue(symbol.IsResolved)
 		self.assertIs(modeView, symbol.ModeView)
 		self.assertIs(modeView, symbol.Reference)
+
+	def test_IsConverse(self) -> None:
+		"""``V'converse``: only the analysis decides whether the name denotes the converse."""
+		symbol = ModeViewSymbol(AttributeName("converse", SimpleName("MyView")))
+
+		self.assertIsNone(symbol.IsConverse)
+		self.assertIs(PredefinedAttribute.Converse, symbol.Name.PredefinedAttribute)
+		self.assertSetEqual({AttributeKind.ModeView}, PredefinedAttribute.Converse.Kinds)
+		self.assertIsNone(symbol.Name.Kind)
 
 
 class ModeViewDeclarations(Testcase):

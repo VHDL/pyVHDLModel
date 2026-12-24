@@ -1,0 +1,569 @@
+# ==================================================================================================================== #
+#             __     ___   _ ____  _     __  __           _      _                                                     #
+#   _ __  _   \ \   / / | | |  _ \| |   |  \/  | ___   __| | ___| |                                                    #
+#  | '_ \| | | \ \ / /| |_| | | | | |   | |\/| |/ _ \ / _` |/ _ \ |                                                    #
+#  | |_) | |_| |\ V / |  _  | |_| | |___| |  | | (_) | (_| |  __/ |                                                    #
+#  | .__/ \__, | \_/  |_| |_|____/|_____|_|  |_|\___/ \__,_|\___|_|                                                    #
+#  |_|    |___/                                                                                                        #
+# ==================================================================================================================== #
+# Authors:                                                                                                             #
+#   Patrick Lehmann                                                                                                    #
+#                                                                                                                      #
+# License:                                                                                                             #
+# ==================================================================================================================== #
+# Copyright 2026-2026 Patrick Lehmann - Boetzingen, Germany                                                            #
+#                                                                                                                      #
+# Licensed under the Apache License, Version 2.0 (the "License");                                                      #
+# you may not use this file except in compliance with the License.                                                     #
+# You may obtain a copy of the License at                                                                              #
+#                                                                                                                      #
+#   http://www.apache.org/licenses/LICENSE-2.0                                                                         #
+#                                                                                                                      #
+# Unless required by applicable law or agreed to in writing, software                                                  #
+# distributed under the License is distributed on an "AS IS" BASIS,                                                    #
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.                                             #
+# See the License for the specific language governing permissions and                                                  #
+# limitations under the License.                                                                                       #
+#                                                                                                                      #
+# SPDX-License-Identifier: Apache-2.0                                                                                  #
+# ==================================================================================================================== #
+#
+"""
+Mode views (IEEE Std 1076-2019, 6.5.2): the names of mode views in ports, parameters and composite elements of mode
+views, the attribute ``'converse`` (16.2.8) and aliases of mode views (6.6).
+
+The VHDL code of each test is legal for NVC 1.23 (``nvc --std=2019 -a``).
+"""
+from pyTooling.Testing         import Testcase
+from pyTooling.Warning         import UnhandledCriticalWarningError
+
+from pyVHDLModel               import VHDLVersion
+from pyVHDLModel.Association   import GenericAssociationItem
+from pyVHDLModel.Base          import Mode
+from pyVHDLModel.Declaration   import Alias
+from pyVHDLModel.DesignUnit    import Architecture, Component, Entity, Package
+from pyVHDLModel.Exception     import UnresolvedModeViewWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning
+from pyVHDLModel.Instantiation import PackageInstantiation
+from pyVHDLModel.Interface     import CompositeModeViewElement, GenericTypeInterfaceItem, ModeViewDeclaration, \
+                                      ParameterViewSignalInterfaceItem, PortViewSignalInterfaceItem, \
+                                      SimpleModeViewElement
+from pyVHDLModel.Name          import AttributeKind, AttributeName, Name, SelectedName, SimpleName
+from pyVHDLModel.Object        import Signal
+from pyVHDLModel.Subprogram    import ProcedureDeclaration
+from pyVHDLModel.Symbol        import ModeViewSymbol, PackageReferenceSymbol, PossibleReference, SimpleSubtypeSymbol, \
+                                      Symbol
+from pyVHDLModel.Type          import ArrayType, RecordType, RecordTypeElement
+
+from tests.unit                import _entitySymbol, _subtypeSymbol
+from tests.unit.Resolution     import _resolve
+from tests.unit.Visibility     import _design, _use
+
+
+if __name__ == "__main__":  # pragma: no cover
+	print("ERROR: you called a testcase declaration file as an executable module.")
+	print("Use: 'python -m unitest <testcase module>'")
+	exit(1)
+
+
+def _name(name: str) -> Name:
+	"""A name: a dotted name is a selected name (``work.p.V``), a trailing ``'converse`` an attribute name."""
+	if name.endswith("'converse"):
+		return AttributeName("converse", _name(name[:-9]))
+
+	*prefixes, suffix = name.split(".")
+	if len(prefixes) == 0:
+		return SimpleName(suffix)
+
+	prefix = SimpleName(prefixes[0])
+	for identifier in prefixes[1:]:
+		prefix = SelectedName(identifier, prefix)
+
+	return SelectedName(suffix, prefix)
+
+
+def _view(name: str) -> ModeViewSymbol:
+	"""A mode view name, e.g. ``V``, ``V'converse`` or ``work.views.V``."""
+	return ModeViewSymbol(_name(name))
+
+
+def _alias(identifier: str, name: str) -> Alias:
+	"""An alias of a mode view or of its converse, e.g. ``alias A is V'converse;``."""
+	return Alias(identifier, Symbol(_name(name), PossibleReference.View))
+
+
+def _record(identifier: str, *elements: tuple[str, str]) -> RecordType:
+	"""A record type of (element, type mark) pairs."""
+	return RecordType(
+		identifier,
+		[RecordTypeElement((element, ), _subtypeSymbol(typeMark)) for element, typeMark in elements]
+	)
+
+
+def _port(name: str, isArrayModeView: bool = False, subtype: str | None = None) -> PortViewSignalInterfaceItem:
+	"""A port ``p : view <name> [of <subtype>]``; with ``isArrayModeView``, ``p : view (<name>) [of <subtype>]``."""
+	subtypeIndication = None if subtype is None else _subtypeSymbol(subtype)
+	return PortViewSignalInterfaceItem(("p", ), _view(name), isArrayModeView, subtypeIndication)
+
+
+def _views() -> tuple[Package, dict]:
+	"""
+	A package of a record type ``R``, an array type ``RV`` of ``R``, a mode view ``V`` of ``R`` and aliases.
+
+	.. code-block:: VHDL
+
+	   package views is
+	     type R is record
+	       a, b : bit;
+	     end record;
+	     type RV is array (natural range <>) of R;
+	     view V of R is
+	       a : out;
+	       b : in;
+	     end view;
+	     alias C is V;            -- alias of the mode view
+	     alias A is V'converse;   -- alias of the converse
+	     alias B is A;            -- alias of an alias of the converse
+	     alias D is A'converse;   -- converse of an alias of the converse
+	     type L is record
+	       x : R;
+	       y : RV(1 downto 0);
+	     end record;
+	     view LV of L is
+	       x : view C;
+	       y : view (B);
+	     end view;
+	   end package;
+	"""
+	items = {
+		"R":  _record("R", ("a", "bit"), ("b", "bit")),
+		"RV": ArrayType("RV", [_subtypeSymbol("natural")], _subtypeSymbol("R")),
+		"V":  ModeViewDeclaration("V", _subtypeSymbol("R"), [
+			SimpleModeViewElement(("a", ), Mode.Out),
+			SimpleModeViewElement(("b", ), Mode.In)
+		]),
+		"C":  _alias("C", "V"),
+		"A":  _alias("A", "V'converse"),
+		"B":  _alias("B", "A"),
+		"D":  _alias("D", "A'converse"),
+		"L":  _record("L", ("x", "R"), ("y", "RV")),
+		"LV": ModeViewDeclaration("LV", _subtypeSymbol("L"), [
+			CompositeModeViewElement(("x", ), _view("C")),
+			CompositeModeViewElement(("y", ), _view("B"), True)
+		])
+	}
+	return Package("views", declaredItems=list(items.values())), items
+
+
+def _analyze(*designUnits) -> list:
+	"""Analyze VHDL-2019 design units in library ``lib`` and the package ``views``; return the collected warnings."""
+	design = _design(*designUnits, analyze=False, vhdlVersion=VHDLVersion.VHDL2019)
+	return _resolve(design)
+
+
+class Ports(Testcase):
+	"""The mode view name of a port resolves to the mode view; aliases are followed, ``'converse`` inverts."""
+
+	def setUp(self) -> None:
+		self._package, self._items = _views()
+
+	def _resolvePort(self, port: PortViewSignalInterfaceItem) -> ModeViewSymbol:
+		"""Analyze ``entity e is port (<port>); end entity;`` using ``work.views.all``; return the mode view name."""
+		entity = Entity("e", [_use("work.views.all")], portItems=[port])
+		self.assertListEqual([], _analyze(self._package, entity))
+		return port.ModeViewIndication
+
+	def test_ModeView(self) -> None:
+		"""``p : view V``"""
+		symbol = self._resolvePort(_port("V"))
+
+		self.assertIs(self._items["V"], symbol.ModeView)
+		self.assertIs(self._items["V"], symbol.Reference)
+		self.assertFalse(symbol.IsConverse)
+
+	def test_Converse(self) -> None:
+		"""``p : view V'converse``: the attribute name denotes a mode view."""
+		symbol = self._resolvePort(_port("V'converse"))
+
+		self.assertIs(self._items["V"], symbol.ModeView)
+		self.assertTrue(symbol.IsConverse)
+		self.assertIs(AttributeKind.ModeView, symbol.Name.Kind)
+
+	def test_AliasOfModeView(self) -> None:
+		"""``p : view C`` with ``alias C is V;``"""
+		symbol = self._resolvePort(_port("C"))
+
+		self.assertIs(self._items["V"], symbol.ModeView)
+		self.assertFalse(symbol.IsConverse)
+
+	def test_AliasOfConverse(self) -> None:
+		"""``p : view A`` with ``alias A is V'converse;``"""
+		symbol = self._resolvePort(_port("A"))
+
+		self.assertIs(self._items["V"], symbol.ModeView)
+		self.assertTrue(symbol.IsConverse)
+
+	def test_AliasOfAlias(self) -> None:
+		"""``p : view B`` with ``alias B is A;``"""
+		symbol = self._resolvePort(_port("B"))
+
+		self.assertIs(self._items["V"], symbol.ModeView)
+		self.assertTrue(symbol.IsConverse)
+
+	def test_ConverseOfAliasOfConverse(self) -> None:
+		"""``p : view A'converse`` and ``p : view D`` with ``alias D is A'converse;``: the mode view itself."""
+		for name in ("A'converse", "D"):
+			with self.subTest(name):
+				symbol = self._resolvePort(_port(name))
+
+				self.assertIs(self._items["V"], symbol.ModeView)
+				self.assertFalse(symbol.IsConverse)
+
+	def test_ExpandedName(self) -> None:
+		"""``p : view work.views.V'converse`` without a use clause."""
+		port =   _port("work.views.V'converse")
+		entity = Entity("e", portItems=[port])
+		self.assertListEqual([], _analyze(self._package, entity))
+
+		self.assertIs(self._items["V"], port.ModeViewIndication.ModeView)
+		self.assertTrue(port.ModeViewIndication.IsConverse)
+
+	def test_SubtypeIndication(self) -> None:
+		"""``p : view V of R``: the subtype indication is a type mark."""
+		port = _port("V", False, "R")
+		self._resolvePort(port)
+
+		self.assertIs(self._items["R"], port.SubtypeIndication.Reference)
+
+	def test_ArrayModeView(self) -> None:
+		"""``p : view (V) of RV``"""
+		port =   _port("V", True, "RV")
+		symbol = self._resolvePort(port)
+
+		self.assertIs(self._items["V"], symbol.ModeView)
+		self.assertIs(self._items["RV"], port.SubtypeIndication.Reference)
+
+	def test_Component(self) -> None:
+		"""``component c is port (p : view (A) of RV); end component;`` in an architecture."""
+		port =         _port("A", True, "RV")
+		component =    Component("c", portItems=[port])
+		architecture = Architecture("rtl", _entitySymbol("e"), [_use("work.views.all")], [component])
+		self.assertListEqual([], _analyze(self._package, Entity("e"), Entity("c"), architecture))
+
+		self.assertIs(self._items["V"], port.ModeViewIndication.ModeView)
+		self.assertTrue(port.ModeViewIndication.IsConverse)
+		self.assertIs(self._items["RV"], port.SubtypeIndication.Reference)
+
+
+class Parameters(Testcase):
+	"""The mode view name of a signal parameter resolves like the one of a port."""
+
+	def test_Procedure(self) -> None:
+		"""``procedure pr(signal s : view (A) of RV);`` in an architecture."""
+		package, items = _views()
+		parameter =    ParameterViewSignalInterfaceItem(("s", ), _view("A"), True, _subtypeSymbol("RV"))
+		procedure =    ProcedureDeclaration("pr", parameterItems=[parameter])
+		architecture = Architecture("rtl", _entitySymbol("e"), [_use("work.views.all")], [procedure])
+		self.assertListEqual([], _analyze(package, Entity("e"), architecture))
+
+		self.assertIs(items["V"], parameter.ModeViewIndication.ModeView)
+		self.assertTrue(parameter.ModeViewIndication.IsConverse)
+		self.assertIs(items["RV"], parameter.SubtypeIndication.Reference)
+
+
+class ModeViewDeclarations(Testcase):
+	"""The mode view names of composite elements and the names of aliases of mode views."""
+
+	def setUp(self) -> None:
+		self._package, self._items = _views()
+		self.assertListEqual([], _analyze(self._package))
+
+	def test_Subtype(self) -> None:
+		self.assertIs(self._items["L"], self._items["LV"].Subtype.Reference)
+
+	def test_CompositeElements(self) -> None:
+		"""``x : view C;`` and ``y : view (B);``"""
+		x, y = self._items["LV"].Elements
+
+		self.assertIs(self._items["V"], x.ModeViewName.ModeView)
+		self.assertFalse(x.ModeViewName.IsConverse)
+		self.assertIs(self._items["V"], y.ModeViewName.ModeView)
+		self.assertTrue(y.ModeViewName.IsConverse)
+
+	def test_Aliases(self) -> None:
+		"""An alias' name references the declaration it denotes: the mode view, or an alias of a mode view."""
+		items = self._items
+
+		self.assertIs(items["V"], items["C"].Name.Reference)
+		self.assertIs(items["V"], items["A"].Name.Reference)
+		self.assertIs(AttributeKind.ModeView, items["A"].Name.Name.Kind)
+		self.assertIs(items["A"], items["B"].Name.Reference)
+		self.assertIs(items["A"], items["D"].Name.Reference)
+		self.assertFalse(items["A"].IsOverloadable)
+
+
+class Diagnostics(Testcase):
+	"""A mode view name, which doesn't denote a mode view, is an :exc:`UnresolvedModeViewWarning`."""
+
+	def setUp(self) -> None:
+		self._package, self._items = _views()
+
+	def _warnings(self, port: PortViewSignalInterfaceItem) -> list:
+		"""Analyze an entity with the port, using ``work.views.all``; return the collected warnings."""
+		entity = Entity("e", [_use("work.views.all")], portItems=[port])
+		return _analyze(self._package, entity)
+
+	def test_NotFound(self) -> None:
+		port =     _port("W")
+		warnings = self._warnings(port)
+
+		self.assertEqual(1, len(warnings))
+		self.assertIsInstance(warnings[0], UnresolvedModeViewWarning)
+		self.assertEqual("Mode view 'W' not found in: e.", str(warnings[0]))
+		self.assertIs(port, warnings[0].Place)
+		self.assertIs(port.ModeViewIndication, warnings[0].Symbol)
+		self.assertIsNone(port.ModeViewIndication.ModeView)
+		self.assertIsNone(port.ModeViewIndication.IsConverse)
+
+	def test_NotAModeView(self) -> None:
+		"""``p : view R``: a record type isn't a mode view."""
+		warnings = self._warnings(_port("R"))
+
+		self.assertEqual(1, len(warnings))
+		self.assertIsInstance(warnings[0], UnresolvedModeViewWarning)
+		self.assertEqual("Mode view 'R' doesn't denote a mode view (found: RecordType).", str(warnings[0]))
+
+	def test_OtherAttribute(self) -> None:
+		"""``p : view V'base``: only ``'converse`` denotes a mode view."""
+		port =     PortViewSignalInterfaceItem(("p", ), ModeViewSymbol(AttributeName("base", SimpleName("V"))))
+		warnings = self._warnings(port)
+
+		self.assertEqual(1, len(warnings))
+		self.assertIsInstance(warnings[0], UnresolvedModeViewWarning)
+		self.assertEqual("Mode view 'V'base' isn't a mode view name or its attribute 'converse.", str(warnings[0]))
+
+	def test_AliasOfConverse_NotAModeView(self) -> None:
+		"""``alias X is R'converse;``: the prefix of ``'converse`` isn't a mode view."""
+		alias = _alias("X", "R'converse")
+		self._package.AddDeclaredItem(alias)
+		warnings = self._warnings(_port("X"))
+
+		self.assertEqual(2, len(warnings))
+		self.assertIsInstance(warnings[0], UnresolvedNameWarning)
+		self.assertEqual(
+			"Prefix 'R' of name 'R'converse' of alias 'X' doesn't denote a mode view (found: RecordType).",
+			str(warnings[0])
+		)
+		self.assertIsNone(alias.Name.Reference)
+		self.assertIsInstance(warnings[1], UnresolvedModeViewWarning)
+		self.assertEqual("Name of alias 'X' of mode view 'X' isn't resolved.", str(warnings[1]))
+
+	def test_TypeMark_PrefixWithModeView(self) -> None:
+		"""``signal s : p'subtype;`` of a port ``p : view V``: the subtype of a mode view port isn't supported yet."""
+		port =         _port("V")
+		signal =       Signal(("s", ), SimpleSubtypeSymbol(AttributeName("subtype", SimpleName("p"))))
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[signal])
+		entity =       Entity("e", [_use("work.views.all")], portItems=[port])
+		warnings =     _analyze(self._package, entity, architecture)
+
+		self.assertEqual(1, len(warnings))
+		self.assertIsInstance(warnings[0], UnresolvedTypeMarkWarning)
+		self.assertEqual(
+			"Prefix 'p' of type mark 'p'subtype' is declared with a mode view, whose subtype isn't supported.",
+			str(warnings[0])
+		)
+		self.assertIsNone(signal.Subtype.Reference)
+		self.assertIs(self._items["V"], port.ModeViewIndication.ModeView)
+
+	def test_WithoutCollector(self) -> None:
+		"""An unresolved mode view name is a critical warning: the analysis isn't silently incomplete."""
+		entity = Entity("e", [_use("work.views.all")], portItems=[_port("W")])
+		design = _design(self._package, entity, analyze=False, vhdlVersion=VHDLVersion.VHDL2019)
+
+		with self.assertRaises(UnhandledCriticalWarningError):
+			design.Analyze()
+
+
+class Reanalysis(Testcase):
+	"""Resetting an analysis clears what the resolution of mode view names derived."""
+
+	def test_ResetAnalysis(self) -> None:
+		package, items = _views()
+		port =   _port("A'converse", True, "RV")
+		entity = Entity("e", [_use("work.views.all")], portItems=[port])
+		design = _design(package, entity, analyze=False, vhdlVersion=VHDLVersion.VHDL2019)
+		self.assertListEqual([], _resolve(design))
+
+		design.ResetAnalysis()
+
+		for symbol in (port.ModeViewIndication, items["LV"].Elements[1].ModeViewName):
+			self.assertIsNone(symbol.ModeView)
+			self.assertIsNone(symbol.IsConverse)
+
+		self.assertIsNone(port.ModeViewIndication.Name.Kind)
+		self.assertIsNone(port.SubtypeIndication.Reference)
+		self.assertIsNone(items["A"].Name.Reference)
+		self.assertIsNone(items["A"].Name.Name.Kind)
+
+	def test_ResolveAgain(self) -> None:
+		package, items = _views()
+		port =           _port("B")
+		design =         _design(
+			package,
+			Entity("e", [_use("work.views.all")], portItems=[port]),
+			analyze=False,
+			vhdlVersion=VHDLVersion.VHDL2019
+		)
+		self.assertListEqual([], _resolve(design))
+
+		self.assertListEqual([], _resolve(design))
+		self.assertIs(items["V"], port.ModeViewIndication.ModeView)
+		self.assertTrue(port.ModeViewIndication.IsConverse)
+
+
+class GenericPackages(Testcase):
+	"""Mode views in a generic package (corpus ``PoC/CSE.vhdl``): the copies in a package instantiation."""
+
+	def setUp(self) -> None:
+		"""
+		.. code-block:: VHDL
+
+		   package gp is
+		     generic (type T);
+		     type CSE_Interface is record
+		       Command : T;
+		       Status  : T;
+		     end record;
+		     view CSE_OutView of CSE_Interface is
+		       Command : out;
+		       Status  : in;
+		     end view;
+		     alias CSE_InView is CSE_OutView'converse;
+		     type Pair is record
+		       Left, Right : CSE_Interface;
+		     end record;
+		     view Pair_View of Pair is
+		       Left  : view CSE_OutView;
+		       Right : view CSE_InView;
+		     end view;
+		   end package;
+
+		   package p is new work.gp generic map (T => bit);
+		"""
+		self._items = items = {
+			"T":         GenericTypeInterfaceItem("T"),
+			"Interface": _record("CSE_Interface", ("Command", "T"), ("Status", "T")),
+			"OutView":   ModeViewDeclaration("CSE_OutView", _subtypeSymbol("CSE_Interface"), [
+				SimpleModeViewElement(("Command", ), Mode.Out),
+				SimpleModeViewElement(("Status", ), Mode.In)
+			]),
+			"InView":    _alias("CSE_InView", "CSE_OutView'converse"),
+			"Pair":      _record("Pair", ("Left", "CSE_Interface"), ("Right", "CSE_Interface")),
+			"PairView":  ModeViewDeclaration("Pair_View", _subtypeSymbol("Pair"), [
+				CompositeModeViewElement(("Left", ), _view("CSE_OutView")),
+				CompositeModeViewElement(("Right", ), _view("CSE_InView"))
+			])
+		}
+		self._genericPackage = Package(
+			"gp",
+			genericItems=[items["T"]],
+			declaredItems=[item for key, item in items.items() if key != "T"]
+		)
+		self._instance = PackageInstantiation(
+			"p",
+			PackageReferenceSymbol(SelectedName("gp", SimpleName("work"))),
+			genericAssociationItems=[GenericAssociationItem(SimpleName("T"), _subtypeSymbol("bit"))]
+		)
+
+	def test_Copies(self) -> None:
+		"""The mode view names of the copies reference the copies in the package instantiation."""
+		self.assertListEqual([], _analyze(self._genericPackage, self._instance))
+
+		copies = self._instance.Copies
+		items =  self._items
+		self.assertIs(copies[items["Interface"]], copies[items["OutView"]].Subtype.Reference)
+		self.assertIs(copies[items["OutView"]], copies[items["InView"]].Name.Reference)
+		left, right = copies[items["PairView"]].Elements
+		self.assertIs(copies[items["OutView"]], left.ModeViewName.ModeView)
+		self.assertFalse(left.ModeViewName.IsConverse)
+		self.assertIs(copies[items["OutView"]], right.ModeViewName.ModeView)
+		self.assertTrue(right.ModeViewName.IsConverse)
+
+	def test_Port(self) -> None:
+		"""``use work.p.all; entity e is port (x : view CSE_InView); end entity;``"""
+		port =   PortViewSignalInterfaceItem(("x", ), _view("CSE_InView"))
+		entity = Entity("e", [_use("work.p.all")], portItems=[port])
+		self.assertListEqual([], _analyze(self._genericPackage, self._instance, entity))
+
+		self.assertIs(self._instance.Copies[self._items["OutView"]], port.ModeViewIndication.ModeView)
+		self.assertTrue(port.ModeViewIndication.IsConverse)
+
+
+class Corpus(Testcase):
+	"""The mode views of the corpus ``IO/Common.vhdl`` (VHDL/Interfaces), with ``bit`` for ``std_logic``."""
+
+	def test_Common(self) -> None:
+		"""
+		.. code-block:: VHDL
+
+		   package Common is
+		     type Differatial_Interface is record
+		       P : bit;
+		       N : bit;
+		     end record;
+		     view Differatial_OutView of Differatial_Interface is
+		       P : out;
+		       N : out;
+		     end view;
+		     alias Differatial_InView is Differatial_OutView'converse;
+		     alias LVDS_OutView is Differatial_OutView;
+		     alias LVDS_InView  is Differatial_InView;
+		     type DifferentialLane_Interface is record
+		       TX : Differatial_Interface;
+		       RX : Differatial_Interface;
+		     end record;
+		     view DifferentialLane_TransmitterView of DifferentialLane_Interface is
+		       TX : view Differatial_OutView;
+		       RX : view Differatial_InView;
+		     end view;
+		   end package;
+
+		   use work.Common.all;
+		   entity Transceiver is
+		     port (
+		       Lane : view DifferentialLane_TransmitterView;
+		       TX   : view LVDS_OutView;
+		       RX   : view LVDS_InView
+		     );
+		   end entity;
+		"""
+		outView =  ModeViewDeclaration("Differatial_OutView", _subtypeSymbol("Differatial_Interface"), [
+			SimpleModeViewElement(("P", "N"), Mode.Out)
+		])
+		laneView = ModeViewDeclaration("DifferentialLane_TransmitterView", _subtypeSymbol("DifferentialLane_Interface"), [
+			CompositeModeViewElement(("TX", ), _view("Differatial_OutView")),
+			CompositeModeViewElement(("RX", ), _view("Differatial_InView"))
+		])
+		common =   Package("Common", declaredItems=[
+			_record("Differatial_Interface", ("P", "bit"), ("N", "bit")),
+			outView,
+			_alias("Differatial_InView", "Differatial_OutView'converse"),
+			_alias("LVDS_OutView", "Differatial_OutView"),
+			_alias("LVDS_InView", "Differatial_InView"),
+			_record("DifferentialLane_Interface", ("TX", "Differatial_Interface"), ("RX", "Differatial_Interface")),
+			laneView
+		])
+		lane =   PortViewSignalInterfaceItem(("Lane", ), _view("DifferentialLane_TransmitterView"))
+		tx =     PortViewSignalInterfaceItem(("TX", ), _view("LVDS_OutView"))
+		rx =     PortViewSignalInterfaceItem(("RX", ), _view("LVDS_InView"))
+		entity = Entity("Transceiver", [_use("work.Common.all")], portItems=[lane, tx, rx])
+		self.assertListEqual([], _analyze(common, entity))
+
+		self.assertIs(laneView, lane.ModeViewIndication.ModeView)
+		self.assertFalse(lane.ModeViewIndication.IsConverse)
+		self.assertIs(outView, tx.ModeViewIndication.ModeView)
+		self.assertFalse(tx.ModeViewIndication.IsConverse)
+		self.assertIs(outView, rx.ModeViewIndication.ModeView)
+		self.assertTrue(rx.ModeViewIndication.IsConverse)
+		self.assertIs(Mode.In, outView.Elements[0].Mode.Converse)
+		self.assertIs(outView, laneView.Elements[1].ModeViewName.ModeView)
+		self.assertTrue(laneView.Elements[1].ModeViewName.IsConverse)

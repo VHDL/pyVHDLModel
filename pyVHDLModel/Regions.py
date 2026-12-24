@@ -46,15 +46,16 @@ from pyTooling.Warning        import WarningCollector
 
 from pyVHDLModel.Base         import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, normalizedDeclaredNamesOf
 from pyVHDLModel.Exception    import NotImplementedWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning, \
-                                     AlreadyInDesignError, NotAChildError, \
+                                     UnresolvedModeViewWarning, AlreadyInDesignError, NotAChildError, \
                                      DuplicateGenericError, DuplicatePortError, DuplicateParameterError, \
                                      DuplicateDeclarationError, DuplicateTypeError, DuplicateSubtypeError, \
                                      DuplicateConstantError, DuplicateSignalError, DuplicateVariableError, \
                                      DuplicateFileError, DuplicateComponentError, DuplicateSubprogramError
-from pyVHDLModel.Name         import Name, AttributeName
+from pyVHDLModel.Name         import Name, AttributeKind, AttributeName, PredefinedAttribute, SelectedName, \
+                                     SimpleName
 from pyVHDLModel.Namespace    import Namespace
 from pyVHDLModel.Object       import BaseConstant, Constant, DeferredConstant, SharedVariable, File, Variable, Signal
-from pyVHDLModel.Symbol       import Symbol, SubtypeSymbol
+from pyVHDLModel.Symbol       import Symbol, SubtypeSymbol, ModeViewSymbol
 if TYPE_CHECKING:
 	from pyVHDLModel.Interface import GenericInterfaceItemMixin, PortInterfaceItemMixin, ParameterInterfaceItemMixin, \
 	                                  PortSignalInterfaceItem, SingleGenericDeclarationMixin, \
@@ -2214,6 +2215,97 @@ class DeclarativeRegionMixin(
 					return
 
 		symbol._reference = declaration
+
+	def ResolveModeView(
+		self,
+		place:  ModelEntity,
+		symbol: ModeViewSymbol
+	) -> None:
+		"""
+		Resolve a mode view name at its place in this region and set the symbol's reference (VHDL-2019).
+
+		.. rubric:: Algorithm
+
+		1. Clear the symbol's reference and :attr:`~pyVHDLModel.Symbol.ModeViewSymbol.IsConverse`.
+		2. An attribute name ``V'converse`` (IEEE Std 1076-2019, 16.2.8) denotes the converse of the mode view its prefix
+		   denotes: the attribute name's kind becomes :attr:`~pyVHDLModel.Name.AttributeKind.ModeView`, its prefix is looked
+		   up.
+		3. Look up the simple name or selected name, e.g. ``work.pkg.V`` (:meth:`LookupName`).
+		4. An alias is replaced by the declaration its name references, until a declaration is no alias: the alias of a
+		   mode view (``alias A is V;``) or of its converse (``alias A is V'converse;``,
+		   :meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`). Each ``'converse`` on the
+		   way inverts whether the name denotes the converse.
+		5. If the declaration is a mode view declaration, it becomes the symbol's reference.
+
+		:param place:                          The declaration containing the mode view name, e.g. a port.
+		:param symbol:                         The mode view name.
+		:raises UnhandledCriticalWarningError: If the mode view name is an attribute name of another attribute than
+		                                       ``'converse``, isn't a simple or a selected name, isn't visible, is
+		                                       ambiguous, has a prefix, which isn't a visible package, denotes an alias,
+		                                       whose name isn't resolved, or denotes no mode view, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		"""
+		from pyVHDLModel.Declaration import Alias
+		from pyVHDLModel.Interface   import ModeViewDeclaration
+
+		symbol._reference =  None
+		symbol._isConverse = None
+		name =               symbol._name
+		isConverse =         False
+		if isinstance(name, AttributeName):
+			if name._predefinedAttribute is not PredefinedAttribute.Converse:
+				WarningCollector.Raise(UnresolvedModeViewWarning(
+					f"Mode view '{name!s}' isn't a mode view name or its attribute 'converse.",
+					symbol=symbol,
+					place=place,
+					namespaces=(self._namespace, )
+				))
+				return
+
+			name._kind = AttributeKind.ModeView
+			isConverse = True
+			name =       name._prefix
+
+		if not isinstance(name, (SimpleName, SelectedName)):
+			WarningCollector.Raise(UnresolvedModeViewWarning(
+				f"Mode view '{symbol._name!s}' isn't a simple name or a selected name.",
+				symbol=symbol,
+				place=place,
+				namespaces=(self._namespace, )
+			))
+			return
+		elif len(declarations := self.LookupName(place, symbol, name, UnresolvedModeViewWarning)) == 0:
+			return
+
+		declaration = declarations[0]
+		while isinstance(declaration, Alias):
+			aliasName = declaration._name._name
+			if isinstance(aliasName, AttributeName) and aliasName._predefinedAttribute is PredefinedAttribute.Converse:
+				isConverse = not isConverse
+
+			if (aliased := declaration._name._reference) is None:
+				WarningCollector.Raise(UnresolvedModeViewWarning(
+					f"Name of alias '{declaration._identifier}' of mode view '{symbol._name!s}' isn't resolved.",
+					symbol=symbol,
+					place=place,
+					namespaces=(self._namespace, )
+				))
+				return
+
+			declaration = aliased
+
+		if not isinstance(declaration, ModeViewDeclaration):
+			WarningCollector.Raise(UnresolvedModeViewWarning(
+				f"Mode view '{symbol._name!s}' doesn't denote a mode view (found: {declaration.__class__.__name__}).",
+				symbol=symbol,
+				place=place,
+				namespaces=(self._namespace, )
+			))
+			return
+
+		symbol._reference =  declaration
+		symbol._isConverse = isConverse
 
 	def _ConnectParentNamespace(self, parent: ModelEntity) -> None:
 		"""

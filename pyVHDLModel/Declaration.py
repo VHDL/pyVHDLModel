@@ -47,7 +47,7 @@ from pyVHDLModel.Base         import ExpressionUnion, ModelEntity, NamedEntityMi
                                      ReservedWord as _ReservedWord
 from pyVHDLModel.Expression   import Literal
 from pyVHDLModel.Exception    import UnresolvedNameWarning, UnresolvedTypeMarkWarning
-from pyVHDLModel.Name         import Name, SimpleName
+from pyVHDLModel.Name         import Name, AttributeKind, AttributeName, PredefinedAttribute, SelectedName, SimpleName
 from pyVHDLModel.Symbol       import PossibleReference, Symbol, SubtypeSymbol
 
 if TYPE_CHECKING:
@@ -698,6 +698,11 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		(:meth:`~pyVHDLModel.Design.IndexImplicitOperations`). The name of an alias with a signature is resolved after them
 		(:meth:`ResolveSignature`).
 
+		The name of an alias of the converse of a mode view ``V'converse`` (VHDL-2019, IEEE Std 1076-2019, 16.2.8) is
+		resolved to the mode view or the alias of a mode view its prefix denotes; the attribute name's kind becomes
+		:attr:`~pyVHDLModel.Name.AttributeKind.ModeView`. A mode view name using the alias resolves the converse
+		(:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView`).
+
 		:param designUnit:                     The design unit containing this declaration.
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
@@ -706,11 +711,45 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		:raises UnhandledCriticalWarningError: If the name can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		:raises UnhandledCriticalWarningError: If the prefix of ``'converse`` isn't a simple or a selected name, or doesn't
+		                                       denote a mode view or an alias, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 		"""
+		from pyVHDLModel.Interface import ModeViewDeclaration
+
 		super().ResolveReferences(designUnit, region)
 
 		if self._subtype is None and self._signature is None:
-			name =       self._name._name
+			name = self._name._name
+			if isinstance(name, AttributeName) and name._predefinedAttribute is PredefinedAttribute.Converse:
+				self._name._reference = None
+				name._kind =            None
+				if not isinstance(prefix := name._prefix, (SimpleName, SelectedName)):
+					WarningCollector.Raise(UnresolvedNameWarning(
+						f"Prefix '{prefix!s}' of name '{name!s}' of alias '{self._identifier}' isn't a simple name or a "
+						"selected name.",
+						symbol=self._name,
+						place=self,
+						namespaces=(region._namespace, )
+					))
+					return
+				elif len(aliased := region.LookupName(self, self._name, prefix, UnresolvedNameWarning)) == 0:
+					return
+				elif not isinstance(aliased[0], (ModeViewDeclaration, Alias)):
+					WarningCollector.Raise(UnresolvedNameWarning(
+						f"Prefix '{prefix!s}' of name '{name!s}' of alias '{self._identifier}' doesn't denote a mode view "
+						f"(found: {aliased[0].__class__.__name__}).",
+						symbol=self._name,
+						place=self,
+						namespaces=(region._namespace, )
+					))
+					return
+
+				name._kind =            AttributeKind.ModeView
+				self._name._reference = aliased[0]
+				return
+
 			isImplicit = name._normalizedIdentifier in self._IMPLICIT_OPERATIONS or name.IsOperatorSymbol
 			if (isinstance(name, SimpleName) or name.IsExpandedName) and not isImplicit:
 				self._name._reference = None
@@ -759,13 +798,15 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
-		Reset the reference of this alias' name, if it has no subtype indication, and the references of its type marks.
+		Reset the reference and the attribute kinds of this alias' name, if it has no subtype indication, and the
+		references of its type marks.
 
 		:param designUnit: The design unit containing this declaration.
 		:param region:     The declarative region declaring this declaration.
 		"""
 		if self._subtype is None:
 			self._name._reference = None
+			self._name._name.ResetKinds()
 
 		super().ResetReferences(designUnit, region)
 

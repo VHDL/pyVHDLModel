@@ -42,6 +42,7 @@ from typing                  import TYPE_CHECKING, ClassVar, Generator, Iterable
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
 from pyTooling.MetaClasses   import ExtendedType, abstractclass, expects
+from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Symbol      import Symbol, SubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol, \
                                     SubprogramReferenceSymbol, SubprogramBoxSymbol, InterfaceSubprogramDefaultSymbols
@@ -54,6 +55,7 @@ from pyVHDLModel.Type        import Type
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
 
 if TYPE_CHECKING:
+	from pyVHDLModel.DesignUnit    import DesignUnit
 	from pyVHDLModel.Instantiation import PackageInstantiation
 	from pyVHDLModel.Name          import Name
 	from pyVHDLModel.Regions       import DeclarativeRegionMixin
@@ -461,8 +463,64 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		"""
 		yield region, self, self._subtype
 
+	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Resolve the subtype of this mode view declaration, then the mode view names of its composite elements.
 
+		A mode view name is resolved at this mode view declaration (:meth:`DeclarativeRegionMixin.ResolveModeView
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`).
 
+		:param designUnit:                     The design unit containing this declaration.
+		:param region:                         The declarative region declaring this declaration.
+		:raises UnhandledCriticalWarningError: If the subtype can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If a mode view name can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		"""
+		super().ResolveReferences(designUnit, region)
+
+		for element in self._elements:
+			if isinstance(element, CompositeModeViewElement):
+				region.ResolveModeView(self, element._modeViewName)
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this mode view declaration's subtype and of the mode view names of its composite elements.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		for element in self._elements:
+			if isinstance(element, CompositeModeViewElement):
+				symbol =             element._modeViewName
+				symbol._reference =  None
+				symbol._isConverse = None
+				symbol._name.ResetKinds()
+
+	def MapReferences(self, original: ModeViewDeclaration, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's subtype and of the mode view names of its composite elements to what those of
+		its original denote in a package instantiation.
+
+		:param original: The mode view declaration this mode view declaration is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		for originalElement, element in zip(original._elements, self._elements):
+			if isinstance(element, CompositeModeViewElement):
+				originalSymbol = originalElement._modeViewName
+				symbol =         element._modeViewName
+				if (reference := originalSymbol._reference) is None:
+					symbol._reference = None
+				else:
+					symbol._reference = instance.MapToInstance(reference)
+
+				symbol._isConverse = originalSymbol._isConverse
 
 	def __str__(self) -> str:
 		"""
@@ -1548,10 +1606,105 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 			self._documentation
 		)
 
+	def IterateTypeMarks(
+		self,
+		region: DeclarativeRegionMixin
+	) -> Generator[tuple[DeclarativeRegionMixin, ModelEntity, SubtypeSymbol], None, None]:
+		"""
+		Iterate the type marks of this port: the type mark of the subtype indication after ``of``, if given.
 
+		:param region: The declarative region declaring this port.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the subtype indication, if given.
+		"""
+		if self._subtypeIndication is not None:
+			yield region, self, self._subtypeIndication
 
+	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Resolve the subtype indication of this port, if given, then its mode view name.
 
+		The mode view name is resolved at this port (:meth:`DeclarativeRegionMixin.ResolveModeView
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`).
 
+		:param designUnit:                     The design unit containing this declaration.
+		:param region:                         The declarative region declaring this declaration.
+		:raises UnhandledCriticalWarningError: If the subtype indication can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the mode view name can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		"""
+		super().ResolveReferences(designUnit, region)
+
+		region.ResolveModeView(self, self._subtype)
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this port's subtype indication and mode view name.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		symbol =             self._subtype
+		symbol._reference =  None
+		symbol._isConverse = None
+		symbol._name.ResetKinds()
+
+	def MapReferences(self, original: PortViewSignalInterfaceItem, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's subtype indication and mode view name to what those of its original denote in a
+		package instantiation.
+
+		:param original: The port this port is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		originalSymbol = original._subtype
+		symbol =         self._subtype
+		if (reference := originalSymbol._reference) is None:
+			symbol._reference = None
+		else:
+			symbol._reference = instance.MapToInstance(reference)
+
+		symbol._isConverse = originalSymbol._isConverse
+
+	def DenoteBy(
+		self,
+		name:   Name,
+		region: DeclarativeRegionMixin,
+		place:  ModelEntity,
+		symbol: Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Report that a name denoting this port can't be a part of a type mark yet.
+
+		The subtype of a port declared with a mode view, e.g. of ``p'subtype``, is the subtype indication after ``of``
+		or the subtype of the mode view, which isn't supported as a part of a type mark.
+
+		:param name:                           The name denoting this declaration, a part of the type mark.
+		:param region:                         The declarative region containing the type mark.
+		:param place:                          The declaration containing the type mark.
+		:param symbol:                         The type mark.
+		:returns:                              ``None``, as the subtype isn't supported (reported as a warning).
+		:raises UnhandledCriticalWarningError: Always, if no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+
+		if super().DenoteBy(name, region, place, symbol) is not None:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with a mode view, whose subtype isn't "
+				"supported.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+
+		return None
 
 	def __str__(self) -> str:
 		"""
@@ -1977,10 +2130,105 @@ class ParameterViewSignalInterfaceItem(
 			self._documentation
 		)
 
+	def IterateTypeMarks(
+		self,
+		region: DeclarativeRegionMixin
+	) -> Generator[tuple[DeclarativeRegionMixin, ModelEntity, SubtypeSymbol], None, None]:
+		"""
+		Iterate the type marks of this parameter: the type mark of the subtype indication after ``of``, if given.
 
+		:param region: The declarative region declaring this parameter.
+		:returns:      A generator to iterate (region, place, type mark) tuples: the subtype indication, if given.
+		"""
+		if self._subtypeIndication is not None:
+			yield region, self, self._subtypeIndication
 
+	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Resolve the subtype indication of this parameter, if given, then its mode view name.
 
+		The mode view name is resolved at this parameter (:meth:`DeclarativeRegionMixin.ResolveModeView
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`).
 
+		:param designUnit:                     The design unit containing this declaration.
+		:param region:                         The declarative region declaring this declaration.
+		:raises UnhandledCriticalWarningError: If the subtype indication can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the mode view name can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		"""
+		super().ResolveReferences(designUnit, region)
+
+		region.ResolveModeView(self, self._subtype)
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this parameter's subtype indication and mode view name.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		symbol =             self._subtype
+		symbol._reference =  None
+		symbol._isConverse = None
+		symbol._name.ResetKinds()
+
+	def MapReferences(self, original: ParameterViewSignalInterfaceItem, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's subtype indication and mode view name to what those of its original denote in a
+		package instantiation.
+
+		:param original: The parameter this parameter is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		originalSymbol = original._subtype
+		symbol =         self._subtype
+		if (reference := originalSymbol._reference) is None:
+			symbol._reference = None
+		else:
+			symbol._reference = instance.MapToInstance(reference)
+
+		symbol._isConverse = originalSymbol._isConverse
+
+	def DenoteBy(
+		self,
+		name:   Name,
+		region: DeclarativeRegionMixin,
+		place:  ModelEntity,
+		symbol: Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Report that a name denoting this parameter can't be a part of a type mark yet.
+
+		The subtype of a parameter declared with a mode view, e.g. of ``s'subtype``, is the subtype indication after ``of``
+		or the subtype of the mode view, which isn't supported as a part of a type mark.
+
+		:param name:                           The name denoting this declaration, a part of the type mark.
+		:param region:                         The declarative region containing the type mark.
+		:param place:                          The declaration containing the type mark.
+		:param symbol:                         The type mark.
+		:returns:                              ``None``, as the subtype isn't supported (reported as a warning).
+		:raises UnhandledCriticalWarningError: Always, if no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+
+		if super().DenoteBy(name, region, place, symbol) is not None:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with a mode view, whose subtype isn't "
+				"supported.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+
+		return None
 
 	def __str__(self) -> str:
 		"""

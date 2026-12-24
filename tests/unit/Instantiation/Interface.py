@@ -162,6 +162,32 @@ class ModeViewDeclarations(Testcase):
 
 		self.assertEqual("--! A composite element.", element.Documentation)
 
+	def test_SimpleModeViewElement_ModeNone(self) -> None:
+		with self.assertRaises(ValueError) as context:
+			SimpleModeViewElement(["a"], None)
+
+		self.assertEqual("Parameter 'mode' is None.", str(context.exception))
+
+	def test_SimpleModeViewElement_ModeType(self) -> None:
+		with self.assertRaises(TypeError) as context:
+			SimpleModeViewElement(["a"], "out")
+
+		self.assertEqual("Parameter 'mode' is not of type 'Mode'.", str(context.exception))
+		self.assertListEqual(["Got type 'str'."], context.exception.__notes__)
+
+	def test_SimpleModeViewElement_ModeValue(self) -> None:
+		"""IEEE Std 1076-2019, 6.5.2: an element mode indication is a mode, but not ``linkage``."""
+		for mode in (Mode.Default, Mode.Linkage):
+			with self.subTest(mode.name):
+				with self.assertRaises(ValueError) as context:
+					SimpleModeViewElement(["a"], mode)
+
+				self.assertEqual("Parameter 'mode' is no mode of a mode view element.", str(context.exception))
+				self.assertListEqual(
+					[f"Got value '{mode.name}'.", "Allowed modes: In, Out, InOut, Buffer (IEEE Std 1076-2019, 6.5.2)."],
+					context.exception.__notes__
+				)
+
 	def test_ModeViewElementWithoutDocumentation(self) -> None:
 		element = SimpleModeViewElement(["c"], Mode.In)
 

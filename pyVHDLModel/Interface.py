@@ -146,8 +146,24 @@ class SimpleModeViewElement(ModeViewElement):
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'mode' is ``None``.
+		:raises TypeError:    If parameter 'mode' is not of type :class:`~pyVHDLModel.Base.Mode`.
+		:raises ValueError:   If parameter 'mode' is ``Mode.Default`` or ``Mode.Linkage`` (IEEE Std 1076-2019, 6.5.2).
 		"""
 		super().__init__(identifiers, documentation, parent)
+
+		if mode is None:
+			raise ValueError("Parameter 'mode' is None.")
+		elif not isinstance(mode, Mode):
+			ex = TypeError("Parameter 'mode' is not of type 'Mode'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(mode)}'.")
+			raise ex
+		elif mode is Mode.Default or mode is Mode.Linkage:
+			ex = ValueError("Parameter 'mode' is no mode of a mode view element.")
+			ex.add_note(f"Got value '{mode.name}'.")
+			ex.add_note("Allowed modes: In, Out, InOut, Buffer (IEEE Std 1076-2019, 6.5.2).")
+			raise ex
+
 		self._mode = mode
 
 	def Visit(self, visitor: Visitor) -> None:

@@ -44,6 +44,12 @@ Version 0.48.0 (2026)
      new classes (e.g. ``VisitPortRecordViewSignalInterfaceItem``). ``Subtype`` of a port or a signal parameter with a
      mode view is the subtype indication after ``of``, no longer the mode view name: use ``ModeViewIndication``.
 
+   .. rubric:: Changes
+
+   * :class:`~pyVHDLModel.Interface.SimpleModeViewElement` raises :exc:`ValueError` for ``Mode.Default`` and
+     ``Mode.Linkage`` (IEEE Std 1076-2019, 6.5.2), :exc:`TypeError` for another type than
+     :class:`~pyVHDLModel.Base.Mode`; the VHDL writer no longer checks the mode.
+
    .. rubric:: Bug Fixes
 
    * A mode view declaration is indexed in the namespace of its declarative region, so a name can denote it, e.g.

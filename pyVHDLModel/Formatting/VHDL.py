@@ -2672,12 +2672,8 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``valid, data : out;``
 
-		:param element:          The mode view element.
-		:raises VHDLWriterError: If the mode view element has no mode.
+		:param element: The mode view element.
 		"""
-		if element.Mode is Mode.Default:
-			raise VHDLWriterError("Mode view element has no mode.", element)
-
 		self._WriteIndentation()
 		self._Write(f"{', '.join(element.Identifiers)} : {self._Keyword(element.Mode.ReservedWord)}")
 

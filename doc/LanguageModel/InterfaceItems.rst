@@ -268,7 +268,7 @@ Mode Views
 **********
 
 A mode view declaration (VHDL-2019, IEEE Std 1076-2019, 6.5.2) assigns a mode to each element of a record type: a
-:class:`~pyVHDLModel.Interface.SimpleModeViewElement` names a mode, a
+:class:`~pyVHDLModel.Interface.SimpleModeViewElement` names a mode (``in``, ``out``, ``inout`` or ``buffer``), a
 :class:`~pyVHDLModel.Interface.CompositeModeViewElement` names a mode view: for a record element
 (:class:`~pyVHDLModel.Interface.RecordModeViewElement`, ``view V``) or for each element of an array element
 (:class:`~pyVHDLModel.Interface.ArrayModeViewElement`, ``view (V)``). Ports and signal parameters use a mode view

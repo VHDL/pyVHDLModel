@@ -35,7 +35,6 @@ from pyTooling.Testing           import Testcase
 
 from pyVHDLModel.Base            import Mode
 from pyVHDLModel.DesignUnit      import Component
-from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import IntegerLiteral, CharacterLiteral
 from pyVHDLModel.Formatting.VHDL import KeywordCase, IndentStyle, NewLine, InterfaceListStyle, VHDLStyle, \
                                         VHDLWriter
@@ -373,13 +372,3 @@ class ModeViews(Testcase):
 			  lanes : view (lane_master);
 			end view master;
 			"""), VHDLWriter().Format(declaration))
-
-	def test_Element_WithoutMode(self) -> None:
-		element =     SimpleModeViewElement(["valid"], Mode.Default)
-		declaration = ModeViewDeclaration("master", _subtypeSymbol("bus_t"), [element])
-
-		with self.assertRaises(VHDLWriterError) as context:
-			VHDLWriter().Format(declaration)
-
-		self.assertEqual("Mode view element has no mode.", str(context.exception))
-		self.assertIs(element, context.exception.Element)

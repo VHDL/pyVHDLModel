@@ -415,8 +415,7 @@ Interface items
 
 Mode view declarations
    A mode view declaration (VHDL-2019) is written with one element per line. An element array mode view indication is
-   written with the mode view name in parentheses (``lanes : view (lane_master);``). An element without a mode raises
-   :exc:`~pyVHDLModel.Exception.VHDLWriterError`.
+   written with the mode view name in parentheses (``lanes : view (lane_master);``).
 
 Type and subtype declarations
    Enumerated, integer, floating-point, physical, array, record, access, file and incomplete type declarations

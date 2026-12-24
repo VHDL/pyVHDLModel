@@ -6,6 +6,33 @@ News
 See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail release notes on every release.
 
 
+Version 0.48.0 (2026)
+*********************
+
+.. topic:: :gh:`v0.48.0 - unreleased <VHDL/pyVHDLModel/releases/v0.48.0>`
+
+   .. rubric:: New Features
+
+   * Mode views (VHDL-2019, IEEE Std 1076-2019, 6.5.2 and 16.2.8): a port or a signal parameter takes
+     ``isArrayModeView`` (array mode view indication ``view (V)``) and ``subtypeIndication`` (``view V of T``) after
+     ``modeViewIndication`` (new :class:`~pyVHDLModel.Interface.ModeViewIndicationMixin`), a composite mode view element
+     takes ``isArrayModeView`` (``b : view (V);``) after ``modeViewName``; the walks enclose the mode view name by
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitLeftParenthesis` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitRightParenthesis` and emit :meth:`~pyVHDLModel.Visitor.Visitor.VisitOf`
+     before the subtype indication, the VHDL writer writes both. The analysis resolves the mode view names of ports,
+     parameters and composite elements (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView`, new):
+     aliases are followed to the mode view declaration, ``'converse`` and aliases of a converse set
+     :attr:`~pyVHDLModel.Symbol.ModeViewSymbol.IsConverse` (new); the name of ``alias A is V'converse;`` is resolved.
+     New :attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>` and
+     :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`. Breaking change: pass ``documentation`` and ``parent`` of
+     a composite mode view element, a port or a parameter with a mode view by keyword.
+
+   .. rubric:: Bug Fixes
+
+   * A mode view declaration is indexed in the namespace of its declarative region, so a name can denote it, e.g.
+     imported by ``use work.p.all;``.
+
+
 Version 0.47.0 (2026)
 *********************
 

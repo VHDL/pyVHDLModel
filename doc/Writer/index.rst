@@ -410,10 +410,12 @@ Interface items
    A clause without items is not written. Generic constants and ports are written without an object class reserved word
    (``BITS : positive``, ``clk : in bit``), parameters with one (``signal clk : in bit``). An item with
    :attr:`Mode.Default <pyVHDLModel.Base.Mode.Default>` is written without a mode. Ports and parameters with a mode view
-   (VHDL-2019) are written with the reserved word ``view`` (``link : view master``).
+   (VHDL-2019) are written with the reserved word ``view`` (``link : view master``), an array mode view indication with
+   the mode view name in parentheses, a subtype indication after ``of`` (``links : view (master) of buses``).
 
 Mode view declarations
-   A mode view declaration (VHDL-2019) is written with one element per line. An element without a mode raises
+   A mode view declaration (VHDL-2019) is written with one element per line. An element array mode view indication is
+   written with the mode view name in parentheses (``lanes : view (lane_master);``). An element without a mode raises
    :exc:`~pyVHDLModel.Exception.VHDLWriterError`.
 
 Type and subtype declarations

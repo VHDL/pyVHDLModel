@@ -279,6 +279,47 @@ A part, which can't be resolved, is reported where it fails as an
 :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
 mark 'rec.g'subtype' has no record element 'g'.``
 
+.. _analyze/modeviews:
+
+Mode Views
+----------
+
+With VHDL-2019, a port or a signal parameter may be declared with a mode view, which assigns a mode to each element of
+its composite type (IEEE Std 1076-2019, 6.5.2); a composite element of a mode view declaration names a mode view for
+the element. The declaration resolves the mode view name together with its type marks (the subtype indication after
+``of`` of a port or a parameter, the subtype of a mode view declaration) by the region declaring it
+(:meth:`DeclarativeRegionMixin.ResolveModeView <pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`): the
+mode view symbol references the mode view declaration (:attr:`ModeViewSymbol.ModeView
+<pyVHDLModel.Symbol.ModeViewSymbol.ModeView>`).
+
+The attribute ``'converse`` of a mode view denotes the mode view with the converse modes (16.2.8, :attr:`Mode.Converse
+<pyVHDLModel.Base.Mode.Converse>`): ``in`` and ``out`` swap, ``buffer`` becomes ``in``, ``inout`` stays. An alias of a
+mode view or of its converse references what its name denotes (:meth:`Alias.ResolveReferences
+<pyVHDLModel.Declaration.Alias.ResolveReferences>`). A mode view name is followed through aliases to the mode view
+declaration; each ``'converse`` on the way inverts :attr:`ModeViewSymbol.IsConverse
+<pyVHDLModel.Symbol.ModeViewSymbol.IsConverse>`:
+
+.. code-block:: VHDL
+
+   view MasterView of StreamingIf is
+     Valid, Data : out;
+     Ack         : in;
+   end view;
+   alias SlaveView is MasterView'converse;
+   alias InView    is SlaveView;
+
+   entity SPE is
+     port (
+       Input  : view InView;                   -- ModeView: MasterView, IsConverse: True
+       Output : view MasterView;               -- ModeView: MasterView, IsConverse: False
+       Echo   : view SlaveView'converse        -- ModeView: MasterView, IsConverse: False
+     );
+   end entity;
+
+A mode view name, which doesn't denote a mode view or an alias of one, is an
+:exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`, e.g. ``Mode view 'R' doesn't denote a mode view (found:
+RecordType).``
+
 .. _analyze/genericmap:
 
 Generic Maps

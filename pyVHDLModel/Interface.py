@@ -1720,6 +1720,50 @@ class PortArrayViewSignalInterfaceItem(PortViewSignalInterfaceItem):
 	     <pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem>`
 	"""
 
+	def __init__(
+		self,
+		identifiers: Iterable[str],
+		modeViewIndication: ModeViewSymbol,
+		subtypeIndication: SubtypeSymbol,
+		documentation: Nullable[str] = None,
+		parent: Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a port declared with an array mode view indication (VHDL-2019).
+
+		:param identifiers:        A list of identifiers.
+		:param modeViewIndication: Reference to the mode view applied to each element of this port.
+		:param subtypeIndication:  The subtype indication after ``of``.
+		:param documentation:      Optional, the documentation comment associated with this declaration.
+		                           Default: ``None``, no documentation.
+		:param parent:             Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:        If parameter 'subtypeIndication' is ``None``.
+		:raises TypeError:         If parameter 'subtypeIndication' is not of type
+		                           :class:`~pyVHDLModel.Symbol.SubtypeSymbol`.
+		"""
+		super().__init__(identifiers, modeViewIndication, subtypeIndication, documentation, parent)
+
+		if subtypeIndication is None:
+			ex = ValueError("Parameter 'subtypeIndication' is None.")
+			ex.add_note("An array mode view indication requires a subtype indication: 'view (V) of T'.")
+			raise ex
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this port declared with an array mode view indication.
+
+		The copy has no parent and no object vertex. Its mode view indication and subtype indication are copies of this
+		item's mode view indication and subtype indication.
+
+		:returns: The new port declared with an array mode view indication.
+		"""
+		return self._ModelClass()(
+			self._identifiers,
+			self._modeViewIndication.Copy(),
+			self._subtype.Copy(),
+			self._documentation
+		)
+
 	def Visit(self, visitor: Visitor) -> None:
 		"""
 		Walk this port, its mode view indication enclosed in parentheses and its subtype indication with a visitor.
@@ -2279,6 +2323,50 @@ class ParameterArrayViewSignalInterfaceItem(ParameterViewSignalInterfaceItem):
 	   * :class:`Parameter declared with a record mode view indication
 	     <pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem>`
 	"""
+
+	def __init__(
+		self,
+		identifiers: Iterable[str],
+		modeViewIndication: ModeViewSymbol,
+		subtypeIndication: SubtypeSymbol,
+		documentation: Nullable[str] = None,
+		parent: Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a signal parameter declared with an array mode view indication (VHDL-2019).
+
+		:param identifiers:        A list of identifiers.
+		:param modeViewIndication: Reference to the mode view applied to each element of this parameter.
+		:param subtypeIndication:  The subtype indication after ``of``.
+		:param documentation:      Optional, the documentation comment associated with this declaration.
+		                           Default: ``None``, no documentation.
+		:param parent:             Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:        If parameter 'subtypeIndication' is ``None``.
+		:raises TypeError:         If parameter 'subtypeIndication' is not of type
+		                           :class:`~pyVHDLModel.Symbol.SubtypeSymbol`.
+		"""
+		super().__init__(identifiers, modeViewIndication, subtypeIndication, documentation, parent)
+
+		if subtypeIndication is None:
+			ex = ValueError("Parameter 'subtypeIndication' is None.")
+			ex.add_note("An array mode view indication requires a subtype indication: 'view (V) of T'.")
+			raise ex
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this signal parameter declared with an array mode view indication.
+
+		The copy has no parent and no object vertex. Its mode view indication and subtype indication are copies of this
+		item's mode view indication and subtype indication.
+
+		:returns: The new signal parameter declared with an array mode view indication.
+		"""
+		return self._ModelClass()(
+			self._identifiers,
+			self._modeViewIndication.Copy(),
+			self._subtype.Copy(),
+			self._documentation
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""

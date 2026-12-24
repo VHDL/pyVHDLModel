@@ -148,9 +148,9 @@ indication is shared with signal parameters (:class:`~pyVHDLModel.Interface.Mode
 * :class:`~pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem`: an array mode view indication ``view (V)`` applies
   it to each element of the port.
 
-The subtype indication after ``of`` is the port's subtype (:data:`~pyVHDLModel.Object.Obj.Subtype`). It's optional for a
-record mode view indication: without, :data:`~pyVHDLModel.Object.Obj.Subtype` is ``None`` and the subtype is the one of
-the mode view.
+The subtype indication after ``of`` is the port's subtype (:data:`~pyVHDLModel.Object.Obj.Subtype`). It's required for
+an array mode view indication and optional for a record mode view indication: without, it is ``None`` and the subtype is
+the one of the mode view.
 
 .. code-block:: VHDL
 

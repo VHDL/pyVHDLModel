@@ -49,6 +49,7 @@ Version 0.48.0 (2026)
    * :class:`~pyVHDLModel.Interface.SimpleModeViewElement` raises :exc:`ValueError` for ``Mode.Default`` and
      ``Mode.Linkage`` (IEEE Std 1076-2019, 6.5.2), :exc:`TypeError` for another type than
      :class:`~pyVHDLModel.Base.Mode`; the VHDL writer no longer checks the mode.
+   * An array mode view indication requires the subtype indication after ``of``: ``None`` raises :exc:`ValueError`.
 
    .. rubric:: Bug Fixes
 

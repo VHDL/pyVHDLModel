@@ -260,13 +260,18 @@ class InterfaceSignalsWithModeView(Testcase):
 				self.assertIs(subtype, item.Subtype)
 				self.assertIs(item, subtype.Parent)
 
-	def test_ArrayModeViewIndication_WithoutSubtypeIndication(self) -> None:
-		"""``p : view (MyView)``: IEEE Std 1076-2019, 6.5.2 makes the subtype indication optional."""
+	def test_ArrayModeViewIndication_SubtypeIndicationNone(self) -> None:
+		"""``p : view (MyView)``: an array mode view indication requires a subtype indication."""
 		for cls in (PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
-				item = cls(["p"], ModeViewSymbol(SimpleName("MyView")))
+				with self.assertRaises(ValueError) as context:
+					cls(["p"], ModeViewSymbol(SimpleName("MyView")), None)
 
-				self.assertIsNone(item.Subtype)
+				self.assertEqual("Parameter 'subtypeIndication' is None.", str(context.exception))
+				self.assertListEqual(
+					["An array mode view indication requires a subtype indication: 'view (V) of T'."],
+					context.exception.__notes__
+				)
 
 	def test_SingleDeclarations_Record(self) -> None:
 		"""``a, b : view MyView of MyRecord``: every single declaration reports the mode view indication."""
@@ -293,7 +298,12 @@ class InterfaceSignalsWithModeView(Testcase):
 					self.assertIs(item.ModeViewIndication, declaration.ModeViewIndication)
 
 	def test_SubtypeIndicationType(self) -> None:
-		for cls in (PortRecordViewSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem):
+		for cls in (
+			PortRecordViewSignalInterfaceItem,
+			PortArrayViewSignalInterfaceItem,
+			ParameterRecordViewSignalInterfaceItem,
+			ParameterArrayViewSignalInterfaceItem
+		):
 			with self.subTest(cls.__name__):
 				with self.assertRaises(TypeError) as context:
 					cls(["p"], ModeViewSymbol(SimpleName("MyView")), SimpleName("MyRecord"))

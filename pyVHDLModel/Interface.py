@@ -48,7 +48,7 @@ from pyVHDLModel.Symbol      import Symbol, SubtypeSymbol, ModeViewSymbol, Packa
                                     SubprogramReferenceSymbol, SubprogramBoxSymbol, InterfaceSubprogramDefaultSymbols
 from pyVHDLModel.Base        import ModelEntity, DocumentedEntityMixin, NamedEntityMixin, OptionallyNamedEntityMixin, \
                                     MultipleNamedEntityMixin, CopyMixin, ExpressionUnion, Mode, ReservedWord
-from pyVHDLModel.Exception   import NotAChildError
+from pyVHDLModel.Exception   import NotAChildError, UnresolvedTypeMarkWarning
 from pyVHDLModel.Object      import Constant, Signal, Variable, File
 from pyVHDLModel.Subprogram  import Procedure, Function, SubprogramWithoutBodyMixin
 from pyVHDLModel.Type        import Type
@@ -1693,8 +1693,6 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		:raises UnhandledCriticalWarningError: Always, if no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
-
 		if super().DenoteBy(name, region, place, symbol) is not None:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
 				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with a mode view, whose subtype isn't "
@@ -2217,8 +2215,6 @@ class ParameterViewSignalInterfaceItem(
 		:raises UnhandledCriticalWarningError: Always, if no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
-
 		if super().DenoteBy(name, region, place, symbol) is not None:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
 				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with a mode view, whose subtype isn't "

@@ -13,21 +13,36 @@ Version 0.48.0 (2026)
 
    .. rubric:: New Features
 
-   * Mode views (VHDL-2019, IEEE Std 1076-2019, 6.5.2 and 16.2.8): a port or a signal parameter takes
-     ``isArrayModeView`` (array mode view indication ``view (V)``) and ``subtypeIndication`` (``view V of T``) after
-     ``modeViewIndication`` (new :class:`~pyVHDLModel.Interface.ModeViewIndicationMixin`), a composite mode view element
-     takes ``isArrayModeView`` (``b : view (V);``) after ``modeViewName``; the walks enclose the mode view name by
-     :meth:`~pyVHDLModel.Visitor.Visitor.VisitLeftParenthesis` and
+   * Mode views (VHDL-2019, IEEE Std 1076-2019, 6.5.2 and 16.2.8): a record mode view indication ``view V [of T]``
+     and an array mode view indication ``view (V) of T`` are classes of their own:
+     :class:`~pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem`,
+     :class:`~pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem`,
+     :class:`~pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem` and
+     :class:`~pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem` (new) with their single declarations, an
+     element record mode view indication ``b : view V;`` and an element array mode view indication ``b : view (V);``
+     are :class:`~pyVHDLModel.Interface.RecordModeViewElement` and :class:`~pyVHDLModel.Interface.ArrayModeViewElement`
+     (new). A port or a signal parameter takes the subtype indication after ``of`` (``subtypeIndication``) after
+     ``modeViewIndication``; it is the object's :attr:`~pyVHDLModel.Object.Obj.Subtype` (``None`` without ``of``), so
+     ``p'subtype`` of such a port denotes it. The mode view name is a field of its own
+     (:class:`~pyVHDLModel.Interface.ModeViewIndicationMixin`, new). The walks enclose the mode view name of an array
+     mode view indication by :meth:`~pyVHDLModel.Visitor.Visitor.VisitLeftParenthesis` and
      :meth:`~pyVHDLModel.Visitor.Visitor.VisitRightParenthesis` and emit :meth:`~pyVHDLModel.Visitor.Visitor.VisitOf`
      before the subtype indication, the VHDL writer writes both. The analysis resolves the mode view names of ports,
      parameters and composite elements (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView`, new):
      aliases are followed to the mode view declaration, ``'converse`` and aliases of a converse set
      :attr:`~pyVHDLModel.Symbol.ModeViewSymbol.IsConverse` (new); the name of ``alias A is V'converse;`` is resolved.
      New :attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>` and
-     :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`. Breaking change: pass ``documentation`` and ``parent`` of
-     a composite mode view element, a port or a parameter with a mode view by keyword.
+     :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
    * :attr:`Symbol.PossibleReferences <pyVHDLModel.Symbol.Symbol.PossibleReferences>` (new): the kinds of language
      entities a symbol's name may reference.
+
+   .. rubric:: Breaking Changes
+
+   * ``PortViewSignalInterfaceItem``, ``ParameterViewSignalInterfaceItem``, ``CompositeModeViewElement``,
+     ``SinglePortViewSignalDeclaration`` and ``SingleParameterViewSignalDeclaration`` are abstract: construct the record
+     or array class. Their visitor events (e.g. ``VisitPortViewSignalInterfaceItem``) are replaced by the events of the
+     new classes (e.g. ``VisitPortRecordViewSignalInterfaceItem``). ``Subtype`` of a port or a signal parameter with a
+     mode view is the subtype indication after ``of``, no longer the mode view name: use ``ModeViewIndication``.
 
    .. rubric:: Bug Fixes
 

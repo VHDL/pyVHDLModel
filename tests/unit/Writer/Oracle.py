@@ -75,11 +75,12 @@ from pyVHDLModel.Expression      import EnumerationLiteral, IntegerLiteral, Floa
 from pyVHDLModel.Formatting.VHDL import KeywordCase, IndentStyle, VHDLStyle, VHDLWriter
 from pyVHDLModel.Instantiation   import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
-                                        PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+                                        PortSimpleSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-                                        ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
-                                        ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
-                                        CompositeModeViewElement, GenericProcedureInterfaceItem, \
+                                        ParameterSimpleSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem, \
+                                        ParameterArrayViewSignalInterfaceItem, ParameterFileInterfaceItem, \
+                                        ModeViewDeclaration, SimpleModeViewElement, RecordModeViewElement, \
+                                        ArrayModeViewElement, GenericProcedureInterfaceItem, \
                                         GenericFunctionInterfaceItem
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, AttributeName, SelectedName, AllName, OpenName
 from pyVHDLModel.Object          import Constant, DeferredConstant, Variable, SharedVariable, Signal, File
@@ -526,10 +527,10 @@ class GHDLOracleDeclarations(Testcase):
 		declaration = ModeViewDeclaration("master", _integer("bus_t"), [
 			SimpleModeViewElement(["valid", "data"], Mode.Out),
 			SimpleModeViewElement(["ready"], Mode.In),
-			CompositeModeViewElement(["request"], ModeViewSymbol(SimpleName("request_master")))
+			RecordModeViewElement(["request"], ModeViewSymbol(SimpleName("request_master")))
 		])
-		port =        writer.Format(PortViewSignalInterfaceItem(["link"], ModeViewSymbol(SimpleName("master"))))
-		parameter =   writer.Format(ParameterViewSignalInterfaceItem(["link"], ModeViewSymbol(SimpleName("master"))))
+		port =        writer.Format(PortRecordViewSignalInterfaceItem(["link"], ModeViewSymbol(SimpleName("master"))))
+		parameter =   writer.Format(ParameterRecordViewSignalInterfaceItem(["link"], ModeViewSymbol(SimpleName("master"))))
 		source =      dedent("""\
 			package views is
 				type request_t is record
@@ -560,14 +561,14 @@ class GHDLOracleDeclarations(Testcase):
 		"""Array mode view indications, subtype indications and ``'converse`` are VHDL-2019."""
 		writer =      VHDLWriter()
 		declaration = ModeViewDeclaration("lanes_master", _integer("lanes_t"), [
-			CompositeModeViewElement(["single"], ModeViewSymbol(SimpleName("master"))),
-			CompositeModeViewElement(["multiple"], ModeViewSymbol(SimpleName("master")), True)
+			RecordModeViewElement(["single"], ModeViewSymbol(SimpleName("master"))),
+			ArrayModeViewElement(["multiple"], ModeViewSymbol(SimpleName("master")))
 		])
 		master =      ModeViewSymbol(SimpleName("master"))
 		converse =    ModeViewSymbol(AttributeName("converse", SimpleName("master")))
 		parameters =  "; ".join(writer.Format(parameter) for parameter in (
-			ParameterViewSignalInterfaceItem(["s"], master, True, _integer("lane_vector")),
-			ParameterViewSignalInterfaceItem(["t"], converse, False, _integer("lane_t"))
+			ParameterArrayViewSignalInterfaceItem(["s"], master, _integer("lane_vector")),
+			ParameterRecordViewSignalInterfaceItem(["t"], converse, _integer("lane_t"))
 		))
 		source =      dedent("""\
 			package views is

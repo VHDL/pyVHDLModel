@@ -52,11 +52,11 @@ from pyVHDLModel.Exception     import GenericMapWarning, NotImplementedWarning, 
                                       UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, PhysicalIntegerLiteral, SubtractionExpression
 from pyVHDLModel.Instantiation import PackageInstantiation
-from pyVHDLModel.Interface     import CompositeModeViewElement, GenericConstantInterfaceItem, \
+from pyVHDLModel.Interface     import ArrayModeViewElement, CompositeModeViewElement, GenericConstantInterfaceItem, \
                                       GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
                                       GenericTypeInterfaceItem, InterfacePackage, ModeViewDeclaration, \
                                       ParameterConstantInterfaceItem, PortSimpleSignalInterfaceItem, \
-                                      SimpleModeViewElement
+                                      RecordModeViewElement, SimpleModeViewElement
 from pyVHDLModel.Name          import AttributeKind, AttributeName, IndexedName, OpenName, SelectedName, SimpleName
 from pyVHDLModel.Object        import Constant, DeferredConstant, Obj, Variable
 from pyVHDLModel.PSLModel      import PSLEntity
@@ -526,7 +526,10 @@ class CopyMixins(Testcase):
 		Every declaration class with ``Copy()`` has the mixin, except the elements of a record type or a mode view and the
 		units of a physical type.
 		"""
-		parts = (RecordTypeElement, SimpleModeViewElement, CompositeModeViewElement, PhysicalUnit)
+		parts = (
+			RecordTypeElement, SimpleModeViewElement, CompositeModeViewElement, RecordModeViewElement, ArrayModeViewElement,
+			PhysicalUnit
+		)
 		for moduleName in (
 			"Object", "Interface", "Declaration", "Type", "Subprogram", "Instantiation", "DesignUnit", "PSLModel"
 		):

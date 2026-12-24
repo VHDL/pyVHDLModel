@@ -41,10 +41,12 @@ from pyVHDLModel.Base            import Mode
 from pyVHDLModel.DesignUnit      import Component, Entity
 from pyVHDLModel.Exception       import NotAChildError
 from pyVHDLModel.Expression      import IntegerLiteral
-from pyVHDLModel.Interface       import SimpleModeViewElement, CompositeModeViewElement, GenericConstantInterfaceItem, \
-                                        PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+from pyVHDLModel.Interface       import SimpleModeViewElement, RecordModeViewElement, ArrayModeViewElement, \
+                                        GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem, \
+                                        PortRecordViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-                                        ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+                                        ParameterSimpleSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem, \
+                                        ParameterArrayViewSignalInterfaceItem, \
                                         ParameterFileInterfaceItem, ModeViewDeclaration, GenericGroup, PortGroup, \
                                         ParameterGroup, GenericTypeInterfaceItem
 from pyVHDLModel.Name            import SimpleName
@@ -113,10 +115,10 @@ class InterfaceItemsWithMode(Testcase):
 
 class InterfaceItemsWithModeView(Testcase):
 	def test_Split(self) -> None:
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		for cls in (PortRecordViewSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				modeViewIndication = _modeView("view1")
-				original =           cls(("a", "b"), modeViewIndication, False, None, "Documentation.")
+				original =           cls(("a", "b"), modeViewIndication, None, "Documentation.")
 
 				declarations = original.Split()
 
@@ -131,17 +133,17 @@ class InterfaceItemsWithModeView(Testcase):
 
 	def test_Split_ArrayModeView(self) -> None:
 		"""``a, b : view (view1) of buses``: each declaration has the array mode view and a subtype indication."""
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		for cls in (PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				subtype =  _subtypeSymbol("buses")
-				original = cls(("a", "b"), _modeView("view1"), True, subtype)
+				original = cls(("a", "b"), _modeView("view1"), subtype)
 
 				declarations = original.Split()
 
-				self.assertTrue(declarations[1].IsArrayModeView)
-				self.assertIs(subtype, original.SubtypeIndication)
-				self.assertIsNot(subtype, declarations[1].SubtypeIndication)
-				self.assertEqual("buses", str(declarations[1].SubtypeIndication.Name))
+				self.assertIs(cls, type(declarations[1]))
+				self.assertIs(subtype, original.Subtype)
+				self.assertIsNot(subtype, declarations[1].Subtype)
+				self.assertEqual("buses", str(declarations[1].Subtype.Name))
 
 
 class FileParameters(Testcase):
@@ -262,8 +264,8 @@ class Ports(Testcase):
 		self.assertDictEqual(*_reindexed(entity))
 
 	def test_Split_View(self) -> None:
-		original = PortViewSignalInterfaceItem(("a", "b"), _modeView("view1"))
-		entity = Entity("e", portItems=[original])
+		original = PortRecordViewSignalInterfaceItem(("a", "b"), _modeView("view1"))
+		entity =   Entity("e", portItems=[original])
 		entity.IndexDeclaredItems()
 
 		declarations = original.Split()
@@ -358,7 +360,7 @@ class Parameters(Testcase):
 		self.assertIs(declarations[1], procedure.Namespace._elements["b"])
 
 	def test_Split_ViewSignal(self) -> None:
-		original =  ParameterViewSignalInterfaceItem(("a", "b"), _modeView("view1"))
+		original =  ParameterRecordViewSignalInterfaceItem(("a", "b"), _modeView("view1"))
 		procedure = ProcedureDeclaration("p", parameterItems=[original])
 		procedure.IndexDeclaredItems()
 
@@ -421,17 +423,24 @@ class ModeViewElements(Testcase):
 		self.assertIs(Mode.Out, declarations[1].Mode)
 		self.assertEqual("Documentation.", declarations[1].Documentation)
 
-	def test_Split_Composite(self) -> None:
+	def test_Split_Record(self) -> None:
 		modeViewName = _modeView("inner")
-		original = CompositeModeViewElement(("a", "b"), modeViewName)
+		original =     RecordModeViewElement(("a", "b"), modeViewName)
 
 		declarations = original.Split()
 
 		self.assertTupleEqual(("b", ), declarations[1].Identifiers)
-		self.assertIs(CompositeModeViewElement, type(declarations[1]))
+		self.assertIs(RecordModeViewElement, type(declarations[1]))
 		self.assertIs(modeViewName, original.ModeViewName)
 		self.assertIsNot(modeViewName, declarations[1].ModeViewName)
 		self.assertIs(declarations[1], declarations[1].ModeViewName.Parent)
+
+	def test_Split_Array(self) -> None:
+		original = ArrayModeViewElement(("a", "b"), _modeView("inner"))
+
+		declarations = original.Split()
+
+		self.assertIs(ArrayModeViewElement, type(declarations[1]))
 
 	def test_Split_ModeViewDeclaration(self) -> None:
 		first = SimpleModeViewElement(("first", ), Mode.In)

@@ -17,9 +17,11 @@ Object Declarations
                          pyVHDLModel.Interface.ParameterVariableInterfaceItem
                          pyVHDLModel.Object.Signal
                          pyVHDLModel.Interface.PortSimpleSignalInterfaceItem
-                         pyVHDLModel.Interface.PortViewSignalInterfaceItem
+                         pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem
+                         pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem
                          pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem
-                         pyVHDLModel.Interface.ParameterViewSignalInterfaceItem
+                         pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem
+                         pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem
                          pyVHDLModel.Object.File
                          pyVHDLModel.Interface.ParameterFileInterfaceItem
    :parts: 1
@@ -152,9 +154,11 @@ Signals
 
 .. inheritance-diagram:: pyVHDLModel.Object.Signal
                          pyVHDLModel.Interface.PortSimpleSignalInterfaceItem
-                         pyVHDLModel.Interface.PortViewSignalInterfaceItem
+                         pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem
+                         pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem
                          pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem
-                         pyVHDLModel.Interface.ParameterViewSignalInterfaceItem
+                         pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem
+                         pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem
    :parts: 1
 
 .. _vhdlmodel-signal:

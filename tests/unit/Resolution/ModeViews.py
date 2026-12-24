@@ -44,9 +44,10 @@ from pyVHDLModel.Declaration   import Alias
 from pyVHDLModel.DesignUnit    import Architecture, Component, Entity, Package
 from pyVHDLModel.Exception     import UnresolvedModeViewWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Instantiation import PackageInstantiation
-from pyVHDLModel.Interface     import CompositeModeViewElement, GenericTypeInterfaceItem, ModeViewDeclaration, \
-                                      ParameterViewSignalInterfaceItem, PortViewSignalInterfaceItem, \
-                                      SimpleModeViewElement
+from pyVHDLModel.Interface     import ArrayModeViewElement, GenericTypeInterfaceItem, ModeViewDeclaration, \
+                                      ParameterArrayViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
+                                      PortRecordViewSignalInterfaceItem, PortViewSignalInterfaceItem, \
+                                      RecordModeViewElement, SimpleModeViewElement
 from pyVHDLModel.Name          import AttributeKind, AttributeName, Name, SelectedName, SimpleName
 from pyVHDLModel.Object        import Signal
 from pyVHDLModel.Subprogram    import ProcedureDeclaration
@@ -99,10 +100,15 @@ def _record(identifier: str, *elements: tuple[str, str]) -> RecordType:
 	)
 
 
-def _port(name: str, isArrayModeView: bool = False, subtype: str | None = None) -> PortViewSignalInterfaceItem:
-	"""A port ``p : view <name> [of <subtype>]``; with ``isArrayModeView``, ``p : view (<name>) [of <subtype>]``."""
+def _port(name: str, subtype: str | None = None) -> PortRecordViewSignalInterfaceItem:
+	"""A port ``p : view <name> [of <subtype>]``."""
 	subtypeIndication = None if subtype is None else _subtypeSymbol(subtype)
-	return PortViewSignalInterfaceItem(("p", ), _view(name), isArrayModeView, subtypeIndication)
+	return PortRecordViewSignalInterfaceItem(("p", ), _view(name), subtypeIndication)
+
+
+def _arrayPort(name: str, subtype: str) -> PortArrayViewSignalInterfaceItem:
+	"""A port ``p : view (<name>) of <subtype>``."""
+	return PortArrayViewSignalInterfaceItem(("p", ), _view(name), _subtypeSymbol(subtype))
 
 
 def _views() -> tuple[Package, dict]:
@@ -147,8 +153,8 @@ def _views() -> tuple[Package, dict]:
 		"D":  _alias("D", "A'converse"),
 		"L":  _record("L", ("x", "R"), ("y", "RV")),
 		"LV": ModeViewDeclaration("LV", _subtypeSymbol("L"), [
-			CompositeModeViewElement(("x", ), _view("C")),
-			CompositeModeViewElement(("y", ), _view("B"), True)
+			RecordModeViewElement(("x", ), _view("C")),
+			ArrayModeViewElement(("y", ), _view("B"))
 		])
 	}
 	return Package("views", declaredItems=list(items.values())), items
@@ -229,29 +235,29 @@ class Ports(Testcase):
 
 	def test_SubtypeIndication(self) -> None:
 		"""``p : view V of R``: the subtype indication is a type mark."""
-		port = _port("V", False, "R")
+		port = _port("V", "R")
 		self._resolvePort(port)
 
-		self.assertIs(self._items["R"], port.SubtypeIndication.Reference)
+		self.assertIs(self._items["R"], port.Subtype.Reference)
 
 	def test_ArrayModeView(self) -> None:
 		"""``p : view (V) of RV``"""
-		port =   _port("V", True, "RV")
+		port =   _arrayPort("V", "RV")
 		symbol = self._resolvePort(port)
 
 		self.assertIs(self._items["V"], symbol.ModeView)
-		self.assertIs(self._items["RV"], port.SubtypeIndication.Reference)
+		self.assertIs(self._items["RV"], port.Subtype.Reference)
 
 	def test_Component(self) -> None:
 		"""``component c is port (p : view (A) of RV); end component;`` in an architecture."""
-		port =         _port("A", True, "RV")
+		port =         _arrayPort("A", "RV")
 		component =    Component("c", portItems=[port])
 		architecture = Architecture("rtl", _entitySymbol("e"), [_use("work.views.all")], [component])
 		self.assertListEqual([], _analyze(self._package, Entity("e"), Entity("c"), architecture))
 
 		self.assertIs(self._items["V"], port.ModeViewIndication.ModeView)
 		self.assertTrue(port.ModeViewIndication.IsConverse)
-		self.assertIs(self._items["RV"], port.SubtypeIndication.Reference)
+		self.assertIs(self._items["RV"], port.Subtype.Reference)
 
 
 class Parameters(Testcase):
@@ -260,14 +266,14 @@ class Parameters(Testcase):
 	def test_Procedure(self) -> None:
 		"""``procedure pr(signal s : view (A) of RV);`` in an architecture."""
 		package, items = _views()
-		parameter =    ParameterViewSignalInterfaceItem(("s", ), _view("A"), True, _subtypeSymbol("RV"))
+		parameter =    ParameterArrayViewSignalInterfaceItem(("s", ), _view("A"), _subtypeSymbol("RV"))
 		procedure =    ProcedureDeclaration("pr", parameterItems=[parameter])
 		architecture = Architecture("rtl", _entitySymbol("e"), [_use("work.views.all")], [procedure])
 		self.assertListEqual([], _analyze(package, Entity("e"), architecture))
 
 		self.assertIs(items["V"], parameter.ModeViewIndication.ModeView)
 		self.assertTrue(parameter.ModeViewIndication.IsConverse)
-		self.assertIs(items["RV"], parameter.SubtypeIndication.Reference)
+		self.assertIs(items["RV"], parameter.Subtype.Reference)
 
 
 class ModeViewDeclarations(Testcase):
@@ -335,7 +341,7 @@ class Diagnostics(Testcase):
 
 	def test_OtherAttribute(self) -> None:
 		"""``p : view V'base``: only ``'converse`` denotes a mode view."""
-		port =     PortViewSignalInterfaceItem(("p", ), ModeViewSymbol(AttributeName("base", SimpleName("V"))))
+		port =     PortRecordViewSignalInterfaceItem(("p", ), ModeViewSymbol(AttributeName("base", SimpleName("V"))))
 		warnings = self._warnings(port)
 
 		self.assertEqual(1, len(warnings))
@@ -359,7 +365,7 @@ class Diagnostics(Testcase):
 		self.assertEqual("Name of alias 'X' of mode view 'X' isn't resolved.", str(warnings[1]))
 
 	def test_TypeMark_PrefixWithModeView(self) -> None:
-		"""``signal s : p'subtype;`` of a port ``p : view V``: the subtype of a mode view port isn't supported yet."""
+		"""``signal s : p'subtype;`` of a port ``p : view V``: the subtype of the mode view isn't supported yet."""
 		port =         _port("V")
 		signal =       Signal(("s", ), SimpleSubtypeSymbol(AttributeName("subtype", SimpleName("p"))))
 		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[signal])
@@ -369,11 +375,33 @@ class Diagnostics(Testcase):
 		self.assertEqual(1, len(warnings))
 		self.assertIsInstance(warnings[0], UnresolvedTypeMarkWarning)
 		self.assertEqual(
-			"Prefix 'p' of type mark 'p'subtype' is declared with a mode view, whose subtype isn't supported.",
+			"Prefix 'p' of type mark 'p'subtype' is declared with a mode view without a subtype indication, whose "
+			"subtype isn't supported.",
 			str(warnings[0])
 		)
 		self.assertIsNone(signal.Subtype.Reference)
 		self.assertIs(self._items["V"], port.ModeViewIndication.ModeView)
+
+	def test_TypeMark_PrefixWithSubtypeIndication(self) -> None:
+		"""``signal s : p'subtype;`` of a port ``p : view V of R``: the subtype indication is the port's subtype."""
+		port =         _port("V", "R")
+		signal =       Signal(("s", ), SimpleSubtypeSymbol(AttributeName("subtype", SimpleName("p"))))
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[signal])
+		entity =       Entity("e", [_use("work.views.all")], portItems=[port])
+
+		self.assertListEqual([], _analyze(self._package, entity, architecture))
+		self.assertIs(self._items["R"], signal.Subtype.Reference)
+		self.assertIs(AttributeKind.Subtype, signal.Subtype.Name.Kind)
+
+	def test_TypeMark_PrefixWithArrayModeView(self) -> None:
+		"""``signal s : p'element;`` of a port ``p : view (V) of RV``: the element subtype of the port's subtype."""
+		port =         _arrayPort("V", "RV")
+		signal =       Signal(("s", ), SimpleSubtypeSymbol(AttributeName("element", SimpleName("p"))))
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[signal])
+		entity =       Entity("e", [_use("work.views.all")], portItems=[port])
+
+		self.assertListEqual([], _analyze(self._package, entity, architecture))
+		self.assertIs(self._items["R"], signal.Subtype.Reference)
 
 	def test_WithoutCollector(self) -> None:
 		"""An unresolved mode view name is a critical warning: the analysis isn't silently incomplete."""
@@ -389,7 +417,7 @@ class Reanalysis(Testcase):
 
 	def test_ResetAnalysis(self) -> None:
 		package, items = _views()
-		port =   _port("A'converse", True, "RV")
+		port =   _arrayPort("A'converse", "RV")
 		entity = Entity("e", [_use("work.views.all")], portItems=[port])
 		design = _design(package, entity, analyze=False, vhdlVersion=VHDLVersion.VHDL2019)
 		self.assertListEqual([], _resolve(design))
@@ -401,7 +429,7 @@ class Reanalysis(Testcase):
 			self.assertIsNone(symbol.IsConverse)
 
 		self.assertIsNone(port.ModeViewIndication.Name.Kind)
-		self.assertIsNone(port.SubtypeIndication.Reference)
+		self.assertIsNone(port.Subtype.Reference)
 		self.assertIsNone(items["A"].Name.Reference)
 		self.assertIsNone(items["A"].Name.Name.Kind)
 
@@ -460,8 +488,8 @@ class GenericPackages(Testcase):
 			"InView":    _alias("CSE_InView", "CSE_OutView'converse"),
 			"Pair":      _record("Pair", ("Left", "CSE_Interface"), ("Right", "CSE_Interface")),
 			"PairView":  ModeViewDeclaration("Pair_View", _subtypeSymbol("Pair"), [
-				CompositeModeViewElement(("Left", ), _view("CSE_OutView")),
-				CompositeModeViewElement(("Right", ), _view("CSE_InView"))
+				RecordModeViewElement(("Left", ), _view("CSE_OutView")),
+				RecordModeViewElement(("Right", ), _view("CSE_InView"))
 			])
 		}
 		self._genericPackage = Package(
@@ -491,7 +519,7 @@ class GenericPackages(Testcase):
 
 	def test_Port(self) -> None:
 		"""``use work.p.all; entity e is port (x : view CSE_InView); end entity;``"""
-		port =   PortViewSignalInterfaceItem(("x", ), _view("CSE_InView"))
+		port =   PortRecordViewSignalInterfaceItem(("x", ), _view("CSE_InView"))
 		entity = Entity("e", [_use("work.p.all")], portItems=[port])
 		self.assertListEqual([], _analyze(self._genericPackage, self._instance, entity))
 
@@ -541,8 +569,8 @@ class Corpus(Testcase):
 			SimpleModeViewElement(("P", "N"), Mode.Out)
 		])
 		laneView = ModeViewDeclaration("DifferentialLane_TransmitterView", _subtypeSymbol("DifferentialLane_Interface"), [
-			CompositeModeViewElement(("TX", ), _view("Differatial_OutView")),
-			CompositeModeViewElement(("RX", ), _view("Differatial_InView"))
+			RecordModeViewElement(("TX", ), _view("Differatial_OutView")),
+			RecordModeViewElement(("RX", ), _view("Differatial_InView"))
 		])
 		common =   Package("Common", declaredItems=[
 			_record("Differatial_Interface", ("P", "bit"), ("N", "bit")),
@@ -553,9 +581,9 @@ class Corpus(Testcase):
 			_record("DifferentialLane_Interface", ("TX", "Differatial_Interface"), ("RX", "Differatial_Interface")),
 			laneView
 		])
-		lane =   PortViewSignalInterfaceItem(("Lane", ), _view("DifferentialLane_TransmitterView"))
-		tx =     PortViewSignalInterfaceItem(("TX", ), _view("LVDS_OutView"))
-		rx =     PortViewSignalInterfaceItem(("RX", ), _view("LVDS_InView"))
+		lane =   PortRecordViewSignalInterfaceItem(("Lane", ), _view("DifferentialLane_TransmitterView"))
+		tx =     PortRecordViewSignalInterfaceItem(("TX", ), _view("LVDS_OutView"))
+		rx =     PortRecordViewSignalInterfaceItem(("RX", ), _view("LVDS_InView"))
 		entity = Entity("Transceiver", [_use("work.Common.all")], portItems=[lane, tx, rx])
 		self.assertListEqual([], _analyze(common, entity))
 

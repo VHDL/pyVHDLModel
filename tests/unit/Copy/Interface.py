@@ -40,12 +40,14 @@ from pyVHDLModel.Base            import Mode
 from pyVHDLModel.DesignUnit      import Entity
 from pyVHDLModel.Expression      import IntegerLiteral
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
-from pyVHDLModel.Interface       import SimpleModeViewElement, CompositeModeViewElement, GenericConstantInterfaceItem, \
-                                        GenericTypeInterfaceItem, GenericProcedureInterfaceItem, \
-                                        GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
-                                        PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+from pyVHDLModel.Interface       import SimpleModeViewElement, RecordModeViewElement, ArrayModeViewElement, \
+                                        GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+                                        GenericProcedureInterfaceItem, GenericFunctionInterfaceItem, \
+                                        GenericPackageInterfaceItem, PortSimpleSignalInterfaceItem, \
+                                        PortRecordViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-                                        ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+                                        ParameterSimpleSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem, \
+                                        ParameterArrayViewSignalInterfaceItem, \
                                         ParameterFileInterfaceItem, ModeViewDeclaration, InterfaceGroup, GenericGroup, \
                                         PortGroup, ParameterGroup, InterfacePackageGenericMap
 from pyVHDLModel.Name            import SelectedName, SimpleName
@@ -166,10 +168,10 @@ class Groups(Testcase):
 
 class InterfaceItemsWithModeView(Testcase):
 	def test_Copy(self) -> None:
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		for cls in (PortRecordViewSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				modeView = ModeViewSymbol(SimpleName("MasterView"))
-				original = cls(("p", "q"), modeView, False, None, "Documentation.", _Element())
+				original = cls(("p", "q"), modeView, None, "Documentation.", _Element())
 
 				copy = original.Copy()
 
@@ -180,24 +182,23 @@ class InterfaceItemsWithModeView(Testcase):
 				self.assertIs(ModeViewSymbol, type(copy.ModeViewIndication))
 				self.assertIsNot(modeView, copy.ModeViewIndication)
 				self.assertIsNot(modeView.Name, copy.ModeViewIndication.Name)
-				self.assertFalse(copy.IsArrayModeView)
-				self.assertIsNone(copy.SubtypeIndication)
+				self.assertIsNone(copy.Subtype)
 				self.assertIsNone(copy.DefaultExpression)
 				self.assertEqual(str(original), str(copy))
 
 	def test_Copy_ArrayModeView(self) -> None:
 		"""``p : view (MasterView) of buses``: the copy is an array mode view with a copied subtype indication."""
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		for cls in (PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				subtype =  _subtypeSymbol("buses")
-				original = cls(("p", ), ModeViewSymbol(SimpleName("MasterView")), True, subtype, None, _Element())
+				original = cls(("p", ), ModeViewSymbol(SimpleName("MasterView")), subtype, None, _Element())
 
 				copy = original.Copy()
 
-				self.assertTrue(copy.IsArrayModeView)
-				self.assertIsNot(subtype, copy.SubtypeIndication)
-				self.assertIs(copy, copy.SubtypeIndication.Parent)
-				self.assertEqual("buses", str(copy.SubtypeIndication.Name))
+				self.assertIs(cls, type(copy))
+				self.assertIsNot(subtype, copy.Subtype)
+				self.assertIs(copy, copy.Subtype.Parent)
+				self.assertEqual("buses", str(copy.Subtype.Name))
 				self.assertEqual(str(original), str(copy))
 
 
@@ -370,27 +371,26 @@ class ModeViewElements(Testcase):
 		self.assertIs(Mode.Out, copy.Mode)
 		self.assertEqual("Documentation.", copy.Documentation)
 
-	def test_Composite(self) -> None:
+	def test_Record(self) -> None:
 		modeView = ModeViewSymbol(SimpleName("InnerView"))
-		original = CompositeModeViewElement(("b", ), modeView, False, "Documentation.", _Element())
+		original = RecordModeViewElement(("b", ), modeView, "Documentation.", _Element())
 
 		copy = original.Copy()
 
-		self.assertIs(CompositeModeViewElement, type(copy))
+		self.assertIs(RecordModeViewElement, type(copy))
 		self.assertIsNone(copy.Parent)
 		self.assertTupleEqual(("b", ), copy.Identifiers)
 		self.assertIsNot(modeView, copy.ModeViewName)
 		self.assertIsNot(modeView.Name, copy.ModeViewName.Name)
-		self.assertFalse(copy.IsArrayModeView)
 		self.assertEqual("Documentation.", copy.Documentation)
 
-	def test_Composite_ArrayModeView(self) -> None:
+	def test_Array(self) -> None:
 		"""``b : view (InnerView);``: the copy is an element array mode view indication."""
-		original = CompositeModeViewElement(("b", ), ModeViewSymbol(SimpleName("InnerView")), True)
+		original = ArrayModeViewElement(("b", ), ModeViewSymbol(SimpleName("InnerView")))
 
 		copy = original.Copy()
 
-		self.assertTrue(copy.IsArrayModeView)
+		self.assertIs(ArrayModeViewElement, type(copy))
 
 
 class ModeViewDeclarations(Testcase):
@@ -401,7 +401,7 @@ class ModeViewDeclarations(Testcase):
 			_subtypeSymbol("rec"),
 			[
 				SimpleModeViewElement(("a", ), Mode.In),
-				CompositeModeViewElement(("b", ), ModeViewSymbol(SimpleName("inner")))
+				RecordModeViewElement(("b", ), ModeViewSymbol(SimpleName("inner")))
 			],
 			"Documentation.",
 			_Element()

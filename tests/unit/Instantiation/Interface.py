@@ -42,9 +42,12 @@ from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, Package
 from pyVHDLModel.Expression  import IntegerLiteral
 from pyVHDLModel.Subprogram  import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Interface   import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
-                                    PortInterfaceItemMixin, PortSignalInterfaceItem, PortSimpleSignalInterfaceItem, \
-                                    PortViewSignalInterfaceItem, ParameterSignalInterfaceItem, \
+                                    RecordModeViewElement, ArrayModeViewElement, PortInterfaceItemMixin, \
+                                    PortSignalInterfaceItem, PortSimpleSignalInterfaceItem, \
+                                    PortViewSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
+                                    PortArrayViewSignalInterfaceItem, ParameterSignalInterfaceItem, \
                                     ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+                                    ParameterRecordViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
                                     GenericInterfaceItemMixin, GenericSubprogramInterfaceItemMixin, \
                                     GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                     GenericProcedureInterfaceItem, GenericFunctionInterfaceItem, InterfacePackage, \
@@ -128,37 +131,25 @@ class ModeViewDeclarations(Testcase):
 		innerViewSymbol = ModeViewSymbol(SimpleName("InnerView"))
 		elements = [
 			SimpleModeViewElement(["a"], Mode.Out),
-			CompositeModeViewElement(["b"], innerViewSymbol),
+			RecordModeViewElement(["b"], innerViewSymbol),
 		]
 		modeView = ModeViewDeclaration("OuterView", subtype, elements)
 
 		b = modeView.Elements[1]
 		self.assertIsInstance(b, CompositeModeViewElement)
+		self.assertIs(RecordModeViewElement, type(b))
 		self.assertEqual(("b",), b.Identifiers)
 		self.assertIs(innerViewSymbol, b.ModeViewName)
 		self.assertIs(b, innerViewSymbol.Parent)
-		self.assertFalse(b.IsArrayModeView)
 
 	def test_CompositeElement_ArrayModeView(self) -> None:
 		"""``b : view (InnerView);`` - the mode view applies to each element of the array element ``b``."""
 		innerViewSymbol = ModeViewSymbol(SimpleName("InnerView"))
-		element =         CompositeModeViewElement(["b"], innerViewSymbol, True)
+		element =         ArrayModeViewElement(["b"], innerViewSymbol)
 
-		self.assertTrue(element.IsArrayModeView)
+		self.assertIsInstance(element, CompositeModeViewElement)
 		self.assertIs(innerViewSymbol, element.ModeViewName)
-
-	def test_CompositeElement_IsArrayModeViewNone(self) -> None:
-		with self.assertRaises(ValueError) as context:
-			CompositeModeViewElement(["b"], ModeViewSymbol(SimpleName("InnerView")), None)
-
-		self.assertEqual("Parameter 'isArrayModeView' is None.", str(context.exception))
-
-	def test_CompositeElement_IsArrayModeViewType(self) -> None:
-		with self.assertRaises(TypeError) as context:
-			CompositeModeViewElement(["b"], ModeViewSymbol(SimpleName("InnerView")), "--! documentation")
-
-		self.assertEqual("Parameter 'isArrayModeView' is not of type 'bool'.", str(context.exception))
-		self.assertListEqual(["Got type 'str'."], context.exception.__notes__)
+		self.assertIs(element, innerViewSymbol.Parent)
 
 	def test_SimpleModeViewElementWithDocumentation(self) -> None:
 		"""A mode view element is a declaration, so it carries its own comment."""
@@ -167,7 +158,7 @@ class ModeViewDeclarations(Testcase):
 		self.assertEqual("--! An output element.", element.Documentation)
 
 	def test_CompositeModeViewElementWithDocumentation(self) -> None:
-		element = CompositeModeViewElement(["b"], ModeViewSymbol(SimpleName("inner")), False, "--! A composite element.")
+		element = RecordModeViewElement(["b"], ModeViewSymbol(SimpleName("inner")), "--! A composite element.")
 
 		self.assertEqual("--! A composite element.", element.Documentation)
 
@@ -188,15 +179,15 @@ class PortSignalInterfaceItems(Testcase):
 
 	def test_ModeView(self) -> None:
 		modeViewIndication = ModeViewSymbol(SimpleName("MyView"))
-		port = PortViewSignalInterfaceItem(["p"], modeViewIndication)
+		port =               PortRecordViewSignalInterfaceItem(["p"], modeViewIndication)
 
 		self.assertIsInstance(port, PortSignalInterfaceItem)
 		self.assertIsInstance(port, PortInterfaceItemMixin)
+		self.assertIsInstance(port, PortViewSignalInterfaceItem)
 		self.assertFalse(hasattr(port, "Mode"))
 		self.assertIs(modeViewIndication, port.ModeViewIndication)
-		self.assertIs(modeViewIndication, port.Subtype)
-		self.assertFalse(port.IsArrayModeView)
-		self.assertIsNone(port.SubtypeIndication)
+		self.assertIs(port, modeViewIndication.Parent)
+		self.assertIsNone(port.Subtype)
 
 
 class ParameterSignalInterfaceItems(Testcase):
@@ -208,84 +199,78 @@ class ParameterSignalInterfaceItems(Testcase):
 
 	def test_ModeView(self) -> None:
 		modeViewIndication = ModeViewSymbol(SimpleName("MyView"))
-		parameter = ParameterViewSignalInterfaceItem(["s"], modeViewIndication)
+		parameter =          ParameterRecordViewSignalInterfaceItem(["s"], modeViewIndication)
 
 		self.assertIsInstance(parameter, ParameterSignalInterfaceItem)
+		self.assertIsInstance(parameter, ParameterViewSignalInterfaceItem)
 		self.assertIs(modeViewIndication, parameter.ModeViewIndication)
-		self.assertIs(modeViewIndication, parameter.Subtype)
-		self.assertFalse(parameter.IsArrayModeView)
-		self.assertIsNone(parameter.SubtypeIndication)
+		self.assertIs(parameter, modeViewIndication.Parent)
+		self.assertIsNone(parameter.Subtype)
 
 
 class InterfaceSignalsWithModeView(Testcase):
 	"""The mode view indication of ports and parameters (IEEE Std 1076-2019, 6.5.2)."""
 
 	def test_RecordModeViewIndication_SubtypeIndication(self) -> None:
-		"""``p : view MyView of MyRecord``"""
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		"""``p : view MyView of MyRecord``: the subtype indication is the subtype."""
+		for cls in (PortRecordViewSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				subtype = _subtypeSymbol("MyRecord")
-				item =    cls(["p"], ModeViewSymbol(SimpleName("MyView")), False, subtype)
+				item =    cls(["p"], ModeViewSymbol(SimpleName("MyView")), subtype)
 
-				self.assertFalse(item.IsArrayModeView)
-				self.assertIs(subtype, item.SubtypeIndication)
+				self.assertIs(subtype, item.Subtype)
 				self.assertIs(item, subtype.Parent)
 
 	def test_ArrayModeViewIndication(self) -> None:
 		"""``p : view (MyView) of MyRecords``"""
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		for cls in (PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				modeView = ModeViewSymbol(SimpleName("MyView"))
 				subtype =  _subtypeSymbol("MyRecords")
-				item =     cls(["p"], modeView, True, subtype)
+				item =     cls(["p"], modeView, subtype)
 
-				self.assertTrue(item.IsArrayModeView)
 				self.assertIs(modeView, item.ModeViewIndication)
-				self.assertIs(subtype, item.SubtypeIndication)
+				self.assertIs(item, modeView.Parent)
+				self.assertIs(subtype, item.Subtype)
+				self.assertIs(item, subtype.Parent)
 
 	def test_ArrayModeViewIndication_WithoutSubtypeIndication(self) -> None:
 		"""``p : view (MyView)``: IEEE Std 1076-2019, 6.5.2 makes the subtype indication optional."""
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		for cls in (PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
-				item = cls(["p"], ModeViewSymbol(SimpleName("MyView")), True)
+				item = cls(["p"], ModeViewSymbol(SimpleName("MyView")))
 
-				self.assertTrue(item.IsArrayModeView)
-				self.assertIsNone(item.SubtypeIndication)
+				self.assertIsNone(item.Subtype)
 
-	def test_SingleDeclarations(self) -> None:
-		"""``a, b : view (MyView) of MyRecords``: every single declaration reports the mode view indication."""
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+	def test_SingleDeclarations_Record(self) -> None:
+		"""``a, b : view MyView of MyRecord``: every single declaration reports the mode view indication."""
+		for cls in (PortRecordViewSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
-				subtype = _subtypeSymbol("MyRecords")
-				item =    cls(["a", "b"], ModeViewSymbol(SimpleName("MyView")), True, subtype)
+				subtype = _subtypeSymbol("MyRecord")
+				item =    cls(["a", "b"], ModeViewSymbol(SimpleName("MyView")), subtype)
 
 				for declaration in item.SingleDeclarations:
-					self.assertTrue(declaration.IsArrayModeView)
-					self.assertIs(subtype, declaration.SubtypeIndication)
+					self.assertIs(cls._SINGLE_DECLARATION, type(declaration))
+					self.assertIs(subtype, declaration.Subtype)
 					self.assertIs(item.ModeViewIndication, declaration.ModeViewIndication)
 
-	def test_IsArrayModeViewNone(self) -> None:
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+	def test_SingleDeclarations_Array(self) -> None:
+		"""``a, b : view (MyView) of MyRecords``: every single declaration reports the mode view indication."""
+		for cls in (PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
-				with self.assertRaises(ValueError) as context:
-					cls(["p"], ModeViewSymbol(SimpleName("MyView")), None)
+				subtype = _subtypeSymbol("MyRecords")
+				item =    cls(["a", "b"], ModeViewSymbol(SimpleName("MyView")), subtype)
 
-				self.assertEqual("Parameter 'isArrayModeView' is None.", str(context.exception))
-
-	def test_IsArrayModeViewType(self) -> None:
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
-			with self.subTest(cls.__name__):
-				with self.assertRaises(TypeError) as context:
-					cls(["p"], ModeViewSymbol(SimpleName("MyView")), 1)
-
-				self.assertEqual("Parameter 'isArrayModeView' is not of type 'bool'.", str(context.exception))
-				self.assertListEqual(["Got type 'int'."], context.exception.__notes__)
+				for declaration in item.SingleDeclarations:
+					self.assertIs(cls._SINGLE_DECLARATION, type(declaration))
+					self.assertIs(subtype, declaration.Subtype)
+					self.assertIs(item.ModeViewIndication, declaration.ModeViewIndication)
 
 	def test_SubtypeIndicationType(self) -> None:
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		for cls in (PortRecordViewSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				with self.assertRaises(TypeError) as context:
-					cls(["p"], ModeViewSymbol(SimpleName("MyView")), False, SimpleName("MyRecord"))
+					cls(["p"], ModeViewSymbol(SimpleName("MyView")), SimpleName("MyRecord"))
 
 				self.assertEqual("Parameter 'subtypeIndication' is not of type 'SubtypeSymbol'.", str(context.exception))
 				self.assertListEqual(["Got type 'pyVHDLModel.Name.SimpleName'."], context.exception.__notes__)
@@ -690,15 +675,15 @@ class InterfaceItemRendering(Testcase):
 
 	def test_ModeViewIsRenderedAsAView(self) -> None:
 		"""VHDL-2019 mode views sit in the subtype position, so they are marked as a view."""
-		port = PortViewSignalInterfaceItem(["p"], ModeViewSymbol(SimpleName("myView")))
+		port = PortRecordViewSignalInterfaceItem(["p"], ModeViewSymbol(SimpleName("myView")))
 
 		self.assertEqual("signal p : view myView?", str(port))
 
 	def test_ArrayModeViewIsRenderedInParentheses(self) -> None:
 		"""An array mode view indication encloses the mode view name in parentheses; ``of`` names the subtype."""
 		view =      ModeViewSymbol(SimpleName("myView"))
-		port =      PortViewSignalInterfaceItem(["p"], view, True, _subtypeSymbol("recs"))
-		parameter = ParameterViewSignalInterfaceItem(["s"], view.Copy(), False, _subtypeSymbol("rec"))
+		port =      PortArrayViewSignalInterfaceItem(["p"], view, _subtypeSymbol("recs"))
+		parameter = ParameterRecordViewSignalInterfaceItem(["s"], view.Copy(), _subtypeSymbol("rec"))
 
 		self.assertEqual("signal p : view (myView?) of recs?", str(port))
 		self.assertEqual("signal s : view myView? of rec?", str(parameter))

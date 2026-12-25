@@ -2236,10 +2236,9 @@ class DeclarativeRegionMixin(
 		4. An alias is replaced by what its name references, until it is no alias: the mode view of ``alias A is V;``, the
 		   converse of a mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`) of ``alias A is V'converse;``
 		   (:meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`), or another alias.
-		5. If it is a mode view declaration or the converse of a mode view, it becomes the symbol's reference; for
-		   ``'converse``, its converse (:data:`ModeViewDeclaration.Converse
-		   <pyVHDLModel.Interface.ModeViewDeclaration.Converse>`, :data:`ConverseModeView.Converse
-		   <pyVHDLModel.Interface.ConverseModeView.Converse>`) does.
+		5. If it is a mode view (:class:`~pyVHDLModel.Interface.ModeViewMixin`), a mode view declaration or a converse of a
+		   mode view, it becomes the symbol's reference; for ``'converse``, a new converse of it
+		   (:meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`) does.
 
 		:param place:                          The declaration containing the mode view name, e.g. a port.
 		:param symbol:                         The mode view name.
@@ -2303,7 +2302,7 @@ class DeclarativeRegionMixin(
 			))
 			return
 
-		symbol._reference = declaration.Converse if isConverse else declaration
+		symbol._reference = declaration.Converse() if isConverse else declaration
 
 	def _ConnectParentNamespace(self, parent: ModelEntity) -> None:
 		"""

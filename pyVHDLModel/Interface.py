@@ -37,7 +37,8 @@ Interface items are used in generic, port and parameter declarations.
 from __future__              import annotations
 
 from enum                    import Enum, unique
-from typing                  import TYPE_CHECKING, ClassVar, Generator, Iterable, Optional as Nullable, Iterator, Self
+from typing                  import TYPE_CHECKING, Any, ClassVar, Generator, Iterable, Optional as Nullable, Iterator, \
+                                    Self
 
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
@@ -274,8 +275,8 @@ class CompositeModeViewElement(ModeViewElement):
 
 	def _CreateConverse(self) -> Self:
 		"""
-		Create the element of the converse mode view, which corresponds to this element: it references the converse of
-		this element's mode view, if resolved.
+		Create the element of the converse mode view, which corresponds to this element: it references a new converse of
+		this element's mode view (:meth:`ModeViewMixin.Converse`), if resolved.
 
 		The converse element has no parent. Its mode view name is a copy of this element's mode view name.
 
@@ -283,7 +284,7 @@ class CompositeModeViewElement(ModeViewElement):
 		"""
 		symbol = self._modeViewName.Copy()
 		if (reference := symbol._reference) is not None:
-			symbol._reference = reference.Converse
+			symbol._reference = reference.Converse()
 
 		return self._ModelClass()(self._identifiers, symbol, self._documentation)
 
@@ -353,8 +354,10 @@ class ModeViewMixin(metaclass=ExtendedType, mixin=True):
 	view.
 
 	A mode view has elements (:data:`Elements`) and applies to a subtype (:data:`Subtype`). A converse of a mode view
-	(``V'converse``) is below the mode view declaration behind it (:data:`Declaration`), at the depth of the applications
-	of ``'converse`` (:data:`Depth`). The mixin keeps these fields itself, so it expects nothing from its host.
+	(``V'converse``, :meth:`Converse`) is below the mode view declaration behind it (:data:`Declaration`), at the depth of
+	the applications of ``'converse`` (:data:`Depth`). Mode views are equal, if they have the same mode view declaration
+	and the same direction, the parity of the depth: ``V'converse'converse`` equals ``V``. The mixin keeps these fields
+	itself, so it expects nothing from its host.
 
 	.. seealso::
 
@@ -428,6 +431,65 @@ class ModeViewMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		return self._elements
 
+	def Converse(self) -> ConverseModeView:
+		"""
+		Create the converse of this mode view, which ``V'converse`` denotes (IEEE Std 1076-2019, 16.2.8).
+
+		Every call creates a new converse mode view: its parent is this mode view, its depth (:data:`Depth`) is one more
+		than this mode view's depth. It builds its elements from the elements of this mode view, when it is created.
+
+		:returns: The new converse mode view.
+		"""
+		return ConverseModeView(parent=self)
+
+	def __eq__(self, other: Any) -> bool:
+		"""
+		Compare two mode views, if they are equal: same mode view declaration and same direction.
+
+		The direction is the parity of the depth (:data:`Depth`), e.g. ``V'converse'converse`` equals ``V`` and two
+		converses of ``V`` are equal. The converse of ``buffer`` is ``in``, so an element of ``V'converse'converse`` has
+		the mode ``out``, where the element of ``V`` has the mode ``buffer``.
+
+		:param other:      Operand to compare against.
+		:returns:          ``True``, if both mode views have the same mode view declaration and depths of the same parity.
+		:raises TypeError: If parameter ``other`` is not of type :class:`ModeViewMixin`.
+		"""
+		if not isinstance(other, ModeViewMixin):
+			ex = TypeError("Second operand is not supported by == operator.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(other)}'.")
+			ex.add_note("Supported types for second operand: ModeViewMixin")
+			raise ex
+
+		return self._declaration is other._declaration and self._depth % 2 == other._depth % 2
+
+	def __ne__(self, other: Any) -> bool:
+		"""
+		Compare two mode views, if they are unequal: different mode view declarations or different directions.
+
+		The direction is the parity of the depth (:data:`Depth`), e.g. ``V'converse`` differs from ``V``.
+
+		:param other:      Operand to compare against.
+		:returns:          ``True``, if the mode views have different mode view declarations or depths of different parity.
+		:raises TypeError: If parameter ``other`` is not of type :class:`ModeViewMixin`.
+		"""
+		if not isinstance(other, ModeViewMixin):
+			ex = TypeError("Second operand is not supported by != operator.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(other)}'.")
+			ex.add_note("Supported types for second operand: ModeViewMixin")
+			raise ex
+
+		return self._declaration is not other._declaration or self._depth % 2 != other._depth % 2
+
+	def __hash__(self) -> int:
+		"""
+		Return the hash of the mode view from the identity of its mode view declaration and its direction.
+
+		The direction is the parity of the depth (:data:`Depth`), so equal mode views have the same hash.
+
+		:returns: The hash value.
+		"""
+		return hash((id(self._declaration), self._depth % 2))
+
 
 @export
 class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, ModeViewMixin, CopyMixin):
@@ -453,8 +515,7 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.View,)  #: Reserved words after ``end``.
 	_END_KEYWORDS_OPTIONAL: ClassVar[bool] =                     False                 #: The reserved words after ``end`` are optional.
 
-	_subtype:  SubtypeSymbol     #: Reference to the subtype this mode view applies to.
-	_converse: ConverseModeView  #: The implicit converse of this mode view.
+	_subtype: SubtypeSymbol  #: Reference to the subtype this mode view applies to.
 
 	def __init__(
 		self,
@@ -484,14 +545,11 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		self._subtype = subtype
 		subtype.Parent = self
 
-		self._converse = ConverseModeView(parent=self)
-
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this mode view declaration.
 
-		The copy has no parent. Its subtype and its elements are copies of this mode view's subtype and elements; it has
-		its own converse.
+		The copy has no parent. Its subtype and its elements are copies of this mode view's subtype and elements.
 
 		:returns: The new mode view declaration.
 		"""
@@ -518,23 +576,13 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		visitor.VisitTerminator(self)
 		visitor.DepartModeViewDeclaration(self)
 
-	@readonly
-	def Converse(self) -> ConverseModeView:
-		"""
-		Read-only property to access the implicit converse of this mode view (:attr:`_converse`), which ``V'converse``
-		denotes (IEEE Std 1076-2019, 16.2.8).
-
-		:returns: The converse mode view.
-		"""
-		return self._converse
-
 	def SplitElement(self, element: ModeViewElement) -> tuple[ModeViewElement, ...]:
 		"""
 		Split an element with an identifier list into one element per identifier.
 
 		The element keeps its first identifier. For every other identifier, a new element is created by its ``Copy()``
 		and inserted right after it, in list order; its parent is set to this mode view declaration. An element
-		declaring one identifier is unchanged. The elements of the converse (:data:`Converse`) are created again.
+		declaring one identifier is unchanged.
 
 		:param element:         The element to split.
 		:returns:               Tuple of elements, one per identifier in list order, starting with the split element.
@@ -574,7 +622,6 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		for declaration in declarations:
 			declaration.Parent = self
 
-		self._converse._CreateElements()
 		return (element, *declarations)
 
 	def IterateTypeMarks(
@@ -594,8 +641,7 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		Resolve the subtype of this mode view declaration, then the mode view names of its composite elements.
 
 		A mode view name is resolved at this mode view declaration (:meth:`DeclarativeRegionMixin.ResolveModeView
-		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`). The elements of the converse (:data:`Converse`) are
-		created again.
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`).
 
 		:param designUnit:                     The design unit containing this declaration.
 		:param region:                         The declarative region declaring this declaration.
@@ -612,13 +658,9 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 			if isinstance(element, CompositeModeViewElement):
 				region.ResolveModeView(self, element._modeViewName)
 
-		self._converse._CreateElements()
-
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
 		Reset the references of this mode view declaration's subtype and of the mode view names of its composite elements.
-
-		The elements of the converse (:data:`Converse`) are created again.
 
 		:param designUnit: The design unit containing this declaration.
 		:param region:     The declarative region declaring this declaration.
@@ -631,14 +673,10 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 				symbol._reference = None
 				symbol._name.ResetKinds()
 
-		self._converse._CreateElements()
-
 	def MapReferences(self, original: ModeViewDeclaration, instance: PackageInstantiation) -> None:
 		"""
 		Set the references of this copy's subtype and of the mode view names of its composite elements to what those of
 		its original denote in a package instantiation.
-
-		The elements of the copy's own converse (:data:`Converse`) are created again.
 
 		:param original: The mode view declaration this mode view declaration is a copy of.
 		:param instance: The package instantiation owning the copy.
@@ -652,8 +690,6 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 					symbol._reference = None
 				else:
 					symbol._reference = instance.MapToInstance(reference)
-
-		self._converse._CreateElements()
 
 	def __str__(self) -> str:
 		"""
@@ -674,10 +710,12 @@ class ConverseModeView(ModelEntity, ModeViewMixin):
 	1076-2019, 16.2.8).
 
 	Each element has the converse mode (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) of the corresponding
-	element of the mode view; a composite element references the converse of that element's mode view. The mode view
-	declaration owns its converse (:data:`ModeViewDeclaration.Converse`), the converse of the converse is the mode view
-	itself (:data:`Converse`). An alias of ``V'converse`` gives the converse a name. It isn't declared in a declarative
-	region, so it isn't in a namespace, and the VHDL writer doesn't write it.
+	element of the parent mode view; a composite element references a converse of that element's mode view. The elements
+	are built once, when the converse is created by :meth:`~ModeViewMixin.Converse` of its parent: a mode view
+	declaration or another converse. Its depth (:data:`~ModeViewMixin.Depth`) is one more than its parent's, so the
+	converse of a converse is two levels below the mode view declaration (:data:`~ModeViewMixin.Declaration`) and equals
+	it. An alias of ``V'converse`` gives the converse a name. It isn't declared in a declarative region, so it isn't in a
+	namespace, and the VHDL writer doesn't write it.
 
 	.. admonition:: Example
 
@@ -688,56 +726,38 @@ class ConverseModeView(ModelEntity, ModeViewMixin):
 	        b : in;
 	      end view;
 	      alias InView is OutView'converse;   -- a : in; b : out;
+	      alias SameView is InView'converse;  -- a : out; b : in;
 
 	.. seealso::
 
 	   * :class:`Mode view declaration <pyVHDLModel.Interface.ModeViewDeclaration>`
 	"""
 
-	def __init__(self, *, parent: ModeViewDeclaration) -> None:
+	def __init__(self, *, parent: ModeViewMixin) -> None:
 		"""
-		Initializes the converse of a mode view; the mode view declaration creates it.
+		Initializes the converse of a mode view and builds its elements; :meth:`ModeViewMixin.Converse` creates it.
 
-		:param parent: The mode view declaration.
+		:param parent: The mode view, whose converse this is: a mode view declaration or another converse.
 		"""
 		super().__init__(parent)
-		ModeViewMixin.__init__(self, parent, 1, None)
-
-		self._CreateElements()
-
-	@readonly
-	def Converse(self) -> ModeViewDeclaration:
-		"""
-		Read-only property to access the converse of this converse: the mode view declaration, which is the parent
-		(:attr:`~pyVHDLModel.Base.ModelEntity._parent`).
-
-		:returns: The mode view declaration.
-		"""
-		return self._parent
-
-	def _CreateElements(self) -> None:
-		"""
-		Create the converse elements from the elements of the mode view; a composite element references the converse of
-		its element's resolved mode view.
-
-		The mode view declaration calls it again, when its elements or their references change.
-		"""
-		self._elements = elementList = []
-		for element in self._parent._elements:
-			converse = element._CreateConverse()
-			elementList.append(converse)
-			converse.Parent = self
+		ModeViewMixin.__init__(
+			self,
+			parent._declaration,
+			parent._depth + 1,
+			(element._CreateConverse() for element in parent._elements)
+		)
 
 	def __str__(self) -> str:
 		"""
-		Formats the converse of the mode view.
+		Formats the converse of the mode view, with one ``'converse`` per level below the mode view declaration.
 
 		**Format:** ``view myView'converse of myRecord: a, b``
 
 		:returns: Formatted converse of the mode view.
 		"""
+		converse = "'converse" * self._depth
 		elements = ", ".join(str(element) for element in self._elements)
-		return f"view {self._parent._identifier}'converse of {self._parent._subtype}: {elements}"
+		return f"view {self._declaration._identifier}{converse} of {self._declaration._subtype}: {elements}"
 
 
 @export

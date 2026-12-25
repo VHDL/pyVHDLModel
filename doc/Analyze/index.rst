@@ -294,12 +294,15 @@ mode view symbol references the mode view it denotes (:attr:`ModeViewSymbol.Mode
 
 The attribute ``'converse`` of a mode view denotes the mode view with the converse modes (16.2.8, :attr:`Mode.Converse
 <pyVHDLModel.Base.Mode.Converse>`): ``in`` and ``out`` swap, ``buffer`` becomes ``in``, ``inout`` stays. It is an
-implicit, anonymous mode view, which each mode view declaration owns (:attr:`ModeViewDeclaration.Converse
-<pyVHDLModel.Interface.ModeViewDeclaration.Converse>`, a :class:`~pyVHDLModel.Interface.ConverseModeView`); a composite
-element of the converse references the converse of the element's mode view. The converse of the converse is the mode
-view itself. An alias of a mode view or of its converse references what its name denotes (:meth:`Alias.ResolveReferences
-<pyVHDLModel.Declaration.Alias.ResolveReferences>`): the alias of ``V'converse`` gives the converse a name. A mode view
-name is followed through aliases, so the mode view symbol references the effective mode view:
+implicit, anonymous mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`): the analysis resolves ``V'converse``
+to a new converse of ``V`` (:meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`), whose
+elements are built once; a composite element of the converse references a converse of the element's mode view. The
+converse of a converse is a new converse two levels below the mode view declaration (:attr:`ModeViewMixin.Depth
+<pyVHDLModel.Interface.ModeViewMixin.Depth>`); it equals the mode view declaration, as mode views are equal by their
+mode view declaration and their direction. An alias of a mode view or of its converse references what its name denotes
+(:meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`): the alias of ``V'converse`` gives
+the converse a name. A mode view name is followed through aliases, so the mode view symbol references the effective
+mode view:
 
 .. code-block:: VHDL
 
@@ -307,14 +310,14 @@ name is followed through aliases, so the mode view symbol references the effecti
      Valid, Data : out;
      Ack         : in;
    end view;
-   alias SlaveView is MasterView'converse;     -- Name.Reference: MasterView.Converse
+   alias SlaveView is MasterView'converse;     -- Name.Reference: MasterView.Converse(), depth 1
    alias InView    is SlaveView;               -- Name.Reference: SlaveView
 
    entity SPE is
      port (
-       Input  : view InView;                   -- ModeView: MasterView.Converse
+       Input  : view InView;                   -- ModeView: the converse SlaveView references
        Output : view MasterView;               -- ModeView: MasterView
-       Echo   : view SlaveView'converse        -- ModeView: MasterView
+       Echo   : view SlaveView'converse        -- ModeView: its converse, depth 2, equal to MasterView
      );
    end entity;
 

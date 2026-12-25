@@ -29,12 +29,13 @@ Version 0.48.0 (2026)
      :meth:`~pyVHDLModel.Visitor.Visitor.VisitRightParenthesis` and emit :meth:`~pyVHDLModel.Visitor.Visitor.VisitOf`
      before the subtype indication, the VHDL writer writes both. The analysis resolves the mode view names of ports,
      parameters and composite elements (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView`, new):
-     ``V'converse`` denotes the implicit converse of the mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`,
-     :attr:`ModeViewDeclaration.Converse <pyVHDLModel.Interface.ModeViewDeclaration.Converse>`, new), whose elements
-     have the converse modes; aliases are followed, so a mode view name references the effective mode view; the name
-     of ``alias A is V'converse;`` is resolved to the converse. Mode view declarations and converses share the
-     interface of :class:`~pyVHDLModel.Interface.ModeViewMixin` (new): elements, subtype, the mode view declaration
-     behind the mode view and the depth below it.
+     ``V'converse`` denotes a new converse of the mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`,
+     :meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`, new), whose elements have the
+     converse modes; aliases are followed, so a mode view name references the effective mode view; the name of
+     ``alias A is V'converse;`` is resolved to the converse. Mode view declarations and converses share the interface
+     of :class:`~pyVHDLModel.Interface.ModeViewMixin` (new): elements, subtype, the mode view declaration behind the
+     mode view, the depth below it, and equality by the mode view declaration and the direction
+     (``V'converse'converse == V``).
      New :attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>` and
      :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
    * :attr:`Symbol.PossibleReferences <pyVHDLModel.Symbol.Symbol.PossibleReferences>` (new): the kinds of language

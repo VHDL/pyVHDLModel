@@ -166,14 +166,13 @@ class ModeViewDeclarations(Testcase):
 			ArrayModeViewElement(["d"], ModeViewSymbol(SimpleName("W")))
 		])
 
-		converse = modeView.Converse
+		converse = modeView.Converse()
 
 		self.assertIsInstance(converse, ConverseModeView)
 		self.assertIsInstance(converse, ModeViewMixin)
 		self.assertIs(modeView, converse.Parent)
 		self.assertIs(modeView, converse.Declaration)
 		self.assertEqual(1, converse.Depth)
-		self.assertIs(modeView, converse.Converse)
 		self.assertIs(subtype, converse.Subtype)
 		self.assertEqual("view V'converse of R?: a, b, c, d", str(converse))
 		self.assertEqual(4, len(converse.Elements))
@@ -190,15 +189,106 @@ class ModeViewDeclarations(Testcase):
 		self.assertEqual("W", c.ModeViewName.Name.Identifier)
 		self.assertIsNone(c.ModeViewName.ModeView)
 
+	def test_Converse_New(self) -> None:
+		"""Every call of ``Converse()`` creates a new converse: equal, but not identical."""
+		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")), [SimpleModeViewElement(["a"], Mode.Out)])
+
+		first =  modeView.Converse()
+		second = modeView.Converse()
+
+		self.assertIsNot(first, second)
+		self.assertIsNot(first.Elements[0], second.Elements[0])
+		self.assertEqual(first, second)
+		self.assertFalse(first != second)
+		self.assertNotEqual(modeView, first)
+		self.assertFalse(modeView == first)
+
+	def test_ConverseOfConverse(self) -> None:
+		"""
+		``V'converse'converse``: a new converse two levels below ``V``; equal to ``V``.
+
+		The converse of ``buffer`` is ``in`` (IEEE Std 1076-2019, 16.2.8), so ``b`` is ``out`` two levels below ``V``.
+		"""
+		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")), [
+			SimpleModeViewElement(["a"], Mode.Out),
+			SimpleModeViewElement(["b"], Mode.Buffer)
+		])
+		converse = modeView.Converse()
+
+		converseOfConverse = converse.Converse()
+
+		self.assertIsInstance(converseOfConverse, ConverseModeView)
+		self.assertIsNot(modeView, converseOfConverse)
+		self.assertIs(converse, converseOfConverse.Parent)
+		self.assertIs(modeView, converseOfConverse.Declaration)
+		self.assertEqual(2, converseOfConverse.Depth)
+		self.assertEqual(3, converseOfConverse.Converse().Depth)
+		self.assertEqual("view V'converse'converse of R?: a, b", str(converseOfConverse))
+		self.assertListEqual([Mode.Out, Mode.Out], [element.Mode for element in converseOfConverse.Elements])
+		self.assertEqual(modeView, converseOfConverse)
+		self.assertEqual(converseOfConverse, modeView)
+		self.assertNotEqual(converse, converseOfConverse)
+		self.assertEqual(converse, converseOfConverse.Converse())
+
+	def test_Converse_OtherDeclaration(self) -> None:
+		"""Mode views of different mode view declarations differ, even if they have the same elements."""
+		first =  ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")), [SimpleModeViewElement(["a"], Mode.Out)])
+		second = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")), [SimpleModeViewElement(["a"], Mode.Out)])
+
+		self.assertNotEqual(first, second)
+		self.assertNotEqual(first.Converse(), second.Converse())
+		self.assertNotEqual(first, second.Converse().Converse())
+
+	def test_Converse_Hash(self) -> None:
+		"""Equal mode views have the same hash: a set or a dictionary holds one entry per declaration and direction."""
+		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")), [SimpleModeViewElement(["a"], Mode.Out)])
+		converse = modeView.Converse()
+
+		self.assertEqual(hash(modeView), hash(modeView))
+		self.assertEqual(hash(modeView), hash(converse.Converse()))
+		self.assertEqual(hash(converse), hash(modeView.Converse()))
+		self.assertEqual(2, len({modeView, converse, modeView.Converse(), converse.Converse()}))
+		self.assertEqual("V", {modeView: "V"}[converse.Converse()])
+		self.assertIn(modeView, [converse, modeView])
+
+	def test_Equal_UnsupportedOperand(self) -> None:
+		"""A mode view compares only with a mode view."""
+		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")))
+
+		with self.assertRaises(TypeError) as context:
+			_ = modeView == 1
+
+		self.assertEqual("Second operand is not supported by == operator.", str(context.exception))
+		self.assertListEqual(
+			["Got type 'int'.", "Supported types for second operand: ModeViewMixin"],
+			context.exception.__notes__
+		)
+
+	def test_NotEqual_UnsupportedOperand(self) -> None:
+		"""A mode view compares only with a mode view."""
+		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")))
+
+		with self.assertRaises(TypeError) as context:
+			_ = modeView != 1
+
+		self.assertEqual("Second operand is not supported by != operator.", str(context.exception))
+		self.assertListEqual(
+			["Got type 'int'.", "Supported types for second operand: ModeViewMixin"],
+			context.exception.__notes__
+		)
+
 	def test_Converse_SplitElement(self) -> None:
-		"""Splitting an element of the mode view splits the element of its converse too."""
+		"""A converse builds its elements once: a converse created after a split has the split elements."""
 		element =  SimpleModeViewElement(["a", "b"], Mode.Out)
 		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")), [element])
+		before =   modeView.Converse()
 
 		element.Split()
+		after = modeView.Converse()
 
-		self.assertListEqual([("a", ), ("b", )], [element.Identifiers for element in modeView.Converse.Elements])
-		self.assertListEqual([Mode.In, Mode.In], [element.Mode for element in modeView.Converse.Elements])
+		self.assertListEqual([("a", "b")], [element.Identifiers for element in before.Elements])
+		self.assertListEqual([("a", ), ("b", )], [element.Identifiers for element in after.Elements])
+		self.assertListEqual([Mode.In, Mode.In], [element.Mode for element in after.Elements])
 
 	def test_SimpleModeViewElementWithDocumentation(self) -> None:
 		"""A mode view element is a declaration, so it carries its own comment."""

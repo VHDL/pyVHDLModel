@@ -44,10 +44,10 @@ from pyVHDLModel.Declaration   import Alias
 from pyVHDLModel.DesignUnit    import Architecture, Component, Entity, Package
 from pyVHDLModel.Exception     import UnresolvedModeViewWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Instantiation import PackageInstantiation
-from pyVHDLModel.Interface     import ArrayModeViewElement, GenericTypeInterfaceItem, ModeViewDeclaration, \
-                                      ParameterArrayViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
-                                      PortRecordViewSignalInterfaceItem, PortViewSignalInterfaceItem, \
-                                      RecordModeViewElement, SimpleModeViewElement
+from pyVHDLModel.Interface     import ArrayModeViewElement, ConverseModeView, GenericTypeInterfaceItem, \
+                                      ModeViewDeclaration, ModeViewMixin, ParameterArrayViewSignalInterfaceItem, \
+                                      PortArrayViewSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
+                                      PortViewSignalInterfaceItem, RecordModeViewElement, SimpleModeViewElement
 from pyVHDLModel.Name          import AttributeKind, AttributeName, Name, SelectedName, SimpleName
 from pyVHDLModel.Object        import Signal
 from pyVHDLModel.Subprogram    import ProcedureDeclaration
@@ -166,8 +166,18 @@ def _analyze(*designUnits) -> list:
 	return _resolve(design)
 
 
-class Ports(Testcase):
-	"""The mode view name of a port resolves to the mode view or its converse; aliases are followed."""
+class ModeViewTestcase(Testcase):
+	"""A testcase checking converses of mode views."""
+
+	def assertConverse(self, declaration: ModeViewDeclaration, depth: int, modeView: ModeViewMixin) -> None:
+		"""Assert that the mode view is a converse at the depth below the mode view declaration."""
+		self.assertIsInstance(modeView, ConverseModeView)
+		self.assertIs(declaration, modeView.Declaration)
+		self.assertEqual(depth, modeView.Depth)
+
+
+class Ports(ModeViewTestcase):
+	"""The mode view name of a port resolves to the mode view or a converse of it; aliases are followed."""
 
 	def setUp(self) -> None:
 		self._package, self._items = _views()
@@ -189,7 +199,10 @@ class Ports(Testcase):
 		"""``p : view V'converse``: the attribute name denotes the converse of the mode view."""
 		symbol = self._resolvePort(_port("V'converse"))
 
-		self.assertIs(self._items["V"].Converse, symbol.ModeView)
+		self.assertConverse(self._items["V"], 1, symbol.ModeView)
+		self.assertIs(self._items["V"], symbol.ModeView.Parent)
+		self.assertEqual(self._items["V"].Converse(), symbol.ModeView)
+		self.assertNotEqual(self._items["V"], symbol.ModeView)
 		self.assertIs(AttributeKind.ModeView, symbol.Name.Kind)
 		self.assertListEqual([Mode.In, Mode.Out], [element.Mode for element in symbol.ModeView.Elements])
 
@@ -203,21 +216,32 @@ class Ports(Testcase):
 		"""``p : view A`` with ``alias A is V'converse;``"""
 		symbol = self._resolvePort(_port("A"))
 
-		self.assertIs(self._items["V"].Converse, symbol.ModeView)
+		self.assertIs(self._items["A"].Name.Reference, symbol.ModeView)
+		self.assertConverse(self._items["V"], 1, symbol.ModeView)
 
 	def test_AliasOfAlias(self) -> None:
 		"""``p : view B`` with ``alias B is A;``"""
 		symbol = self._resolvePort(_port("B"))
 
-		self.assertIs(self._items["V"].Converse, symbol.ModeView)
+		self.assertIs(self._items["A"].Name.Reference, symbol.ModeView)
+		self.assertConverse(self._items["V"], 1, symbol.ModeView)
 
 	def test_ConverseOfAliasOfConverse(self) -> None:
-		"""``p : view A'converse`` and ``p : view D`` with ``alias D is A'converse;``: the mode view itself."""
-		for name in ("A'converse", "D"):
-			with self.subTest(name):
-				symbol = self._resolvePort(_port(name))
+		"""``p : view A'converse`` with ``alias A is V'converse;``: a converse two levels below ``V``, equal to ``V``."""
+		symbol = self._resolvePort(_port("A'converse"))
 
-				self.assertIs(self._items["V"], symbol.ModeView)
+		self.assertConverse(self._items["V"], 2, symbol.ModeView)
+		self.assertIs(self._items["A"].Name.Reference, symbol.ModeView.Parent)
+		self.assertEqual(self._items["V"], symbol.ModeView)
+		self.assertListEqual([Mode.Out, Mode.In], [element.Mode for element in symbol.ModeView.Elements])
+
+	def test_AliasOfConverseOfAliasOfConverse(self) -> None:
+		"""``p : view D`` with ``alias D is A'converse;``: the converse, which the alias references."""
+		symbol = self._resolvePort(_port("D"))
+
+		self.assertIs(self._items["D"].Name.Reference, symbol.ModeView)
+		self.assertConverse(self._items["V"], 2, symbol.ModeView)
+		self.assertEqual(self._items["V"], symbol.ModeView)
 
 	def test_ExpandedName(self) -> None:
 		"""``p : view work.views.V'converse`` without a use clause."""
@@ -225,7 +249,7 @@ class Ports(Testcase):
 		entity = Entity("e", portItems=[port])
 		self.assertListEqual([], _analyze(self._package, entity))
 
-		self.assertIs(self._items["V"].Converse, port.ModeViewIndication.ModeView)
+		self.assertConverse(self._items["V"], 1, port.ModeViewIndication.ModeView)
 
 	def test_SubtypeIndication(self) -> None:
 		"""``p : view V of R``: the subtype indication is a type mark."""
@@ -249,11 +273,11 @@ class Ports(Testcase):
 		architecture = Architecture("rtl", _entitySymbol("e"), [_use("work.views.all")], [component])
 		self.assertListEqual([], _analyze(self._package, Entity("e"), Entity("c"), architecture))
 
-		self.assertIs(self._items["V"].Converse, port.ModeViewIndication.ModeView)
+		self.assertConverse(self._items["V"], 1, port.ModeViewIndication.ModeView)
 		self.assertIs(self._items["RV"], port.Subtype.Reference)
 
 
-class Parameters(Testcase):
+class Parameters(ModeViewTestcase):
 	"""The mode view name of a signal parameter resolves like the one of a port."""
 
 	def test_Procedure(self) -> None:
@@ -264,11 +288,11 @@ class Parameters(Testcase):
 		architecture = Architecture("rtl", _entitySymbol("e"), [_use("work.views.all")], [procedure])
 		self.assertListEqual([], _analyze(package, Entity("e"), architecture))
 
-		self.assertIs(items["V"].Converse, parameter.ModeViewIndication.ModeView)
+		self.assertConverse(items["V"], 1, parameter.ModeViewIndication.ModeView)
 		self.assertIs(items["RV"], parameter.Subtype.Reference)
 
 
-class ModeViewDeclarations(Testcase):
+class ModeViewDeclarations(ModeViewTestcase):
 	"""The mode view names of composite elements and the names of aliases of mode views."""
 
 	def setUp(self) -> None:
@@ -283,14 +307,30 @@ class ModeViewDeclarations(Testcase):
 		x, y = self._items["LV"].Elements
 
 		self.assertIs(self._items["V"], x.ModeViewName.ModeView)
-		self.assertIs(self._items["V"].Converse, y.ModeViewName.ModeView)
+		self.assertIs(self._items["A"].Name.Reference, y.ModeViewName.ModeView)
 
 	def test_CompositeElements_Converse(self) -> None:
-		"""The elements of ``LV'converse`` reference the converse of the elements' mode views."""
-		x, y = self._items["LV"].Converse.Elements
+		"""The elements of ``LV'converse`` reference a converse of the elements' mode views."""
+		converse = self._items["LV"].Converse()
+		x, y =     converse.Elements
 
-		self.assertIs(self._items["V"].Converse, x.ModeViewName.ModeView)
-		self.assertIs(self._items["V"], y.ModeViewName.ModeView)
+		self.assertIs(converse, x.Parent)
+		self.assertConverse(self._items["V"], 1, x.ModeViewName.ModeView)
+		self.assertIs(self._items["V"], x.ModeViewName.ModeView.Parent)
+		self.assertConverse(self._items["V"], 2, y.ModeViewName.ModeView)
+		self.assertIs(self._items["A"].Name.Reference, y.ModeViewName.ModeView.Parent)
+		self.assertEqual(self._items["V"], y.ModeViewName.ModeView)
+
+	def test_CompositeElements_ConverseOfConverse(self) -> None:
+		"""The elements of ``LV'converse'converse`` reference mode views equal to the ones of ``LV``."""
+		converse = self._items["LV"].Converse().Converse()
+		x, y =     converse.Elements
+
+		self.assertEqual(self._items["LV"], converse)
+		self.assertConverse(self._items["V"], 2, x.ModeViewName.ModeView)
+		self.assertEqual(self._items["V"], x.ModeViewName.ModeView)
+		self.assertConverse(self._items["V"], 3, y.ModeViewName.ModeView)
+		self.assertEqual(self._items["A"].Name.Reference, y.ModeViewName.ModeView)
 
 	def test_Aliases(self) -> None:
 		"""An alias' name references what it denotes: the mode view, its converse, or an alias of a mode view."""
@@ -298,10 +338,13 @@ class ModeViewDeclarations(Testcase):
 
 		self.assertIs(PossibleReference.View, items["A"].Name.PossibleReferences)
 		self.assertIs(items["V"], items["C"].Name.Reference)
-		self.assertIs(items["V"].Converse, items["A"].Name.Reference)
+		self.assertConverse(items["V"], 1, items["A"].Name.Reference)
+		self.assertIs(items["V"], items["A"].Name.Reference.Parent)
 		self.assertIs(AttributeKind.ModeView, items["A"].Name.Name.Kind)
 		self.assertIs(items["A"], items["B"].Name.Reference)
-		self.assertIs(items["V"], items["D"].Name.Reference)
+		self.assertConverse(items["V"], 2, items["D"].Name.Reference)
+		self.assertIs(items["A"].Name.Reference, items["D"].Name.Reference.Parent)
+		self.assertEqual(items["V"], items["D"].Name.Reference)
 		self.assertFalse(items["A"].IsOverloadable)
 
 
@@ -408,7 +451,7 @@ class Diagnostics(Testcase):
 			design.Analyze()
 
 
-class Reanalysis(Testcase):
+class Reanalysis(ModeViewTestcase):
 	"""Resetting an analysis clears what the resolution of mode view names derived."""
 
 	def test_ResetAnalysis(self) -> None:
@@ -423,7 +466,7 @@ class Reanalysis(Testcase):
 		for symbol in (
 			port.ModeViewIndication,
 			items["LV"].Elements[1].ModeViewName,
-			items["LV"].Converse.Elements[1].ModeViewName
+			items["LV"].Converse().Elements[1].ModeViewName
 		):
 			self.assertIsNone(symbol.ModeView)
 
@@ -442,12 +485,16 @@ class Reanalysis(Testcase):
 			vhdlVersion=VHDLVersion.VHDL2019
 		)
 		self.assertListEqual([], _resolve(design))
+		first = port.ModeViewIndication.ModeView
 
 		self.assertListEqual([], _resolve(design))
-		self.assertIs(items["V"].Converse, port.ModeViewIndication.ModeView)
+		self.assertConverse(items["V"], 1, port.ModeViewIndication.ModeView)
+		self.assertIs(items["A"].Name.Reference, port.ModeViewIndication.ModeView)
+		self.assertIsNot(first, port.ModeViewIndication.ModeView)
+		self.assertEqual(first, port.ModeViewIndication.ModeView)
 
 
-class GenericPackages(Testcase):
+class GenericPackages(ModeViewTestcase):
 	"""Mode views in a generic package (corpus ``PoC/CSE.vhdl``): the copies in a package instantiation."""
 
 	def setUp(self) -> None:
@@ -509,14 +556,28 @@ class GenericPackages(Testcase):
 		items =  self._items
 		self.assertIs(copies[items["Interface"]], copies[items["OutView"]].Subtype.Reference)
 		outView = copies[items["OutView"]]
-		self.assertIsNot(items["OutView"].Converse, outView.Converse)
-		self.assertIs(outView.Converse, copies[items["InView"]].Name.Reference)
+		self.assertConverse(outView, 1, copies[items["InView"]].Name.Reference)
+		self.assertNotEqual(items["OutView"].Converse(), copies[items["InView"]].Name.Reference)
 		left, right = copies[items["PairView"]].Elements
 		self.assertIs(outView, left.ModeViewName.ModeView)
-		self.assertIs(outView.Converse, right.ModeViewName.ModeView)
-		left, right = copies[items["PairView"]].Converse.Elements
-		self.assertIs(outView.Converse, left.ModeViewName.ModeView)
-		self.assertIs(outView, right.ModeViewName.ModeView)
+		self.assertConverse(outView, 1, right.ModeViewName.ModeView)
+		left, right = copies[items["PairView"]].Converse().Elements
+		self.assertConverse(outView, 1, left.ModeViewName.ModeView)
+		self.assertConverse(outView, 2, right.ModeViewName.ModeView)
+		self.assertEqual(outView, right.ModeViewName.ModeView)
+
+	def test_MapToInstance(self) -> None:
+		"""A converse maps to a new converse at the same depth below the copy of its mode view declaration."""
+		self.assertListEqual([], _analyze(self._genericPackage, self._instance))
+
+		outView = self._instance.Copies[self._items["OutView"]]
+		for depth in (1, 2, 3):
+			with self.subTest(depth=depth):
+				converse = self._items["OutView"]
+				for _ in range(depth):
+					converse = converse.Converse()
+
+				self.assertConverse(outView, depth, self._instance.MapToInstance(converse))
 
 	def test_Port(self) -> None:
 		"""``use work.p.all; entity e is port (x : view CSE_InView); end entity;``"""
@@ -524,10 +585,10 @@ class GenericPackages(Testcase):
 		entity = Entity("e", [_use("work.p.all")], portItems=[port])
 		self.assertListEqual([], _analyze(self._genericPackage, self._instance, entity))
 
-		self.assertIs(self._instance.Copies[self._items["OutView"]].Converse, port.ModeViewIndication.ModeView)
+		self.assertConverse(self._instance.Copies[self._items["OutView"]], 1, port.ModeViewIndication.ModeView)
 
 
-class Corpus(Testcase):
+class Corpus(ModeViewTestcase):
 	"""The mode views of the corpus ``IO/Common.vhdl`` (VHDL/Interfaces), with ``bit`` for ``std_logic``."""
 
 	def test_Common(self) -> None:
@@ -589,8 +650,10 @@ class Corpus(Testcase):
 
 		self.assertIs(laneView, lane.ModeViewIndication.ModeView)
 		self.assertIs(outView, tx.ModeViewIndication.ModeView)
-		self.assertIs(outView.Converse, rx.ModeViewIndication.ModeView)
+		self.assertConverse(outView, 1, rx.ModeViewIndication.ModeView)
 		self.assertIs(Mode.In, rx.ModeViewIndication.ModeView.Elements[0].Mode)
-		self.assertIs(outView.Converse, laneView.Elements[1].ModeViewName.ModeView)
-		self.assertIs(outView.Converse, laneView.Converse.Elements[0].ModeViewName.ModeView)
-		self.assertIs(outView, laneView.Converse.Elements[1].ModeViewName.ModeView)
+		self.assertConverse(outView, 1, laneView.Elements[1].ModeViewName.ModeView)
+		txElement, rxElement = laneView.Converse().Elements
+		self.assertConverse(outView, 1, txElement.ModeViewName.ModeView)
+		self.assertConverse(outView, 2, rxElement.ModeViewName.ModeView)
+		self.assertEqual(outView, rxElement.ModeViewName.ModeView)

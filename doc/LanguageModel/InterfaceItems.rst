@@ -273,12 +273,14 @@ A mode view declaration (VHDL-2019, IEEE Std 1076-2019, 6.5.2) assigns a mode to
 (:class:`~pyVHDLModel.Interface.RecordModeViewElement`, ``view V``) or for each element of an array element
 (:class:`~pyVHDLModel.Interface.ArrayModeViewElement`, ``view (V)``). Ports and signal parameters use a mode view
 (:ref:`vhdlmodel-portviewsignal`). The converse ``V'converse`` (16.2.8) of a mode view assigns the converse mode
-(:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to each element: every mode view declaration owns its implicit,
-anonymous converse (:class:`~pyVHDLModel.Interface.ConverseModeView`,
-:data:`~pyVHDLModel.Interface.ModeViewDeclaration.Converse`), whose converse is the mode view again. An alias may name a
-mode view or its converse. Both kinds of mode views share the interface of
-:class:`~pyVHDLModel.Interface.ModeViewMixin`: the elements, the subtype, the mode view declaration behind the mode view
-and the depth below it.
+(:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to each element: it is an implicit, anonymous mode view
+(:class:`~pyVHDLModel.Interface.ConverseModeView`), which :meth:`~pyVHDLModel.Interface.ModeViewMixin.Converse` creates
+anew on every call, with its elements built once; its parent is the mode view it was created from, a mode view
+declaration or another converse. An alias may name a mode view or a converse of it. Both kinds of mode views share the
+interface of :class:`~pyVHDLModel.Interface.ModeViewMixin`: the elements, the subtype, the mode view declaration behind
+the mode view and the depth below it, which counts the applications of ``'converse``. Mode views are equal, if they
+have the same mode view declaration and the same direction, the parity of the depth: ``V'converse'converse`` equals
+``V``, two converses of ``V`` are equal.
 
 .. code-block:: VHDL
 

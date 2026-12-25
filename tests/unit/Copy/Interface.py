@@ -425,11 +425,14 @@ class ModeViewDeclarations(Testcase):
 			self.assertIs(copy, element.Parent)
 
 	def test_Copy_Converse(self) -> None:
-		"""The copy of a mode view declaration has its own converse."""
+		"""The copy of a mode view declaration is another declaration: its converses differ from the original's."""
 		original = ModeViewDeclaration("v", _subtypeSymbol("rec"), [SimpleModeViewElement(("a", ), Mode.In)])
 
 		copy = original.Copy()
 
-		self.assertIsNot(original.Converse, copy.Converse)
-		self.assertIs(copy, copy.Converse.Converse)
-		self.assertIs(Mode.Out, copy.Converse.Elements[0].Mode)
+		self.assertIs(copy, copy.Declaration)
+		self.assertNotEqual(original, copy)
+		self.assertNotEqual(original.Converse(), copy.Converse())
+		self.assertIs(copy, copy.Converse().Declaration)
+		self.assertEqual(copy, copy.Converse().Converse())
+		self.assertIs(Mode.Out, copy.Converse().Elements[0].Mode)

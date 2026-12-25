@@ -341,7 +341,7 @@ class ModeViewSymbol(Symbol):
 	Represents a reference to a mode view (VHDL-2019).
 
 	The referenced mode view is available as :data:`Reference` once resolved. A reference may also
-	select the converse view: the mode view's implicit converse (:class:`~pyVHDLModel.Interface.ConverseModeView`).
+	select the converse view: a converse of the mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`).
 
 	.. admonition:: Example
 
@@ -375,8 +375,8 @@ class ModeViewSymbol(Symbol):
 		Property to access the mode view (:attr:`_reference`).
 
 		The analysis resolves the name to the mode view it denotes (:meth:`DeclarativeRegionMixin.ResolveModeView
-		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`): a mode view declaration, or the implicit converse
-		of one for ``V'converse``; an alias is replaced by what its name denotes.
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`): a mode view declaration, or a new converse of the
+		mode view for ``V'converse``; an alias is replaced by what its name denotes.
 
 		:returns: The mode view or the converse of a mode view, or ``None`` if not set.
 		"""

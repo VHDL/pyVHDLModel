@@ -699,10 +699,10 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		(:meth:`ResolveSignature`).
 
 		The name of an alias of the converse of a mode view ``V'converse`` (VHDL-2019, IEEE Std 1076-2019, 16.2.8) is
-		resolved to the converse of the mode view its prefix denotes, aliases followed: the implicit converse of a mode
-		view declaration (:data:`ModeViewDeclaration.Converse <pyVHDLModel.Interface.ModeViewDeclaration.Converse>`), or the
-		mode view declaration itself for the converse of a converse. The attribute name's kind becomes
-		:attr:`~pyVHDLModel.Name.AttributeKind.ModeView`.
+		resolved to a new converse of the mode view its prefix denotes, aliases followed (:meth:`ModeViewMixin.Converse
+		<pyVHDLModel.Interface.ModeViewMixin.Converse>`): one level below a mode view declaration, or one level below a
+		converse, e.g. two levels for the converse of an alias of ``V'converse``, which equals ``V``. The attribute name's
+		kind becomes :attr:`~pyVHDLModel.Name.AttributeKind.ModeView`.
 
 		:param designUnit:                     The design unit containing this declaration.
 		:param region:                         The declarative region declaring this declaration.
@@ -753,7 +753,7 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 					return
 
 				name._kind =            AttributeKind.ModeView
-				self._name._reference = modeView.Converse
+				self._name._reference = modeView.Converse()
 				return
 
 			isImplicit = name._normalizedIdentifier in self._IMPLICIT_OPERATIONS or name.IsOperatorSymbol

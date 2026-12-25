@@ -367,7 +367,7 @@ model's declarations, so the model keeps the declaration as written.
 .. condensed-class:: pyVHDLModel.Interface.SingleDeclarationMixin
 
 
-.. _VHDLMODEL/InterfaceItems/SplittingADeclaration:
+.. _VHDLMODEL/InterfaceItems/Splitting:
 
 Splitting a Declaration
 ***********************

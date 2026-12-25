@@ -32,8 +32,8 @@ declarations, interface items, component declarations, mode view declarations, t
 declarations, attribute declarations and attribute specifications, subprograms, subprogram instantiations and protected
 types (:ref:`WRITER/Declarations`), context items, design units and documents (:ref:`WRITER/DesignUnits`),
 concurrent signal assignments, concurrent procedure calls, concurrent assertions, processes, instantiations, block
-statements and generate statements (:ref:`WRITER/ConcurrentStatements`), and sequential statements
-(:ref:`WRITER/SequentialStatements`).
+statements and generate statements (:ref:`WRITER/Concurrent`), and sequential statements
+(:ref:`WRITER/Sequential`).
 
 
 .. _WRITER/Visitor:
@@ -45,11 +45,11 @@ The writer is a :class:`~pyVHDLModel.Visitor.Visitor`. A model element walks its
 (:meth:`~pyVHDLModel.Base.ModelEntity.Visit`): it reports ``Visit<Class>`` to the visitor, walks its children in source
 order and reports ``Depart<Class>``. A token between two parts, which is not a model element itself, is reported by an
 event named after the token, e.g. ``VisitArrow`` for ``=>``. A separator is reported by an event named after the list
-it separates, so the writer can lay out each kind of list on its own (see :ref:`WRITER/SeparatorsAndParentheses`). A
+it separates, so the writer can lay out each kind of list on its own (see :ref:`WRITER/Separators`). A
 part of an element, which is not a model element itself, is reported by an event pair named after its production in
 IEEE Std 1076-2008, e.g. ``VisitGenericClause`` and ``DepartGenericClause`` around the generics of a component. The
 ``end`` of an element and the semicolon ending a declaration, a statement, a context item or a design unit are reported
-by ``VisitEnd`` and ``VisitTerminator`` before ``Depart<Class>`` (see :ref:`WRITER/EndsAndTerminators`). The writer
+by ``VisitEnd`` and ``VisitTerminator`` before ``Depart<Class>`` (see :ref:`WRITER/Ends`). The writer
 appends the text of each event to a buffer, which :meth:`~pyVHDLModel.Formatting.VHDL.VHDLWriter.Format` returns. A
 parser's subclass of a model class inherits the walk of that model class, so it's written like that model class.
 
@@ -81,7 +81,7 @@ needs:
        self._identifiers.append(name.Identifier)
 
 
-.. _WRITER/FormattingOptions:
+.. _WRITER/Style:
 
 Formatting Options
 ******************
@@ -131,7 +131,7 @@ Formatting Options
    writer = VHDLWriter(VHDLStyle(KeywordCase.Upper, IndentStyle.SmartTabs))
 
 
-.. _WRITER/FormattingOptions/ListLayout:
+.. _WRITER/Style/Lists:
 
 List Layout
 ===========
@@ -229,7 +229,7 @@ are ``AssociationListStyle(NewLine.Remove, NewLine.Remove, NewLine.Remove)``. Se
    );
 
 
-.. _WRITER/SeparatorsAndParentheses:
+.. _WRITER/Separators:
 
 Separators and Parentheses
 **************************
@@ -246,7 +246,7 @@ Each list reports the separator between two of its items by an event named after
    * - ``VisitInterfaceListSeparator``
      - ``;``
      - generic clause, port clause, formal parameter list
-     - by the construct's list style (:ref:`WRITER/FormattingOptions/ListLayout`), by default ``;`` and a new line
+     - by the construct's list style (:ref:`WRITER/Style/Lists`), by default ``;`` and a new line
    * - ``VisitAssociationListSeparator``
      - ``,``
      - associations of a parenthesis name, generic and port map aspects, actual parameters of a procedure call
@@ -278,7 +278,7 @@ architecture name of an entity aspect, the parameter expression of an attribute 
 name.
 
 
-.. _WRITER/EndsAndTerminators:
+.. _WRITER/Ends:
 
 Ends and Terminators
 ********************
@@ -288,7 +288,7 @@ design unit reports ``VisitTerminator`` for its semicolon; both come before ``De
 ``end`` are the class constant ``_END_KEYWORDS`` of the element's class, e.g. ``(ReservedWord.Package,
 ReservedWord.Body)`` of :class:`~pyVHDLModel.DesignUnit.PackageBody`; the class constant ``_END_KEYWORDS_OPTIONAL``
 is ``True``, where they are optional (design units and subprogram bodies). The writer writes them by the options
-``endKeyword`` and ``endName`` (:ref:`WRITER/FormattingOptions`):
+``endKeyword`` and ``endName`` (:ref:`WRITER/Style`):
 
 .. code-block:: VHDL
 
@@ -374,7 +374,7 @@ Declarations
 A declaration is written on its own line, indented by its nesting level, and ends with a newline. A declaration
 containing other items (e.g. a component declaration) writes each item on its own line, indented one level deeper, and
 ends with ``end``, the reserved word of the declaration and, by default, its identifier
-(:ref:`WRITER/EndsAndTerminators`):
+(:ref:`WRITER/Ends`):
 
 .. code-block:: VHDL
 
@@ -408,7 +408,7 @@ Object declarations
 
 Interface items
    By default, each item of a generic clause or a port clause is written on its own line
-   (:ref:`WRITER/FormattingOptions/ListLayout`); the items are separated by semicolons.
+   (:ref:`WRITER/Style/Lists`); the items are separated by semicolons.
    A clause without items is not written. Generic constants and ports are written without an object class reserved word
    (``BITS : positive``, ``clk : in bit``), parameters with one (``signal clk : in bit``). An item with
    :attr:`Mode.Default <pyVHDLModel.Base.Mode.Default>` is written without a mode. Ports and parameters with a mode view
@@ -489,14 +489,14 @@ use clauses and context references), followed by a blank line.
 
 Entities, architectures, packages, package bodies, package instantiations, context declarations and configurations are
 written with ``end`` and, by default, the reserved words of the design unit and its identifier
-(:ref:`WRITER/EndsAndTerminators`). An entity without statements has no ``begin``.
+(:ref:`WRITER/Ends`). An entity without statements has no ``begin``.
 
 A configuration writes its block configuration, nested block configurations and component configurations, each ending
 with ``end for;``. A binding indication (``use entity work.sub(rtl)``) and its map aspects are indented one level deeper
 than its component configuration; by default, each association of a map aspect is written on its own line.
 
 
-.. _WRITER/ConcurrentStatements:
+.. _WRITER/Concurrent:
 
 Concurrent Statements
 *********************
@@ -552,7 +552,7 @@ Generate statements
    end generate gen;
 
 
-.. _WRITER/SequentialStatements:
+.. _WRITER/Sequential:
 
 Sequential Statements
 *********************

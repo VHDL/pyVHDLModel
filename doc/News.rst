@@ -71,6 +71,12 @@ Version 0.48.0 (2026)
    * :ref:`ANALYZE` lists the steps of :meth:`~pyVHDLModel.Design.Analyze` in the order of the code and documents each
      step of the dependency analysis: what it links, which graph vertices and edges it adds, what it reports. The
      dependency analysis has 18 steps (was 15, in another order), the object analysis 4 (was 1).
+   * The pages of the dependency, hierarchy and compile order graph (:ref:`STRUCT/DependencyGraph`,
+     :ref:`STRUCT/HierarchyGraph`, :ref:`STRUCT/CompileOrderGraph`) describe their vertices, edges and key-value
+     pairs, the analysis steps filling them and how to read them, shown on an example design. The overview
+     (:ref:`STRUCT/Graphs`) refers to :class:`~pyVHDLModel.DependencyGraphVertexKind` and
+     :class:`~pyVHDLModel.DependencyGraphEdgeKind` for the kinds; the hierarchy graph reverses the implementation
+     edges, not the instantiation edges.
 
 
 Version 0.47.0 (2026)

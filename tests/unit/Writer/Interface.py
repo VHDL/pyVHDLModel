@@ -35,17 +35,18 @@ from pyTooling.Testing           import Testcase
 
 from pyVHDLModel.Base            import Mode
 from pyVHDLModel.DesignUnit      import Component
-from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import IntegerLiteral, CharacterLiteral
 from pyVHDLModel.Formatting.VHDL import KeywordCase, IndentStyle, NewLine, InterfaceListStyle, VHDLStyle, \
                                         VHDLWriter
 from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
-                                        PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
-                                        ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-                                        ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+                                        PortSimpleSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
+                                        PortArrayViewSignalInterfaceItem, ParameterConstantInterfaceItem, \
+                                        ParameterVariableInterfaceItem, ParameterSimpleSignalInterfaceItem, \
+                                        ParameterRecordViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
                                         ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
-                                        CompositeModeViewElement, GenericGroup, PortGroup, ParameterGroup
-from pyVHDLModel.Name            import SimpleName
+                                        RecordModeViewElement, ArrayModeViewElement, GenericGroup, PortGroup, \
+                                        ParameterGroup
+from pyVHDLModel.Name            import AttributeName, SimpleName
 from pyVHDLModel.Subprogram      import ProcedureDeclaration
 from pyVHDLModel.Symbol          import ModeViewSymbol
 
@@ -123,9 +124,24 @@ class PortItems(Testcase):
 		self.assertEqual("d : in bit := '0'", VHDLWriter().Format(item))
 
 	def test_View(self) -> None:
-		item = PortViewSignalInterfaceItem(["link"], _view("master"))
+		item = PortRecordViewSignalInterfaceItem(["link"], _view("master"))
 
 		self.assertEqual("link : view master", VHDLWriter().Format(item))
+
+	def test_View_SubtypeIndication(self) -> None:
+		item = PortRecordViewSignalInterfaceItem(["link"], _view("master"), _subtypeSymbol("bus_t"))
+
+		self.assertEqual("link : view master of bus_t", VHDLWriter().Format(item))
+
+	def test_View_Array(self) -> None:
+		item = PortArrayViewSignalInterfaceItem(["links"], _view("master"), _subtypeSymbol("buses"))
+
+		self.assertEqual("links : view (master) of buses", VHDLWriter().Format(item))
+
+	def test_View_Converse(self) -> None:
+		item = PortRecordViewSignalInterfaceItem(["link"], ModeViewSymbol(AttributeName("converse", SimpleName("master"))))
+
+		self.assertEqual("link : view master'converse", VHDLWriter().Format(item))
 
 
 class ParameterItems(Testcase):
@@ -145,9 +161,14 @@ class ParameterItems(Testcase):
 		self.assertEqual("signal clk : bit", VHDLWriter().Format(item))
 
 	def test_View(self) -> None:
-		item = ParameterViewSignalInterfaceItem(["link"], _view("master"))
+		item = ParameterRecordViewSignalInterfaceItem(["link"], _view("master"))
 
 		self.assertEqual("signal link : view master", VHDLWriter().Format(item))
+
+	def test_View_Array(self) -> None:
+		item = ParameterArrayViewSignalInterfaceItem(["links"], _view("master"), _subtypeSymbol("buses"))
+
+		self.assertEqual("signal links : view (master) of buses", VHDLWriter().Format(item))
 
 	def test_File(self) -> None:
 		item = ParameterFileInterfaceItem(["input"], _subtypeSymbol("text"))
@@ -329,7 +350,7 @@ class ModeViews(Testcase):
 		declaration = ModeViewDeclaration("master", _subtypeSymbol("bus_t"), [
 			SimpleModeViewElement(["valid", "data"], Mode.Out),
 			SimpleModeViewElement(["ready"], Mode.In),
-			CompositeModeViewElement(["request"], _view("request_master"))
+			RecordModeViewElement(["request"], _view("request_master"))
 		])
 
 		self.assertEqual(dedent("""\
@@ -340,12 +361,14 @@ class ModeViews(Testcase):
 			end view master;
 			"""), VHDLWriter().Format(declaration))
 
-	def test_Element_WithoutMode(self) -> None:
-		element =     SimpleModeViewElement(["valid"], Mode.Default)
-		declaration = ModeViewDeclaration("master", _subtypeSymbol("bus_t"), [element])
+	def test_ModeView_ArrayElement(self) -> None:
+		"""An element array mode view indication encloses the mode view name in parentheses."""
+		declaration = ModeViewDeclaration("master", _subtypeSymbol("bus_t"), [
+			ArrayModeViewElement(["lanes"], _view("lane_master"))
+		])
 
-		with self.assertRaises(VHDLWriterError) as context:
-			VHDLWriter().Format(declaration)
-
-		self.assertEqual("Mode view element has no mode.", str(context.exception))
-		self.assertIs(element, context.exception.Element)
+		self.assertEqual(dedent("""\
+			view master of bus_t is
+			  lanes : view (lane_master);
+			end view master;
+			"""), VHDLWriter().Format(declaration))

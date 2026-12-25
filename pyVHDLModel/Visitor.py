@@ -104,11 +104,13 @@ if TYPE_CHECKING:
 	                                      IndexedAggregateElement, RangedAggregateElement, NamedAggregateElement, \
 	                                      OthersAggregateElement, Aggregate, CharacterEnumerationLiteral, \
 	                                      ConditionExpression
-	from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
-	                                      GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+	from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement, RecordModeViewElement, \
+	                                      ArrayModeViewElement, GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
 	                                      PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+	                                      PortRecordViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
 	                                      ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
 	                                      ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+	                                      ParameterRecordViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
 	                                      ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
 	                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
 	from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
@@ -154,12 +156,14 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName |
+		         ArrayModeViewElement | PortArrayViewSignalInterfaceItem | ParameterArrayViewSignalInterfaceItem
 	) -> None:
 		"""
 		Visit the left parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
 		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
-		discrete range of a sliced name, or the index of an indexed path name.
+		discrete range of a sliced name, the index of an indexed path name, or the mode view name of an array mode view
+		indication.
 
 		:param element: The element enclosing the item.
 		"""
@@ -308,11 +312,12 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param arrayType: The array type.
 		"""
 
-	def VisitOf(self, arrayType: ArrayType) -> None:
+	def VisitOf(self, element: ArrayType | PortViewSignalInterfaceItem | ParameterViewSignalInterfaceItem) -> None:
 		"""
-		Visit the reserved word ``of`` between the index ranges and the element subtype of an array type.
+		Visit the reserved word ``of`` between the index ranges and the element subtype of an array type, or between the
+		mode view name and the subtype indication of a mode view indication.
 
-		:param arrayType: The array type.
+		:param element: The array type, or the port or parameter declared with a mode view.
 		"""
 
 	def VisitUnits(self, physicalType: PhysicalType) -> None:
@@ -412,12 +417,14 @@ class Visitor(metaclass=ExtendedType, slots=True):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName |
+		         ArrayModeViewElement | PortArrayViewSignalInterfaceItem | ParameterArrayViewSignalInterfaceItem
 	) -> None:
 		"""
 		Visit the right parenthesis enclosing a single item, which is no list: the operand of a type conversion, the
 		architecture name of an entity aspect or entity instantiation, the parameter expression of an attribute name, the
-		discrete range of a sliced name, or the index of an indexed path name.
+		discrete range of a sliced name, the index of an indexed path name, or the mode view name of an array mode view
+		indication.
 
 		:param element: The element enclosing the item.
 		"""
@@ -1634,16 +1641,30 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param item: The port.
 		"""
 
-	def VisitPortViewSignalInterfaceItem(self, item: PortViewSignalInterfaceItem) -> None:
+	def VisitPortRecordViewSignalInterfaceItem(self, item: PortRecordViewSignalInterfaceItem) -> None:
 		"""
-		Visit a port with a mode view, before its mode view indication.
+		Visit a port with a record mode view indication, before its mode view name.
 
 		:param item: The port.
 		"""
 
-	def DepartPortViewSignalInterfaceItem(self, item: PortViewSignalInterfaceItem) -> None:
+	def DepartPortRecordViewSignalInterfaceItem(self, item: PortRecordViewSignalInterfaceItem) -> None:
 		"""
-		Depart from a port with a mode view, after its mode view indication.
+		Depart from a port with a record mode view indication, after its mode view indication.
+
+		:param item: The port.
+		"""
+
+	def VisitPortArrayViewSignalInterfaceItem(self, item: PortArrayViewSignalInterfaceItem) -> None:
+		"""
+		Visit a port with an array mode view indication, before its mode view name.
+
+		:param item: The port.
+		"""
+
+	def DepartPortArrayViewSignalInterfaceItem(self, item: PortArrayViewSignalInterfaceItem) -> None:
+		"""
+		Depart from a port with an array mode view indication, after its mode view indication.
 
 		:param item: The port.
 		"""
@@ -1690,16 +1711,30 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param item: The signal parameter.
 		"""
 
-	def VisitParameterViewSignalInterfaceItem(self, item: ParameterViewSignalInterfaceItem) -> None:
+	def VisitParameterRecordViewSignalInterfaceItem(self, item: ParameterRecordViewSignalInterfaceItem) -> None:
 		"""
-		Visit a signal parameter with a mode view, before its mode view indication.
+		Visit a signal parameter with a record mode view indication, before its mode view name.
 
 		:param item: The signal parameter.
 		"""
 
-	def DepartParameterViewSignalInterfaceItem(self, item: ParameterViewSignalInterfaceItem) -> None:
+	def DepartParameterRecordViewSignalInterfaceItem(self, item: ParameterRecordViewSignalInterfaceItem) -> None:
 		"""
-		Depart from a signal parameter with a mode view, after its mode view indication.
+		Depart from a signal parameter with a record mode view indication, after its mode view indication.
+
+		:param item: The signal parameter.
+		"""
+
+	def VisitParameterArrayViewSignalInterfaceItem(self, item: ParameterArrayViewSignalInterfaceItem) -> None:
+		"""
+		Visit a signal parameter with an array mode view indication, before its mode view name.
+
+		:param item: The signal parameter.
+		"""
+
+	def DepartParameterArrayViewSignalInterfaceItem(self, item: ParameterArrayViewSignalInterfaceItem) -> None:
+		"""
+		Depart from a signal parameter with an array mode view indication, after its mode view indication.
 
 		:param item: The signal parameter.
 		"""
@@ -1746,16 +1781,30 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		:param element: The mode view element.
 		"""
 
-	def VisitCompositeModeViewElement(self, element: CompositeModeViewElement) -> None:
+	def VisitRecordModeViewElement(self, element: RecordModeViewElement) -> None:
 		"""
-		Visit an element of a mode view with a mode view, before its mode view name.
+		Visit an element of a mode view with an element record mode view indication, before its mode view name.
 
 		:param element: The mode view element.
 		"""
 
-	def DepartCompositeModeViewElement(self, element: CompositeModeViewElement) -> None:
+	def DepartRecordModeViewElement(self, element: RecordModeViewElement) -> None:
 		"""
-		Depart from an element of a mode view with a mode view, after its mode view name.
+		Depart from an element of a mode view with an element record mode view indication, after its mode view name.
+
+		:param element: The mode view element.
+		"""
+
+	def VisitArrayModeViewElement(self, element: ArrayModeViewElement) -> None:
+		"""
+		Visit an element of a mode view with an element array mode view indication, before its mode view name.
+
+		:param element: The mode view element.
+		"""
+
+	def DepartArrayModeViewElement(self, element: ArrayModeViewElement) -> None:
+		"""
+		Depart from an element of a mode view with an element array mode view indication, after its mode view name.
 
 		:param element: The mode view element.
 		"""

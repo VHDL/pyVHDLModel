@@ -51,7 +51,7 @@ from pyVHDLModel.DesignUnit  import DesignUnit, Package, ContextUnion
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
 from pyVHDLModel.Interface   import GenericInterfaceItemMixin, GenericSubprogramInterfaceItemMixin, \
                                     GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
-                                    GenericPackageInterfaceItem, SingleGenericConstantDeclaration
+                                    GenericPackageInterfaceItem, SingleGenericConstantDeclaration, ConverseModeView
 from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram, SubprogramWithoutBodyMixin
 from pyVHDLModel.Regions     import DeclarativePartMixin, DeclarativeRegionMixin
 from pyVHDLModel.Symbol      import Symbol, PackageReferenceSymbol, SubprogramReferenceSymbol, SubtypeSymbol
@@ -791,6 +791,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		  ``fixed_pkg``.
 		* A copy of this package instantiation denotes, what its original denotes, e.g. the copy of a generic type the
 		  actual type.
+		* A converse of a mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`) denotes a new converse of what its
+		  parent mode view denotes, e.g. a converse of the copy of its mode view declaration: the same depth below it.
 
 		Any other entity denotes itself, e.g. a shared declaration of the uninstantiated package. Examples are in
 		:ref:`analyze/genericmap` and :ref:`analyze/genericcopies`.
@@ -833,6 +835,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 
 		if entity is genericPackage:
 			return self
+		elif isinstance(entity, ConverseModeView):
+			return self.MapToInstance(entity._parent).Converse()
 		elif isinstance(entity, SingleGenericConstantDeclaration):
 			owner =                entity._parent._parent
 			normalizedIdentifier = entity._normalizedIdentifier

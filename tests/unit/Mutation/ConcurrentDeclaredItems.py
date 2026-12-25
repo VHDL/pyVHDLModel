@@ -43,6 +43,7 @@ from pyVHDLModel.Exception   import AlreadyInDesignError, NotAChildError, Duplic
                                     DuplicateTypeError, DuplicateSubtypeError, DuplicateConstantError, \
                                     DuplicateSignalError, DuplicateVariableError, DuplicateFileError, \
                                     DuplicateComponentError, DuplicateSubprogramError
+from pyVHDLModel.Interface   import ModeViewDeclaration
 from pyVHDLModel.Object      import DeferredConstant, File, SharedVariable
 from pyVHDLModel.Type        import AnonymousType, FullType, ProtectedType, ProtectedTypeBody, Subtype
 
@@ -137,6 +138,17 @@ class Add(Testcase):
 		self.assertListEqual([alias, useClause], architecture.DeclaredItems)
 		self.assertIs(architecture, useClause.Parent)
 		self.assertDictEqual({}, architecture._namespace._elements)
+
+	def test_Add_ModeView(self) -> None:
+		"""A mode view declaration (VHDL-2019) is added to the namespace, without a lookup table."""
+		package = Package("pkg")
+		package.IndexDeclaredItems()
+		modeView = ModeViewDeclaration("v", _subtypeSymbol("r"))
+
+		package.AddDeclaredItem(modeView)
+
+		self.assertIs(package, modeView.Parent)
+		self.assertIs(modeView, package._namespace._elements["v"])
 
 	def test_Add_DeferredConstant(self) -> None:
 		package = Package("pkg")
@@ -575,6 +587,17 @@ class Remove(Testcase):
 		self.assertDictEqual({}, architecture.Components)
 		self.assertDictEqual({}, architecture.Functions)
 		self.assertDictEqual({}, architecture._namespace._elements)
+
+	def test_Remove_ModeView(self) -> None:
+		modeView = ModeViewDeclaration("v", _subtypeSymbol("r"))
+		package =  Package("pkg", declaredItems=[modeView])
+		package.IndexDeclaredItems()
+		self.assertIs(modeView, package._namespace._elements["v"])
+
+		package.RemoveDeclaredItem(modeView)
+
+		self.assertIsNone(modeView.Parent)
+		self.assertDictEqual({}, package._namespace._elements)
 
 	def test_Remove_DeferredConstant(self) -> None:
 		deferredConstant = DeferredConstant(["BITS"], _subtypeSymbol("positive"))

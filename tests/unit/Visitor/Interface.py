@@ -35,9 +35,10 @@ from pyVHDLModel.Base       import Mode
 from pyVHDLModel.DesignUnit import Component
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
-                                   PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+                                   PortSimpleSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
+                                   PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
                                    ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
-                                   CompositeModeViewElement
+                                   RecordModeViewElement, ArrayModeViewElement
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Symbol     import SimpleSubtypeSymbol, ModeViewSymbol
 
@@ -84,19 +85,46 @@ class InterfaceItems(Testcase):
 
 	def test_PortView(self) -> None:
 		view =     ModeViewSymbol(SimpleName("master"))
-		item =     PortViewSignalInterfaceItem(["link"], view)
+		item =     PortRecordViewSignalInterfaceItem(["link"], view)
 		recorder = FullRecorder()
 
 		item.Visit(recorder)
 
 		self.assertEqual([
-			("VisitPortViewSignalInterfaceItem",  item),
-			("VisitSymbol",                       view),
-			("VisitSimpleName",                   view.Name),
-			("DepartSimpleName",                  view.Name),
-			("DepartSymbol",                      view),
-			("DepartPortViewSignalInterfaceItem", item),
+			("VisitPortRecordViewSignalInterfaceItem",  item),
+			("VisitSymbol",                             view),
+			("VisitSimpleName",                         view.Name),
+			("DepartSimpleName",                        view.Name),
+			("DepartSymbol",                            view),
+			("DepartPortRecordViewSignalInterfaceItem", item),
 		], recorder.Events)
+
+	def test_View_Array(self) -> None:
+		"""``links : view (master) of buses``: parentheses around the mode view name, ``of`` before the subtype."""
+		for cls in (PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem):
+			with self.subTest(cls.__name__):
+				view =     ModeViewSymbol(SimpleName("master"))
+				subtype =  SimpleSubtypeSymbol(SimpleName("buses"))
+				item =     cls(["links"], view, subtype)
+				recorder = FullRecorder()
+
+				item.Visit(recorder)
+
+				self.assertEqual([
+					(f"Visit{cls.__name__}",  item),
+					("VisitLeftParenthesis",  item),
+					("VisitSymbol",           view),
+					("VisitSimpleName",       view.Name),
+					("DepartSimpleName",      view.Name),
+					("DepartSymbol",          view),
+					("VisitRightParenthesis", item),
+					("VisitOf",               item),
+					("VisitSymbol",           subtype),
+					("VisitSimpleName",       subtype.Name),
+					("DepartSimpleName",      subtype.Name),
+					("DepartSymbol",          subtype),
+					(f"Depart{cls.__name__}", item),
+				], recorder.Events)
 
 	def test_ParameterFile(self) -> None:
 		item =     ParameterFileInterfaceItem(["input"], SimpleSubtypeSymbol(SimpleName("text")))
@@ -168,30 +196,50 @@ class ModeViews(Testcase):
 		subtype =     SimpleSubtypeSymbol(SimpleName("bus_t"))
 		simple =      SimpleModeViewElement(["valid"], Mode.Out)
 		view =        ModeViewSymbol(SimpleName("request_master"))
-		composite =   CompositeModeViewElement(["request"], view)
+		composite =   RecordModeViewElement(["request"], view)
 		declaration = ModeViewDeclaration("master", subtype, [simple, composite])
 		recorder =    FullRecorder()
 
 		declaration.Visit(recorder)
 
 		self.assertEqual([
-			("VisitModeViewDeclaration",       declaration),
-			("VisitSymbol",                    subtype),
-			("VisitSimpleName",                subtype.Name),
-			("DepartSimpleName",               subtype.Name),
-			("DepartSymbol",                   subtype),
-			("VisitIs",                        declaration),
-			("VisitSimpleModeViewElement",     simple),
-			("VisitTerminator",                simple),
-			("DepartSimpleModeViewElement",    simple),
-			("VisitCompositeModeViewElement",  composite),
-			("VisitSymbol",                    view),
-			("VisitSimpleName",                view.Name),
-			("DepartSimpleName",               view.Name),
-			("DepartSymbol",                   view),
-			("VisitTerminator",                composite),
-			("DepartCompositeModeViewElement", composite),
-			("VisitEnd",                       declaration),
-			("VisitTerminator",                declaration),
-			("DepartModeViewDeclaration",      declaration),
+			("VisitModeViewDeclaration",    declaration),
+			("VisitSymbol",                 subtype),
+			("VisitSimpleName",             subtype.Name),
+			("DepartSimpleName",            subtype.Name),
+			("DepartSymbol",                subtype),
+			("VisitIs",                     declaration),
+			("VisitSimpleModeViewElement",  simple),
+			("VisitTerminator",             simple),
+			("DepartSimpleModeViewElement", simple),
+			("VisitRecordModeViewElement",  composite),
+			("VisitSymbol",                 view),
+			("VisitSimpleName",             view.Name),
+			("DepartSimpleName",            view.Name),
+			("DepartSymbol",                view),
+			("VisitTerminator",             composite),
+			("DepartRecordModeViewElement", composite),
+			("VisitEnd",                    declaration),
+			("VisitTerminator",             declaration),
+			("DepartModeViewDeclaration",   declaration),
+		], recorder.Events)
+
+	def test_CompositeElement_Array(self) -> None:
+		"""``lanes : view (lane_master);``: parentheses around the mode view name."""
+		view =      ModeViewSymbol(SimpleName("lane_master"))
+		composite = ArrayModeViewElement(["lanes"], view)
+		recorder =  FullRecorder()
+
+		composite.Visit(recorder)
+
+		self.assertEqual([
+			("VisitArrayModeViewElement",  composite),
+			("VisitLeftParenthesis",       composite),
+			("VisitSymbol",                view),
+			("VisitSimpleName",            view.Name),
+			("DepartSimpleName",           view.Name),
+			("DepartSymbol",               view),
+			("VisitRightParenthesis",      composite),
+			("VisitTerminator",            composite),
+			("DepartArrayModeViewElement", composite),
 		], recorder.Events)

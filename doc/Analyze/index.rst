@@ -279,6 +279,52 @@ A part, which can't be resolved, is reported where it fails as an
 :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
 mark 'rec.g'subtype' has no record element 'g'.``
 
+.. _analyze/modeviews:
+
+Mode Views
+----------
+
+With VHDL-2019, a port or a signal parameter may be declared with a mode view, which assigns a mode to each element of
+its composite type (IEEE Std 1076-2019, 6.5.2); a composite element of a mode view declaration names a mode view for
+the element. The declaration resolves the mode view name together with its type marks (the subtype indication after
+``of`` of a port or a parameter, the subtype of a mode view declaration) by the region declaring it
+(:meth:`DeclarativeRegionMixin.ResolveModeView <pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`): the
+mode view symbol references the mode view it denotes (:attr:`ModeViewSymbol.ModeView
+<pyVHDLModel.Symbol.ModeViewSymbol.ModeView>`).
+
+The attribute ``'converse`` of a mode view denotes the mode view with the converse modes (16.2.8, :attr:`Mode.Converse
+<pyVHDLModel.Base.Mode.Converse>`): ``in`` and ``out`` swap, ``buffer`` becomes ``in``, ``inout`` stays. It is an
+implicit, anonymous mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`): the analysis resolves ``V'converse``
+to a new converse of ``V`` (:meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`), whose
+elements are built once; a composite element of the converse references a converse of the element's mode view. The
+converse of a converse is a new converse two levels below the mode view declaration (:attr:`ModeViewMixin.Depth
+<pyVHDLModel.Interface.ModeViewMixin.Depth>`); it equals the mode view declaration, as mode views are equal by their
+mode view declaration and their direction. An alias of a mode view or of its converse references what its name denotes
+(:meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`): the alias of ``V'converse`` gives
+the converse a name. A mode view name is followed through aliases, so the mode view symbol references the effective
+mode view:
+
+.. code-block:: VHDL
+
+   view MasterView of StreamingIf is
+     Valid, Data : out;
+     Ack         : in;
+   end view;
+   alias SlaveView is MasterView'converse;     -- Name.Reference: MasterView.Converse(), depth 1
+   alias InView    is SlaveView;               -- Name.Reference: SlaveView
+
+   entity SPE is
+     port (
+       Input  : view InView;                   -- ModeView: the converse SlaveView references
+       Output : view MasterView;               -- ModeView: MasterView
+       Echo   : view SlaveView'converse        -- ModeView: its converse, depth 2, equal to MasterView
+     );
+   end entity;
+
+A mode view name, which doesn't denote a mode view or an alias of one, is an
+:exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`, e.g. ``Mode view 'R' doesn't denote a mode view (found:
+RecordType).``
+
 .. _analyze/genericmap:
 
 Generic Maps

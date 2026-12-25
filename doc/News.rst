@@ -6,6 +6,62 @@ News
 See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail release notes on every release.
 
 
+Version 0.48.0 (2026)
+*********************
+
+.. topic:: :gh:`v0.48.0 - unreleased <VHDL/pyVHDLModel/releases/v0.48.0>`
+
+   .. rubric:: New Features
+
+   * Mode views (VHDL-2019, IEEE Std 1076-2019, 6.5.2 and 16.2.8): a record mode view indication ``view V [of T]``
+     and an array mode view indication ``view (V) of T`` are classes of their own:
+     :class:`~pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem`,
+     :class:`~pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem`,
+     :class:`~pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem` and
+     :class:`~pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem` (new) with their single declarations, an
+     element record mode view indication ``b : view V;`` and an element array mode view indication ``b : view (V);``
+     are :class:`~pyVHDLModel.Interface.RecordModeViewElement` and :class:`~pyVHDLModel.Interface.ArrayModeViewElement`
+     (new). A port or a signal parameter takes the subtype indication after ``of`` (``subtypeIndication``) after
+     ``modeViewIndication``; it is the object's :attr:`~pyVHDLModel.Object.Obj.Subtype` (``None`` without ``of``), so
+     ``p'subtype`` of such a port denotes it. The mode view name is a field of its own
+     (:class:`~pyVHDLModel.Interface.ModeViewIndicationMixin`, new). The walks enclose the mode view name of an array
+     mode view indication by :meth:`~pyVHDLModel.Visitor.Visitor.VisitLeftParenthesis` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitRightParenthesis` and emit :meth:`~pyVHDLModel.Visitor.Visitor.VisitOf`
+     before the subtype indication, the VHDL writer writes both. The analysis resolves the mode view names of ports,
+     parameters and composite elements (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView`, new):
+     ``V'converse`` denotes a new converse of the mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`,
+     :meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`, new), whose elements have the
+     converse modes; aliases are followed, so a mode view name references the effective mode view; the name of
+     ``alias A is V'converse;`` is resolved to the converse. Mode view declarations and converses share the interface
+     of :class:`~pyVHDLModel.Interface.ModeViewMixin` (new): elements, subtype, the mode view declaration behind the
+     mode view, the depth below it, and equality by the mode view declaration and the direction
+     (``V'converse'converse == V``).
+     New :attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>` and
+     :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+   * :attr:`Symbol.PossibleReferences <pyVHDLModel.Symbol.Symbol.PossibleReferences>` (new): the kinds of language
+     entities a symbol's name may reference.
+
+   .. rubric:: Breaking Changes
+
+   * ``PortViewSignalInterfaceItem``, ``ParameterViewSignalInterfaceItem``, ``CompositeModeViewElement``,
+     ``SinglePortViewSignalDeclaration`` and ``SingleParameterViewSignalDeclaration`` are abstract: construct the record
+     or array class. Their visitor events (e.g. ``VisitPortViewSignalInterfaceItem``) are replaced by the events of the
+     new classes (e.g. ``VisitPortRecordViewSignalInterfaceItem``). ``Subtype`` of a port or a signal parameter with a
+     mode view is the subtype indication after ``of``, no longer the mode view name: use ``ModeViewIndication``.
+
+   .. rubric:: Changes
+
+   * :class:`~pyVHDLModel.Interface.SimpleModeViewElement` raises :exc:`ValueError` for ``Mode.Default`` and
+     ``Mode.Linkage`` (IEEE Std 1076-2019, 6.5.2), :exc:`TypeError` for another type than
+     :class:`~pyVHDLModel.Base.Mode`; the VHDL writer no longer checks the mode.
+   * An array mode view indication requires the subtype indication after ``of``: ``None`` raises :exc:`ValueError`.
+
+   .. rubric:: Bug Fixes
+
+   * A mode view declaration is indexed in the namespace of its declarative region, so a name can denote it, e.g.
+     imported by ``use work.p.all;``.
+
+
 Version 0.47.0 (2026)
 *********************
 

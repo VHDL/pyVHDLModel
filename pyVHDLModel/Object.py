@@ -82,7 +82,7 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 	_OBJECT_KEYWORD:               ClassVar[tuple[ReservedWord, ...]]         #: The reserved words introducing this object class.
 	_USABLE_IN_OWN_INTERFACE_LIST: ClassVar[bool] =                     True  #: Usable by a name in its own interface list.
 
-	_subtype:      Symbol            #: Reference to the object's subtype.
+	_subtype:      Nullable[Symbol]  #: Reference to the object's subtype, or ``None`` if none was given.
 	_objectVertex: Nullable[Vertex]  #: The vertex representing this object in the design's object graph.
 
 	def __init__(self, identifiers: Iterable[str], subtype: Symbol, documentation: Nullable[str] = None, parent: Nullable[ModelEntity] = None) -> None:
@@ -90,7 +90,8 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		Initializes an object.
 
 		:param identifiers:   A list of identifiers.
-		:param subtype:       Reference to the object's subtype.
+		:param subtype:       Reference to the object's subtype, or ``None`` if none was given (a port or a signal
+		                      parameter declared with a mode view without subtype indication).
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -101,16 +102,18 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		CopyMixin.__init__(self)
 
 		self._subtype = subtype
-		subtype.Parent = self
+		if subtype is not None:
+			subtype.Parent = self
 
 		self._objectVertex = None
 
 	@readonly
-	def Subtype(self) -> Symbol:
+	def Subtype(self) -> Nullable[Symbol]:
 		"""
 		Read-only property to access the subtype (:attr:`_subtype`).
 
-		:returns: The subtype.
+		:returns: The subtype, or ``None`` if not set (a port or a signal parameter declared with a mode view without
+		          subtype indication).
 		"""
 		return self._subtype
 

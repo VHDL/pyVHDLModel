@@ -1,4 +1,4 @@
-.. _vhdlmodel-seqstm:
+.. _VHDLMODEL/SequentialStatements:
 
 Sequential Statements
 #####################
@@ -31,14 +31,14 @@ Sequential Statements
                          pyVHDLModel.Sequential.NullStatement
    :parts: 1
 
-.. _vhdlmodel-seq-assignments:
+.. _VHDLMODEL/SequentialStatements/Assignments:
 
 Assignments
 ***********
 
 
 
-.. _vhdlmodel-seq-signalassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment:
 
 Signal Assignment
 =================
@@ -52,7 +52,7 @@ Signal Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SequentialSignalAssignment
 
 
-.. _vhdlmodel-seq-simplesignalassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/SimpleSignalAssignment:
 
 Simple Signal Assignment
 ------------------------
@@ -66,7 +66,7 @@ Simple Signal Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SequentialSimpleSignalAssignment
 
 
-.. _vhdlmodel-seq-conditionalsignalassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/ConditionalSignalAssignment:
 
 Conditional Signal Assignment
 -----------------------------
@@ -80,7 +80,7 @@ Conditional Signal Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SequentialConditionalSignalAssignment
 
 
-.. _vhdlmodel-seq-selectedsignalassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/SelectedSignalAssignment:
 
 Selected Signal Assignment
 --------------------------
@@ -94,7 +94,7 @@ Selected Signal Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SequentialSelectedSignalAssignment
 
 
-.. _vhdlmodel-signalforceassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/SignalForceAssignment:
 
 Signal Force Assignment
 -----------------------
@@ -108,7 +108,7 @@ Signal Force Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SignalForceAssignment
 
 
-.. _vhdlmodel-signalreleaseassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/SignalReleaseAssignment:
 
 Signal Release Assignment
 -------------------------
@@ -122,7 +122,7 @@ Signal Release Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SignalReleaseAssignment
 
 
-.. _vhdlmodel-variableassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/VariableAssignment:
 
 Variable Assignment
 ===================
@@ -136,7 +136,7 @@ Variable Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SequentialVariableAssignment
 
 
-.. _vhdlmodel-seq-conditionalvariableassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/VariableAssignment/ConditionalVariableAssignment:
 
 Conditional Variable Assignment
 -------------------------------
@@ -150,7 +150,7 @@ Conditional Variable Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SequentialConditionalVariableAssignment
 
 
-.. _vhdlmodel-seq-selectedvariableassignment:
+.. _VHDLMODEL/SequentialStatements/Assignments/VariableAssignment/SelectedVariableAssignment:
 
 Selected Variable Assignment
 ----------------------------
@@ -164,12 +164,12 @@ Selected Variable Assignment
 .. condensed-class:: pyVHDLModel.Sequential.SequentialSelectedVariableAssignment
 
 
-.. _vhdlmodel-branching:
+.. _VHDLMODEL/SequentialStatements/Branching:
 
 Branching
 *********
 
-.. _vhdlmodel-ifstatement:
+.. _VHDLMODEL/SequentialStatements/Branching/IfStatement:
 
 If Statement
 ============
@@ -183,7 +183,7 @@ If Statement
 .. condensed-class:: pyVHDLModel.Sequential.IfStatement
 
 
-.. _vhdlmodel-casestatement:
+.. _VHDLMODEL/SequentialStatements/Branching/CaseStatement:
 
 Case Statement
 ==============
@@ -197,12 +197,12 @@ Case Statement
 .. condensed-class:: pyVHDLModel.Sequential.CaseStatement
 
 
-.. _vhdlmodel-loops:
+.. _VHDLMODEL/SequentialStatements/Loops:
 
 Loops
 *****
 
-.. _vhdlmodel-endlessloop:
+.. _VHDLMODEL/SequentialStatements/Loops/EndlessLoop:
 
 Endless Loop
 ============
@@ -216,7 +216,7 @@ Endless Loop
 .. condensed-class:: pyVHDLModel.Sequential.EndlessLoopStatement
 
 
-.. _vhdlmodel-forloop:
+.. _VHDLMODEL/SequentialStatements/Loops/ForLoop:
 
 For Loop
 ========
@@ -230,7 +230,7 @@ For Loop
 .. condensed-class:: pyVHDLModel.Sequential.ForLoopStatement
 
 
-.. _vhdlmodel-whileloop:
+.. _VHDLMODEL/SequentialStatements/Loops/WhileLoop:
 
 While Loop
 ==========
@@ -244,7 +244,7 @@ While Loop
 .. condensed-class:: pyVHDLModel.Sequential.WhileLoopStatement
 
 
-.. _vhdlmodel-nextstatement:
+.. _VHDLMODEL/SequentialStatements/Loops/NextStatement:
 
 Next Statement
 ==============
@@ -258,7 +258,7 @@ Next Statement
 .. condensed-class:: pyVHDLModel.Sequential.NextStatement
 
 
-.. _vhdlmodel-exitstatement:
+.. _VHDLMODEL/SequentialStatements/Loops/ExitStatement:
 
 Exit Statement
 ==============
@@ -272,13 +272,13 @@ Exit Statement
 .. condensed-class:: pyVHDLModel.Sequential.ExitStatement
 
 
-.. _vhdlmodel-reporting:
+.. _VHDLMODEL/SequentialStatements/Reporting:
 
 Reporting
 *********
 
 
-.. _vhdlmodel-seq-reportstatement:
+.. _VHDLMODEL/SequentialStatements/Reporting/ReportStatement:
 
 Report Statement
 ================
@@ -292,7 +292,7 @@ Report Statement
 .. condensed-class:: pyVHDLModel.Sequential.SequentialReportStatement
 
 
-.. _vhdlmodel-seq-assertstatement:
+.. _VHDLMODEL/SequentialStatements/Reporting/AssertStatement:
 
 Assert Statement
 ================
@@ -306,7 +306,7 @@ Assert Statement
 .. condensed-class:: pyVHDLModel.Sequential.SequentialAssertStatement
 
 
-.. _vhdlmodel-seq-procedurecall:
+.. _VHDLMODEL/SequentialStatements/ProcedureCall:
 
 Procedure Call
 **************
@@ -320,7 +320,7 @@ Procedure Call
 .. condensed-class:: pyVHDLModel.Sequential.SequentialProcedureCall
 
 
-.. _vhdlmodel-waitstatement:
+.. _VHDLMODEL/SequentialStatements/WaitStatement:
 
 Wait Statement
 **************
@@ -334,7 +334,7 @@ Wait Statement
 .. condensed-class:: pyVHDLModel.Sequential.WaitStatement
 
 
-.. _vhdlmodel-returnstatement:
+.. _VHDLMODEL/SequentialStatements/ReturnStatement:
 
 Return Statement
 ****************
@@ -348,7 +348,7 @@ Return Statement
 .. condensed-class:: pyVHDLModel.Sequential.ReturnStatement
 
 
-.. _vhdlmodel-nullstatement:
+.. _VHDLMODEL/SequentialStatements/NullStatement:
 
 Null Statement
 **************

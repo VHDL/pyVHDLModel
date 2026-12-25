@@ -30,12 +30,13 @@ abstract literals (e.g. ``16#FF#`` becomes ``255``) are not preserved.
 The writer formats names, symbols, literals, expressions, association items, subtype indications, object
 declarations, interface items, component declarations, mode view declarations, type and subtype declarations, alias
 declarations, attribute declarations and attribute specifications, subprograms, subprogram instantiations and protected
-types (:ref:`WRITER/declarations`), context items, design units and documents (:ref:`WRITER/designunits`),
+types (:ref:`WRITER/Declarations`), context items, design units and documents (:ref:`WRITER/DesignUnits`),
 concurrent signal assignments, concurrent procedure calls, concurrent assertions, processes, instantiations, block
-statements and generate statements (:ref:`WRITER/concurrent`), and sequential statements (:ref:`WRITER/sequential`).
+statements and generate statements (:ref:`WRITER/ConcurrentStatements`), and sequential statements
+(:ref:`WRITER/SequentialStatements`).
 
 
-.. _WRITER/visitor:
+.. _WRITER/Visitor:
 
 Visitor
 *******
@@ -44,13 +45,13 @@ The writer is a :class:`~pyVHDLModel.Visitor.Visitor`. A model element walks its
 (:meth:`~pyVHDLModel.Base.ModelEntity.Visit`): it reports ``Visit<Class>`` to the visitor, walks its children in source
 order and reports ``Depart<Class>``. A token between two parts, which is not a model element itself, is reported by an
 event named after the token, e.g. ``VisitArrow`` for ``=>``. A separator is reported by an event named after the list
-it separates, so the writer can lay out each kind of list on its own (see :ref:`WRITER/separators`). A part of an
-element, which is not a model element itself, is reported by an event pair named after its production in
+it separates, so the writer can lay out each kind of list on its own (see :ref:`WRITER/SeparatorsAndParentheses`). A
+part of an element, which is not a model element itself, is reported by an event pair named after its production in
 IEEE Std 1076-2008, e.g. ``VisitGenericClause`` and ``DepartGenericClause`` around the generics of a component. The
 ``end`` of an element and the semicolon ending a declaration, a statement, a context item or a design unit are reported
-by ``VisitEnd`` and ``VisitTerminator`` before ``Depart<Class>`` (see :ref:`WRITER/ends`). The writer appends the text
-of each event to a buffer, which :meth:`~pyVHDLModel.Formatting.VHDL.VHDLWriter.Format` returns. A parser's subclass
-of a model class inherits the walk of that model class, so it's written like that model class.
+by ``VisitEnd`` and ``VisitTerminator`` before ``Depart<Class>`` (see :ref:`WRITER/EndsAndTerminators`). The writer
+appends the text of each event to a buffer, which :meth:`~pyVHDLModel.Formatting.VHDL.VHDLWriter.Format` returns. A
+parser's subclass of a model class inherits the walk of that model class, so it's written like that model class.
 
 An element of a class without a walk of its own raises :exc:`NotImplementedError` when it is visited. The writer raises
 :exc:`~pyVHDLModel.Exception.VHDLWriterError` for an element without VHDL notation, e.g. a string literal containing a
@@ -80,7 +81,7 @@ needs:
        self._identifiers.append(name.Identifier)
 
 
-.. _WRITER/style:
+.. _WRITER/FormattingOptions:
 
 Formatting Options
 ******************
@@ -130,7 +131,7 @@ Formatting Options
    writer = VHDLWriter(VHDLStyle(KeywordCase.Upper, IndentStyle.SmartTabs))
 
 
-.. _WRITER/style/lists:
+.. _WRITER/FormattingOptions/ListLayout:
 
 List Layout
 ===========
@@ -228,7 +229,7 @@ are ``AssociationListStyle(NewLine.Remove, NewLine.Remove, NewLine.Remove)``. Se
    );
 
 
-.. _WRITER/separators:
+.. _WRITER/SeparatorsAndParentheses:
 
 Separators and Parentheses
 **************************
@@ -245,7 +246,7 @@ Each list reports the separator between two of its items by an event named after
    * - ``VisitInterfaceListSeparator``
      - ``;``
      - generic clause, port clause, formal parameter list
-     - by the construct's list style (:ref:`WRITER/style/lists`), by default ``;`` and a new line
+     - by the construct's list style (:ref:`WRITER/FormattingOptions/ListLayout`), by default ``;`` and a new line
    * - ``VisitAssociationListSeparator``
      - ``,``
      - associations of a parenthesis name, generic and port map aspects, actual parameters of a procedure call
@@ -277,7 +278,7 @@ architecture name of an entity aspect, the parameter expression of an attribute 
 name.
 
 
-.. _WRITER/ends:
+.. _WRITER/EndsAndTerminators:
 
 Ends and Terminators
 ********************
@@ -287,7 +288,7 @@ design unit reports ``VisitTerminator`` for its semicolon; both come before ``De
 ``end`` are the class constant ``_END_KEYWORDS`` of the element's class, e.g. ``(ReservedWord.Package,
 ReservedWord.Body)`` of :class:`~pyVHDLModel.DesignUnit.PackageBody`; the class constant ``_END_KEYWORDS_OPTIONAL``
 is ``True``, where they are optional (design units and subprogram bodies). The writer writes them by the options
-``endKeyword`` and ``endName`` (:ref:`WRITER/style`):
+``endKeyword`` and ``endName`` (:ref:`WRITER/FormattingOptions`):
 
 .. code-block:: VHDL
 
@@ -307,7 +308,7 @@ A subprogram reports ``VisitEnd`` whether it's written as a body or as a declara
 block configuration and a component configuration end with ``end for;``, which has no name.
 
 
-.. _WRITER/parentheses:
+.. _WRITER/Parentheses:
 
 Parentheses
 ***********
@@ -365,14 +366,15 @@ Examples:
   too: ``a - (-1)``
 
 
-.. _WRITER/declarations:
+.. _WRITER/Declarations:
 
 Declarations
 ************
 
 A declaration is written on its own line, indented by its nesting level, and ends with a newline. A declaration
 containing other items (e.g. a component declaration) writes each item on its own line, indented one level deeper, and
-ends with ``end``, the reserved word of the declaration and, by default, its identifier (:ref:`WRITER/ends`):
+ends with ``end``, the reserved word of the declaration and, by default, its identifier
+(:ref:`WRITER/EndsAndTerminators`):
 
 .. code-block:: VHDL
 
@@ -406,7 +408,7 @@ Object declarations
 
 Interface items
    By default, each item of a generic clause or a port clause is written on its own line
-   (:ref:`WRITER/style/lists`); the items are separated by semicolons.
+   (:ref:`WRITER/FormattingOptions/ListLayout`); the items are separated by semicolons.
    A clause without items is not written. Generic constants and ports are written without an object class reserved word
    (``BITS : positive``, ``clk : in bit``), parameters with one (``signal clk : in bit``). An item with
    :attr:`Mode.Default <pyVHDLModel.Base.Mode.Default>` is written without a mode. Ports and parameters with a mode view
@@ -456,7 +458,7 @@ Protected types
 Documentation comments of the model (:attr:`~pyVHDLModel.Base.DocumentedEntityMixin.Documentation`) are not written.
 
 
-.. _WRITER/designunits:
+.. _WRITER/DesignUnits:
 
 Design Units
 ************
@@ -486,15 +488,15 @@ use clauses and context references), followed by a blank line.
    end architecture rtl;
 
 Entities, architectures, packages, package bodies, package instantiations, context declarations and configurations are
-written with ``end`` and, by default, the reserved words of the design unit and its identifier (:ref:`WRITER/ends`).
-An entity without statements has no ``begin``.
+written with ``end`` and, by default, the reserved words of the design unit and its identifier
+(:ref:`WRITER/EndsAndTerminators`). An entity without statements has no ``begin``.
 
 A configuration writes its block configuration, nested block configurations and component configurations, each ending
 with ``end for;``. A binding indication (``use entity work.sub(rtl)``) and its map aspects are indented one level deeper
 than its component configuration; by default, each association of a map aspect is written on its own line.
 
 
-.. _WRITER/concurrent:
+.. _WRITER/ConcurrentStatements:
 
 Concurrent Statements
 *********************
@@ -550,7 +552,7 @@ Generate statements
    end generate gen;
 
 
-.. _WRITER/sequential:
+.. _WRITER/SequentialStatements:
 
 Sequential Statements
 *********************

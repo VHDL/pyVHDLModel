@@ -1,4 +1,4 @@
-.. _datastruct/hierarchygraph:
+.. _STRUCT/HierarchyGraph:
 
 Hierarchy Graph
 ###############

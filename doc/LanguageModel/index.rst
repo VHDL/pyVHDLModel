@@ -1,4 +1,4 @@
-.. _vhdlmodel:
+.. _VHDLMODEL:
 
 VHDL Language Model
 ###################

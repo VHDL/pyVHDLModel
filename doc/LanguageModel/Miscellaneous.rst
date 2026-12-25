@@ -1,4 +1,4 @@
-.. _vhdlmodel-misc:
+.. _VHDLMODEL/ConceptsNotDefinedByVHDL:
 
 Concepts not defined by VHDL
 ############################
@@ -18,7 +18,7 @@ specific to the implementer. This chapter will cover these parts.
    :parts: 1
 
 
-.. _vhdlmodel-design:
+.. _VHDLMODEL/ConceptsNotDefinedByVHDL/Design:
 
 Design
 ******
@@ -46,7 +46,7 @@ that kind and name from all libraries as a :class:`tuple`. Each design unit refe
 .. condensed-class:: pyVHDLModel.Design
 
 
-.. _vhdlmodel-library:
+.. _VHDLMODEL/ConceptsNotDefinedByVHDL/Library:
 
 Library
 *******
@@ -61,7 +61,7 @@ is a *primary* design unit like: :class:`~pyVHDLModel.DesignUnit.Configuration`,
 .. condensed-class:: pyVHDLModel.Library
 
 
-.. _vhdlmodel-document:
+.. _VHDLMODEL/ConceptsNotDefinedByVHDL/Document:
 
 Document
 ********

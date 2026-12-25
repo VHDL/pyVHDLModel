@@ -1,4 +1,4 @@
-.. _vhdlmodel-constm:
+.. _VHDLMODEL/ConcurrentStatements:
 
 Concurrent Statements
 #####################
@@ -23,7 +23,7 @@ Concurrent Statements
                          pyVHDLModel.Concurrent.ConcurrentProcedureCall
    :parts: 1
 
-.. _vhdlmodel-con-assertstatement:
+.. _VHDLMODEL/ConcurrentStatements/AssertStatement:
 
 Assert Statement
 ****************
@@ -37,7 +37,7 @@ Assert Statement
 .. condensed-class:: pyVHDLModel.Concurrent.ConcurrentAssertStatement
 
 
-.. _vhdlmodel-con-signalassignment:
+.. _VHDLMODEL/ConcurrentStatements/SignalAssignment:
 
 Signal Assignment
 *****************
@@ -50,7 +50,7 @@ Signal Assignment
 
 .. condensed-class:: pyVHDLModel.Concurrent.ConcurrentSignalAssignment
 
-.. _vhdlmodel-con-simplesignalassignment:
+.. _VHDLMODEL/ConcurrentStatements/SignalAssignment/SimpleSignalAssignment:
 
 Simple Signal Assignment
 ========================
@@ -64,7 +64,7 @@ Simple Signal Assignment
 .. condensed-class:: pyVHDLModel.Concurrent.ConcurrentSimpleSignalAssignment
 
 
-.. _vhdlmodel-con-selectedsignalassignment:
+.. _VHDLMODEL/ConcurrentStatements/SignalAssignment/SelectedSignalAssignment:
 
 Selected Signal Assignment
 ==========================
@@ -78,7 +78,7 @@ Selected Signal Assignment
 .. condensed-class:: pyVHDLModel.Concurrent.ConcurrentSelectedSignalAssignment
 
 
-.. _vhdlmodel-con-conditionalsignalassignment:
+.. _VHDLMODEL/ConcurrentStatements/SignalAssignment/ConditionalSignalAssignment:
 
 Conditional Signal Assignment
 =============================
@@ -92,7 +92,7 @@ Conditional Signal Assignment
 .. condensed-class:: pyVHDLModel.Concurrent.ConcurrentConditionalSignalAssignment
 
 
-.. _vhdlmodel-con-blockstatement:
+.. _VHDLMODEL/ConcurrentStatements/ConcurrentBlockStatement:
 
 Concurrent Block Statement
 **************************
@@ -106,7 +106,7 @@ Concurrent Block Statement
 .. condensed-class:: pyVHDLModel.Concurrent.ConcurrentBlockStatement
 
 
-.. _vhdlmodel-instantiations:
+.. _VHDLMODEL/ConcurrentStatements/Instantiations:
 
 Instantiations
 **************
@@ -116,7 +116,7 @@ Instantiations
    Write documentation.
 
 
-.. _vhdlmodel-entityinstantiation:
+.. _VHDLMODEL/ConcurrentStatements/Instantiations/EntityInstantiation:
 
 Entity Instantiation
 ====================
@@ -130,7 +130,7 @@ Entity Instantiation
 .. condensed-class:: pyVHDLModel.Concurrent.EntityInstantiation
 
 
-.. _vhdlmodel-componentinstantiation:
+.. _VHDLMODEL/ConcurrentStatements/Instantiations/ComponentInstantiation:
 
 Component Instantiation
 =======================
@@ -144,7 +144,7 @@ Component Instantiation
 .. condensed-class:: pyVHDLModel.Concurrent.ComponentInstantiation
 
 
-.. _vhdlmodel-configurationinstantiation:
+.. _VHDLMODEL/ConcurrentStatements/Instantiations/ConfigurationInstantiation:
 
 Configuration Instantiation
 ===========================
@@ -158,12 +158,12 @@ Configuration Instantiation
 .. condensed-class:: pyVHDLModel.Concurrent.ConfigurationInstantiation
 
 
-.. _vhdlmodel-generates:
+.. _VHDLMODEL/ConcurrentStatements/GenerateStatements:
 
 Generate Statements
 *******************
 
-.. _vhdlmodel-ifgenerate:
+.. _VHDLMODEL/ConcurrentStatements/GenerateStatements/IfGenerate:
 
 If Generate
 ===========
@@ -177,7 +177,7 @@ If Generate
 .. condensed-class:: pyVHDLModel.Concurrent.IfGenerateStatement
 
 
-.. _vhdlmodel-casegenerate:
+.. _VHDLMODEL/ConcurrentStatements/GenerateStatements/CaseGenerate:
 
 Case Generate
 =============
@@ -191,7 +191,7 @@ Case Generate
 .. condensed-class:: pyVHDLModel.Concurrent.CaseGenerateStatement
 
 
-.. _vhdlmodel-forgenerate:
+.. _VHDLMODEL/ConcurrentStatements/GenerateStatements/ForGenerate:
 
 For Generate
 ============
@@ -205,7 +205,7 @@ For Generate
 .. condensed-class:: pyVHDLModel.Concurrent.ForGenerateStatement
 
 
-.. _vhdlmodel-con-procedurecall:
+.. _VHDLMODEL/ConcurrentStatements/ProcedureCall:
 
 Procedure Call
 **************
@@ -219,7 +219,7 @@ Procedure Call
 .. condensed-class:: pyVHDLModel.Concurrent.ConcurrentProcedureCall
 
 
-.. _vhdlmodel-process:
+.. _VHDLMODEL/ConcurrentStatements/Process:
 
 Process
 *******

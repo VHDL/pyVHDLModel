@@ -1,4 +1,4 @@
-.. _vhdlmodel-subprog:
+.. _VHDLMODEL/SubprogramDeclarations:
 
 Subprogram Declarations
 #######################
@@ -65,7 +65,7 @@ implicitly declared operations of a type are declarations.
 .. condensed-class:: pyVHDLModel.Subprogram.SubprogramBodyMixin
 
 
-.. _vhdlmodel-procedures:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures:
 
 Procedures
 **********
@@ -80,7 +80,7 @@ Procedures
 
 
 
-.. _vhdlmodel-procedure:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures/Procedure:
 
 Procedure
 =========
@@ -98,7 +98,7 @@ Procedure
 .. condensed-class:: pyVHDLModel.Subprogram.ProcedureBody
 
 
-.. _vhdlmodel-procedureinstantiation:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures/ProcedureInstantiation:
 
 Procedure Instantiation
 =======================
@@ -109,7 +109,7 @@ Procedure Instantiation
 
 
 
-.. _vhdlmodel-proceduremethod:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures/ProcedureAsMethod:
 
 Procedure as Method
 ===================
@@ -123,7 +123,7 @@ Procedure as Method
 .. condensed-class:: pyVHDLModel.Subprogram.ProcedureMethodBody
 
 
-.. _vhdlmodel-sub-genericprocedure:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures/GenericProcedure:
 
 Generic Procedure
 =================
@@ -132,11 +132,11 @@ A generic procedure is a *regular* procedure.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-genericprocedure` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericProcedureInterfaceItem` for details.
 
 
 
-.. _vhdlmodel-functions:
+.. _VHDLMODEL/SubprogramDeclarations/Functions:
 
 Functions
 *********
@@ -153,7 +153,7 @@ Functions
 
 
 
-.. _vhdlmodel-function:
+.. _VHDLMODEL/SubprogramDeclarations/Functions/Function:
 
 Function
 ========
@@ -187,7 +187,7 @@ Operator
 .. condensed-class:: pyVHDLModel.Subprogram.OperatorBody
 
 
-.. _vhdlmodel-functioninstantiation:
+.. _VHDLMODEL/SubprogramDeclarations/Functions/FunctionInstantiation:
 
 Function Instantiation
 ======================
@@ -198,7 +198,7 @@ Function Instantiation
 
 
 
-.. _vhdlmodel-functionmethod:
+.. _VHDLMODEL/SubprogramDeclarations/Functions/FunctionAsMethod:
 
 Function as Method
 ==================
@@ -212,7 +212,7 @@ Function as Method
 .. condensed-class:: pyVHDLModel.Subprogram.FunctionMethodBody
 
 
-.. _vhdlmodel-sub-genericfunction:
+.. _VHDLMODEL/SubprogramDeclarations/Functions/GenericFunction:
 
 Generic Function
 ================
@@ -221,10 +221,10 @@ A generic function is a *regular* function.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-genericfunction` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericFunctionInterfaceItem` for details.
 
 
-.. _vhdlmodel-signature:
+.. _VHDLMODEL/SubprogramDeclarations/Signatures:
 
 Signatures
 **********

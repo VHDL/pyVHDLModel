@@ -1,4 +1,4 @@
-.. _analyze:
+.. _ANALYZE:
 
 Analyze
 #######
@@ -279,7 +279,7 @@ A part, which can't be resolved, is reported where it fails as an
 :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
 mark 'rec.g'subtype' has no record element 'g'.``
 
-.. _analyze/modeviews:
+.. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/ModeViews:
 
 Mode Views
 ----------
@@ -325,7 +325,7 @@ A mode view name, which doesn't denote a mode view or an alias of one, is an
 :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`, e.g. ``Mode view 'R' doesn't denote a mode view (found:
 RecordType).``
 
-.. _analyze/genericmap:
+.. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps:
 
 Generic Maps
 ------------
@@ -333,8 +333,8 @@ Generic Maps
 A package instantiation is equivalent to a generic-mapped package: the declarations of the uninstantiated package, whose
 names mean what they mean in the uninstantiated package, except that a generic denotes its actual (IEEE Std 1076-2008,
 4.9 and 6.5.6.2). The model copies the generics and the declarations depending on a generic into the package
-instantiation and shares the others (:ref:`analyze/genericcopies`); it keeps the actual of each generic
-(:attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>`).
+instantiation and shares the others (:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`); it keeps the actual
+of each generic (:attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>`).
 
 When :meth:`~pyVHDLModel.Design.ResolveTypeMarks` reaches a package instantiation, the instantiation associates the
 generics with the generic associations of its generic map aspect (:meth:`PackageInstantiation.ResolveReferences
@@ -435,7 +435,7 @@ instantiation: ``float_generic_pkg`` declares the generic package ``fixed_pkg``,
 A generic map aspect, which doesn't fit the generics, is reported as :exc:`~pyVHDLModel.Exception.GenericMapWarning`,
 e.g. ``Generic 'T' of package instantiation 'p' has no actual.``; the generic has no actual then.
 
-.. _analyze/genericcopies:
+.. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies:
 
 Generic Copies
 --------------

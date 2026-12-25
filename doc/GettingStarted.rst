@@ -1,4 +1,4 @@
-.. _GettingStarted:
+.. _GETTINGSTARTED:
 
 Getting Started
 ###############

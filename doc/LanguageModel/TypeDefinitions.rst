@@ -1,4 +1,4 @@
-.. _vhdlmodel-types:
+.. _VHDLMODEL/TypeDeclarations:
 
 Type Declarations
 #################
@@ -23,12 +23,12 @@ VHDL has types (also called a base type) and subtypes. The following shows VHDL'
    :parts: 1
 
 
-.. _vhdlmodel-scalartypes:
+.. _VHDLMODEL/TypeDeclarations/ScalarTypes:
 
 Scalar Types
 ************
 
-.. _vhdlmodel-enumeratedtypes:
+.. _VHDLMODEL/TypeDeclarations/ScalarTypes/Enumeration:
 
 Enumeration
 ===========
@@ -42,7 +42,7 @@ Enumeration
 .. condensed-class:: pyVHDLModel.Type.EnumeratedType
 
 
-.. _vhdlmodel-integertypes:
+.. _VHDLMODEL/TypeDeclarations/ScalarTypes/Integer:
 
 Integer
 =======
@@ -56,7 +56,7 @@ Integer
 .. condensed-class:: pyVHDLModel.Type.IntegerType
 
 
-.. _vhdlmodel-realtypes:
+.. _VHDLMODEL/TypeDeclarations/ScalarTypes/Real:
 
 Real
 ====
@@ -70,7 +70,7 @@ Real
 .. condensed-class:: pyVHDLModel.Type.RealType
 
 
-.. _vhdlmodel-physicaltypes:
+.. _VHDLMODEL/TypeDeclarations/ScalarTypes/Physical:
 
 Physical
 ========
@@ -84,12 +84,12 @@ Physical
 .. condensed-class:: pyVHDLModel.Type.PhysicalType
 
 
-.. _vhdlmodel-compositetypes:
+.. _VHDLMODEL/TypeDeclarations/CompositeTypes:
 
 Composite Types
 ***************
 
-.. _vhdlmodel-arraytypes:
+.. _VHDLMODEL/TypeDeclarations/CompositeTypes/Array:
 
 Array
 =====
@@ -103,7 +103,7 @@ Array
 .. condensed-class:: pyVHDLModel.Type.ArrayType
 
 
-.. _vhdlmodel-recordtypes:
+.. _VHDLMODEL/TypeDeclarations/CompositeTypes/Record:
 
 Record
 ======
@@ -117,7 +117,7 @@ Record
 .. condensed-class:: pyVHDLModel.Type.RecordType
 
 
-.. _vhdlmodel-protectedtypes:
+.. _VHDLMODEL/TypeDeclarations/Protected:
 
 Protected
 *********
@@ -136,7 +136,7 @@ Protected
 .. condensed-class:: pyVHDLModel.Type.ProtectedTypeBody
 
 
-.. _vhdlmodel-accesstypes:
+.. _VHDLMODEL/TypeDeclarations/Access:
 
 Access
 ******
@@ -150,7 +150,7 @@ Access
 .. condensed-class:: pyVHDLModel.Type.AccessType
 
 
-.. _vhdlmodel-filetypes:
+.. _VHDLMODEL/TypeDeclarations/File:
 
 File
 ****

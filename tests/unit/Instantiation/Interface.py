@@ -42,7 +42,7 @@ from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, Package
 from pyVHDLModel.Expression  import IntegerLiteral
 from pyVHDLModel.Subprogram  import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Interface   import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
-                                    RecordModeViewElement, ArrayModeViewElement, ConverseModeView, \
+                                    RecordModeViewElement, ArrayModeViewElement, ConverseModeView, ModeViewMixin, \
                                     PortInterfaceItemMixin, PortSignalInterfaceItem, PortSimpleSignalInterfaceItem, \
                                     PortViewSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
                                     PortArrayViewSignalInterfaceItem, ParameterSignalInterfaceItem, \
@@ -106,9 +106,14 @@ class ModeViewDeclarations(Testcase):
 		]
 		modeView = ModeViewDeclaration("MyView", subtype, elements)
 
+		self.assertIsInstance(modeView, ModeViewMixin)
 		self.assertEqual("MyView", modeView.Identifier)
 		self.assertIs(subtype, modeView.Subtype)
+		self.assertIs(modeView, modeView.Declaration)
+		self.assertEqual(0, modeView.Depth)
 		self.assertEqual(2, len(modeView.Elements))
+		for element in modeView.Elements:
+			self.assertIs(modeView, element.Parent)
 
 		a, b = modeView.Elements
 		self.assertIsInstance(a, SimpleModeViewElement)
@@ -164,7 +169,10 @@ class ModeViewDeclarations(Testcase):
 		converse = modeView.Converse
 
 		self.assertIsInstance(converse, ConverseModeView)
+		self.assertIsInstance(converse, ModeViewMixin)
 		self.assertIs(modeView, converse.Parent)
+		self.assertIs(modeView, converse.Declaration)
+		self.assertEqual(1, converse.Depth)
 		self.assertIs(modeView, converse.Converse)
 		self.assertIs(subtype, converse.Subtype)
 		self.assertEqual("view V'converse of R?: a, b, c, d", str(converse))

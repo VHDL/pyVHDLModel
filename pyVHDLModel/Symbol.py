@@ -48,7 +48,7 @@ from pyVHDLModel.Base         import ModelEntity, Range
 from pyVHDLModel.Name         import Name, AllName
 if TYPE_CHECKING:
 	from pyVHDLModel.Expression import AggregateElement
-	from pyVHDLModel.Interface  import ConverseModeView, ModeViewDeclaration
+	from pyVHDLModel.Interface  import ModeViewMixin
 	from pyVHDLModel.Regions    import DeclarativeRegionMixin
 	from pyVHDLModel.Subprogram import Function
 	from pyVHDLModel.Type       import BaseType, RecordType
@@ -370,7 +370,7 @@ class ModeViewSymbol(Symbol):
 		super().__init__(name, PossibleReference.View, parent=parent)
 
 	@property
-	def ModeView(self) -> Nullable[ModeViewDeclaration | ConverseModeView]:
+	def ModeView(self) -> Nullable[ModeViewMixin]:
 		"""
 		Property to access the mode view (:attr:`_reference`).
 
@@ -383,7 +383,7 @@ class ModeViewSymbol(Symbol):
 		return self._reference
 
 	@ModeView.setter
-	def ModeView(self, value: ModeViewDeclaration | ConverseModeView) -> None:
+	def ModeView(self, value: ModeViewMixin) -> None:
 		self._reference = value
 
 	def Copy(self) -> Self:

@@ -276,7 +276,9 @@ A mode view declaration (VHDL-2019, IEEE Std 1076-2019, 6.5.2) assigns a mode to
 (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to each element: every mode view declaration owns its implicit,
 anonymous converse (:class:`~pyVHDLModel.Interface.ConverseModeView`,
 :data:`~pyVHDLModel.Interface.ModeViewDeclaration.Converse`), whose converse is the mode view again. An alias may name a
-mode view or its converse.
+mode view or its converse. Both kinds of mode views share the interface of
+:class:`~pyVHDLModel.Interface.ModeViewMixin`: the elements, the subtype, the mode view declaration behind the mode view
+and the depth below it.
 
 .. code-block:: VHDL
 
@@ -298,6 +300,10 @@ mode view or its converse.
                          pyVHDLModel.Interface.RecordModeViewElement
                          pyVHDLModel.Interface.ArrayModeViewElement
    :parts: 1
+
+**Condensed definition of class** :class:`~pyVHDLModel.Interface.ModeViewMixin`:
+
+.. condensed-class:: pyVHDLModel.Interface.ModeViewMixin
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ModeViewDeclaration`:
 

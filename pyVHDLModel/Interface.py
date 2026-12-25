@@ -347,7 +347,90 @@ class ArrayModeViewElement(CompositeModeViewElement):
 
 
 @export
-class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
+class ModeViewMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A mixin-class for the common interface of mode views (VHDL-2019): a mode view declaration and the converse of a mode
+	view.
+
+	A mode view has elements (:data:`Elements`) and applies to a subtype (:data:`Subtype`). A converse of a mode view
+	(``V'converse``) is below the mode view declaration behind it (:data:`Declaration`), at the depth of the applications
+	of ``'converse`` (:data:`Depth`). The mixin keeps these fields itself, so it expects nothing from its host.
+
+	.. seealso::
+
+	   * :class:`Mode view declaration <pyVHDLModel.Interface.ModeViewDeclaration>`
+	   * :class:`Converse of a mode view <pyVHDLModel.Interface.ConverseModeView>`
+	   * :class:`Reference to a mode view <pyVHDLModel.Symbol.ModeViewSymbol>`
+	"""
+
+	_declaration: ModeViewDeclaration    #: The mode view declaration behind this mode view.
+	_depth:       int                    #: Number of applications of ``'converse`` below the mode view declaration.
+	_elements:    list[ModeViewElement]  #: List of all mode view elements, in declaration order.
+
+	def __init__(
+		self,
+		declaration: ModeViewDeclaration,
+		depth:       int,
+		elements:    Nullable[Iterable[ModeViewElement]]
+	) -> None:
+		"""
+		Initializes the elements of a mode view, the mode view declaration behind it and its depth below it.
+
+		:param declaration: The mode view declaration behind this mode view; a mode view declaration passes itself.
+		:param depth:       Number of applications of ``'converse`` below the mode view declaration, ``0`` for the mode
+		                    view declaration.
+		:param elements:    List of all mode view elements, in declaration order, or ``None`` for no elements.
+		"""
+		self._declaration = declaration
+		self._depth =       depth
+
+		self._elements = elementList = []
+		if elements is not None:
+			for element in elements:
+				elementList.append(element)
+				element.Parent = self
+
+	@readonly
+	def Declaration(self) -> ModeViewDeclaration:
+		"""
+		Read-only property to access the mode view declaration behind this mode view (:attr:`_declaration`).
+
+		:returns: The mode view declaration.
+		"""
+		return self._declaration
+
+	@readonly
+	def Depth(self) -> int:
+		"""
+		Read-only property to access the number of applications of ``'converse`` below the mode view declaration
+		(:attr:`_depth`).
+
+		:returns: The depth below the mode view declaration, ``0`` for the mode view declaration.
+		"""
+		return self._depth
+
+	@readonly
+	def Subtype(self) -> SubtypeSymbol:
+		"""
+		Read-only property to access the subtype this mode view applies to: the subtype of the mode view declaration
+		(:attr:`ModeViewDeclaration._subtype <pyVHDLModel.Interface.ModeViewDeclaration._subtype>`).
+
+		:returns: The subtype.
+		"""
+		return self._declaration._subtype
+
+	@readonly
+	def Elements(self) -> list[ModeViewElement]:
+		"""
+		Read-only property to access the elements (:attr:`_elements`).
+
+		:returns: List of elements.
+		"""
+		return self._elements
+
+
+@export
+class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, ModeViewMixin, CopyMixin):
 	"""
 	Represents a mode view declaration (VHDL-2019).
 
@@ -370,9 +453,8 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.View,)  #: Reserved words after ``end``.
 	_END_KEYWORDS_OPTIONAL: ClassVar[bool] =                     False                 #: The reserved words after ``end`` are optional.
 
-	_subtype:  SubtypeSymbol          #: Reference to the subtype this mode view applies to.
-	_elements: list[ModeViewElement]  #: List of all mode view elements, in declaration order.
-	_converse: ConverseModeView       #: The implicit converse of this mode view.
+	_subtype:  SubtypeSymbol     #: Reference to the subtype this mode view applies to.
+	_converse: ConverseModeView  #: The implicit converse of this mode view.
 
 	def __init__(
 		self,
@@ -396,16 +478,11 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+		ModeViewMixin.__init__(self, self, 0, elements)
 		CopyMixin.__init__(self)
 
 		self._subtype = subtype
 		subtype.Parent = self
-
-		self._elements = elementList = []
-		if elements is not None:
-			for element in elements:
-				elementList.append(element)
-				element.Parent = self
 
 		self._converse = ConverseModeView(parent=self)
 
@@ -440,24 +517,6 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		visitor.VisitEnd(self)
 		visitor.VisitTerminator(self)
 		visitor.DepartModeViewDeclaration(self)
-
-	@readonly
-	def Subtype(self) -> SubtypeSymbol:
-		"""
-		Read-only property to access the subtype (:attr:`_subtype`).
-
-		:returns: The subtype.
-		"""
-		return self._subtype
-
-	@readonly
-	def Elements(self) -> list[ModeViewElement]:
-		"""
-		Read-only property to access the elements (:attr:`_elements`).
-
-		:returns: List of elements.
-		"""
-		return self._elements
 
 	@readonly
 	def Converse(self) -> ConverseModeView:
@@ -609,7 +668,7 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 
 
 @export
-class ConverseModeView(ModelEntity):
+class ConverseModeView(ModelEntity, ModeViewMixin):
 	"""
 	Represents the implicit, anonymous converse of a mode view (VHDL-2019), which ``V'converse`` denotes (IEEE Std
 	1076-2019, 16.2.8).
@@ -635,8 +694,6 @@ class ConverseModeView(ModelEntity):
 	   * :class:`Mode view declaration <pyVHDLModel.Interface.ModeViewDeclaration>`
 	"""
 
-	_elements: list[ModeViewElement]  #: List of the converse elements, in declaration order of the mode view's elements.
-
 	def __init__(self, *, parent: ModeViewDeclaration) -> None:
 		"""
 		Initializes the converse of a mode view; the mode view declaration creates it.
@@ -644,6 +701,7 @@ class ConverseModeView(ModelEntity):
 		:param parent: The mode view declaration.
 		"""
 		super().__init__(parent)
+		ModeViewMixin.__init__(self, parent, 1, None)
 
 		self._CreateElements()
 
@@ -656,24 +714,6 @@ class ConverseModeView(ModelEntity):
 		:returns: The mode view declaration.
 		"""
 		return self._parent
-
-	@readonly
-	def Subtype(self) -> SubtypeSymbol:
-		"""
-		Read-only property to access the subtype of the mode view (:attr:`ModeViewDeclaration._subtype`).
-
-		:returns: The subtype.
-		"""
-		return self._parent._subtype
-
-	@readonly
-	def Elements(self) -> list[ModeViewElement]:
-		"""
-		Read-only property to access the converse elements (:attr:`_elements`).
-
-		:returns: List of elements.
-		"""
-		return self._elements
 
 	def _CreateElements(self) -> None:
 		"""

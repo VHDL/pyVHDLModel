@@ -717,7 +717,7 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 		"""
-		from pyVHDLModel.Interface import ConverseModeView, ModeViewDeclaration
+		from pyVHDLModel.Interface import ModeViewMixin
 
 		super().ResolveReferences(designUnit, region)
 
@@ -742,7 +742,7 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 				while isinstance(modeView, Alias) and modeView._name._reference is not None:
 					modeView = modeView._name._reference
 
-				if not isinstance(modeView, (ModeViewDeclaration, ConverseModeView)):
+				if not isinstance(modeView, ModeViewMixin):
 					WarningCollector.Raise(UnresolvedNameWarning(
 						f"Prefix '{prefix!s}' of name '{name!s}' of alias '{self._identifier}' doesn't denote a mode view "
 						f"(found: {modeView.__class__.__name__}).",

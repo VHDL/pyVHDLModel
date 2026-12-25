@@ -2249,7 +2249,7 @@ class DeclarativeRegionMixin(
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
 		"""
 		from pyVHDLModel.Declaration import Alias
-		from pyVHDLModel.Interface   import ConverseModeView, ModeViewDeclaration
+		from pyVHDLModel.Interface   import ModeViewMixin
 
 		symbol._reference = None
 		name =              symbol._name
@@ -2292,7 +2292,7 @@ class DeclarativeRegionMixin(
 
 			declaration = aliased
 
-		if not isinstance(declaration, (ModeViewDeclaration, ConverseModeView)):
+		if not isinstance(declaration, ModeViewMixin):
 			WarningCollector.Raise(UnresolvedModeViewWarning(
 				f"Mode view '{symbol._name!s}' doesn't denote a mode view (found: {declaration.__class__.__name__}).",
 				symbol=symbol,

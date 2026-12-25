@@ -15,7 +15,7 @@ Analyze
 4. :meth:`~pyVHDLModel.Design.AnalyzeObjects` resolves the type marks and names of declarations
    (:ref:`ANALYZE/ObjectAnalysis`).
 5. :meth:`~pyVHDLModel.Design.AnalyzeStatements` links statements, e.g. a next statement to its loop statement
-   (:ref:`ANALYZE/LoopControlStatements`).
+   (:ref:`ANALYZE/StatementAnalysis`).
 
 :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` can be called again, e.g. after documents or design units were added
 to or removed from the design: it resets the previous analysis first (:meth:`~pyVHDLModel.Design.ResetAnalysis`). The
@@ -1098,14 +1098,20 @@ alias of a function; an array element resolution resolves the element type, a re
 element's type. A name, which can't be resolved, is reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 
 
-.. _ANALYZE/LoopControlStatements:
+.. _ANALYZE/StatementAnalysis:
 
-Loop Control Statements
-***********************
+Statement Analysis
+******************
 
-:meth:`Design.AnalyzeStatements <pyVHDLModel.Design.AnalyzeStatements>` runs last; its first step
-:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>` links each next
-and exit statement of a process or subprogram to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12;
+:meth:`Design.AnalyzeStatements <pyVHDLModel.Design.AnalyzeStatements>` runs last, after the object analysis.
+
+.. _ANALYZE/StatementAnalysis/LinkLoopControlStatements:
+
+1. Link Loop Control Statements
+===============================
+
+:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>` links each next and exit
+statement of a process or subprogram to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12;
 :data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>`):
 
 .. code-block:: VHDL

@@ -77,6 +77,11 @@ Version 0.48.0 (2026)
      (:ref:`STRUCT/Graphs`) refers to :class:`~pyVHDLModel.DependencyGraphVertexKind` and
      :class:`~pyVHDLModel.DependencyGraphEdgeKind` for the kinds; the hierarchy graph reverses the implementation
      edges, not the instantiation edges.
+   * Stale statements corrected: the VHDL writer writes the file open information and the loop label of next and exit
+     statements, the type profile of subprogram signatures, the design units of a library, deferred constants, the GHDL
+     download links on :ref:`GETTINGSTARTED`. The design units, subtype declarations, interface items, shared
+     variables, files and subprogram instantiations are described; new section
+     :ref:`VHDLMODEL/DesignUnits/PrimaryUnits/PackageInstantiation`.
 
 
 Version 0.47.0 (2026)

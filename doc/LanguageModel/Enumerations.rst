@@ -1,4 +1,4 @@
-.. _vhdlmodel-enum:
+.. _VHDLMODEL/Enumerations:
 
 Enumerations
 ############
@@ -10,7 +10,7 @@ entity. These are not enumerated types defined by VHDL itself, like ``boolean``.
    :local:
 
 
-.. _vhdlmodel-direction:
+.. _VHDLMODEL/Enumerations/Direction:
 
 Direction
 *********
@@ -22,7 +22,7 @@ Ranges and slices have an ascending (``To``) or descending (``DownTo``) directio
 .. condensed-class:: pyVHDLModel.Base.Direction
 
 
-.. _vhdlmodel-mode:
+.. _VHDLMODEL/Enumerations/Mode:
 
 Mode
 ****
@@ -40,7 +40,7 @@ an element of this mode: ``in`` and ``out`` swap, ``buffer`` becomes ``in``, ``i
 .. condensed-class:: pyVHDLModel.Base.Mode
 
 
-.. _vhdlmodel-forcemode:
+.. _VHDLMODEL/Enumerations/ForceMode:
 
 Force Mode
 **********
@@ -54,7 +54,7 @@ from the target.
 .. condensed-class:: pyVHDLModel.Base.ForceMode
 
 
-.. _vhdlmodel-objclass:
+.. _VHDLMODEL/Enumerations/ObjectClass:
 
 Object Class
 ************

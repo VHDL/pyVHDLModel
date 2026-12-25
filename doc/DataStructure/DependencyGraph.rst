@@ -1,4 +1,4 @@
-.. _datastruct/dependencygraph:
+.. _STRUCT/DependencyGraph:
 
 Dependency Graph
 ################

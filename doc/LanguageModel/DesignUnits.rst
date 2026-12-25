@@ -1,10 +1,10 @@
-.. _vhdlmodel-desuni:
+.. _VHDLMODEL/DesignUnits:
 
 Design Units
 ############
 
-A VHDL design (see :ref:`vhdlmodel-design`) is assembled from *design units*. VHDL distinguishes
-between *primary* and *secondary* design units.
+A VHDL design (see :ref:`VHDLMODEL/ConceptsNotDefinedByVHDL/Design`) is assembled from *design units*. VHDL
+distinguishes between *primary* and *secondary* design units.
 
 .. contents:: Table of Content
    :local:
@@ -19,12 +19,12 @@ between *primary* and *secondary* design units.
                          pyVHDLModel.DesignUnit.PackageBody
    :parts: 1
 
-.. _vhdlmodel-primary:
+.. _VHDLMODEL/DesignUnits/PrimaryUnits:
 
 Primary Units
 *************
 
-.. _vhdlmodel-context:
+.. _VHDLMODEL/DesignUnits/PrimaryUnits/Context:
 
 Context
 =======
@@ -38,7 +38,7 @@ Context
 .. condensed-class:: pyVHDLModel.DesignUnit.Context
 
 
-.. _vhdlmodel-configuration:
+.. _VHDLMODEL/DesignUnits/PrimaryUnits/Configuration:
 
 Configuration
 =============
@@ -52,7 +52,7 @@ Configuration
 .. condensed-class:: pyVHDLModel.DesignUnit.Configuration
 
 
-.. _vhdlmodel-entity:
+.. _VHDLMODEL/DesignUnits/PrimaryUnits/Entity:
 
 Entity
 ======
@@ -68,7 +68,7 @@ types). An entity's list of statements is called body items.
 .. condensed-class:: pyVHDLModel.DesignUnit.Entity
 
 
-.. _vhdlmodel-package:
+.. _VHDLMODEL/DesignUnits/PrimaryUnits/Package:
 
 Package
 =======
@@ -82,12 +82,12 @@ Package
 .. condensed-class:: pyVHDLModel.DesignUnit.Package
 
 
-.. _vhdlmodel-secondary:
+.. _VHDLMODEL/DesignUnits/SecondaryUnits:
 
 Secondary Units
 ***************
 
-.. _vhdlmodel-architecture:
+.. _VHDLMODEL/DesignUnits/SecondaryUnits/Architecture:
 
 Architecture
 ============
@@ -101,7 +101,7 @@ Architecture
 .. condensed-class:: pyVHDLModel.DesignUnit.Architecture
 
 
-.. _vhdlmodel-packagebody:
+.. _VHDLMODEL/DesignUnits/SecondaryUnits/PackageBody:
 
 Package Body
 ============

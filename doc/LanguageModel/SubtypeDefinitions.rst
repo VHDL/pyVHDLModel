@@ -1,4 +1,4 @@
-.. _vhdlmodel-subtypes:
+.. _VHDLMODEL/SubtypeDeclarations:
 
 Subtype Declarations
 ####################

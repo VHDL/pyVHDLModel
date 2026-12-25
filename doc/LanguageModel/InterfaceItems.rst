@@ -1,4 +1,4 @@
-.. _vhdlmodel-inter:
+.. _VHDLMODEL/InterfaceItems:
 
 Interface Items
 ###############
@@ -27,7 +27,7 @@ Interface items are used in generic, port and parameter declarations.
    :parts: 1
 
 
-.. _vhdlmodel-generics:
+.. _VHDLMODEL/InterfaceItems/GenericInterfaceItems:
 
 Generic Interface Items
 ***********************
@@ -35,7 +35,7 @@ Generic Interface Items
 All items of a generic clause derive from :class:`~pyVHDLModel.Interface.GenericInterfaceItemMixin`. Generic procedures
 and functions also derive from :class:`~pyVHDLModel.Interface.GenericSubprogramInterfaceItemMixin`.
 
-.. _vhdlmodel-genericconstant:
+.. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericConstantInterfaceItem:
 
 GenericConstantInterfaceItem
 ============================
@@ -49,7 +49,7 @@ GenericConstantInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.GenericConstantInterfaceItem
 
 
-.. _vhdlmodel-generictype:
+.. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericTypeInterfaceItem:
 
 GenericTypeInterfaceItem
 ========================
@@ -63,7 +63,7 @@ GenericTypeInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.GenericTypeInterfaceItem
 
 
-.. _vhdlmodel-genericprocedure:
+.. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericProcedureInterfaceItem:
 
 GenericProcedureInterfaceItem
 =============================
@@ -77,7 +77,7 @@ GenericProcedureInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.GenericProcedureInterfaceItem
 
 
-.. _vhdlmodel-genericfunction:
+.. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericFunctionInterfaceItem:
 
 GenericFunctionInterfaceItem
 ============================
@@ -91,7 +91,7 @@ GenericFunctionInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.GenericFunctionInterfaceItem
 
 
-.. _vhdlmodel-genericpackage:
+.. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericPackageInterfaceItem:
 
 GenericPackageInterfaceItem
 ===========================
@@ -105,12 +105,12 @@ GenericPackageInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.GenericPackageInterfaceItem
 
 
-.. _vhdlmodel-ports:
+.. _VHDLMODEL/InterfaceItems/PortInterfaceItems:
 
 Port Interface Items
 ********************
 
-.. _vhdlmodel-portsignal:
+.. _VHDLMODEL/InterfaceItems/PortInterfaceItems/PortSignalInterfaceItem:
 
 PortSignalInterfaceItem
 =======================
@@ -119,7 +119,7 @@ PortSignalInterfaceItem
 (``port (p : in bit);``) and :class:`~pyVHDLModel.Interface.PortViewSignalInterfaceItem` (``port (p : view MyView);``,
 VHDL-2019 mode views) - see below. It is not meant to be instantiated directly.
 
-.. _vhdlmodel-portsimplesignal:
+.. _VHDLMODEL/InterfaceItems/PortInterfaceItems/PortSimpleSignalInterfaceItem:
 
 PortSimpleSignalInterfaceItem
 =============================
@@ -133,7 +133,7 @@ PortSimpleSignalInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.PortSimpleSignalInterfaceItem
 
 
-.. _vhdlmodel-portviewsignal:
+.. _VHDLMODEL/InterfaceItems/PortInterfaceItems/PortViewSignalInterfaceItem:
 
 PortViewSignalInterfaceItem
 ===========================
@@ -160,7 +160,7 @@ the one of the mode view.
      links : view (master) of bus_vector     -- array mode view indication
    );
 
-The analysis resolves the mode view name (:ref:`analyze/modeviews`).
+The analysis resolves the mode view name (:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/ModeViews`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem`:
 
@@ -171,12 +171,12 @@ The analysis resolves the mode view name (:ref:`analyze/modeviews`).
 .. condensed-class:: pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem
 
 
-.. _vhdlmodel-parameters:
+.. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems:
 
 Parameter Interface Items
 *************************
 
-.. _vhdlmodel-parameterconstant:
+.. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterConstantInterfaceItem:
 
 ParameterConstantInterfaceItem
 ==============================
@@ -190,7 +190,7 @@ ParameterConstantInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.ParameterConstantInterfaceItem
 
 
-.. _vhdlmodel-parametervariable:
+.. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterVariableInterfaceItem:
 
 ParameterVariableInterfaceItem
 ==============================
@@ -204,7 +204,7 @@ ParameterVariableInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.ParameterVariableInterfaceItem
 
 
-.. _vhdlmodel-parametersignal:
+.. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterSignalInterfaceItem:
 
 ParameterSignalInterfaceItem
 ============================
@@ -214,7 +214,7 @@ ParameterSignalInterfaceItem
 :class:`~pyVHDLModel.Interface.ParameterViewSignalInterfaceItem` (``procedure p(signal s : view MyView);``, VHDL-2019
 mode views) - see below. It is not meant to be instantiated directly.
 
-.. _vhdlmodel-parametersimplesignal:
+.. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterSimpleSignalInterfaceItem:
 
 ParameterSimpleSignalInterfaceItem
 ==================================
@@ -228,13 +228,14 @@ ParameterSimpleSignalInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem
 
 
-.. _vhdlmodel-parameterviewsignal:
+.. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterViewSignalInterfaceItem:
 
 ParameterViewSignalInterfaceItem
 ================================
 
 A signal parameter declared with a mode view (VHDL-2019) has the mode view indication of a port
-(:ref:`vhdlmodel-portviewsignal`): ``ParameterViewSignalInterfaceItem`` is an abstract base-class of
+(:ref:`VHDLMODEL/InterfaceItems/PortInterfaceItems/PortViewSignalInterfaceItem`): ``ParameterViewSignalInterfaceItem``
+is an abstract base-class of
 :class:`~pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem` (``procedure p(signal link : view master);``) and
 :class:`~pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem`
 (``procedure p(signal links : view (master) of bus_vector);``).
@@ -248,7 +249,7 @@ A signal parameter declared with a mode view (VHDL-2019) has the mode view indic
 .. condensed-class:: pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem
 
 
-.. _vhdlmodel-parameterfile:
+.. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterFileInterfaceItem:
 
 ParameterFileInterfaceItem
 ==========================
@@ -262,7 +263,7 @@ ParameterFileInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.ParameterFileInterfaceItem
 
 
-.. _VHDLMODEL/ModeViews:
+.. _VHDLMODEL/InterfaceItems/ModeViews:
 
 Mode Views
 **********
@@ -272,15 +273,15 @@ A mode view declaration (VHDL-2019, IEEE Std 1076-2019, 6.5.2) assigns a mode to
 :class:`~pyVHDLModel.Interface.CompositeModeViewElement` names a mode view: for a record element
 (:class:`~pyVHDLModel.Interface.RecordModeViewElement`, ``view V``) or for each element of an array element
 (:class:`~pyVHDLModel.Interface.ArrayModeViewElement`, ``view (V)``). Ports and signal parameters use a mode view
-(:ref:`vhdlmodel-portviewsignal`). The converse ``V'converse`` (16.2.8) of a mode view assigns the converse mode
-(:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to each element: it is an implicit, anonymous mode view
-(:class:`~pyVHDLModel.Interface.ConverseModeView`), which :meth:`~pyVHDLModel.Interface.ModeViewMixin.Converse` creates
-anew on every call, with its elements built once; its parent is the mode view it was created from, a mode view
-declaration or another converse. An alias may name a mode view or a converse of it. Both kinds of mode views share the
-interface of :class:`~pyVHDLModel.Interface.ModeViewMixin`: the elements, the subtype, the mode view declaration behind
-the mode view and the depth below it, which counts the applications of ``'converse``. Mode views are equal, if they
-have the same mode view declaration and the same direction, the parity of the depth: ``V'converse'converse`` equals
-``V``, two converses of ``V`` are equal.
+(:ref:`VHDLMODEL/InterfaceItems/PortInterfaceItems/PortViewSignalInterfaceItem`). The converse ``V'converse`` (16.2.8)
+of a mode view assigns the converse mode (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to each element: it is
+an implicit, anonymous mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`), which
+:meth:`~pyVHDLModel.Interface.ModeViewMixin.Converse` creates anew on every call, with its elements built once; its
+parent is the mode view it was created from, a mode view declaration or another converse. An alias may name a mode view
+or a converse of it. Both kinds of mode views share the interface of :class:`~pyVHDLModel.Interface.ModeViewMixin`: the
+elements, the subtype, the mode view declaration behind the mode view and the depth below it, which counts the
+applications of ``'converse``. Mode views are equal, if they have the same mode view declaration and the same direction,
+the parity of the depth: ``V'converse'converse`` equals ``V``, two converses of ``V`` are equal.
 
 .. code-block:: VHDL
 
@@ -324,7 +325,7 @@ have the same mode view declaration and the same direction, the parity of the de
 .. condensed-class:: pyVHDLModel.Interface.ModeViewIndicationMixin
 
 
-.. _vhdlmodel-singledeclarations:
+.. _VHDLMODEL/InterfaceItems/SingleDeclarations:
 
 Single Declarations
 *******************
@@ -366,7 +367,7 @@ model's declarations, so the model keeps the declaration as written.
 .. condensed-class:: pyVHDLModel.Interface.SingleDeclarationMixin
 
 
-.. _vhdlmodel-split:
+.. _VHDLMODEL/InterfaceItems/Splitting:
 
 Splitting a Declaration
 ***********************

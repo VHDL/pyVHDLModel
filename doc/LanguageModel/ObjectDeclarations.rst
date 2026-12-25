@@ -1,4 +1,4 @@
-.. _vhdlmodel-obj:
+.. _VHDLMODEL/ObjectDeclarations:
 
 Object Declarations
 ###################
@@ -28,7 +28,7 @@ Object Declarations
 
 
 
-.. _vhdlmodel-constants:
+.. _VHDLMODEL/ObjectDeclarations/Constants:
 
 Constants
 *********
@@ -45,14 +45,14 @@ are constants. Also most *in* parameters to subprograms are constants.
 
 
 
-.. _vhdlmodel-constant:
+.. _VHDLMODEL/ObjectDeclarations/Constants/Constant:
 
 Constant
 ========
 
 A constant represents immutable data. This data (value) must be assigned via a
 default expression. If a constant's value is delayed in calculation, it's called
-a deferred constant. See :ref:`vhdlmodel-deferredconstant` in next section.
+a deferred constant. See :ref:`VHDLMODEL/ObjectDeclarations/Constants/DeferredConstant` in next section.
 
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.Constant`:
@@ -60,7 +60,7 @@ a deferred constant. See :ref:`vhdlmodel-deferredconstant` in next section.
 .. condensed-class:: pyVHDLModel.Object.Constant
 
 
-.. _vhdlmodel-deferredconstant:
+.. _VHDLMODEL/ObjectDeclarations/Constants/DeferredConstant:
 
 Deferred Constant
 =================
@@ -73,7 +73,7 @@ a deferred constant has a reference to the *regular* constant of the same name.
 .. condensed-class:: pyVHDLModel.Object.DeferredConstant
 
 
-.. _vhdlmodel-obj-genericconstant:
+.. _VHDLMODEL/ObjectDeclarations/Constants/GenericConstant:
 
 Generic Constant
 ================
@@ -82,9 +82,9 @@ A generic without object class or a generic constant is a *regular* constant.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-genericconstant` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericConstantInterfaceItem` for details.
 
-.. _vhdlmodel-obj-parameterconstant:
+.. _VHDLMODEL/ObjectDeclarations/Constants/ConstantAsParameter:
 
 Constant as Parameter
 =====================
@@ -93,11 +93,11 @@ A subprogram parameter without object class of mode *in* or a parameter constant
 
 .. seealso::
 
-   See :ref:`vhdlmodel-parameterconstant` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterConstantInterfaceItem` for details.
 
 
 
-.. _vhdlmodel-variables:
+.. _VHDLMODEL/ObjectDeclarations/Variables:
 
 Variables
 *********
@@ -107,7 +107,7 @@ Variables
                          pyVHDLModel.Interface.ParameterVariableInterfaceItem
    :parts: 1
 
-.. _vhdlmodel-variable:
+.. _VHDLMODEL/ObjectDeclarations/Variables/Variable:
 
 Variable
 ========
@@ -121,7 +121,7 @@ expression.
 .. condensed-class:: pyVHDLModel.Object.Variable
 
 
-.. _vhdlmodel-obj-parametervariable:
+.. _VHDLMODEL/ObjectDeclarations/Variables/VariableAsParameter:
 
 Variable as Parameter
 =====================
@@ -130,10 +130,10 @@ A subprogram parameter without object class of mode *out* or a parameter variabl
 
 .. seealso::
 
-   See :ref:`vhdlmodel-parametervariable` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterVariableInterfaceItem` for details.
 
 
-.. _vhdlmodel-sharedvariable:
+.. _VHDLMODEL/ObjectDeclarations/SharedVariable:
 
 Shared Variable
 ***************
@@ -147,7 +147,7 @@ Shared Variable
 .. condensed-class:: pyVHDLModel.Object.SharedVariable
 
 
-.. _vhdlmodel-signals:
+.. _VHDLMODEL/ObjectDeclarations/Signals:
 
 Signals
 *******
@@ -161,7 +161,7 @@ Signals
                          pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem
    :parts: 1
 
-.. _vhdlmodel-signal:
+.. _VHDLMODEL/ObjectDeclarations/Signals/Signal:
 
 Signal
 ======
@@ -175,7 +175,7 @@ assigned via a default expression.
 .. condensed-class:: pyVHDLModel.Object.Signal
 
 
-.. _vhdlmodel-obj-portsignal:
+.. _VHDLMODEL/ObjectDeclarations/Signals/SignalAsPort:
 
 Signal as Port
 ==============
@@ -184,9 +184,9 @@ A port signal is a *regular* signal.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-portsignal` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/PortInterfaceItems/PortSignalInterfaceItem` for details.
 
-.. _vhdlmodel-obj-parametersignal:
+.. _VHDLMODEL/ObjectDeclarations/Signals/SignalAsParameter:
 
 Signal as Parameter
 ===================
@@ -195,9 +195,9 @@ A parameter signal is a *regular* signal.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-parametersignal` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterSignalInterfaceItem` for details.
 
-.. _vhdlmodel-files:
+.. _VHDLMODEL/ObjectDeclarations/Files:
 
 Files
 *****
@@ -206,7 +206,7 @@ Files
                          pyVHDLModel.Interface.ParameterFileInterfaceItem
    :parts: 1
 
-.. _vhdlmodel-file:
+.. _VHDLMODEL/ObjectDeclarations/Files/File:
 
 File
 ====
@@ -220,7 +220,7 @@ File
 .. condensed-class:: pyVHDLModel.Object.File
 
 
-.. _vhdlmodel-obj-parameterfile:
+.. _VHDLMODEL/ObjectDeclarations/Files/FileAsParameter:
 
 File as Parameter
 =================
@@ -229,4 +229,4 @@ A parameter file is a *regular* file.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-parameterfile` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterFileInterfaceItem` for details.

@@ -1188,7 +1188,8 @@ class Package(
 		aren't resolved yet, so the rule works on the designators an item names (:class:`DesignatorCollector`), in its
 		type marks, subtype indications, default expressions, signatures and constraints alike, and in the declared items
 		and statements of a subprogram body. A designator is dependent, if it's the identifier of a generic, or of a
-		dependent declared item. An algorithm and an example are in :ref:`analyze/genericcopies`.
+		dependent declared item. An algorithm and an example are in
+		:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`.
 
 		.. rubric:: Algorithm
 

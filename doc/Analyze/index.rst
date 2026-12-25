@@ -1,4 +1,4 @@
-.. _analyze:
+.. _ANALYZE:
 
 Analyze
 #######
@@ -10,8 +10,12 @@ to or removed from the design: it resets the previous analysis first (:meth:`~py
 reset replaces the graphs and clears everything the analysis derived from the design units, while libraries, documents,
 design units and their declarations are kept.
 
+.. _ANALYZE/DependencyAnalysis:
+
 Dependency Analysis
 *******************
+
+.. _ANALYZE/DependencyAnalysis/CreateDependencyGraph:
 
 1. Create Dependency Graph
 ==========================
@@ -66,54 +70,86 @@ there is a double reference from graph's vertex via ``Value`` to the DOM object 
        context._dependencyVertex = dependencyVertex
 
 
+.. _ANALYZE/DependencyAnalysis/CreateCompileOrderGraph:
+
 2. Create Compile Order Graph
 =============================
+
+.. _ANALYZE/DependencyAnalysis/IndexPackages:
 
 3. Index Packages
 =================
 
+.. _ANALYZE/DependencyAnalysis/IndexEntities:
+
 4. Index Entities
 =================
+
+.. _ANALYZE/DependencyAnalysis/IndexArchitectures:
 
 5. Index Architectures
 ======================
 
+.. _ANALYZE/DependencyAnalysis/LinkContexts:
+
 6. Link Contexts
 ================
+
+.. _ANALYZE/DependencyAnalysis/LinkArchitectures:
 
 7. Link Architectures
 =====================
 
+.. _ANALYZE/DependencyAnalysis/LinkPackageBodies:
+
 8. Link Package Bodies
 ======================
+
+.. _ANALYZE/DependencyAnalysis/LinkLibraryReferences:
 
 9. Link Library References
 ==========================
 
+.. _ANALYZE/DependencyAnalysis/LinkPackageReferences:
+
 10. Link Package References
 ===========================
+
+.. _ANALYZE/DependencyAnalysis/LinkContextReferences:
 
 11. Link Context References
 ===========================
 
+.. _ANALYZE/DependencyAnalysis/LinkComponents:
+
 12. Link Components
 ===================
+
+.. _ANALYZE/DependencyAnalysis/LinkInstantiations:
 
 13. Link Instantiations
 =======================
 
+.. _ANALYZE/DependencyAnalysis/CreateHierarchyGraph:
+
 14. Create Hierarchy Graph
 ==========================
+
+.. _ANALYZE/DependencyAnalysis/ComputeCompileOrder:
 
 15. Compute Compile Order
 =========================
 
+
+.. _ANALYZE/ObjectAnalysis:
 
 Object Analysis
 ***************
 
 :meth:`Design.AnalyzeObjects <pyVHDLModel.Design.AnalyzeObjects>` runs after the dependency analysis, which linked the
 use clauses and computed the compile order.
+
+.. _ANALYZE/ObjectAnalysis/ResolveTypeMarks:
 
 1. Resolve Type Marks
 =====================
@@ -123,6 +159,8 @@ their declarative regions. Each declaration resolves its type marks
 (:meth:`ModelEntity.ResolveReferences <pyVHDLModel.Base.ModelEntity.ResolveReferences>`) by the region declaring it
 (:meth:`DeclarativeRegionMixin.ResolveTypeMark <pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveTypeMark>`). A
 resolved type mark references its type or subtype (:attr:`Symbol.Reference <pyVHDLModel.Symbol.Symbol.Reference>`).
+
+.. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/TypeAttributes:
 
 Type Attributes
 ---------------
@@ -213,9 +251,9 @@ the type mark of ``s3`` in the block ``b`` is ``typeMark3`` with the chain ``n4`
    with WarningCollector() as collector:
      design.Analyze()
 
-   assert len(collector.Warnings) == 0
-   assert typeMark.Reference is typeAT
-   assert typeMark3.Reference is typeAT
+   print(len(collector.Warnings))        # 0
+   print(typeMark.Reference is typeAT)   # True
+   print(typeMark3.Reference is typeAT)  # True
 
 :meth:`~pyVHDLModel.Design.Analyze` calls :meth:`~pyVHDLModel.Design.AnalyzeObjects`, which calls
 :meth:`~pyVHDLModel.Design.ResolveTypeMarks`. It iterates the design units and, per design unit, its declarative
@@ -279,7 +317,7 @@ A part, which can't be resolved, is reported where it fails as an
 :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
 mark 'rec.g'subtype' has no record element 'g'.``
 
-.. _analyze/modeviews:
+.. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/ModeViews:
 
 Mode Views
 ----------
@@ -325,7 +363,7 @@ A mode view name, which doesn't denote a mode view or an alias of one, is an
 :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`, e.g. ``Mode view 'R' doesn't denote a mode view (found:
 RecordType).``
 
-.. _analyze/genericmap:
+.. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps:
 
 Generic Maps
 ------------
@@ -333,8 +371,8 @@ Generic Maps
 A package instantiation is equivalent to a generic-mapped package: the declarations of the uninstantiated package, whose
 names mean what they mean in the uninstantiated package, except that a generic denotes its actual (IEEE Std 1076-2008,
 4.9 and 6.5.6.2). The model copies the generics and the declarations depending on a generic into the package
-instantiation and shares the others (:ref:`analyze/genericcopies`); it keeps the actual of each generic
-(:attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>`).
+instantiation and shares the others (:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`); it keeps the actual
+of each generic (:attr:`PackageInstantiation.Actuals <pyVHDLModel.Instantiation.PackageInstantiation.Actuals>`).
 
 When :meth:`~pyVHDLModel.Design.ResolveTypeMarks` reaches a package instantiation, the instantiation associates the
 generics with the generic associations of its generic map aspect (:meth:`PackageInstantiation.ResolveReferences
@@ -418,14 +456,14 @@ The same as pyVHDLModel instances, without the package body:
      design.Analyze()
 
    integer = design.GetLibrary("std").Packages["standard"].Types["integer"]
-   assert len(collector.Warnings) == 0
-   assert instantiation.Actuals == {"t": integer, "n": default}
-   assert actualT.Reference is integer
-   assert returnType.Reference is genericT
-   assert instantiation.MapToInstance(returnType.Reference) is integer
-   assert instantiation.MapToInstance(genericN) is default
-   assert instantiation.MapToInstance(functionF) is instantiation.Copies[functionF]
-   assert instantiation.MapToInstance(genericPackage) is instantiation
+   print(len(collector.Warnings))                                                    # 0
+   print(instantiation.Actuals == {"t": integer, "n": default})                      # True
+   print(actualT.Reference is integer)                                               # True
+   print(returnType.Reference is genericT)                                           # True
+   print(instantiation.MapToInstance(returnType.Reference) is integer)               # True
+   print(instantiation.MapToInstance(genericN) is default)                           # True
+   print(instantiation.MapToInstance(functionF) is instantiation.Copies[functionF])  # True
+   print(instantiation.MapToInstance(genericPackage) is instantiation)               # True
 
 A generic of the uninstantiated package of a generic package denotes, what it denotes in the actual package
 instantiation: ``float_generic_pkg`` declares the generic package ``fixed_pkg``, an instance of ``fixed_generic_pkg``;
@@ -435,7 +473,7 @@ instantiation: ``float_generic_pkg`` declares the generic package ``fixed_pkg``,
 A generic map aspect, which doesn't fit the generics, is reported as :exc:`~pyVHDLModel.Exception.GenericMapWarning`,
 e.g. ``Generic 'T' of package instantiation 'p' has no actual.``; the generic has no actual then.
 
-.. _analyze/genericcopies:
+.. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies:
 
 Generic Copies
 --------------
@@ -545,12 +583,12 @@ the copy of ``f``; ``bits``, ``L`` and ``g`` are the declarations of ``gp``:
 .. code-block:: python
 
    copies = instantiation.Copies
-   assert copies[functionF].Original is functionF
-   assert copies[functionF].ReturnType.Reference is integer
-   assert copies[functionF].ParameterItems[0].Subtype.Reference is copies[typeArr]
-   assert copies[aliasH].Name.Reference is copies[functionF]
-   assert instantiation.MapToInstance(functionF) is copies[functionF]
-   assert instantiation.MapToInstance(functionG) is functionG
+   print(copies[functionF].Original is functionF)                                   # True
+   print(copies[functionF].ReturnType.Reference is integer)                         # True
+   print(copies[functionF].ParameterItems[0].Subtype.Reference is copies[typeArr])  # True
+   print(copies[aliasH].Name.Reference is copies[functionF])                        # True
+   print(instantiation.MapToInstance(functionF) is copies[functionF])               # True
+   print(instantiation.MapToInstance(functionG) is functionG)                       # True
 
 ``ieee.fixed_pkg`` copies its 4 generics and 30 of the 465 declared items of ``ieee.fixed_generic_pkg``: the functions
 naming a generic, e.g. in the default of a parameter. ``ieee.float_pkg`` copies its 8 generics and 71 of the 275
@@ -601,12 +639,12 @@ its full declaration:
 .. code-block:: python
 
    copies = instantiation.Copies
-   assert instantiation.PackageBody is packageBody
-   assert copies[storeType].Parent is copies[functionFBody]
-   assert copies[variableV].Subtype.Reference is copies[storeType]
-   assert copies[storeType].ElementType.Reference is integer
-   assert copies[constantC].ConstantReference is copies[constantCFull]
-   assert instantiation.MapToInstance(functionHBody) is functionHBody
+   print(instantiation.PackageBody is packageBody)                      # True
+   print(copies[storeType].Parent is copies[functionFBody])             # True
+   print(copies[variableV].Subtype.Reference is copies[storeType])      # True
+   print(copies[storeType].ElementType.Reference is integer)            # True
+   print(copies[constantC].ConstantReference is copies[constantCFull])  # True
+   print(instantiation.MapToInstance(functionHBody) is functionHBody)   # True
 
 .. rubric:: Visibility
 
@@ -635,6 +673,8 @@ expression naming it is resolved.
 A shared declaration is one declaration in all instances of a package: two use clauses importing ``bits`` from two
 instances import the same declaration, which is no conflict in the model, while VHDL declares one type per instance.
 
+
+.. _ANALYZE/LoopControlStatements:
 
 Loop Control Statements
 ***********************

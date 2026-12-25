@@ -61,6 +61,14 @@ Version 0.48.0 (2026)
    * A mode view declaration is indexed in the namespace of its declarative region, so a name can denote it, e.g.
      imported by ``use work.p.all;``.
 
+   .. rubric:: Documentation
+
+   * The documentation labels are hierarchical: an uppercase root per page group (``VHDLMODEL``, ``ANALYZE``,
+     ``STRUCT``, ``WRITER``), then the page title and every heading down to the section, e.g.
+     ``VHDLMODEL/InterfaceItems/PortInterfaceItems/PortSignalInterfaceItem`` (was ``vhdlmodel-portsignal``).
+     Intersphinx references and links to the section anchors need the new names. The code license on the start page
+     links to this project's license page, not to pyTooling's (``CODELICENSE``).
+
 
 Version 0.47.0 (2026)
 *********************
@@ -824,7 +832,7 @@ Version 0.43.0 (2026)
      declaration of a package (``p.c``, ``work.p.c``); a port or parameter used in its own interface list is reported.
      Each part of the name resolves to the declaration it references (:meth:`Name.Denote()
      <pyVHDLModel.Name.Name.Denote>`, :meth:`ModelEntity.DenoteBy() <pyVHDLModel.Base.ModelEntity.DenoteBy>`); see
-     :ref:`analyze` for an example.
+     :ref:`ANALYZE` for an example.
    * :class:`~pyVHDLModel.Name.PredefinedAttribute` enumerates the predefined attributes up to VHDL-2019 (IEEE Std
      1076-2019, 16.2); an attribute name references its member (:data:`AttributeName.PredefinedAttribute
      <pyVHDLModel.Name.AttributeName.PredefinedAttribute>`, ``None`` for a user-defined attribute).

@@ -1,4 +1,4 @@
-.. _datastruct/compileordergraph:
+.. _STRUCT/CompileOrderGraph:
 
 Compile Order Graph
 ###################

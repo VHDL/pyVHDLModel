@@ -485,7 +485,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		The analysis calls it, when it links the package instantiation to its generic package
 		(:meth:`~pyVHDLModel.Library.LinkPackageInstances`), after it linked the package bodies and before it links the
 		use clauses. The references of the copies are set, when the generic map aspect is resolved
-		(:meth:`ResolveCopies`). An example is in :ref:`analyze/genericcopies`.
+		(:meth:`ResolveCopies`). An example is in :ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`.
 
 		.. rubric:: Algorithm
 
@@ -568,7 +568,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		4. Resolve the references of the copies (:meth:`ResolveCopies`).
 
 		The analysis calls it, when it resolves the type marks of the design unit
-		(:meth:`~pyVHDLModel.Design.ResolveTypeMarks`). An example is in :ref:`analyze/genericmap`.
+		(:meth:`~pyVHDLModel.Design.ResolveTypeMarks`). An example is in
+		:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps`.
 
 		:param designUnit:                     The design unit containing this package instantiation.
 		:param region:                         The declarative region declaring this package instantiation.
@@ -795,7 +796,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		  parent mode view denotes, e.g. a converse of the copy of its mode view declaration: the same depth below it.
 
 		Any other entity denotes itself, e.g. a shared declaration of the uninstantiated package. Examples are in
-		:ref:`analyze/genericmap` and :ref:`analyze/genericcopies`.
+		:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps` and
+		:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`.
 
 		:param entity:                              The referenced entity, e.g. the reference of a type mark
 		                                            (:attr:`Symbol.Reference <pyVHDLModel.Symbol.Symbol.Reference>`). A

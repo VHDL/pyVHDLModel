@@ -2204,15 +2204,17 @@ class DeclarativeRegionMixin(
 			and declaration._parent is (region := place._parent)
 		):
 			if isinstance(region, DeclarativeRegionMixin):
-				declarationsOfRegion = region._Declarations()
-				if declarationsOfRegion.index(declaration) > declarationsOfRegion.index(place):
-					WarningCollector.Raise(UnresolvedTypeMarkWarning(
-						f"Type mark '{name!s}' denotes an incomplete type, which only an access type may use.",
-						symbol=symbol,
-						place=place,
-						namespaces=(self._namespace, )
-					))
-					return
+				for item in region._Declarations():
+					if item is declaration:
+						break
+					elif item is place:
+						WarningCollector.Raise(UnresolvedTypeMarkWarning(
+							f"Type mark '{name!s}' denotes an incomplete type, which only an access type may use.",
+							symbol=symbol,
+							place=place,
+							namespaces=(self._namespace, )
+						))
+						return
 
 		symbol._reference = declaration
 

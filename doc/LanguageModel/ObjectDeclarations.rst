@@ -50,9 +50,9 @@ are constants. Also most *in* parameters to subprograms are constants.
 Constant
 ========
 
-A constant represents immutable data. This data (value) must be assigned via a
-default expression. If a constant's value is delayed in calculation, it's called
-a deferred constant. See :ref:`VHDLMODEL/ObjectDeclarations/Constants/DeferredConstant` in next section.
+A constant represents immutable data. Its value is assigned by a default expression. A constant declared in a package
+without value is a deferred constant, see :ref:`VHDLMODEL/ObjectDeclarations/Constants/DeferredConstant` in next
+section.
 
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.Constant`:
@@ -65,8 +65,10 @@ a deferred constant. See :ref:`VHDLMODEL/ObjectDeclarations/Constants/DeferredCo
 Deferred Constant
 =================
 
-If a constant's value is delayed in calculation, it's a deferred constant. Such
-a deferred constant has a reference to the *regular* constant of the same name.
+A deferred constant (``constant BITS : positive;``, IEEE Std 1076-2008, 4.8) is declared in a package without value;
+the full constant declaration of the same name in the package body completes it. The analysis links it to the full
+declaration (:attr:`~pyVHDLModel.Object.DeferredConstant.ConstantReference`, by
+:meth:`~pyVHDLModel.Library.LinkDeferredConstants`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.DeferredConstant`:
 
@@ -138,9 +140,9 @@ A subprogram parameter without object class of mode *out* or a parameter variabl
 Shared Variable
 ***************
 
-.. todo::
-
-   Write documentation.
+A shared variable (``shared variable counter : counter_t;``, IEEE Std 1076-2008, 6.4.2.4) is a variable declared in a
+concurrent region, e.g. an architecture or a package; VHDL requires a protected type as its subtype. Unlike
+:class:`~pyVHDLModel.Object.Variable`, it has no default expression.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.SharedVariable`:
 
@@ -211,9 +213,13 @@ Files
 File
 ====
 
-.. todo::
+A file declaration (IEEE Std 1076-2008, 6.4.2.5) declares a file object of a file type. It may open the file: the
+file open information names the file open kind (:attr:`~pyVHDLModel.Object.File.OpenKind`, optional) and the logical
+name (:attr:`~pyVHDLModel.Object.File.LogicalName`); both are ``None`` without file open information.
 
-   Write documentation.
+.. code-block:: VHDL
+
+   file input : text open read_mode is "STD_INPUT";
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.File`:
 

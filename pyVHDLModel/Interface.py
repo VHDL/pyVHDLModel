@@ -450,17 +450,23 @@ class ModeViewMixin(metaclass=ExtendedType, mixin=True):
 		converses of ``V`` are equal. The converse of ``buffer`` is ``in``, so an element of ``V'converse'converse`` has
 		the mode ``out``, where the element of ``V`` has the mode ``buffer``.
 
-		:param other:      Operand to compare against.
-		:returns:          ``True``, if both mode views have the same mode view declaration and depths of the same parity.
-		:raises TypeError: If parameter ``other`` is not of type :class:`ModeViewMixin`.
-		"""
-		if not isinstance(other, ModeViewMixin):
-			ex = TypeError("Second operand is not supported by == operator.")
-			ex.add_note(f"Got type '{getFullyQualifiedName(other)}'.")
-			ex.add_note("Supported types for second operand: ModeViewMixin")
-			raise ex
+		Another model entity, e.g. a signal in the same list of declared items, is never equal to a mode view, so
+		``signal in package.DeclaredItems`` works.
 
-		return self._declaration is other._declaration and self._depth % 2 == other._depth % 2
+		:param other:      Operand to compare against.
+		:returns:          ``True``, if both mode views have the same mode view declaration and depths of the same parity;
+		                   ``False`` for another model entity.
+		:raises TypeError: If parameter ``other`` is not of type :class:`~pyVHDLModel.Base.ModelEntity`.
+		"""
+		if isinstance(other, ModeViewMixin):
+			return self._declaration is other._declaration and self._depth % 2 == other._depth % 2
+		elif isinstance(other, ModelEntity):
+			return False
+
+		ex = TypeError("Second operand is not supported by == operator.")
+		ex.add_note(f"Got type '{getFullyQualifiedName(other)}'.")
+		ex.add_note("Supported types for second operand: ModelEntity")
+		raise ex
 
 	def __ne__(self, other: Any) -> bool:
 		"""
@@ -468,17 +474,22 @@ class ModeViewMixin(metaclass=ExtendedType, mixin=True):
 
 		The direction is the parity of the depth (:data:`Depth`), e.g. ``V'converse`` differs from ``V``.
 
-		:param other:      Operand to compare against.
-		:returns:          ``True``, if the mode views have different mode view declarations or depths of different parity.
-		:raises TypeError: If parameter ``other`` is not of type :class:`ModeViewMixin`.
-		"""
-		if not isinstance(other, ModeViewMixin):
-			ex = TypeError("Second operand is not supported by != operator.")
-			ex.add_note(f"Got type '{getFullyQualifiedName(other)}'.")
-			ex.add_note("Supported types for second operand: ModeViewMixin")
-			raise ex
+		Another model entity is always unequal to a mode view.
 
-		return self._declaration is not other._declaration or self._depth % 2 != other._depth % 2
+		:param other:      Operand to compare against.
+		:returns:          ``True``, if the mode views have different mode view declarations or depths of different parity,
+		                   or for another model entity.
+		:raises TypeError: If parameter ``other`` is not of type :class:`~pyVHDLModel.Base.ModelEntity`.
+		"""
+		if isinstance(other, ModeViewMixin):
+			return self._declaration is not other._declaration or self._depth % 2 != other._depth % 2
+		elif isinstance(other, ModelEntity):
+			return True
+
+		ex = TypeError("Second operand is not supported by != operator.")
+		ex.add_note(f"Got type '{getFullyQualifiedName(other)}'.")
+		ex.add_note("Supported types for second operand: ModelEntity")
+		raise ex
 
 	def __hash__(self) -> int:
 		"""

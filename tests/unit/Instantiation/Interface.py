@@ -36,6 +36,7 @@ from pyVHDLModel.Association import GenericAssociationItem
 from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Concurrent  import ConcurrentBlockStatement
 from pyVHDLModel.DesignUnit  import Component, Entity, Package
+from pyVHDLModel.Object      import Signal
 from pyVHDLModel.Name        import AttributeKind, AttributeName, PredefinedAttribute, SelectedName, SimpleName
 from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol, \
                                     SubprogramReferenceSymbol, SubprogramBoxSymbol
@@ -252,7 +253,7 @@ class ModeViewDeclarations(Testcase):
 		self.assertIn(modeView, [converse, modeView])
 
 	def test_Equal_UnsupportedOperand(self) -> None:
-		"""A mode view compares only with a mode view."""
+		"""A mode view compares only with a model entity."""
 		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")))
 
 		with self.assertRaises(TypeError) as context:
@@ -260,12 +261,12 @@ class ModeViewDeclarations(Testcase):
 
 		self.assertEqual("Second operand is not supported by == operator.", str(context.exception))
 		self.assertListEqual(
-			["Got type 'int'.", "Supported types for second operand: ModeViewMixin"],
+			["Got type 'int'.", "Supported types for second operand: ModelEntity"],
 			context.exception.__notes__
 		)
 
 	def test_NotEqual_UnsupportedOperand(self) -> None:
-		"""A mode view compares only with a mode view."""
+		"""A mode view compares only with a model entity."""
 		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")))
 
 		with self.assertRaises(TypeError) as context:
@@ -273,9 +274,20 @@ class ModeViewDeclarations(Testcase):
 
 		self.assertEqual("Second operand is not supported by != operator.", str(context.exception))
 		self.assertListEqual(
-			["Got type 'int'.", "Supported types for second operand: ModeViewMixin"],
+			["Got type 'int'.", "Supported types for second operand: ModelEntity"],
 			context.exception.__notes__
 		)
+
+	def test_Equal_OtherModelEntity(self) -> None:
+		"""Another model entity is unequal to a mode view, so list searches over declared items work."""
+		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")))
+		signal =   Signal(["s"], SimpleSubtypeSymbol(SimpleName("bit")))
+		items =    [modeView, signal]
+
+		self.assertFalse(modeView == signal)
+		self.assertTrue(modeView != signal)
+		self.assertIn(signal, items)
+		self.assertEqual(1, items.index(signal))
 
 	def test_Converse_SplitElement(self) -> None:
 		"""A converse builds its elements once: a converse created after a split has the split elements."""

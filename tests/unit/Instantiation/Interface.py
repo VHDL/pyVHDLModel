@@ -42,8 +42,8 @@ from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, Package
 from pyVHDLModel.Expression  import IntegerLiteral
 from pyVHDLModel.Subprogram  import FunctionDeclaration, ProcedureDeclaration
 from pyVHDLModel.Interface   import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
-                                    RecordModeViewElement, ArrayModeViewElement, PortInterfaceItemMixin, \
-                                    PortSignalInterfaceItem, PortSimpleSignalInterfaceItem, \
+                                    RecordModeViewElement, ArrayModeViewElement, ConverseModeView, \
+                                    PortInterfaceItemMixin, PortSignalInterfaceItem, PortSimpleSignalInterfaceItem, \
                                     PortViewSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
                                     PortArrayViewSignalInterfaceItem, ParameterSignalInterfaceItem, \
                                     ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
@@ -87,11 +87,11 @@ class ModeViewSymbols(Testcase):
 		self.assertIs(modeView, symbol.ModeView)
 		self.assertIs(modeView, symbol.Reference)
 
-	def test_IsConverse(self) -> None:
-		"""``V'converse``: only the analysis decides whether the name denotes the converse."""
+	def test_Converse(self) -> None:
+		"""``V'converse``: only the analysis decides what the name denotes."""
 		symbol = ModeViewSymbol(AttributeName("converse", SimpleName("MyView")))
 
-		self.assertIsNone(symbol.IsConverse)
+		self.assertIsNone(symbol.ModeView)
 		self.assertIs(PredefinedAttribute.Converse, symbol.Name.PredefinedAttribute)
 		self.assertSetEqual({AttributeKind.ModeView}, PredefinedAttribute.Converse.Kinds)
 		self.assertIsNone(symbol.Name.Kind)
@@ -150,6 +150,47 @@ class ModeViewDeclarations(Testcase):
 		self.assertIsInstance(element, CompositeModeViewElement)
 		self.assertIs(innerViewSymbol, element.ModeViewName)
 		self.assertIs(element, innerViewSymbol.Parent)
+
+	def test_Converse(self) -> None:
+		"""The implicit converse of ``view V of R is a : out; b : buffer; c : view W; d : view (W); end view;``."""
+		subtype =  SimpleSubtypeSymbol(SimpleName("R"))
+		modeView = ModeViewDeclaration("V", subtype, [
+			SimpleModeViewElement(["a"], Mode.Out, "--! a"),
+			SimpleModeViewElement(["b"], Mode.Buffer),
+			RecordModeViewElement(["c"], ModeViewSymbol(SimpleName("W"))),
+			ArrayModeViewElement(["d"], ModeViewSymbol(SimpleName("W")))
+		])
+
+		converse = modeView.Converse
+
+		self.assertIsInstance(converse, ConverseModeView)
+		self.assertIs(modeView, converse.Parent)
+		self.assertIs(modeView, converse.Converse)
+		self.assertIs(subtype, converse.Subtype)
+		self.assertEqual("view V'converse of R?: a, b, c, d", str(converse))
+		self.assertEqual(4, len(converse.Elements))
+		for element in converse.Elements:
+			self.assertIs(converse, element.Parent)
+
+		a, b, c, d = converse.Elements
+		self.assertIs(Mode.In, a.Mode)
+		self.assertEqual("--! a", a.Documentation)
+		self.assertIs(Mode.In, b.Mode)
+		self.assertIs(RecordModeViewElement, type(c))
+		self.assertIs(ArrayModeViewElement, type(d))
+		self.assertIsNot(modeView.Elements[2].ModeViewName, c.ModeViewName)
+		self.assertEqual("W", c.ModeViewName.Name.Identifier)
+		self.assertIsNone(c.ModeViewName.ModeView)
+
+	def test_Converse_SplitElement(self) -> None:
+		"""Splitting an element of the mode view splits the element of its converse too."""
+		element =  SimpleModeViewElement(["a", "b"], Mode.Out)
+		modeView = ModeViewDeclaration("V", SimpleSubtypeSymbol(SimpleName("R")), [element])
+
+		element.Split()
+
+		self.assertListEqual([("a", ), ("b", )], [element.Identifiers for element in modeView.Converse.Elements])
+		self.assertListEqual([Mode.In, Mode.In], [element.Mode for element in modeView.Converse.Elements])
 
 	def test_SimpleModeViewElementWithDocumentation(self) -> None:
 		"""A mode view element is a declaration, so it carries its own comment."""

@@ -47,7 +47,7 @@ from pyVHDLModel.Interface       import SimpleModeViewElement, RecordModeViewEle
                                         PortRecordViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                         ParameterSimpleSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem, \
-                                        ParameterArrayViewSignalInterfaceItem, \
+                                        ParameterArrayViewSignalInterfaceItem, ConverseModeView, \
                                         ParameterFileInterfaceItem, ModeViewDeclaration, InterfaceGroup, GenericGroup, \
                                         PortGroup, ParameterGroup, InterfacePackageGenericMap
 from pyVHDLModel.Name            import SelectedName, SimpleName
@@ -75,9 +75,10 @@ class CopyMethods(Testcase):
 		Every interface item, mode view element and mode view declaration class has a ``Copy()`` calling its own
 		constructor.
 
-		A single declaration is a view of one identifier of its declaration, created when iterated, and has no copy.
+		A single declaration is a view of one identifier of its declaration, created when iterated, and has no copy. The
+		converse of a mode view has no copy either: the copy of the mode view declaration creates its own converse.
 		"""
-		withoutCopy = (InterfaceGroup, GenericGroup, PortGroup, ParameterGroup)
+		withoutCopy = (InterfaceGroup, GenericGroup, PortGroup, ParameterGroup, ConverseModeView)
 		classes = [
 			cls for cls in _concreteModelClasses(InterfaceModule)
 			if cls not in withoutCopy and not issubclass(cls, InterfaceModule.SingleDeclarationMixin)
@@ -422,3 +423,13 @@ class ModeViewDeclarations(Testcase):
 			self.assertIs(originalElement.__class__, element.__class__)
 			self.assertIsNot(originalElement, element)
 			self.assertIs(copy, element.Parent)
+
+	def test_Copy_Converse(self) -> None:
+		"""The copy of a mode view declaration has its own converse."""
+		original = ModeViewDeclaration("v", _subtypeSymbol("rec"), [SimpleModeViewElement(("a", ), Mode.In)])
+
+		copy = original.Copy()
+
+		self.assertIsNot(original.Converse, copy.Converse)
+		self.assertIs(copy, copy.Converse.Converse)
+		self.assertIs(Mode.Out, copy.Converse.Elements[0].Mode)

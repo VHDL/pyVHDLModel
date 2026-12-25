@@ -272,8 +272,11 @@ A mode view declaration (VHDL-2019, IEEE Std 1076-2019, 6.5.2) assigns a mode to
 :class:`~pyVHDLModel.Interface.CompositeModeViewElement` names a mode view: for a record element
 (:class:`~pyVHDLModel.Interface.RecordModeViewElement`, ``view V``) or for each element of an array element
 (:class:`~pyVHDLModel.Interface.ArrayModeViewElement`, ``view (V)``). Ports and signal parameters use a mode view
-(:ref:`vhdlmodel-portviewsignal`). An alias may name a mode view or its converse ``V'converse`` (16.2.8), which assigns
-the converse mode (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to each element.
+(:ref:`vhdlmodel-portviewsignal`). The converse ``V'converse`` (16.2.8) of a mode view assigns the converse mode
+(:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to each element: every mode view declaration owns its implicit,
+anonymous converse (:class:`~pyVHDLModel.Interface.ConverseModeView`,
+:data:`~pyVHDLModel.Interface.ModeViewDeclaration.Converse`), whose converse is the mode view again. An alias may name a
+mode view or its converse.
 
 .. code-block:: VHDL
 
@@ -290,6 +293,7 @@ the converse mode (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to ea
 .. rubric:: Class Hierarchy
 
 .. inheritance-diagram:: pyVHDLModel.Interface.ModeViewDeclaration
+                         pyVHDLModel.Interface.ConverseModeView
                          pyVHDLModel.Interface.SimpleModeViewElement
                          pyVHDLModel.Interface.RecordModeViewElement
                          pyVHDLModel.Interface.ArrayModeViewElement
@@ -298,6 +302,10 @@ the converse mode (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) to ea
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ModeViewDeclaration`:
 
 .. condensed-class:: pyVHDLModel.Interface.ModeViewDeclaration
+
+**Condensed definition of class** :class:`~pyVHDLModel.Interface.ConverseModeView`:
+
+.. condensed-class:: pyVHDLModel.Interface.ConverseModeView
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.CompositeModeViewElement`:
 

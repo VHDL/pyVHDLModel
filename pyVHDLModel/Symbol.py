@@ -48,6 +48,7 @@ from pyVHDLModel.Base         import ModelEntity, Range
 from pyVHDLModel.Name         import Name, AllName
 if TYPE_CHECKING:
 	from pyVHDLModel.Expression import AggregateElement
+	from pyVHDLModel.Interface  import ConverseModeView, ModeViewDeclaration
 	from pyVHDLModel.Regions    import DeclarativeRegionMixin
 	from pyVHDLModel.Subprogram import Function
 	from pyVHDLModel.Type       import BaseType, RecordType
@@ -340,7 +341,7 @@ class ModeViewSymbol(Symbol):
 	Represents a reference to a mode view (VHDL-2019).
 
 	The referenced mode view is available as :data:`Reference` once resolved. A reference may also
-	select the converse view: :data:`IsConverse`.
+	select the converse view: the mode view's implicit converse (:class:`~pyVHDLModel.Interface.ConverseModeView`).
 
 	.. admonition:: Example
 
@@ -359,8 +360,6 @@ class ModeViewSymbol(Symbol):
 	      --             ^^^^^^^^^^^^^^^^^^^     <- Name
 	"""
 
-	_isConverse: Nullable[bool]  #: ``True``, if the name denotes the converse view, or ``None`` if not resolved.
-
 	def __init__(self, name: Name, *, parent: Nullable[ModelEntity] = None) -> None:
 		"""
 		Initializes a reference to a mode view (VHDL-2019).
@@ -370,51 +369,33 @@ class ModeViewSymbol(Symbol):
 		"""
 		super().__init__(name, PossibleReference.View, parent=parent)
 
-		self._isConverse = None
-
 	@property
-	def ModeView(self) -> Nullable[ModeViewDeclaration]:
+	def ModeView(self) -> Nullable[ModeViewDeclaration | ConverseModeView]:
 		"""
 		Property to access the mode view (:attr:`_reference`).
 
-		The analysis resolves the name to the mode view declaration (:meth:`DeclarativeRegionMixin.ResolveModeView
-		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`): an alias of a mode view is replaced by the mode
-		view it denotes, an attribute name ``V'converse`` by the mode view ``V``. Whether the name denotes the converse of
-		the mode view is :data:`IsConverse`.
+		The analysis resolves the name to the mode view it denotes (:meth:`DeclarativeRegionMixin.ResolveModeView
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`): a mode view declaration, or the implicit converse
+		of one for ``V'converse``; an alias is replaced by what its name denotes.
 
-		:returns: The mode view, or ``None`` if not set.
+		:returns: The mode view or the converse of a mode view, or ``None`` if not set.
 		"""
 		return self._reference
 
 	@ModeView.setter
-	def ModeView(self, value: ModeViewDeclaration) -> None:
+	def ModeView(self, value: ModeViewDeclaration | ConverseModeView) -> None:
 		self._reference = value
-
-	@readonly
-	def IsConverse(self) -> Nullable[bool]:
-		"""
-		Check if the name denotes the converse of the mode view (:attr:`_isConverse`) (IEEE Std 1076-2019, 16.2.8).
-
-		The analysis sets it, when it resolves the name (:data:`ModeView`): each attribute ``'converse`` on the way from
-		the name to the mode view declaration, in the name itself or in the name of an alias, inverts it. The converse of a
-		mode view assigns to each element the converse mode (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`).
-
-		:returns: ``True``, if the name denotes the converse of the mode view, ``False``, if it denotes the mode view
-		          itself, or ``None`` if not resolved.
-		"""
-		return self._isConverse
 
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this mode view symbol.
 
-		The copy has no parent. The name is copied; the reference, if resolved, is the same, so is :data:`IsConverse`.
+		The copy has no parent. The name is copied; the reference, if resolved, is the same.
 
 		:returns: The new mode view symbol.
 		"""
-		copy =             self._ModelClass()(self._name.Copy())
-		copy._reference =  self._reference
-		copy._isConverse = self._isConverse
+		copy =            self._ModelClass()(self._name.Copy())
+		copy._reference = self._reference
 		return copy
 
 

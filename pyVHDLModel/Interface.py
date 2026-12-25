@@ -41,7 +41,7 @@ from typing                  import TYPE_CHECKING, ClassVar, Generator, Iterable
 
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
-from pyTooling.MetaClasses   import ExtendedType, abstractclass, expects
+from pyTooling.MetaClasses   import ExtendedType, abstractclass, abstractmethod, expects
 from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Symbol      import Symbol, SubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol, \
@@ -103,6 +103,16 @@ class ModeViewElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMix
 		"""
 		return self._parent.SplitElement(self)
 
+	@abstractmethod
+	def _CreateConverse(self) -> Self:
+		"""
+		Create the element of the converse mode view, which corresponds to this element.
+
+		The converse element has no parent.
+
+		:returns: The new converse element.
+		"""
+
 	def __str__(self) -> str:
 		"""
 		Formats the mode view element as its identifiers.
@@ -148,7 +158,8 @@ class SimpleModeViewElement(ModeViewElement):
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
 		:raises ValueError:   If parameter 'mode' is ``None``.
 		:raises TypeError:    If parameter 'mode' is not of type :class:`~pyVHDLModel.Base.Mode`.
-		:raises ValueError:   If parameter 'mode' is ``Mode.Default`` or ``Mode.Linkage`` (IEEE Std 1076-2019, 6.5.2).
+		:raises ValueError:   If parameter 'mode' is ``Mode.Default`` or ``Mode.Linkage``. |br|
+		                      Allowed modes: In, Out, InOut, Buffer (IEEE Std 1076-2019, 6.5.2).
 		"""
 		super().__init__(identifiers, documentation, parent)
 
@@ -194,6 +205,17 @@ class SimpleModeViewElement(ModeViewElement):
 		:returns: The new simple mode view element.
 		"""
 		return self._ModelClass()(self._identifiers, self._mode, self._documentation)
+
+	def _CreateConverse(self) -> Self:
+		"""
+		Create the element of the converse mode view, which corresponds to this element: it has the converse mode.
+
+		The converse element has no parent.
+
+		:returns: The new simple mode view element with the converse mode (:attr:`Mode.Converse
+		          <pyVHDLModel.Base.Mode.Converse>`).
+		"""
+		return self._ModelClass()(self._identifiers, self._mode.Converse, self._documentation)
 
 
 @export
@@ -249,6 +271,21 @@ class CompositeModeViewElement(ModeViewElement):
 		:returns: The new composite mode view element.
 		"""
 		return self._ModelClass()(self._identifiers, self._modeViewName.Copy(), self._documentation)
+
+	def _CreateConverse(self) -> Self:
+		"""
+		Create the element of the converse mode view, which corresponds to this element: it references the converse of
+		this element's mode view, if resolved.
+
+		The converse element has no parent. Its mode view name is a copy of this element's mode view name.
+
+		:returns: The new composite mode view element.
+		"""
+		symbol = self._modeViewName.Copy()
+		if (reference := symbol._reference) is not None:
+			symbol._reference = reference.Converse
+
+		return self._ModelClass()(self._identifiers, symbol, self._documentation)
 
 
 @export
@@ -335,6 +372,7 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 
 	_subtype:  SubtypeSymbol          #: Reference to the subtype this mode view applies to.
 	_elements: list[ModeViewElement]  #: List of all mode view elements, in declaration order.
+	_converse: ConverseModeView       #: The implicit converse of this mode view.
 
 	def __init__(
 		self,
@@ -369,11 +407,14 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 				elementList.append(element)
 				element.Parent = self
 
+		self._converse = ConverseModeView(parent=self)
+
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this mode view declaration.
 
-		The copy has no parent. Its subtype and its elements are copies of this mode view's subtype and elements.
+		The copy has no parent. Its subtype and its elements are copies of this mode view's subtype and elements; it has
+		its own converse.
 
 		:returns: The new mode view declaration.
 		"""
@@ -418,13 +459,23 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		"""
 		return self._elements
 
+	@readonly
+	def Converse(self) -> ConverseModeView:
+		"""
+		Read-only property to access the implicit converse of this mode view (:attr:`_converse`), which ``V'converse``
+		denotes (IEEE Std 1076-2019, 16.2.8).
+
+		:returns: The converse mode view.
+		"""
+		return self._converse
+
 	def SplitElement(self, element: ModeViewElement) -> tuple[ModeViewElement, ...]:
 		"""
 		Split an element with an identifier list into one element per identifier.
 
 		The element keeps its first identifier. For every other identifier, a new element is created by its ``Copy()``
 		and inserted right after it, in list order; its parent is set to this mode view declaration. An element
-		declaring one identifier is unchanged.
+		declaring one identifier is unchanged. The elements of the converse (:data:`Converse`) are created again.
 
 		:param element:         The element to split.
 		:returns:               Tuple of elements, one per identifier in list order, starting with the split element.
@@ -464,6 +515,7 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		for declaration in declarations:
 			declaration.Parent = self
 
+		self._converse._CreateElements()
 		return (element, *declarations)
 
 	def IterateTypeMarks(
@@ -483,7 +535,8 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		Resolve the subtype of this mode view declaration, then the mode view names of its composite elements.
 
 		A mode view name is resolved at this mode view declaration (:meth:`DeclarativeRegionMixin.ResolveModeView
-		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`).
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`). The elements of the converse (:data:`Converse`) are
+		created again.
 
 		:param designUnit:                     The design unit containing this declaration.
 		:param region:                         The declarative region declaring this declaration.
@@ -500,9 +553,13 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 			if isinstance(element, CompositeModeViewElement):
 				region.ResolveModeView(self, element._modeViewName)
 
+		self._converse._CreateElements()
+
 	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
 		"""
 		Reset the references of this mode view declaration's subtype and of the mode view names of its composite elements.
+
+		The elements of the converse (:data:`Converse`) are created again.
 
 		:param designUnit: The design unit containing this declaration.
 		:param region:     The declarative region declaring this declaration.
@@ -511,15 +568,18 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 
 		for element in self._elements:
 			if isinstance(element, CompositeModeViewElement):
-				symbol =             element._modeViewName
-				symbol._reference =  None
-				symbol._isConverse = None
+				symbol =            element._modeViewName
+				symbol._reference = None
 				symbol._name.ResetKinds()
+
+		self._converse._CreateElements()
 
 	def MapReferences(self, original: ModeViewDeclaration, instance: PackageInstantiation) -> None:
 		"""
 		Set the references of this copy's subtype and of the mode view names of its composite elements to what those of
 		its original denote in a package instantiation.
+
+		The elements of the copy's own converse (:data:`Converse`) are created again.
 
 		:param original: The mode view declaration this mode view declaration is a copy of.
 		:param instance: The package instantiation owning the copy.
@@ -528,14 +588,13 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 
 		for originalElement, element in zip(original._elements, self._elements):
 			if isinstance(element, CompositeModeViewElement):
-				originalSymbol = originalElement._modeViewName
-				symbol =         element._modeViewName
-				if (reference := originalSymbol._reference) is None:
+				symbol = element._modeViewName
+				if (reference := originalElement._modeViewName._reference) is None:
 					symbol._reference = None
 				else:
 					symbol._reference = instance.MapToInstance(reference)
 
-				symbol._isConverse = originalSymbol._isConverse
+		self._converse._CreateElements()
 
 	def __str__(self) -> str:
 		"""
@@ -547,6 +606,98 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		"""
 		elements = ", ".join(str(element) for element in self._elements)
 		return f"view {self._identifier} of {self._subtype}: {elements}"
+
+
+@export
+class ConverseModeView(ModelEntity):
+	"""
+	Represents the implicit, anonymous converse of a mode view (VHDL-2019), which ``V'converse`` denotes (IEEE Std
+	1076-2019, 16.2.8).
+
+	Each element has the converse mode (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) of the corresponding
+	element of the mode view; a composite element references the converse of that element's mode view. The mode view
+	declaration owns its converse (:data:`ModeViewDeclaration.Converse`), the converse of the converse is the mode view
+	itself (:data:`Converse`). An alias of ``V'converse`` gives the converse a name. It isn't declared in a declarative
+	region, so it isn't in a namespace, and the VHDL writer doesn't write it.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      view OutView of RecordType is
+	        a : out;
+	        b : in;
+	      end view;
+	      alias InView is OutView'converse;   -- a : in; b : out;
+
+	.. seealso::
+
+	   * :class:`Mode view declaration <pyVHDLModel.Interface.ModeViewDeclaration>`
+	"""
+
+	_elements: list[ModeViewElement]  #: List of the converse elements, in declaration order of the mode view's elements.
+
+	def __init__(self, *, parent: ModeViewDeclaration) -> None:
+		"""
+		Initializes the converse of a mode view; the mode view declaration creates it.
+
+		:param parent: The mode view declaration.
+		"""
+		super().__init__(parent)
+
+		self._CreateElements()
+
+	@readonly
+	def Converse(self) -> ModeViewDeclaration:
+		"""
+		Read-only property to access the converse of this converse: the mode view declaration, which is the parent
+		(:attr:`~pyVHDLModel.Base.ModelEntity._parent`).
+
+		:returns: The mode view declaration.
+		"""
+		return self._parent
+
+	@readonly
+	def Subtype(self) -> SubtypeSymbol:
+		"""
+		Read-only property to access the subtype of the mode view (:attr:`ModeViewDeclaration._subtype`).
+
+		:returns: The subtype.
+		"""
+		return self._parent._subtype
+
+	@readonly
+	def Elements(self) -> list[ModeViewElement]:
+		"""
+		Read-only property to access the converse elements (:attr:`_elements`).
+
+		:returns: List of elements.
+		"""
+		return self._elements
+
+	def _CreateElements(self) -> None:
+		"""
+		Create the converse elements from the elements of the mode view; a composite element references the converse of
+		its element's resolved mode view.
+
+		The mode view declaration calls it again, when its elements or their references change.
+		"""
+		self._elements = elementList = []
+		for element in self._parent._elements:
+			converse = element._CreateConverse()
+			elementList.append(converse)
+			converse.Parent = self
+
+	def __str__(self) -> str:
+		"""
+		Formats the converse of the mode view.
+
+		**Format:** ``view myView'converse of myRecord: a, b``
+
+		:returns: Formatted converse of the mode view.
+		"""
+		elements = ", ".join(str(element) for element in self._elements)
+		return f"view {self._parent._identifier}'converse of {self._parent._subtype}: {elements}"
 
 
 @export
@@ -1586,9 +1737,8 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		"""
 		super().ResetReferences(designUnit, region)
 
-		symbol =             self._modeViewIndication
-		symbol._reference =  None
-		symbol._isConverse = None
+		symbol =            self._modeViewIndication
+		symbol._reference = None
 		symbol._name.ResetKinds()
 
 	def MapReferences(self, original: PortViewSignalInterfaceItem, instance: PackageInstantiation) -> None:
@@ -1601,14 +1751,11 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		"""
 		super().MapReferences(original, instance)
 
-		originalSymbol = original._modeViewIndication
-		symbol =         self._modeViewIndication
-		if (reference := originalSymbol._reference) is None:
+		symbol = self._modeViewIndication
+		if (reference := original._modeViewIndication._reference) is None:
 			symbol._reference = None
 		else:
 			symbol._reference = instance.MapToInstance(reference)
-
-		symbol._isConverse = originalSymbol._isConverse
 
 	def DenoteBy(
 		self,
@@ -2190,9 +2337,8 @@ class ParameterViewSignalInterfaceItem(
 		"""
 		super().ResetReferences(designUnit, region)
 
-		symbol =             self._modeViewIndication
-		symbol._reference =  None
-		symbol._isConverse = None
+		symbol =            self._modeViewIndication
+		symbol._reference = None
 		symbol._name.ResetKinds()
 
 	def MapReferences(self, original: ParameterViewSignalInterfaceItem, instance: PackageInstantiation) -> None:
@@ -2205,14 +2351,11 @@ class ParameterViewSignalInterfaceItem(
 		"""
 		super().MapReferences(original, instance)
 
-		originalSymbol = original._modeViewIndication
-		symbol =         self._modeViewIndication
-		if (reference := originalSymbol._reference) is None:
+		symbol = self._modeViewIndication
+		if (reference := original._modeViewIndication._reference) is None:
 			symbol._reference = None
 		else:
 			symbol._reference = instance.MapToInstance(reference)
-
-		symbol._isConverse = originalSymbol._isConverse
 
 	def DenoteBy(
 		self,

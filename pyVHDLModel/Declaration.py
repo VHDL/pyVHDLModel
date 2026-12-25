@@ -699,9 +699,10 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		(:meth:`ResolveSignature`).
 
 		The name of an alias of the converse of a mode view ``V'converse`` (VHDL-2019, IEEE Std 1076-2019, 16.2.8) is
-		resolved to the mode view or the alias of a mode view its prefix denotes; the attribute name's kind becomes
-		:attr:`~pyVHDLModel.Name.AttributeKind.ModeView`. A mode view name using the alias resolves the converse
-		(:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView`).
+		resolved to the converse of the mode view its prefix denotes, aliases followed: the implicit converse of a mode
+		view declaration (:data:`ModeViewDeclaration.Converse <pyVHDLModel.Interface.ModeViewDeclaration.Converse>`), or the
+		mode view declaration itself for the converse of a converse. The attribute name's kind becomes
+		:attr:`~pyVHDLModel.Name.AttributeKind.ModeView`.
 
 		:param designUnit:                     The design unit containing this declaration.
 		:param region:                         The declarative region declaring this declaration.
@@ -712,11 +713,11 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix of ``'converse`` isn't a simple or a selected name, or doesn't
-		                                       denote a mode view or an alias, and no
+		                                       denote a mode view or an alias of one, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 		"""
-		from pyVHDLModel.Interface import ModeViewDeclaration
+		from pyVHDLModel.Interface import ConverseModeView, ModeViewDeclaration
 
 		super().ResolveReferences(designUnit, region)
 
@@ -736,10 +737,15 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 					return
 				elif len(aliased := region.LookupName(self, self._name, prefix, UnresolvedNameWarning)) == 0:
 					return
-				elif not isinstance(aliased[0], (ModeViewDeclaration, Alias)):
+
+				modeView = aliased[0]
+				while isinstance(modeView, Alias) and modeView._name._reference is not None:
+					modeView = modeView._name._reference
+
+				if not isinstance(modeView, (ModeViewDeclaration, ConverseModeView)):
 					WarningCollector.Raise(UnresolvedNameWarning(
 						f"Prefix '{prefix!s}' of name '{name!s}' of alias '{self._identifier}' doesn't denote a mode view "
-						f"(found: {aliased[0].__class__.__name__}).",
+						f"(found: {modeView.__class__.__name__}).",
 						symbol=self._name,
 						place=self,
 						namespaces=(region._namespace, )
@@ -747,7 +753,7 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 					return
 
 				name._kind =            AttributeKind.ModeView
-				self._name._reference = aliased[0]
+				self._name._reference = modeView.Converse
 				return
 
 			isImplicit = name._normalizedIdentifier in self._IMPLICIT_OPERATIONS or name.IsOperatorSymbol

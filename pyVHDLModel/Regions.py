@@ -2226,16 +2226,18 @@ class DeclarativeRegionMixin(
 
 		.. rubric:: Algorithm
 
-		1. Clear the symbol's reference and :attr:`~pyVHDLModel.Symbol.ModeViewSymbol.IsConverse`.
+		1. Clear the symbol's reference.
 		2. An attribute name ``V'converse`` (IEEE Std 1076-2019, 16.2.8) denotes the converse of the mode view its prefix
 		   denotes: the attribute name's kind becomes :attr:`~pyVHDLModel.Name.AttributeKind.ModeView`, its prefix is looked
 		   up.
 		3. Look up the simple name or selected name, e.g. ``work.pkg.V`` (:meth:`LookupName`).
-		4. An alias is replaced by the declaration its name references, until a declaration is no alias: the alias of a
-		   mode view (``alias A is V;``) or of its converse (``alias A is V'converse;``,
-		   :meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`). Each ``'converse`` on the
-		   way inverts whether the name denotes the converse.
-		5. If the declaration is a mode view declaration, it becomes the symbol's reference.
+		4. An alias is replaced by what its name references, until it is no alias: the mode view of ``alias A is V;``, the
+		   converse of a mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`) of ``alias A is V'converse;``
+		   (:meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`), or another alias.
+		5. If it is a mode view declaration or the converse of a mode view, it becomes the symbol's reference; for
+		   ``'converse``, its converse (:data:`ModeViewDeclaration.Converse
+		   <pyVHDLModel.Interface.ModeViewDeclaration.Converse>`, :data:`ConverseModeView.Converse
+		   <pyVHDLModel.Interface.ConverseModeView.Converse>`) does.
 
 		:param place:                          The declaration containing the mode view name, e.g. a port.
 		:param symbol:                         The mode view name.
@@ -2247,12 +2249,11 @@ class DeclarativeRegionMixin(
 		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
 		"""
 		from pyVHDLModel.Declaration import Alias
-		from pyVHDLModel.Interface   import ModeViewDeclaration
+		from pyVHDLModel.Interface   import ConverseModeView, ModeViewDeclaration
 
-		symbol._reference =  None
-		symbol._isConverse = None
-		name =               symbol._name
-		isConverse =         False
+		symbol._reference = None
+		name =              symbol._name
+		isConverse =        False
 		if isinstance(name, AttributeName):
 			if name._predefinedAttribute is not PredefinedAttribute.Converse:
 				WarningCollector.Raise(UnresolvedModeViewWarning(
@@ -2280,10 +2281,6 @@ class DeclarativeRegionMixin(
 
 		declaration = declarations[0]
 		while isinstance(declaration, Alias):
-			aliasName = declaration._name._name
-			if isinstance(aliasName, AttributeName) and aliasName._predefinedAttribute is PredefinedAttribute.Converse:
-				isConverse = not isConverse
-
 			if (aliased := declaration._name._reference) is None:
 				WarningCollector.Raise(UnresolvedModeViewWarning(
 					f"Name of alias '{declaration._identifier}' of mode view '{symbol._name!s}' isn't resolved.",
@@ -2295,7 +2292,7 @@ class DeclarativeRegionMixin(
 
 			declaration = aliased
 
-		if not isinstance(declaration, ModeViewDeclaration):
+		if not isinstance(declaration, (ModeViewDeclaration, ConverseModeView)):
 			WarningCollector.Raise(UnresolvedModeViewWarning(
 				f"Mode view '{symbol._name!s}' doesn't denote a mode view (found: {declaration.__class__.__name__}).",
 				symbol=symbol,
@@ -2304,8 +2301,7 @@ class DeclarativeRegionMixin(
 			))
 			return
 
-		symbol._reference =  declaration
-		symbol._isConverse = isConverse
+		symbol._reference = declaration.Converse if isConverse else declaration
 
 	def _ConnectParentNamespace(self, parent: ModelEntity) -> None:
 		"""

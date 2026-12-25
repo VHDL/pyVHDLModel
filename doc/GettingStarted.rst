@@ -10,6 +10,8 @@ frontend to pyVHDLModel. These parsers can generate a VHDL language model instan
 * GHDL
 
 
+.. _GETTINGSTARTED/pyVHDLParser:
+
 pyVHDLParser
 ************
 
@@ -20,6 +22,8 @@ package so multiple frontends (parsers) and backends (analysis tools) can use th
 .. warning:: Currently, pyVHDLParser is not aligned with latest updates in pyVHDLModel.
 
 
+.. _GETTINGSTARTED/GHDLAsParser:
+
 GHDL as Parser
 **************
 
@@ -29,38 +33,44 @@ implementing derived classes of pyVHDLModel. Each derived class adds translation
 GHDL's internal data structure IIR to the code document object model (CodeDOM) of pyVHDLModel.
 
 
+.. _GETTINGSTARTED/GHDLAsParser/InstallationAndSetup:
+
 Installation and Setup
 ======================
 
 To use pyVHDLModel a tool offering a parser like GHDL is required. GHDL itself offers multiple options for installation.
 In addition it has multiple backends. For the usage with pyVHDLModel, an ``mcode`` backend is preferred, as it's faster
-and doesn't write ``*.o`` files to the disk. As most Python installation are nowadays 64-bit, an ``mcode 64-bit``
+and doesn't write ``*.o`` files to the disk. As most Python installations are nowadays 64-bit, an ``mcode 64-bit``
 variant of GHDL would be best.
 
+.. _GETTINGSTARTED/GHDLAsParser/InstallationAndSetup/OnWindowsNative:
+
 On Windows - Native
-"""""""""""""""""""
+-------------------
 
 Assuming a 64-bit Windows installation and a 64-bit CPython (`python.org <https://www.python.org/downloads/>`__)
 installation, it's suggested to install:
 
-* `GHDL 3.0.0-dev - MinGW64 - mcode - standalone <https://github.com/ghdl/ghdl/releases/download/nightly/MINGW64-mcode-standalone.zip>`__
-* `GHDL 3.0.0-dev - UCRT64 - mcode - standalone <https://github.com/ghdl/ghdl/releases/download/nightly/UCRT64-mcode-standalone.zip>`__
+* GHDL - UCRT64 - mcode (``ghdl-mcode-<version>-ucrt64.zip``)
 
 As development of Python packages ``pyGHDL.dom`` and ``pyVHDLModel`` are under quick development cycles, a GHDL
 ``nightly`` build is suggested compared to the stable releases (once a year). These nightly builds are provided as ZIP
-files on GitHub: https://github.com/ghdl/ghdl/releases/tag/nightly (or use links from above).
+files on GitHub: https://github.com/ghdl/ghdl/releases/tag/nightly.
 
-At next, unpack the ZIP files content to e.g. :file:`C:\\Tools\\GHDL\\3.0.0-dev` (GHDL installation directory). This ZIP
-file brings the GHDL synthesis and simulation tool as well as :file:`libghdl-3_0_0_dev.dll` needed as a parser frontend.
+At next, unpack the ZIP files content to e.g. :file:`C:\\Tools\\GHDL\\<version>` (GHDL installation directory). This ZIP
+file brings the GHDL synthesis and simulation tool as well as :file:`libghdl-<version>.dll` needed as a parser
+frontend.
 
+
+.. _GETTINGSTARTED/GHDLAsParser/InstallationAndSetup/OnWindowsMSYS2:
 
 On Windows - MSYS2
-""""""""""""""""""
+------------------
 
 Assuming a 64-bit Windows installation and an `MSYS2 <https://www.msys2.org/>`__ installation in :file:`C:\msys64`.
 
 
-.. rubric:: MSYS2 Prepartions and GHDL/libghdl Installation
+.. rubric:: MSYS2 Preparations and GHDL/libghdl Installation
 
 Start either the MinGW64 or UCRT64 environment and then use :command:`pacman` to install GHDL. The following steps are
 explained for UCRT64, but can be applied to MinGW64 similarly.
@@ -101,16 +111,18 @@ Assuming *Git for Windows* is installed and available in PowerShell, the followi
    .. code-block:: powershell
 
       # Install pyGHDL
-      pip install git+https://github.com/ghdl/ghdl.git@$(ghdl version hash).
+      pip install git+https://github.com/ghdl/ghdl.git@$(ghdl version hash)
 
+
+.. _GETTINGSTARTED/GHDLAsParser/InstallationAndSetup/OnWindowsFromSources:
 
 On Windows from Sources
-"""""""""""""""""""""""
+-----------------------
 
 Assuming a 64-bit Windows installation, a 64-bit CPython (`python.org <https://www.python.org/downloads/>`__)
 installation as well as an `MSYS2 <https://www.msys2.org/>`__ installation in :file:`C:\msys64`.
 
-.. rubric:: MSYS2 Prepartions
+.. rubric:: MSYS2 Preparations
 
 Start either the MinGW64 or UCRT64 environment and then use :command:`pacman` to install build dependencies. The
 following steps are explained for UCRT64, but can be applied to MinGW64 similarly.
@@ -150,7 +162,7 @@ all needed result files into the installation directory.
       # Create build directory and configure GHDL
       mkdir -p sources/build
       cd sources/build
-      ../configure --prefix=/c/Tools/GHDL/3.0.0-dev
+      ../configure --prefix=/c/Tools/GHDL/<version>
 
       # Build GHDL, run testsuite and install to ``prefix``
       make
@@ -162,7 +174,7 @@ The directory structure will look like this:
 
    ├── Tools
    │   ├── GHDL
-   │   │   ├── 3.0.0-dev
+   │   │   ├── <version>
    │   │   │   ├── bin
    │   │   │   ├── include
    │   │   │   ├── lib
@@ -174,7 +186,7 @@ The directory structure will look like this:
    │   │   │   ├── ...
 
 In the next steps, some files from MSYS2/UCRT64 need to be copied into the installation directory, so
-:file:`libghdl-3_0_0_dev.dll` can be used independently from MSYS2 environments.
+:file:`libghdl-<version>.dll` can be used independently from MSYS2 environments.
 
 .. rubric:: Installing pyGHDL
 
@@ -192,13 +204,13 @@ of pyGHDL will take care of installing all necessary requirements like pyVHDLMod
 .. rubric:: Updating GHDL and libghdl
 
 If GHDL gets updated through new commits, start the UCRT64 console and execute these instructions to build a latest
-:file:`libghdl-3_0_0_dev.dll`:
+:file:`libghdl-<version>.dll`:
 
 .. admonition:: Bash
 
    .. code-block:: bash
 
-      # Update Git reository
+      # Update Git repository
       cd /c/Tools/GHDL/sources/build
       git pull
 
@@ -210,25 +222,31 @@ If GHDL gets updated through new commits, start the UCRT64 console and execute t
 
 .. rubric:: Updating pyGHDL
 
-TBD
+Repeat the installation step of pyGHDL (``pip install .`` in :file:`C:\\Tools\\GHDL\\sources`).
+
+.. _GETTINGSTARTED/GHDLAsParser/InstallationAndSetup/OnLinux:
 
 On Linux
-""""""""
+--------
 
 .. todo:: Write how to get started on Linux with libghdl.
 
 
+.. _GETTINGSTARTED/GHDLAsParser/InstallationAndSetup/OnMac:
+
 On Mac
-""""""
+------
 
 .. todo:: Write how to get started on Mac with libghdl.
 
 
+.. _GETTINGSTARTED/GHDLAsParser/UsingLibghdlWithPython:
+
 Using libghdl with Python
 =========================
 
-An environment variable :envvar:`GHDL_PREFIX=C:\\Tools\\GHDL\\3.0.0-dev\\lib\\ghdl` is needed for ``libghdl``. The path is
-constructed from installation path plus ``lib\ghdl``.
+An environment variable :envvar:`GHDL_PREFIX=C:\\Tools\\GHDL\\<version>\\lib\\ghdl` is needed for ``libghdl``. The path
+is constructed from installation path plus ``lib\ghdl``.
 
 .. admonition:: GettingStarted.py
 
@@ -238,12 +256,12 @@ constructed from installation path plus ``lib\ghdl``.
       from pyGHDL.dom.NonStandard import Design, Document
 
       fileList = (
-        ("libStopWatch", Path("Counter.vhdl")),  # a list of 2-element tuples; library name and pat to the VHDL file
+        ("libStopWatch", Path("Counter.vhdl")),  # a list of 2-element tuples; library name and path to the VHDL file
         ...                                      # just for this example to simply loop all files
       )
 
       design = Design()
-      design.LoadDefaultLibraries()    # loads std.* and ieee.* (dummies for now to calculate dependencies)
+      design.LoadDefaultLibraries()    # loads the predefined libraries std and ieee
       for libName, file in fileList:
         library = design.GetLibrary(libName)
         document = Document(file)

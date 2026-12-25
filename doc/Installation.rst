@@ -17,8 +17,7 @@ Index) as a source of Python packages.
 Installing a Wheel Package from PyPI using PIP
 ==============================================
 
-Users of pyTooling can select if the want to install a basic variant of pyTooling. See :ref:`DEP` for more
-details.
+Users install the pyVHDLModel package with its mandatory dependencies. See :ref:`DEP` for more details.
 
 .. tab-set::
 
@@ -72,7 +71,7 @@ See :ref:`DEP` for more details.
             .. code-block:: bash
 
                # Install with all developer dependencies
-               pip install pyVHDLModel[all]
+               pip3 install pyVHDLModel[all]
 
    .. tab-item:: Windows
       :sync: Windows
@@ -116,14 +115,14 @@ Updating from PyPI using PIP
 
       .. code-block:: bash
 
-         pip install -U pyVHDLModel
+         pip3 install -U pyVHDLModel
 
    .. tab-item:: Windows
       :sync: Windows
 
       .. code-block:: powershell
 
-         pip3 install -U pyVHDLModel
+         pip install -U pyVHDLModel
 
 
 .. _INSTALL/pip/uninstall:
@@ -138,14 +137,14 @@ Uninstallation using PIP
 
       .. code-block:: bash
 
-         pip uninstall pyVHDLModel
+         pip3 uninstall pyVHDLModel
 
    .. tab-item:: Windows
       :sync: Windows
 
       .. code-block:: powershell
 
-         pip3 uninstall pyVHDLModel
+         pip uninstall pyVHDLModel
 
 
 .. _INSTALL/setup:
@@ -192,7 +191,7 @@ Ensure :ref:`packaging requirements <DEP/packaging>` are installed.
          python -m pip uninstall -y pyVHDLModel
 
          # Install from wheel
-         python -m pip install ./dist/pyVHDLModel-0.31.0-py3-none-any.whl
+         python -m pip install ./dist/pyvhdlmodel-<version>-py3-none-any.whl
 
    .. tab-item:: Windows
       :sync: Windows
@@ -208,4 +207,4 @@ Ensure :ref:`packaging requirements <DEP/packaging>` are installed.
          py -m pip uninstall -y pyVHDLModel
 
          # Install from wheel
-         py -m pip install .\dist\pyVHDLModel-0.31.0-py3-none-any.whl
+         py -m pip install .\dist\pyvhdlmodel-<version>-py3-none-any.whl

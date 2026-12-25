@@ -304,8 +304,8 @@ is ``True``, where they are optional (design units and subprogram bodies). The w
    end package body;
    end process;
 
-A subprogram reports ``VisitEnd`` whether it's written as a body or as a declaration; a declaration has no end. A
-block configuration and a component configuration end with ``end for;``, which has no name.
+A subprogram body reports ``VisitEnd``, a subprogram declaration doesn't: it has no end. A block configuration and a
+component configuration end with ``end for;``, which has no name.
 
 
 .. _WRITER/Parentheses:
@@ -403,8 +403,9 @@ Subtype indications
 
 Object declarations
    Constants, deferred constants, variables, shared variables, signals and files are written with their identifiers,
-   their subtype indication and, if present, their default expression. The model has no file open information, so a
-   file declaration is written without one.
+   their subtype indication and, if present, their default expression. A file declaration is written with its file
+   open information, if present (:attr:`~pyVHDLModel.Object.File.OpenKind`,
+   :attr:`~pyVHDLModel.Object.File.LogicalName`): ``file log : text open write_mode is "out.txt";``.
 
 Interface items
    By default, each item of a generic clause or a port clause is written on its own line
@@ -573,7 +574,8 @@ Compound statements
    If statements with their branches, case statements with their alternatives, and loops (for, while and without
    iteration scheme) write the statements they contain on their own lines, indented one level deeper, and end with
    ``end if``, ``end case`` or ``end loop`` and, by default, the label, if any. Next and exit statements are written
-   with their condition, if any; the model keeps no loop label for them, so none is written.
+   with their loop label (:attr:`~pyVHDLModel.Sequential.LoopControlStatement.LoopReference`) and their condition, if
+   any (``next outer when skip;``).
 
 .. code-block:: VHDL
 
@@ -583,7 +585,7 @@ Compound statements
      increment : v := v + 1;
      q <= d after 1 ns;
      outer : for i in 0 to 3 loop
-       next when skip;
+       next outer when skip;
        if v = 0 then
          null;
        end if;

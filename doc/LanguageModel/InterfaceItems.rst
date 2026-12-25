@@ -262,7 +262,7 @@ ParameterFileInterfaceItem
 .. condensed-class:: pyVHDLModel.Interface.ParameterFileInterfaceItem
 
 
-.. _vhdlmodel-modeviews:
+.. _VHDLMODEL/ModeViews:
 
 Mode Views
 **********

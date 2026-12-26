@@ -27,7 +27,7 @@ Each entity and architecture vertex of the dependency graph is copied with its k
 
 The dependency graph's vertex references the copy by its key-value pair ``hierarchyVertex``, the design unit by
 :attr:`DesignUnit.HierarchyVertex <pyVHDLModel.DesignUnit.DesignUnit.HierarchyVertex>`. Packages, package bodies,
-contexts and configurations have no vertex.
+contexts, configurations and components have no vertex.
 
 
 .. _STRUCT/HierarchyGraph/Edges:
@@ -43,10 +43,12 @@ Implementation
    An implementation edge of the dependency graph (``EntityImplementation``, architecture |rarr| entity) is copied in
    reverse direction: entity |rarr| architecture.
 Instantiation
-   An entity or component instantiation edge of the dependency graph (``EntityInstantiation``,
-   ``ComponentInstantiation``) is copied in the same direction: architecture |rarr| instantiated entity. An architecture
-   instantiating the same entity several times has one edge to it, with the kind of the first instantiation. Package
-   instantiations aren't copied.
+   An entity instantiation edge of the dependency graph (``EntityInstantiation``) is copied in the same direction:
+   architecture |rarr| instantiated entity. A component instantiation edge (``ComponentInstantiation``, architecture
+   |rarr| component) leads through the component's ``EntityBinding`` edge to the entity the component is bound to: it
+   becomes an edge architecture |rarr| entity of kind ``ComponentInstantiation``. The instantiation of a blackbox
+   component has no edge. An architecture instantiating the same entity several times has one edge to it, with the kind
+   of the first instantiation. Package instantiations aren't copied.
 
 
 .. _STRUCT/HierarchyGraph/TopLevel:
@@ -93,12 +95,13 @@ The hierarchy graph of the :ref:`STRUCT/Graphs/ExampleDesign`:
      counter("lib.counter"); counter_rtl("lib.counter(rtl)")
 
      toplevel -->|EntityImplementation| toplevel_rtl
-     toplevel_rtl -->|EntityInstantiation| counter
+     toplevel_rtl -->|ComponentInstantiation| counter
      counter -->|EntityImplementation| counter_rtl
 
      classDef node fill:#eee,stroke:#777,font-size:smaller;
 
-Its edges, the top-level and the hierarchy below the top-level:
+Its edges, the top-level and the hierarchy below the top-level. The instantiation of the component ``Counter`` is an
+edge to the entity ``Counter``:
 
 .. code-block:: python
 
@@ -107,7 +110,7 @@ Its edges, the top-level and the hierarchy below the top-level:
 
    # lib.counter -> lib.counter(rtl) EntityImplementation
    # lib.toplevel -> lib.toplevel(rtl) EntityImplementation
-   # lib.toplevel(rtl) -> lib.counter EntityInstantiation
+   # lib.toplevel(rtl) -> lib.counter ComponentInstantiation
 
    print(design.TopLevel.Identifier)            # Toplevel
    print(design.HierarchyGraph["toplevel"].ID)  # lib.toplevel

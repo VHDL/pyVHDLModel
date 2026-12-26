@@ -60,6 +60,16 @@ Version 0.48.0 (2026)
 
    * A mode view declaration is indexed in the namespace of its declarative region, so a name can denote it, e.g.
      imported by ``use work.p.all;``.
+   * Components had no vertex in the dependency graph, although :class:`~pyVHDLModel.DependencyGraphVertexKind` has a
+     member ``Component``: a component instantiation's edge pointed to the component's entity, a blackbox's
+     instantiation had none. :meth:`~pyVHDLModel.Design.LinkComponents` adds a vertex per component declaration
+     (:attr:`Component.DependencyVertex <pyVHDLModel.DesignUnit.Component.DependencyVertex>`, new), an edge from its
+     declaring design unit (:attr:`DependencyGraphEdgeKind.ComponentDeclaration
+     <pyVHDLModel.DependencyGraphEdgeKind.ComponentDeclaration>`, new) and an edge to the entity it's bound to
+     (:attr:`DependencyGraphEdgeKind.EntityBinding <pyVHDLModel.DependencyGraphEdgeKind.EntityBinding>`, new); a
+     component instantiation's edge points to the component. The hierarchy graph leads through the component to the
+     entity as before. The compile order no longer orders a document instantiating a component after the entity's
+     document, only after the document declaring the component, as GHDL analyzes them.
 
    .. rubric:: Documentation
 

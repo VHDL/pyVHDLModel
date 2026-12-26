@@ -1674,6 +1674,39 @@ Version 0.21.0
 ****
 
 
+.. _NEWS/v0.20.2:
+
+Version 0.20.2
+==============
+
+.. topic:: :gh:`v0.20.2 - 30.12.2022 <VHDL/pyVHDLModel/releases/v0.20.2>`
+
+   .. rubric:: Breaking Changes
+
+   * Removed the unused ``...OrSymbol`` union types.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the indexing of architectures and case generate statements.
+
+
+.. _NEWS/v0.20.1:
+
+Version 0.20.1
+==============
+
+.. topic:: :gh:`v0.20.1 - 30.12.2022 <VHDL/pyVHDLModel/releases/v0.20.1>`
+
+   .. rubric:: New Features
+
+   * Generate branches have the properties :attr:`~pyVHDLModel.Concurrent.GenerateBranch.AlternativeLabel` and
+     :attr:`~pyVHDLModel.Concurrent.GenerateBranch.NormalizedAlternativeLabel`.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed wrong or missing parameters in the initializers of block statements, for loops and while loops.
+
+
 .. _NEWS/v0.20.0:
 
 Version 0.20.0
@@ -1713,6 +1746,36 @@ Version 0.18.0
    * Finding relations between packages and its bodies, entities and its architectures.
 
 
+.. _NEWS/v0.17.1:
+
+Version 0.17.1
+==============
+
+.. topic:: :gh:`v0.17.1 - 05.12.2022 <VHDL/pyVHDLModel/releases/v0.17.1>`
+
+   .. rubric:: Bug Fixes
+
+   * All parameters ``documentation`` are optional.
+
+
+.. _NEWS/v0.17.0:
+
+Version 0.17.0
+==============
+
+.. topic:: :gh:`v0.17.0 - 03.12.2022 <VHDL/pyVHDLModel/releases/v0.17.0>`
+
+   .. rubric:: Breaking Changes
+
+   * The property ``Identifiers`` returns a tuple instead of a list.
+   * Mixin classes end in ``Mixin``: e.g. ``NamedEntity`` is renamed to ``NamedEntityMixin`` and ``LabeledEntity`` to
+     ``LabeledEntityMixin``.
+
+   .. rubric:: Documentation
+
+   * New page about subtypes, split from the page about types; new navigation bar; fixed broken references.
+
+
 .. _NEWS/v0.16.0:
 
 Version 0.16.0
@@ -1726,10 +1789,210 @@ Version 0.16.0
      constructs. This enhancement adds a ``Documentation`` property to many classes similar to a *doc-string* in Python.
 
 
+.. _NEWS/v0.15.0:
+
+Version 0.15.0
+==============
+
+.. topic:: :gh:`v0.15.0 - 22.06.2022 <VHDL/pyVHDLModel/releases/v0.15.0>`
+
+   .. rubric:: New Features
+
+   * Added :class:`~pyVHDLModel.Symbol.VariableSymbol`.
+   * VHDL-AMS versions 1999 and 2017 in :class:`~pyVHDLModel.VHDLVersion`, with the properties
+     :attr:`~pyVHDLModel.VHDLVersion.IsVHDL` and :attr:`~pyVHDLModel.VHDLVersion.IsAMS`.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the initialization of design units with a context.
+
+
+.. _NEWS/v0.14.4:
+
+Version 0.14.4
+==============
+
+.. topic:: :gh:`v0.14.4 - 18.06.2022 <VHDL/pyVHDLModel/releases/v0.14.4>`
+
+   .. rubric:: Breaking Changes
+
+   * Python 3.6 is no longer supported.
+
+   .. rubric:: Changes
+
+   * pyTooling 2.1 is required.
+
+   .. rubric:: Documentation
+
+   * Fixed the Python module index.
+
+
+.. _NEWS/v0.14.3:
+
+Version 0.14.3
+==============
+
+.. topic:: :gh:`v0.14.3 - 16.01.2022 <VHDL/pyVHDLModel/releases/v0.14.3>`
+
+   .. rubric:: Changes
+
+   * The comparison operators of :class:`~pyVHDLModel.VHDLVersion` check the type of their operand.
+   * Bumped dependencies.
+
+
 .. _NEWS/2021:
 
 2021
 ****
+
+
+.. _NEWS/v0.14.2:
+
+Version 0.14.2
+==============
+
+.. topic:: :gh:`v0.14.2 - 26.12.2021 <VHDL/pyVHDLModel/releases/v0.14.2>`
+
+   Maintenance release: pipeline and project settings only.
+
+
+.. _NEWS/v0.14.1:
+
+Version 0.14.1
+==============
+
+.. topic:: :gh:`v0.14.1 - 16.12.2021 <VHDL/pyVHDLModel/releases/v0.14.1>`
+
+   Maintenance release: updated dependencies; the package is built with ``build``.
+
+
+.. _NEWS/v0.14.0:
+
+Version 0.14.0
+==============
+
+.. topic:: :gh:`v0.14.0 - 07.12.2021 <VHDL/pyVHDLModel/releases/v0.14.0>`
+
+   .. rubric:: Changes
+
+   * :pypi:`pyTooling <pyTooling>` is required; it replaces ``pydecor`` for ``@export`` and provides the packaging
+     information.
+   * The pipeline is based on :gh:`pyTooling/Actions <pyTooling/Actions>`.
+
+   .. rubric:: Bug Fixes
+
+   * The properties for the generic and port associations of an instantiation weren't implemented.
+
+   .. rubric:: Documentation
+
+   * The coverage report and the static type checking report are part of the documentation; new logo.
+
+
+.. _NEWS/v0.13.2:
+
+Version 0.13.2
+==============
+
+.. topic:: :gh:`v0.13.2 - 29.09.2021 <VHDL/pyVHDLModel/releases/v0.13.2>`
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the value ``Any`` of :class:`~pyVHDLModel.VHDLVersion`.
+
+   .. rubric:: Documentation
+
+   * Logo and banner.
+
+
+.. _NEWS/v0.13.0:
+
+Version 0.13.0
+==============
+
+.. topic:: :gh:`v0.13.0 - 19.09.2021 <VHDL/pyVHDLModel/releases/v0.13.0>`
+
+   .. rubric:: New Features
+
+   * The enumeration :class:`~pyVHDLModel.VHDLVersion` moved from
+     :gh:`pyEDAA.ProjectModel <edaa-org/pyEDAA.ProjectModel>` to pyVHDLModel.
+
+
+.. _NEWS/v0.12.0:
+
+Version 0.12.0
+==============
+
+.. topic:: :gh:`v0.12.0 - 27.08.2021 <VHDL/pyVHDLModel/releases/v0.12.0>`
+
+   .. rubric:: New Features
+
+   * Added :class:`~pyVHDLModel.Sequential.NullStatement`.
+
+   .. rubric:: Breaking Changes
+
+   * ``Choises`` is renamed to ``Choices`` (typo).
+
+
+.. _NEWS/v0.11.5:
+
+Version 0.11.5
+==============
+
+.. topic:: :gh:`v0.11.5 - 23.08.2021 <VHDL/pyVHDLModel/releases/v0.11.5>`
+
+   .. rubric:: Bug Fixes
+
+   * The name ``Context`` was used for a class and a type variable; circular dependencies are resolved.
+
+
+.. _NEWS/v0.11.4:
+
+Version 0.11.4
+==============
+
+.. topic:: :gh:`v0.11.4 - 22.08.2021 <VHDL/pyVHDLModel/releases/v0.11.4>`
+
+   The release notes are empty; this entry is derived from the changes.
+
+   .. rubric:: New Features
+
+   * Simple sequential signal assignments, the cases and choices of case statements, and
+     :class:`~pyVHDLModel.Name.OpenName`.
+   * The message of an assert statement is optional.
+
+   .. rubric:: Breaking Changes
+
+   * ``LibraryStatement`` is renamed to ``LibraryClause`` and ``ContextStatement`` to ``ContextReference``. The context
+     items take a list of names.
+
+   .. rubric:: Changes
+
+   * Reworked associations, contexts, wait, report and assert statements.
+
+
+.. _NEWS/v0.11.3:
+
+Version 0.11.3
+==============
+
+.. topic:: :gh:`v0.11.3 - 12.08.2021 <VHDL/pyVHDLModel/releases/v0.11.3>`
+
+   .. rubric:: New Features
+
+   * Selected and conditional signal assignments, waveform elements, and the choices of case generate statements.
+   * A library lists its architectures and package bodies, an entity its architectures, and a primary unit knows its
+     library.
+
+   .. rubric:: Breaking Changes
+
+   * Declarations with multiple identifiers have a property ``Identifiers`` instead of ``Identifier``.
+   * ``BodyItems`` is renamed to ``Statements``. Case generate statements use ``GenerateCase`` instead of
+     ``ConcurrentCase``.
+   * The base-classes and enumerations moved to ``pyVHDLModel``.
+
+   .. rubric:: Changes
+
+   * Reworked concurrent statements, instantiations, procedure calls and generate statements.
 
 
 .. _NEWS/v0.11.2:
@@ -1746,6 +2009,150 @@ Version 0.11.2
      to generate a network of instantiated classes derived from ``pyVHDLModel``. |br|
      It uses `pyGHDL <https://ghdl.github.io/ghdl/using/pyGHDL/index.html>`__ as a backend (GHDL build as shared object
      and loaded into CPython via C-binding API (``ctypes``).
+
+
+.. _NEWS/v0.11.1:
+
+Version 0.11.1
+==============
+
+.. topic:: :gh:`v0.11.1 - 30.06.2021 <VHDL/pyVHDLModel/releases/v0.11.1>`
+
+   .. rubric:: New Features
+
+   * Matching relational operators (``?=``, ...) and allocations (``new``).
+   * PSL verification units, modes and properties, and the default clock.
+
+   .. rubric:: Breaking Changes
+
+   * ``SubType`` is renamed to ``Subtype``, also in names of symbols, parameters and properties.
+
+
+.. _NEWS/v0.11.0:
+
+Version 0.11.0
+==============
+
+.. topic:: :gh:`v0.11.0 - 29.06.2021 <VHDL/pyVHDLModel/releases/v0.11.0>`
+
+   .. rubric:: New Features
+
+   * Added the enumerations :class:`~pyVHDLModel.Declaration.EntityClass` and
+     :class:`~pyVHDLModel.Symbol.PossibleReference`, and :class:`~pyVHDLModel.Type.AnonymousType`.
+
+   .. rubric:: Breaking Changes
+
+   * The enumeration ``Class`` is renamed to ``ObjectClass``, parameters and properties called ``name`` to
+     ``identifier``, and ``WithDefaultExpression`` to ``WithDefaultExpressionMixin``.
+
+   .. rubric:: Changes
+
+   * Reworked symbols and the class hierarchy of types.
+
+
+.. _NEWS/v0.10.5:
+
+Version 0.10.5
+==============
+
+.. topic:: :gh:`v0.10.5 - 26.06.2021 <VHDL/pyVHDLModel/releases/v0.10.5>`
+
+   .. rubric:: Breaking Changes
+
+   * ``Object`` is renamed to ``Obj``.
+
+   .. rubric:: Bug Fixes
+
+   * Removed the duplicate class ``RangeExpression``.
+
+
+.. _NEWS/v0.10.4:
+
+Version 0.10.4
+==============
+
+.. topic:: :gh:`v0.10.4 - 25.06.2021 <VHDL/pyVHDLModel/releases/v0.10.4>`
+
+   .. rubric:: New Features
+
+   * Names: simple, indexed, sliced, selected, parenthesis and attribute names, and ``all``.
+   * Null literals, attributes and attribute specifications, protected types and their bodies.
+
+   .. rubric:: Breaking Changes
+
+   * ``UseStatement`` is renamed to ``UseClause``.
+
+   .. rubric:: Changes
+
+   * Ranges are binary expressions, split into ascending and descending ranges.
+
+
+.. _NEWS/v0.10.3:
+
+Version 0.10.3
+==============
+
+.. topic:: :gh:`v0.10.3 - 23.06.2021 <VHDL/pyVHDLModel/releases/v0.10.3>`
+
+   .. rubric:: New Features
+
+   * Shared variables; ``Design`` has the methods :meth:`~pyVHDLModel.Design.GetLibrary` and
+     :meth:`~pyVHDLModel.Design.AddDocument`.
+
+   .. rubric:: Breaking Changes
+
+   * ``RecordTypeMember`` is renamed to ``RecordTypeElement``, and ``Elements`` of an enumerated type to ``Literals``.
+   * ``Design.Libraries`` is a dictionary instead of a list.
+
+   .. rubric:: Bug Fixes
+
+   * Scalar, composite and protected types are derived from ``Type``.
+
+
+.. _NEWS/v0.10.2:
+
+Version 0.10.2
+==============
+
+.. topic:: :gh:`v0.10.2 - 21.06.2021 <VHDL/pyVHDLModel/releases/v0.10.2>`
+
+   .. rubric:: New Features
+
+   * Aliases, components, physical literals, and symbols for indexed objects or function calls.
+
+   .. rubric:: Bug Fixes
+
+   * Negation (``-``) and inverse (``not``) expressions were swapped.
+
+
+.. _NEWS/v0.10.1:
+
+Version 0.10.1
+==============
+
+.. topic:: :gh:`v0.10.1 - 19.06.2021 <VHDL/pyVHDLModel/releases/v0.10.1>`
+
+   .. rubric:: New Features
+
+   * Aggregates and their elements, parenthesis expressions, and symbols for enumeration literals.
+   * ``str()`` renders expressions, literals, aggregates and ranges.
+
+
+.. _NEWS/v0.10.0:
+
+Version 0.10.0
+==============
+
+.. topic:: :gh:`v0.10.0 - 17.06.2021 <VHDL/pyVHDLModel/releases/v0.10.0>`
+
+   .. rubric:: New Features
+
+   * Symbols: unresolved names referring to existing model entities.
+
+   .. rubric:: Breaking Changes
+
+   * ``LibraryReference``, ``PackageReference`` and ``ContextReference`` are renamed to ``LibraryStatement``,
+     ``UseStatement`` and ``ContextStatement``, ``Expression`` to ``BaseExpression``.
 
 
 .. _NEWS/v0.9.0:
@@ -1774,12 +2181,30 @@ Version 0.9.0
    * ...
 
 
+.. _NEWS/v0.8.1:
+
+Version 0.8.1
+=============
+
+.. topic:: :gh:`v0.8.1 - 09.06.2021 <VHDL/pyVHDLModel/releases/v0.8.1>`
+
+   .. rubric:: Breaking Changes
+
+   * ``Use`` is renamed to ``PackageReference``, and the property ``Uses`` of design units to ``PackageReferences``.
+
+   .. rubric:: Documentation
+
+   * Extended the documentation of design units and enumerations.
+
+
 .. _NEWS/v0.8.0:
 
 Version 0.8.0
 =============
 
 .. topic:: :gh:`v0.8.0 - 03.01.2021 <VHDL/pyVHDLModel/releases/v0.8.0>`
+
+   Includes the changes of the tags v0.7.4 - v0.7.7, which have no release page.
 
    .. rubric:: Documentation enhancements
 
@@ -1795,12 +2220,36 @@ Version 0.8.0
 ****
 
 
+.. _NEWS/v0.7.3:
+
+Version 0.7.3
+=============
+
+.. topic:: :gh:`v0.7.3 - 29.12.2020 <VHDL/pyVHDLModel/releases/v0.7.3>`
+
+   Includes the changes of the tag v0.7.2, which has no release page.
+
+   .. rubric:: New Features
+
+   * Python 3.7 is supported.
+
+   .. rubric:: Breaking Changes
+
+   * ``LabledEntity`` is renamed to ``LabeledEntity`` (typo). A library has a name.
+
+   .. rubric:: Unit Tests
+
+   * Improved unit tests and code coverage.
+
+
 .. _NEWS/v0.7.1:
 
 Version 0.7.1
 =============
 
 .. topic:: :gh:`v0.7.1 - 27.12.2020 <VHDL/pyVHDLModel/releases/v0.7.1>`
+
+   Includes the tag v0.7.0, which has no release page.
 
    .. rubric:: Split from pyVHDLParser
 

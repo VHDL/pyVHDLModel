@@ -128,7 +128,8 @@ class Float_Generic_Pkg(PredefinedPackage):
 
 			:param left:  The type mark of parameter ``l``.
 			:param right: The type mark of parameter ``r``.
-			:returns:     The parameters.
+			:returns:     A tuple containing the interface item ``l, r``, if both type marks name the same type, otherwise the
+			              interface items ``l`` and ``r``.
 			"""
 			if left._name._normalizedIdentifier == right._name._normalizedIdentifier:
 				return (self._InParameter(("l", "r"), left), )
@@ -142,7 +143,7 @@ class Float_Generic_Pkg(PredefinedPackage):
 			An example is ``round_style`` (default ``float_round_style``) or ``check_error`` (default ``float_check_error``).
 
 			:param identifiers: The identifiers of the style parameters, in declaration order.
-			:returns:           The parameters.
+			:returns:           A tuple containing the parameters, in the order of the given identifiers.
 			"""
 			parameters = []
 			for identifier in identifiers:
@@ -434,7 +435,12 @@ class Float_Generic_Pkg(PredefinedPackage):
 			Nested function creating the parameters ``overflow_style`` and ``round_style`` of the conversions to fixed-point
 			values, whose default values are the generics of ``fixed_pkg``, and ``check_error`` and ``denormalize``.
 
-			:returns: The parameters.
+			:returns: A 4-tuple consisting of:
+
+			          * The parameter ``overflow_style``.
+			          * The parameter ``round_style``.
+			          * The parameter ``check_error``.
+			          * The parameter ``denormalize``.
 			"""
 			return (
 				self._InParameter(
@@ -504,7 +510,12 @@ class Float_Generic_Pkg(PredefinedPackage):
 			Nested function creating the parameters ``fract``, ``expon``, ``sign`` and ``sticky`` of ``normalize``.
 
 			:param fractionType: The name of the type of ``fract``.
-			:returns:            The parameters.
+			:returns:            A 4-tuple consisting of:
+
+			                     * The parameter ``fract``.
+			                     * The parameter ``expon``.
+			                     * The parameter ``sign``.
+			                     * The parameter ``sticky`` (default ``'0'``).
 			"""
 			return (
 				self._InParameter(("fract", ), self._TypeMark(fractionType)),

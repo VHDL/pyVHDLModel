@@ -300,7 +300,8 @@ class Std_Logic_Arith_Synopsys(PredefinedPackage):
 			Nested function creating the parameters ``L`` and, of a binary operator, ``R``, each an interface item.
 
 			:param typeNames: The names of the parameters' types, in declaration order.
-			:returns:         The parameters.
+			:returns:         A tuple containing the interface item ``L`` and, if two type names are given, the interface item
+			                  ``R``.
 			"""
 			return tuple(
 				self._InParameter((identifier, ), self._TypeMark(typeName))

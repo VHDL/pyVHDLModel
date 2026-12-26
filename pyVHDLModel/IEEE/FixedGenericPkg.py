@@ -123,7 +123,8 @@ class Fixed_Generic_Pkg(PredefinedPackage):
 
 			:param left:  The type mark of parameter ``l``.
 			:param right: The type mark of parameter ``r``.
-			:returns:     The parameters.
+			:returns:     A tuple containing the interface item ``l, r``, if both type marks name the same type, otherwise the
+			              interface items ``l`` and ``r``.
 			"""
 			if left._name._normalizedIdentifier == right._name._normalizedIdentifier:
 				return (self._InParameter(("l", "r"), left), )
@@ -137,7 +138,7 @@ class Fixed_Generic_Pkg(PredefinedPackage):
 			``fixed_guard_bits``).
 
 			:param identifiers: The identifiers of the style parameters, in declaration order.
-			:returns:           The parameters.
+			:returns:           A tuple containing the parameters, in the order of the given identifiers.
 			"""
 			parameters = []
 			for identifier in identifiers:
@@ -185,7 +186,10 @@ class Fixed_Generic_Pkg(PredefinedPackage):
 			Nested function creating the parameters ``left_index`` and ``right_index`` of type ``integer``.
 
 			:param rightIndexDefault: The default value of ``right_index``, or ``None`` if it has none.
-			:returns:                 The parameters.
+			:returns:                 A 2-tuple consisting of:
+
+			                          * The parameter ``left_index``.
+			                          * The parameter ``right_index``.
 			"""
 			if rightIndexDefault is None:
 				rightIndex = self._InParameter(("right_index", ), self._TypeMark("integer"))

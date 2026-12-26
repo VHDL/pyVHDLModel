@@ -197,7 +197,7 @@ class VITAL_Timing(PredefinedPackage):
 
 			:param value:       The default value, ``TRUE`` or ``FALSE``.
 			:param identifiers: The identifiers of the parameters, in declaration order.
-			:returns:           The parameters.
+			:returns:           A tuple containing the parameters, in the order of the given identifiers.
 			"""
 			return tuple(parameter(identifier, "BOOLEAN", name(value)) for identifier in identifiers)
 
@@ -206,7 +206,11 @@ class VITAL_Timing(PredefinedPackage):
 			Nested function creating the parameters ``XOn`` and ``MsgOn`` (default ``TRUE``) and ``MsgSeverity`` (default
 			``WARNING``).
 
-			:returns: The parameters.
+			:returns: A 3-tuple consisting of:
+
+			          * The parameter ``XOn``.
+			          * The parameter ``MsgOn``.
+			          * The parameter ``MsgSeverity``.
 			"""
 			return *flags("TRUE", "XOn", "MsgOn"), parameter("MsgSeverity", "SEVERITY_LEVEL", name("WARNING"))
 
@@ -222,7 +226,11 @@ class VITAL_Timing(PredefinedPackage):
 			:param identifier:      The identifier of the signal, e.g. ``TestSignal``.
 			:param delayIdentifier: The identifier of the delay, e.g. ``TestDelay``.
 			:param typeName:        The name of the signal's type.
-			:returns:               The parameters.
+			:returns:               A 3-tuple consisting of:
+
+			                        * The signal.
+			                        * The signal's name.
+			                        * The signal's delay.
 			"""
 			return (
 				signal(identifier, Mode.In, typeName),
@@ -235,7 +243,7 @@ class VITAL_Timing(PredefinedPackage):
 			Nested function creating constant parameters of type ``TIME`` with the default value ``0 ns``.
 
 			:param identifiers: The identifiers of the parameters, in declaration order.
-			:returns:           The parameters.
+			:returns:           A tuple containing the parameters, in the order of the given identifiers.
 			"""
 			return tuple(parameter(identifier, "TIME", nanoseconds(0)) for identifier in identifiers)
 

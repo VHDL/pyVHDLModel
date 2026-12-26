@@ -6,8 +6,16 @@ News
 See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail release notes on every release.
 
 
-Version 0.48.0 (2026)
-*********************
+.. _NEWS/2026:
+
+2026
+****
+
+
+.. _NEWS/v0.48.0:
+
+Version 0.48.0
+==============
 
 .. topic:: :gh:`v0.48.0 - unreleased <VHDL/pyVHDLModel/releases/v0.48.0>`
 
@@ -101,8 +109,10 @@ Version 0.48.0 (2026)
      supports (:ref:`GETTINGSTARTED/pyVHDLModelTreesitterAsParser`).
 
 
-Version 0.47.0 (2026)
-*********************
+.. _NEWS/v0.47.0:
+
+Version 0.47.0
+==============
 
 .. topic:: :gh:`v0.47.0 - 22.12.2026 <VHDL/pyVHDLModel/releases/v0.47.0>`
 
@@ -240,8 +250,10 @@ Version 0.47.0 (2026)
      classes (``condensed-class``).
 
 
-Version 0.46.0 (2026)
-*********************
+.. _NEWS/v0.46.0:
+
+Version 0.46.0
+==============
 
 .. topic:: :gh:`v0.46.0 - 18.12.2026 <VHDL/pyVHDLModel/releases/v0.46.0>`
 
@@ -350,8 +362,10 @@ Version 0.46.0 (2026)
      with a single testcase cover the obvious variants of their feature.
 
 
-Version 0.45.0 (2026)
-*********************
+.. _NEWS/v0.45.0:
+
+Version 0.45.0
+==============
 
 .. topic:: :gh:`v0.45.0 - 29.11.2026 <VHDL/pyVHDLModel/releases/v0.45.0>`
 
@@ -787,8 +801,10 @@ Version 0.45.0 (2026)
      sphinx_design 0.8.
 
 
-Version 0.44.0 (2026)
-*********************
+.. _NEWS/v0.44.0:
+
+Version 0.44.0
+==============
 
 .. topic:: :gh:`v0.44.0 - 10.11.2026 <VHDL/pyVHDLModel/releases/v0.44.0>`
 
@@ -810,8 +826,10 @@ Version 0.44.0 (2026)
      (parameter ``element``, was ``symbol``).
 
 
-Version 0.43.0 (2026)
-*********************
+.. _NEWS/v0.43.0:
+
+Version 0.43.0
+==============
 
 .. topic:: :gh:`v0.43.0 - 10.11.2026 <VHDL/pyVHDLModel/releases/v0.43.0>`
 
@@ -1005,8 +1023,10 @@ Version 0.43.0 (2026)
      rewritten test doc-strings use it, and ``pycode`` for Python fragments.
 
 
-Version 0.42.0 (2026)
-*********************
+.. _NEWS/v0.42.0:
+
+Version 0.42.0
+==============
 
 .. topic:: :gh:`v0.42.0 - 31.10.2026 <VHDL/pyVHDLModel/releases/v0.42.0>`
 
@@ -1030,8 +1050,10 @@ Version 0.42.0 (2026)
      the wrong type raises :exc:`TypeError`, where it was accepted before.
 
 
-Version 0.41.0 (2026)
-*********************
+.. _NEWS/v0.41.0:
+
+Version 0.41.0
+==============
 
 .. topic:: :gh:`v0.41.0 - 31.10.2026 <VHDL/pyVHDLModel/releases/v0.41.0>`
 
@@ -1062,8 +1084,10 @@ Version 0.41.0 (2026)
    * The language model pages render their classes from the source (``condensed-class``) and name the current modules.
 
 
-Version 0.40.0 (2026)
-*********************
+.. _NEWS/v0.40.0:
+
+Version 0.40.0
+==============
 
 .. topic:: :gh:`v0.40.0 - 29.10.2026 <VHDL/pyVHDLModel/releases/v0.40.0>`
 
@@ -1099,163 +1123,276 @@ Version 0.40.0 (2026)
    * New page :ref:`VHDL Writer <WRITER>`; the documentation is built with pyTooling.Sphinx.
 
 
-Version 0.7.0 - 0.39.0 (2020 - 2026)
-************************************
+.. _NEWS/v0.35.0:
 
-.. only:: html
+Version 0.35.0
+==============
 
-   April 2026 - Generic, Port, and Parameter Groups
-   ================================================
-
-.. only:: latex
+.. topic:: :gh:`v0.35.0 - 22.06.2026 <VHDL/pyVHDLModel/releases/v0.35.0>`
 
    .. rubric:: Generic, Port, and Parameter Groups
 
-* Link components in architectures and components nested in concurrent statements.
-* Added grouping of generics, ports and parameters.
+   * Added grouping of generics, ports and parameters.
 
 
-.. only:: html
+.. _NEWS/v0.34.0:
 
-   Nov. 2025 - Raise Warnings
-   ==========================
+Version 0.34.0
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.34.0 - 21.04.2026 <VHDL/pyVHDLModel/releases/v0.34.0>`
+
+   .. rubric:: New Features
+
+   * Link components in architectures and components nested in concurrent statements.
+
+
+.. _NEWS/2025:
+
+2025
+****
+
+
+.. _NEWS/v0.33.0:
+
+Version 0.33.0
+==============
+
+.. topic:: :gh:`v0.33.0 - 13.11.2025 <VHDL/pyVHDLModel/releases/v0.33.0>`
 
    .. rubric:: Raise Warnings
 
-* Handle bit-string literals
-* Raise Warnings instead of Exceptions.
+   * Raise Warnings instead of Exceptions.
 
 
-.. only:: html
+.. _NEWS/v0.32.0:
 
-   Feb. 2025 - Blackboxes
-   ======================
+Version 0.32.0
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.32.0 - 29.10.2025 <VHDL/pyVHDLModel/releases/v0.32.0>`
+
+   .. rubric:: New Features
+
+   * Handle bit-string literals
+
+
+.. _NEWS/v0.31.0:
+
+Version 0.31.0
+==============
+
+.. topic:: :gh:`v0.31.0 - 25.02.2025 <VHDL/pyVHDLModel/releases/v0.31.0>`
 
    .. rubric:: Blackboxes
 
-* Support handling of blackboxes for component instantiations.
-* Added dummy packages for Synopsys and Mentor Graphics "IEEE" packages.
+   * Support handling of blackboxes for component instantiations.
 
 
-.. only:: html
+.. _NEWS/v0.30.0:
 
-   Sept. 2024 - Unary Operators
-   ============================
+Version 0.30.0
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.30.0 - 12.02.2025 <VHDL/pyVHDLModel/releases/v0.30.0>`
+
+   .. rubric:: New Features
+
+   * Added dummy packages for Synopsys and Mentor Graphics "IEEE" packages.
+
+
+.. _NEWS/2024:
+
+2024
+****
+
+
+.. _NEWS/v0.29.0:
+
+Version 0.29.0
+==============
+
+.. topic:: :gh:`v0.29.0 - 26.09.2024 <VHDL/pyVHDLModel/releases/v0.29.0>`
 
    .. rubric:: Unary Operators
 
-* Added more unary operators.
-* Added more doc-strings
+   * Added more unary operators.
+   * Added more doc-strings
 
 
-.. only:: html
+.. _NEWS/2023:
 
-   Jan. 2023 - Dependency, Hierarchy, Compile Order Analysis
-   =========================================================
+2023
+****
 
-.. only:: latex
+
+.. _NEWS/v0.22.0:
+
+Version 0.22.0
+==============
+
+.. topic:: :gh:`v0.22.0 - 11.01.2023 <VHDL/pyVHDLModel/releases/v0.22.0>`
 
    .. rubric:: Dependency, Hierarchy, Compile Order Analysis
 
-* Enhanced analysis of cross references.
-* Enhanced dependency graphs:
+   * Enhanced dependency graphs:
 
-  * Hierarchy graph and toplevel detection
-  * Compile order computation
+     * Hierarchy graph and toplevel detection
+     * Compile order computation
 
-* Transformation from single module to >15 modules.
-* Improved code coverage and test cases.
+   * Transformation from single module to >15 modules.
 
 
-.. only:: html
+.. _NEWS/v0.21.0:
 
-   Dec. 2022 - Added Documentation Property
-   ========================================
+Version 0.21.0
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.21.0 - 05.01.2023 <VHDL/pyVHDLModel/releases/v0.21.0>`
+
+   .. rubric:: Changes
+
+   * Enhanced analysis of cross references.
+
+   .. rubric:: Unit Tests
+
+   * Improved code coverage and test cases.
+
+
+.. _NEWS/2022:
+
+2022
+****
+
+
+.. _NEWS/v0.20.0:
+
+Version 0.20.0
+==============
+
+.. topic:: :gh:`v0.20.0 - 30.12.2022 <VHDL/pyVHDLModel/releases/v0.20.0>`
+
+   .. rubric:: New Features
+
+   * Dependency graph for packages, contexts, and entities.
+
+     * Package graph.
+
+
+.. _NEWS/v0.19.0:
+
+Version 0.19.0
+==============
+
+.. topic:: :gh:`v0.19.0 - 26.12.2022 <VHDL/pyVHDLModel/releases/v0.19.0>`
+
+   .. rubric:: New Features
+
+   * New -style of symbols merging a ``Name`` and a ``Symbol`` class.
+   * References to libraries, packages and contexts.
+
+
+.. _NEWS/v0.18.0:
+
+Version 0.18.0
+==============
+
+.. topic:: :gh:`v0.18.0 - 23.12.2022 <VHDL/pyVHDLModel/releases/v0.18.0>`
+
+   .. rubric:: New Features
+
+   * Finding relations between packages and its bodies, entities and its architectures.
+
+
+.. _NEWS/v0.16.0:
+
+Version 0.16.0
+==============
+
+.. topic:: :gh:`v0.16.0 - 29.11.2022 <VHDL/pyVHDLModel/releases/v0.16.0>`
 
    .. rubric:: Added Documentation Property
 
-* `GHDL's <https://GitHub.com/ghdl/ghdl>`__ is now able to collect and associate (documentation) comments to language
-  constructs. This enhancement adds a ``Documentation`` property to many classes similar to a *doc-string* in Python.
-* New -style of symbols merging a ``Name`` and a ``Symbol`` class.
-* Finding relations between packages and its bodies, entities and its architectures.
-* References to libraries, packages and contexts.
-* Dependency graph for packages, contexts, and entities.
-
-  * Package graph.
-  * Hierarchy graph.
-  * Compile order.
+   * :gh:`GHDL's <ghdl/ghdl>` is now able to collect and associate (documentation) comments to language
+     constructs. This enhancement adds a ``Documentation`` property to many classes similar to a *doc-string* in Python.
 
 
-.. only:: html
+.. _NEWS/2021:
 
-   Jul. 2021 - First adoption and enhancements
-   ===========================================
+2021
+****
 
-.. only:: latex
+
+.. _NEWS/v0.11.2:
+
+Version 0.11.2
+==============
+
+.. topic:: :gh:`v0.11.2 - 16.07.2021 <VHDL/pyVHDLModel/releases/v0.11.2>`
 
    .. rubric:: First adoption and enhancements
 
-* `GHDL's <https://GitHub.com/ghdl/ghdl>`__ is the first big adopter with `pyGHDL.dom <https://ghdl.github.io/ghdl/pyGHDL/pyGHDL.dom.html>`__
-  to generate a network of instantiated classes derived from ``pyVHDLModel``. |br|
-  It uses `pyGHDL <https://ghdl.github.io/ghdl/using/pyGHDL/index.html>`__ as a backend (GHDL build as shared object and
-  loaded into CPython via C-binding API (``ctypes``).
+   * :gh:`GHDL's <ghdl/ghdl>` is the first big adopter with
+     `pyGHDL.dom <https://ghdl.github.io/ghdl/pyGHDL/pyGHDL.dom.html>`__
+     to generate a network of instantiated classes derived from ``pyVHDLModel``. |br|
+     It uses `pyGHDL <https://ghdl.github.io/ghdl/using/pyGHDL/index.html>`__ as a backend (GHDL build as shared object
+     and loaded into CPython via C-binding API (``ctypes``).
 
 
-.. only:: html
+.. _NEWS/v0.9.0:
 
-   Jun. 2021 - Model and documentation enhancements
-   ================================================
+Version 0.9.0
+=============
 
-.. only:: latex
+.. topic:: :gh:`v0.9.0 - 13.06.2021 <VHDL/pyVHDLModel/releases/v0.9.0>`
 
    .. rubric:: Model and documentation enhancements
 
-* Made generic, port, and parameter items a subclass of the matching object classes.
-* Added missing object representations for language features.
+   * Made generic, port, and parameter items a subclass of the matching object classes.
+   * Added missing object representations for language features.
 
-  * Finalized literals, expressions and types.
-  * Added properties to empty placeholder classes.
+     * Finalized literals, expressions and types.
+     * Added properties to empty placeholder classes.
 
-* Corrected class hierarchy according to LRM.
-* Enhanced class documentation and cross references.
-* New documentation chapter for literals and expressions.
-* Added inheritance diagrams as overviews to documentation sections.
-* Added condensed code snippets outlining the main interface of a model's object.
-* New Single-File GitHub Action workflow (pipeline) including tests, documentation, packaging and publishing.
-* Added Dependabot configuration file.
-* Removed 2 dependencies to patched Sphinx extensions (now fixed in Sphinx).
-* ...
+   * Corrected class hierarchy according to LRM.
+   * Enhanced class documentation and cross references.
+   * New documentation chapter for literals and expressions.
+   * Added inheritance diagrams as overviews to documentation sections.
+   * Added condensed code snippets outlining the main interface of a model's object.
+   * New Single-File GitHub Action workflow (pipeline) including tests, documentation, packaging and publishing.
+   * Added Dependabot configuration file.
+   * Removed 2 dependencies to patched Sphinx extensions (now fixed in Sphinx).
+   * ...
 
-.. only:: html
 
-   Jan. 2021 - Documentation enhancements
-   ======================================
+.. _NEWS/v0.8.0:
 
-.. only:: latex
+Version 0.8.0
+=============
+
+.. topic:: :gh:`v0.8.0 - 03.01.2021 <VHDL/pyVHDLModel/releases/v0.8.0>`
 
    .. rubric:: Documentation enhancements
 
-* Enhanced class documentation.
-* Changed test runner to ``pytest``.
-* Dependency check and license clearance. |br|
-  See :ref:`DEP` for details.
+   * Enhanced class documentation.
+   * Changed test runner to ``pytest``.
+   * Dependency check and license clearance. |br|
+     See :ref:`DEP` for details.
 
 
-.. only:: html
+.. _NEWS/2020:
 
-   Dec. 2020 - Split from pyVHDLParser
-   ===================================
+2020
+****
 
-.. only:: latex
+
+.. _NEWS/v0.7.1:
+
+Version 0.7.1
+=============
+
+.. topic:: :gh:`v0.7.1 - 27.12.2020 <VHDL/pyVHDLModel/releases/v0.7.1>`
 
    .. rubric:: Split from pyVHDLParser
 
-* `pyVHDLModel` was split from `pyVHDLParser <https://GitHub.com/Paebbels/pyVHDLParser>`__ (v0.6.0) as an independent Python package.
+   * `pyVHDLModel` was split from :gh:`pyVHDLParser <Paebbels/pyVHDLParser>` (v0.6.0) as an independent Python package.

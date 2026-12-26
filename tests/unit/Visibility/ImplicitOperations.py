@@ -31,26 +31,31 @@
 """
 Implicit operations in namespaces: indexed by the analysis after the type marks are resolved, imported by use clauses.
 """
-from pathlib                import Path
+from pathlib                   import Path
 
-from pyTooling.Testing      import Testcase
-from pyTooling.Warning      import WarningCollector
+from pyTooling.Testing         import Testcase
+from pyTooling.Warning         import WarningCollector
 
-from pyVHDLModel            import Design, Document, VHDLVersion
-from pyVHDLModel.Base       import Direction, Mode, ModelEntity, SimpleRange
-from pyVHDLModel.DesignUnit import DesignUnit, Entity, LibraryClause, Package
-from pyVHDLModel.Exception  import DuplicateDeclarationWarning, LibraryNotFoundError, UnresolvedTypeMarkWarning
-from pyVHDLModel.Expression import IntegerLiteral
-from pyVHDLModel.Interface  import ParameterConstantInterfaceItem, ParameterVariableInterfaceItem
-from pyVHDLModel.Name       import SimpleName
-from pyVHDLModel.Namespace  import LookupResult
-from pyVHDLModel.Subprogram import Function, FunctionDeclaration, Operator, OperatorDeclaration, ProcedureDeclaration, \
-                                   PredefinedProcedure
-from pyVHDLModel.Symbol     import LibraryReferenceSymbol
-from pyVHDLModel.Type       import IntegerType, ArrayType, ScalarType, Subtype, AccessType, FileType
+from pyVHDLModel               import Design, Document, VHDLVersion
+from pyVHDLModel.Base          import Direction, Mode, ModelEntity, SimpleRange
+from pyVHDLModel.Association   import GenericAssociationItem
+from pyVHDLModel.DesignUnit    import DesignUnit, Entity, LibraryClause, Package
+from pyVHDLModel.Exception     import DuplicateDeclarationWarning, LibraryNotFoundError, UnresolvedNameWarning, \
+                                      UnresolvedTypeMarkWarning
+from pyVHDLModel.Expression    import IntegerLiteral
+from pyVHDLModel.Instantiation import PackageInstantiation
+from pyVHDLModel.Interface     import GenericTypeInterfaceItem, ParameterConstantInterfaceItem, \
+                                      ParameterVariableInterfaceItem
+from pyVHDLModel.Name          import SelectedName, SimpleName
+from pyVHDLModel.Namespace     import LookupResult
+from pyVHDLModel.Subprogram    import Function, FunctionDeclaration, Operator, OperatorDeclaration, \
+                                      ProcedureDeclaration, PredefinedProcedure
+from pyVHDLModel.Symbol        import LibraryReferenceSymbol, PackageReferenceSymbol, \
+                                      SimpleObjectOrFunctionCallSymbol, SimpleSubtypeSymbol
+from pyVHDLModel.Type          import IntegerType, ArrayType, ScalarType, Subtype, AccessType, FileType
 
-from tests.unit             import _subtypeSymbol, _warningsOfType
-from tests.unit.Visibility  import _constant, _design, _distance, _enumeration, _use
+from tests.unit                import _subtypeSymbol, _warningsOfType
+from tests.unit.Visibility     import _constant, _design, _distance, _enumeration, _use
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -780,6 +785,104 @@ class Hidden(Testcase):
 		self.assertEqual(1, len(implicit))
 		self.assertIn(implicit[0], numericStd._namespace.HiddenOperations)
 		self.assertNotIn(implicit[0], entity._namespace.Lookup("=").Declarations)
+
+
+class Instantiated(Testcase):
+	"""The implicit operations of the types declared in a package instantiation, found by an expanded name."""
+
+	def _analyze(self, *hiding: str) -> None:
+		"""
+		A generic package with an integer type (shared) and an array type of the generic type (copied), instantiated for
+		``integer``; ``hiding`` names the types, for which the package declares ``"="``.
+		"""
+		equalities = [OperatorDeclaration("=", _subtypeSymbol("boolean"), parameterItems=[
+			ParameterConstantInterfaceItem(("L", ), Mode.In, _subtypeSymbol(typeName)),
+			ParameterConstantInterfaceItem(("R", ), Mode.In, _subtypeSymbol(typeName))
+		]) for typeName in hiding]
+
+		self._type =    _integerType("I")
+		self._array =   ArrayType("A", [_subtypeSymbol("natural")], _subtypeSymbol("GT"))
+		self._package = Package(
+			"gp",
+			genericItems=[GenericTypeInterfaceItem("GT")],
+			declaredItems=[self._type, self._array, *equalities]
+		)
+		self._instantiation = PackageInstantiation(
+			"p",
+			PackageReferenceSymbol(SelectedName("gp", SimpleName("work"))),
+			genericAssociationItems=[
+				GenericAssociationItem(SimpleName("GT"), SimpleObjectOrFunctionCallSymbol(SimpleName("integer")))
+			]
+		)
+		self._constant = _constant("K", "integer")
+		self._entity =   Entity("e", [_use("work.p.all")], declaredItems=[self._constant])
+		self._design =   _design(self._package, self._instantiation, self._entity)
+		self._copy =     self._instantiation.Copies[self._array]
+
+	def test_SharedType(self) -> None:
+		self._analyze()
+
+		for designator in ("=", "+", "to_string"):
+			with self.subTest(designator=designator):
+				operations = _operationsOf(self._type, designator)
+				members =    self._instantiation.FindMemberDeclarations(designator)
+
+				self.assertGreater(len(operations), 0)
+				for operation in operations:
+					self.assertIn(operation, members)
+
+	def test_CopiedType(self) -> None:
+		"""A type depending on a generic: the operations of its copy, not those of the generic package's type."""
+		self._analyze()
+
+		members = self._instantiation.FindMemberDeclarations("=")
+
+		self.assertIn(_operationsOf(self._copy, "=")[0], members)
+		self.assertNotIn(_operationsOf(self._array, "=")[0], members)
+		self.assertIn(_operationsOf(self._array, "=")[0], self._package.FindMemberDeclarations("="))
+
+	def test_ExpandedName(self) -> None:
+		"""The name ``work.p."="`` denotes the operators of both types."""
+		self._analyze()
+		name =   SelectedName('"="', SelectedName("p", SimpleName("work")))
+		symbol = SimpleSubtypeSymbol(name)
+
+		with WarningCollector() as warnings:
+			declarations = self._entity.LookupName(self._constant, symbol, name, UnresolvedNameWarning)
+
+		self.assertListEqual([], warnings.Warnings)
+		self.assertSetEqual(
+			{_operationsOf(self._type, "=")[0], _operationsOf(self._copy, "=")[0]},
+			set(declarations)
+		)
+
+	def test_Hidden(self) -> None:
+		"""An explicitly declared ``"="`` hides the implicit one, for a shared and a copied type, also from a use clause."""
+		self._analyze("I", "A")
+
+		for fullType in (self._type, self._copy):
+			with self.subTest(type=fullType.Identifier):
+				implicit = _operationsOf(fullType, "=")[0]
+
+				self.assertNotIn(implicit, self._instantiation.FindMemberDeclarations("="))
+				self.assertNotIn(implicit, self._entity._namespace.Lookup("=").Declarations)
+
+		self.assertEqual(2, len(self._instantiation.FindMemberDeclarations("=")))
+
+	def test_Reset(self) -> None:
+		"""The next analysis indexes the operations of the types' new copies."""
+		self._analyze()
+		copy = self._copy
+
+		self._design.ResetAnalysis()
+		self._design.Analyze()
+
+		members = self._instantiation.FindMemberDeclarations("=")
+		self.assertIsNot(copy, self._instantiation.Copies[self._array])
+		self.assertSetEqual(
+			{_operationsOf(self._type, "=")[0], _operationsOf(self._instantiation.Copies[self._array], "=")[0]},
+			set(members)
+		)
 
 
 class RangeRecords(Testcase):

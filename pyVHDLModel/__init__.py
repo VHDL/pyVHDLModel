@@ -3574,7 +3574,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   operations are added with those of the type. A package instantiation resolves those of its copied full types
 		   (:attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`); a use clause
 		   imports their implicit operations.
-		3. Iterate them again: import the implicit operations of the full types imported into each region's namespace by
+		3. Index the implicit operations of the full types declared in each package instantiation
+		   (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.IndexImplicitOperations`), so an expanded name like
+		   ``work.p."="`` denotes them.
+		4. Iterate them again: import the implicit operations of the full types imported into each region's namespace by
 		   a use clause (:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`), those of a scalar type's range
 		   record with the type.
 
@@ -3612,6 +3615,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 					if isinstance(item, FullType):
 						item.ResolveImplicitOperationTypeMarks(standard)
 						region._namespace.AddImplicitOperations(item)
+
+		for designUnit in designUnits:
+			if isinstance(designUnit, PackageInstantiation):
+				designUnit.IndexImplicitOperations()
 
 		for designUnit in designUnits:
 			for region in designUnit.IterateDeclarationRegions():

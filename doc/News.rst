@@ -79,6 +79,9 @@ Version 0.48.0
      component instantiation's edge points to the component. The hierarchy graph leads through the component to the
      entity as before. The compile order no longer orders a document instantiating a component after the entity's
      document, only after the document declaring the component, as GHDL analyzes them.
+   * Predefined operators and subprograms of a type declared in a generic package weren't found by an expanded name of a
+     package instantiation, e.g. ``work.p."="`` or ``work.p.to_string``. An implicit operation hidden by an explicit
+     declaration isn't imported by a use clause of the instantiation anymore, if its type depends on a generic.
 
    .. rubric:: Documentation
 

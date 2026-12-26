@@ -60,7 +60,7 @@ __issue_tracker_url__ = "https://GitHub.com/VHDL/pyVHDLModel/issues"
 from enum                      import unique, Enum, Flag
 from pathlib                   import Path
 
-from typing                    import TYPE_CHECKING, Union, cast, Generator, Optional as Nullable
+from typing                    import TYPE_CHECKING, Callable, Iterable, Union, cast, Generator, Optional as Nullable
 
 from pyTooling.Common          import getFullyQualifiedName, getTypeName, firstValue
 from pyTooling.Decorators      import export, readonly
@@ -87,7 +87,8 @@ from pyVHDLModel.Exception     import VHDLModelException, NotImplementedWarning,
                                       PackageBodyPackageNotFoundError, LibraryReferenceNotLinkedError, \
                                       UseClauseNotLinkedError, HierarchyNotComputedError, \
                                       CompileOrderNotComputedError, UnknownSymbolKindError, \
-                                      UnknownSecondaryUnitKindError, AmbiguousTopLevelError, NotAGenericPackageError
+                                      UnknownSecondaryUnitKindError, AmbiguousTopLevelError, NotAGenericPackageError, \
+                                      CompileOrderCycleWarning, DesignUnitCycleWarning, CompileOrderCycleError
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin
 from pyVHDLModel.Name          import AllName
 from pyVHDLModel.Namespace     import Namespace
@@ -572,6 +573,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 	_hierarchyGraph:    Graph                 #: A graph derived from dependency graph containing the design hierarchy.
 	_objectGraph:       Graph                 #: The graph of all types and objects in the design.
 	_toplevel:          Union[Entity, Configuration]  #: When computed, the toplevel design unit is cached in this field.
+	_analysisOrder:     list[DesignUnit]      #: Design units of the documents with declared items, in order of analysis.
 
 
 	def __init__(
@@ -595,10 +597,11 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		self._documentsByPath = {}
 
 		self._compileOrderGraph = Graph()
-		self._dependencyGraph = Graph()
-		self._hierarchyGraph = Graph()
-		self._objectGraph = Graph()
-		self._toplevel = None
+		self._dependencyGraph =   Graph()
+		self._hierarchyGraph =    Graph()
+		self._objectGraph =       Graph()
+		self._toplevel =          None
+		self._analysisOrder =     []
 
 	@readonly
 	def Name(self) -> Nullable[str]:
@@ -1560,7 +1563,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		.. rubric:: Algorithm
 
 		1. Delete the dependency, compile-order, hierarchy and object graph (:meth:`~pyTooling.Graph.Graph.Delete`), so
-		   their vertices and edges are freed at once, replace them by empty graphs, and forget the top-level.
+		   their vertices and edges are freed at once, replace them by empty graphs, and forget the top-level and the
+		   order of analysis of the design units.
 		2. Clear the references to vertices of all libraries, documents and design units.
 		3. Clear the references of all design units: referenced libraries, packages and contexts, the symbols of library
 		   clauses, use clauses and context references, and the items imported into namespaces. Use clauses in declarative
@@ -1590,6 +1594,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		self._hierarchyGraph =    Graph()
 		self._objectGraph =       Graph()
 		self._toplevel =          None
+		self._analysisOrder =     []
 
 		for library in self._libraries.values():
 			library._dependencyVertex = None
@@ -2733,10 +2738,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		          * Add an entry in the design unit's ``_referencedContexts`` dictionary referencing the referenced context.
 		          * Add an edge in the dependency graph from design unit to the referenced context.
 
-		2. Iterate all context vertices in the dependency graph (``_dependencyGraph``) in topological order:
+		2. Iterate all contexts, a context after the contexts it references (:meth:`_StronglyConnectedComponents`; contexts
+		   referencing each other in a cycle in the order of the design):
 
-		   * Get the context from the context vertex.
-		   * Iterate all predecessor vertices (design unit vertices) of the context vertex:
+		   * Iterate all predecessor vertices (design unit vertices) of the context's vertex:
 
 		     1. Get the design unit from design unit vertex.
 		     2. Iterate referenced libraries of the context:
@@ -2815,21 +2820,28 @@ class Design(ModelEntity, AllowBlackboxMixin):
 					dependency = designUnit._dependencyVertex.EdgeToVertex(referencedContext._dependencyVertex, edgeValue=contextReference)
 					dependency["kind"] = DependencyGraphEdgeKind.ContextReference
 
-		for vertex in self._dependencyGraph.IterateTopologically(predicate=lambda v: v["kind"] is DependencyGraphVertexKind.Context):
-			context: Context = vertex.Value
-			for designUnitVertex in vertex.IteratePredecessorVertices():
-				designUnit: DesignUnit = designUnitVertex.Value
-				for libraryIdentifier, library in context._referencedLibraries.items():
-					# if libraryIdentifier in designUnit._referencedLibraries:
-					# 	raise VHDLModelException(f"Referenced library '{library.Identifier}' already exists in references for design unit '{designUnit.Identifier}'.")
+		contextFilter = lambda e: e["kind"] is DependencyGraphEdgeKind.ContextReference
+		components =    self._StronglyConnectedComponents(
+			list(self.IterateDesignUnits(DesignUnitKind.Context)),
+			lambda context: [
+				edge.Destination.Value for edge in context._dependencyVertex.IterateOutboundEdges(predicate=contextFilter)
+			]
+		)
+		for component in components:
+			for context in component:  # type: Context
+				for designUnitVertex in context._dependencyVertex.IteratePredecessorVertices():
+					designUnit: DesignUnit = designUnitVertex.Value
+					for libraryIdentifier, library in context._referencedLibraries.items():
+						# if libraryIdentifier in designUnit._referencedLibraries:
+						# 	raise VHDLModelException(f"Referenced library '{library.Identifier}' already exists in references for design unit '{designUnit.Identifier}'.")
 
-					designUnit._referencedLibraries[libraryIdentifier] = library
-					if libraryIdentifier not in designUnit._referencedPackages:
-						designUnit._referencedPackages[libraryIdentifier] = {}
+						designUnit._referencedLibraries[libraryIdentifier] = library
+						if libraryIdentifier not in designUnit._referencedPackages:
+							designUnit._referencedPackages[libraryIdentifier] = {}
 
-				for libraryIdentifier, packages in context._referencedPackages.items():
-					for packageIdentifier, package in packages.items():
-						designUnit._referencedPackages[libraryIdentifier][packageIdentifier] = package
+					for libraryIdentifier, packages in context._referencedPackages.items():
+						for packageIdentifier, package in packages.items():
+							designUnit._referencedPackages[libraryIdentifier][packageIdentifier] = package
 
 		for designUnit in self.IterateDesignUnits(DesignUnitKind.WithContext):
 			# Walk the referenced contexts and the contexts they reference.
@@ -2855,6 +2867,63 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				for normalizedIdentifier, imports in context._namespace._imports.items():
 					for imported in imports:
 						designUnit._namespace.AddImport(normalizedIdentifier, imported._element, imported._useClause)
+
+	@staticmethod
+	def _StronglyConnectedComponents(nodes: list, successors: Callable[[object], Iterable]) -> list[list]:
+		"""
+		Compute the strongly connected components of a directed graph (Tarjan's algorithm).
+
+		Nodes depending on each other in a cycle are one component, every other node is a component of its own. A component
+		follows the components its nodes depend on; the nodes of a component are in the order of ``nodes``.
+
+		:param nodes:      The nodes, in the order of the design.
+		:param successors: Function returning the nodes a node depends on.
+		:returns:          List of components, each a list of nodes.
+		"""
+		positions =  {node: position for position, node in enumerate(nodes)}
+		indices =    {}
+		lowLinks =   {}
+		stack =      []
+		onStack =    set()
+		components = []
+		for root in nodes:
+			if root in indices:
+				continue
+
+			indices[root] = lowLinks[root] = len(indices)
+			stack.append(root)
+			onStack.add(root)
+			path = [(root, iter(successors(root)))]
+			while len(path) > 0:
+				node, nodeSuccessors = path[-1]
+				for successor in nodeSuccessors:
+					if successor not in indices:
+						indices[successor] = lowLinks[successor] = len(indices)
+						stack.append(successor)
+						onStack.add(successor)
+						path.append((successor, iter(successors(successor))))
+						break
+					elif successor in onStack:
+						lowLinks[node] = min(lowLinks[node], indices[successor])
+				else:
+					path.pop()
+					if len(path) > 0:
+						parent =           path[-1][0]
+						lowLinks[parent] = min(lowLinks[parent], lowLinks[node])
+
+					if lowLinks[node] == indices[node]:
+						component = []
+						while True:
+							member = stack.pop()
+							onStack.discard(member)
+							component.append(member)
+							if member is node:
+								break
+
+						component.sort(key=positions.__getitem__)
+						components.append(component)
+
+		return components
 
 	def LinkComponents(self) -> None:
 		"""
@@ -3355,22 +3424,38 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 	def ComputeCompileOrder(self) -> None:
 		"""
-		Compute the compile order of the design's documents from the dependency graph.
+		Compute the compile order of the design's documents and the order of analysis of their design units from the
+		dependency graph.
 
 		.. rubric:: Algorithm
 
-		1. Iterate the edges of the dependency graph, which make a design unit depend on another one: an implementation,
-		   an instantiation, a use clause or a context reference. The destination of a component instantiation is the
-		   design unit declaring the component, not the entity the component is bound to.
-		2. Skip the edge, if the destination is part of a predefined library built by pyVHDLModel
-		   (:attr:`Library.IsPredefined`): such a design unit has no document to compile. A library ``std`` or ``ieee``
-		   read from source files is ordered like any other library, although its vertices are ``predefined``.
-		3. Add an edge from the document of the source design unit to the document of the destination design unit in the
-		   compile-order graph (:data:`CompileOrderGraph`), unless both are the same document or the edge exists.
-		4. Add the same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of
-		   the dependency graph (:data:`DependencyGraph`).
+		1. Iterate the design units of all documents and the outbound edges of their dependency vertices, which make a
+		   design unit depend on another one: an implementation, an instantiation, a use clause or a context reference.
+		   The destination of a component instantiation is the design unit declaring the component, not the entity the
+		   component is bound to. An edge to a design unit of a predefined library built by pyVHDLModel
+		   (:attr:`Library.IsPredefined`) is skipped: such a design unit has no document to compile. A library ``std`` or
+		   ``ieee`` read from source files is ordered like any other library, although its vertices are ``predefined``.
+		2. Add an edge from the document of the design unit to the document of the destination design unit in the
+		   compile-order graph (:data:`CompileOrderGraph`), unless both are the same document or the edge exists. Add the
+		   same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of the
+		   dependency graph (:data:`DependencyGraph`).
+		3. Compute the strongly connected components of the documents: documents depending on each other in a cycle are
+		   one component. Store the cycles as key-value-pair ``cycles`` of the compile-order graph, each a tuple of
+		   documents in the order of the design.
+		4. Compute the strongly connected components of the design units the same way: a component follows the components
+		   it depends on, its design units are in the order of their documents. The design units with declared items are
+		   the order of analysis of the object analysis (:meth:`AnalyzeObjects`).
 		5. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
 		   them have no edges; they may be compiled in any order.
+		6. Report each cycle of documents as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`, each cycle of design
+		   units as :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
+
+		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`.
+		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
 		"""
 		def predicate(edge: Edge) -> bool:
 			"""
@@ -3386,34 +3471,73 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				DependencyGraphEdgeKind.ContextReference in edge["kind"]
 			)
 
-		for edge in self._dependencyGraph.IterateEdges(predicate=predicate):
-			destinationUnit = edge.Destination.Value
-			if isinstance(destinationUnit, Component):
-				destinationUnit = destinationUnit.GetAncestor(DesignUnit)
+		designUnits =  [designUnit for document in self._documents for designUnit in document._designUnits]
+		dependencies = {}
+		for designUnit in designUnits:
+			dependencies[designUnit] = destinationUnits = []
+			for edge in designUnit._dependencyVertex.IterateOutboundEdges(predicate=predicate):
+				destinationUnit = edge.Destination.Value
+				if isinstance(destinationUnit, Component):
+					destinationUnit = destinationUnit.GetAncestor(DesignUnit)
 
-			if destinationUnit._parent.IsPredefined:
-				continue
+				if destinationUnit is designUnit or destinationUnit._parent.IsPredefined:
+					continue
 
-			sourceDocument:      Document = edge.Source.Value.Document
-			destinationDocument: Document = destinationUnit.Document
+				destinationUnits.append(destinationUnit)
 
-			sourceVertex =      sourceDocument._compileOrderVertex
-			destinationVertex = destinationDocument._compileOrderVertex
+				sourceVertex =      designUnit._document._compileOrderVertex
+				destinationVertex = destinationUnit._document._compileOrderVertex
 
-			# Don't add self-edges
-			if sourceVertex is destinationVertex:
-				continue
-			# Don't add parallel edges
-			elif sourceVertex.HasEdgeToDestination(destinationVertex):
-				continue
+				# Don't add self-edges
+				if sourceVertex is destinationVertex:
+					continue
+				# Don't add parallel edges
+				elif sourceVertex.HasEdgeToDestination(destinationVertex):
+					continue
 
-			e = sourceVertex.EdgeToVertex(destinationVertex)
-			e["kind"] = DependencyGraphEdgeKind.CompileOrder
+				e =         sourceVertex.EdgeToVertex(destinationVertex)
+				e["kind"] = DependencyGraphEdgeKind.CompileOrder
 
-			e = sourceVertex["dependencyVertex"].EdgeToVertex(destinationVertex["dependencyVertex"])
-			e["kind"] = DependencyGraphEdgeKind.CompileOrder
+				e =         sourceVertex["dependencyVertex"].EdgeToVertex(destinationVertex["dependencyVertex"])
+				e["kind"] = DependencyGraphEdgeKind.CompileOrder
 
+		documentCycles = tuple(
+			tuple(component) for component in self._StronglyConnectedComponents(
+				self._documents,
+				lambda document: [edge.Destination.Value for edge in document._compileOrderVertex.IterateOutboundEdges()]
+			) if len(component) > 1
+		)
+
+		designUnitCycles = []
+		analysisOrder =    self._analysisOrder = []
+		for component in self._StronglyConnectedComponents(designUnits, dependencies.__getitem__):
+			if len(component) > 1:
+				designUnitCycles.append(tuple(component))
+
+			for designUnit in component:
+				if isinstance(designUnit, (Package, PackageBody, Entity, Architecture)):
+					analysisOrder.append(designUnit)
+
+		self._compileOrderGraph["cycles"] =   documentCycles
 		self._compileOrderGraph["computed"] = True
+
+		for documents in documentCycles:
+			names = ", ".join(f"'{document._path}'" for document in documents)
+			warning = CompileOrderCycleWarning(
+				f"Documents {names} depend on each other in a cycle: they have no compile order.",
+				documents=documents
+			)
+			warning.add_note("Move design units between the documents, so they don't depend on each other.")
+			WarningCollector.Raise(warning)
+
+		for cycle in designUnitCycles:
+			names = ", ".join(f"'{designUnit!r}'" for designUnit in cycle)
+			warning = DesignUnitCycleWarning(
+				f"Design units {names} depend on each other in a cycle: they have no order of analysis.",
+				designUnits=cycle
+			)
+			warning.add_note("A design unit is analyzed after the primary units it references (IEEE Std 1076-2008, 13.5).")
+			WarningCollector.Raise(warning)
 
 	def AnalyzeObjects(self) -> None:
 		"""
@@ -3535,7 +3659,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 	def _DesignUnitsInAnalysisOrder(self) -> list[DesignUnit]:
 		"""
 		Return the design units with declared items in the order the object analysis visits them: the design units of the
-		predefined libraries (:attr:`Library.IsPredefined`), then those of all documents in compile order.
+		predefined libraries (:attr:`Library.IsPredefined`), then those of all documents in the order of analysis computed
+		by :meth:`ComputeCompileOrder`.
 
 		:returns: List of design units.
 		"""
@@ -3544,12 +3669,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			if library.IsPredefined:
 				designUnits.extend(library.IterateDesignUnits(DesignUnitKind.WithDeclaredItems))
 
-		if self._compileOrderGraph.VertexCount > 0:
-			for vertex in self._compileOrderGraph.IterateTopologically():
-				for designUnit in vertex.Value.IterateDesignUnits(DesignUnitKind.WithDeclaredItems):
-					if designUnit not in designUnits:
-						designUnits.append(designUnit)
-
+		designUnits.extend(self._analysisOrder)
 		return designUnits
 
 	def IndexImplicitOperations(self) -> None:
@@ -3765,6 +3885,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:returns:                             A generator to iterate all documents in compile-order in the design.
 		:raises CompileOrderNotComputedError: If compile-order was not computed. |br|
 		                                      Call :meth:`Analyze` or :meth:`AnalyzeDependencies` before.
+		:raises CompileOrderCycleError:       If documents depend on each other in a cycle, so no compile order exists.
 
 		.. seealso::
 
@@ -3775,6 +3896,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		if "computed" not in self._compileOrderGraph:
 			ex = CompileOrderNotComputedError("Compile order is not yet computed from dependency graph.")
 			ex.add_note("Call 'Analyze()' or 'AnalyzeDependencies()' before 'IterateDocumentsInCompileOrder()'.")
+			raise ex
+		elif len(cycles := self._compileOrderGraph["cycles"]) > 0:
+			ex = CompileOrderCycleError(
+				f"Compile order has {len(cycles)} cycle(s): documents depend on each other.",
+				cycles=cycles
+			)
+			for documents in cycles:
+				ex.add_note(f"Cycle: {', '.join(str(document._path) for document in documents)}")
 			raise ex
 
 		for compileOrderNode in self._compileOrderGraph.IterateTopologically():

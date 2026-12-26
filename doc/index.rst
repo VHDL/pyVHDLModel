@@ -49,6 +49,21 @@ build higher level features and services on such a model, while supporting multi
 frontends.
 
 
+.. _FEATURES:
+
+Features
+********
+
+* :ref:`Language model <VHDLMODEL>` - classes for the elements of VHDL, e.g. design units, declarations, statements and
+  expressions, up to VHDL-2019's :ref:`mode views <VHDLMODEL/InterfaceItems/ModeViews>`.
+* :ref:`Analysis <ANALYZE>` - links design units, resolves names and type marks, and reports what can't be resolved.
+* :ref:`Graphs <STRUCT/Graphs>` - :ref:`dependencies <STRUCT/DependencyGraph>`,
+  :ref:`design hierarchy <STRUCT/HierarchyGraph>` and :ref:`compile order <STRUCT/CompileOrderGraph>` of a design.
+* :ref:`VHDL writer <WRITER>` - writes a model or parts of it as formatted VHDL source text.
+* Predefined packages - libraries :mod:`std <pyVHDLModel.STD>` and :mod:`ieee <pyVHDLModel.IEEE>` as part of the model,
+  so a design is analyzed without reading their source files.
+
+
 .. _USECASES:
 
 Use Cases

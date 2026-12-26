@@ -34,6 +34,22 @@ Projects consuming pre-processed VHDL data (parsed, analyzed or elaborated) can 
 on such a model, while supporting multiple frontends.
 
 
+# Features
+
+* [Language model][LanguageModel] - classes for the elements of VHDL, e.g. design units, declarations, statements and
+  expressions, up to VHDL-2019's mode views.
+* [Analysis][Analyze] - links design units, resolves names and type marks, and reports what can't be resolved.
+* [Graphs][Graphs] - dependencies, design hierarchy and compile order of a design.
+* [VHDL writer][Writer] - writes a model or parts of it as formatted VHDL source text.
+* Predefined packages - libraries `std` and `ieee` as part of the model, so a design is analyzed without reading their
+  source files.
+
+[LanguageModel]: https://vhdl.github.io/pyVHDLModel/LanguageModel/index.html
+[Analyze]: https://vhdl.github.io/pyVHDLModel/Analyze/index.html
+[Graphs]: https://vhdl.github.io/pyVHDLModel/DataStructure/index.html
+[Writer]: https://vhdl.github.io/pyVHDLModel/Writer/index.html
+
+
 # Use Cases
 
 ## pyVHDLModel Generators

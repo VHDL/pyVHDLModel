@@ -147,7 +147,6 @@ The accompanying documentation is licensed under :ref:`Creative Commons - Attrib
    :caption: Appendix
    :hidden:
 
-   ChangeLog/index
    License
    Doc-License
    Glossary

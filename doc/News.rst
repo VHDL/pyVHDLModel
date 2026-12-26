@@ -81,10 +81,11 @@ Version 0.48.0 (2026)
      statements, the type profile of subprogram signatures, the design units of a library, deferred constants. The
      design units, subtype declarations, interface items, shared variables, files and subprogram instantiations are
      described; new section :ref:`VHDLMODEL/DesignUnits/PrimaryUnits/PackageInstantiation`.
-   * :ref:`GETTINGSTARTED` describes the installation of GHDL and pyGHDL on Windows, Linux and macOS from GHDL's current
-     releases. :ref:`INSTALL` describes how to run the unit tests and type checks and how to build the documentation;
-     the section on ``setup.py`` is removed. The landing page lists the :ref:`features <FEATURES>`. The *ChangeLog*
-     page is removed, its entry is part of this page.
+   * :ref:`GETTINGSTARTED` describes the installation of pyGHDL from PyPI; the new page :ref:`GETTINGSTARTED/pyGHDL`
+     describes the alternatives on Windows, Linux and macOS from GHDL's current releases. :ref:`INSTALL` describes
+     how to run the unit tests and type checks and how to build the documentation; the section on ``setup.py`` is
+     removed. The landing page lists the :ref:`features <FEATURES>`. The *ChangeLog* page is removed, its entry is part
+     of this page.
 
 
 Version 0.47.0 (2026)

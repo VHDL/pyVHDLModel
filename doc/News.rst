@@ -1224,15 +1224,11 @@ Version 0.35.0
 
 .. topic:: :gh:`v0.35.0 - 22.06.2026 <VHDL/pyVHDLModel/releases/v0.35.0>`
 
-   .. rubric:: Generic, Port, and Parameter Groups
-
-   * Added grouping of generics, ports and parameters.
-
    .. rubric:: New Features
 
-   * :class:`~pyVHDLModel.Interface.GenericGroup`, :class:`~pyVHDLModel.Interface.PortGroup` and
-     :class:`~pyVHDLModel.Interface.ParameterGroup` with an optional name and documentation, derived from
-     :class:`~pyVHDLModel.Interface.InterfaceGroup`.
+   * Generics, ports and parameters can be grouped: :class:`~pyVHDLModel.Interface.GenericGroup`,
+     :class:`~pyVHDLModel.Interface.PortGroup` and :class:`~pyVHDLModel.Interface.ParameterGroup` with an optional name
+     and documentation, derived from :class:`~pyVHDLModel.Interface.InterfaceGroup`.
    * The number of generics, ports and parameters, e.g. :attr:`~pyVHDLModel.Regions.WithGenericsMixin.GenericCount`.
 
    .. rubric:: Changes
@@ -1315,14 +1311,10 @@ Version 0.33.0
 
 .. topic:: :gh:`v0.33.0 - 13.11.2025 <VHDL/pyVHDLModel/releases/v0.33.0>`
 
-   .. rubric:: Raise Warnings
-
-   * Raise Warnings instead of Exceptions.
-
    .. rubric:: New Features
 
-   * The warnings :class:`~pyVHDLModel.Exception.NotImplementedWarning` for skipped code and
-     :class:`~pyVHDLModel.Exception.BlackboxWarning` (critical) for detected blackboxes.
+   * Warnings are raised instead of exceptions: :class:`~pyVHDLModel.Exception.NotImplementedWarning` for skipped code
+     and :class:`~pyVHDLModel.Exception.BlackboxWarning` (critical) for detected blackboxes.
    * Bit string literals have a length and a signedness: :attr:`~pyVHDLModel.Expression.BitStringLiteral.Length`,
      ``Signed``.
    * A declaration region lists its components.
@@ -1346,7 +1338,6 @@ Version 0.32.0
 
    .. rubric:: New Features
 
-   * Handle bit-string literals
    * Bit string literals per base, e.g. :class:`~pyVHDLModel.Expression.BinaryBitStringLiteral`, and the enumeration
      :class:`~pyVHDLModel.Expression.BitStringBase`.
    * Support for Python 3.14.
@@ -1397,14 +1388,11 @@ Version 0.31.0
 
 .. topic:: :gh:`v0.31.0 - 25.02.2025 <VHDL/pyVHDLModel/releases/v0.31.0>`
 
-   .. rubric:: Blackboxes
-
-   * Support handling of blackboxes for component instantiations.
-
    .. rubric:: New Features
 
-   * Blackboxes can be allowed per design, library, package and component (``AllowBlackbox``); a component knows if it's
-     a blackbox (:attr:`~pyVHDLModel.DesignUnit.Component.IsBlackbox`).
+   * Component instantiations can be blackboxes. They are allowed per design, library, package and component
+     (``AllowBlackbox``); a component knows if it's a blackbox
+     (:attr:`~pyVHDLModel.DesignUnit.Component.IsBlackbox`).
    * Array and record constraints for constrained subtypes.
 
    .. rubric:: Breaking Changes
@@ -1433,9 +1421,8 @@ Version 0.30.0
 
    .. rubric:: New Features
 
-   * Added dummy packages for Synopsys and Mentor Graphics "IEEE" packages.
-   * More Synopsys packages: ``std_logic_arith``, ``std_logic_signed``, ``std_logic_textio`` and ``std_logic_unsigned``;
-     ``std_logic_arith`` from Mentor Graphics.
+   * More dummy packages for the "IEEE" packages of Synopsys (``std_logic_arith``, ``std_logic_signed``,
+     ``std_logic_textio`` and ``std_logic_unsigned``) and Mentor Graphics (``std_logic_arith``).
    * :class:`~pyVHDLModel.IEEEFlavor` selects the vendor's packages when loading the library ``ieee`` (parameter
      ``flavor`` of :meth:`Design.LoadIEEELibrary() <pyVHDLModel.Design.LoadIEEELibrary>`).
 
@@ -1518,11 +1505,6 @@ Version 0.29.0
 
 .. topic:: :gh:`v0.29.0 - 26.09.2024 <VHDL/pyVHDLModel/releases/v0.29.0>`
 
-   .. rubric:: Unary Operators
-
-   * Added more unary operators.
-   * Added more doc-strings
-
    .. rubric:: New Features
 
    * Unary reduction operators (VHDL-2008), e.g. :class:`~pyVHDLModel.Expression.UnaryAndExpression`.
@@ -1546,6 +1528,7 @@ Version 0.29.0
    .. rubric:: Documentation
 
    * Described the algorithms of the dependency analysis.
+   * Added more doc-strings.
 
 
 .. _NEWS/v0.28.0:
@@ -1754,28 +1737,19 @@ Version 0.22.0
 
 .. topic:: :gh:`v0.22.0 - 11.01.2023 <VHDL/pyVHDLModel/releases/v0.22.0>`
 
-   .. rubric:: Dependency, Hierarchy, Compile Order Analysis
-
-   * Enhanced dependency graphs:
-
-     * Hierarchy graph and toplevel detection
-     * Compile order computation
-
-   * Transformation from single module to >15 modules.
-
    .. rubric:: New Features
 
    * Component instantiations are linked to component declarations and entities, and are part of the dependency graph.
-   * :attr:`Design.TopLevel <pyVHDLModel.Design.TopLevel>` and
-     :meth:`Design.IterateDocumentsInCompileOrder() <pyVHDLModel.Design.IterateDocumentsInCompileOrder>`.
+   * Hierarchy graph with toplevel detection (:attr:`Design.TopLevel <pyVHDLModel.Design.TopLevel>`), and compile order
+     computation (:meth:`Design.IterateDocumentsInCompileOrder() <pyVHDLModel.Design.IterateDocumentsInCompileOrder>`).
    * Design units with declarations have a :class:`~pyVHDLModel.Namespace.Namespace`.
    * Exceptions with context information, e.g. :exc:`~pyVHDLModel.Exception.LibraryExistsInDesignError`.
 
    .. rubric:: Breaking Changes
 
    * The module ``pyVHDLModel.SyntaxModel`` is split into modules like :mod:`pyVHDLModel.DesignUnit` and
-     :mod:`pyVHDLModel.Expression`: adjust the imports. The modules ``std`` and ``ieee`` are renamed to ``STD`` and
-     ``IEEE``.
+     :mod:`pyVHDLModel.Expression` (more than 15): adjust the imports. The modules ``std`` and ``ieee`` are renamed to
+     ``STD`` and ``IEEE``.
    * ``NewSymbol`` replaces the old ``Symbol`` and is renamed to ``Symbol``.
    * Mixin classes end in ``Mixin``, e.g. ``MixinBranch`` is renamed to ``BranchMixin``.
    * ``Name.Has_Prefix`` is renamed to ``HasPrefix``.
@@ -1810,10 +1784,6 @@ Version 0.21.0
    * Instantiations take symbols instead of names, e.g. ``entitySymbol`` instead of ``entityName``.
    * The parameter ``range`` is renamed to ``rng``; ``_leftOperand`` and ``_rightOperand`` to ``leftOperand`` and
      ``rightOperand``.
-
-   .. rubric:: Changes
-
-   * Enhanced analysis of cross references.
 
    .. rubric:: Bug Fixes
 
@@ -1911,7 +1881,8 @@ Version 0.19.0
    * ``PossibleReference`` is a flag instead of an integer enumeration: combine values by ``|``.
    * A context takes ``references`` instead of ``libraryReferences`` and ``packageReferences``; a package body takes a
      package symbol instead of an identifier.
-   * The new-style symbols are created from an identifier and a prefix instead of a name.
+   * Symbols of design units and references, e.g. ``EntitySymbol``, are created from an identifier (and a prefix)
+     instead of a name.
 
    .. rubric:: Bug Fixes
 
@@ -2428,13 +2399,6 @@ Version 0.8.0
 
    Includes the changes of the tags v0.7.4 - v0.7.7, which have no release page.
 
-   .. rubric:: Documentation enhancements
-
-   * Enhanced class documentation.
-   * Changed test runner to ``pytest``.
-   * Dependency check and license clearance. |br|
-     See :ref:`DEP` for details.
-
    .. rubric:: New Features
 
    * Python 3.6 is supported.
@@ -2445,7 +2409,14 @@ Version 0.8.0
 
    .. rubric:: Documentation
 
+   * Enhanced class documentation.
+   * Dependency check and license clearance. |br|
+     See :ref:`DEP` for details.
    * The documentation is licensed under Creative Commons Attribution 4.0 (CC-BY 4.0).
+
+   .. rubric:: Unit Tests
+
+   * Changed test runner to ``pytest``.
 
 
 .. _NEWS/2020:

@@ -1155,10 +1155,10 @@ Version 0.38.0
      ``portAssociationItems`` and ``parameterAssociationItems``, as constructor parameters and as properties.
    * :class:`~pyVHDLModel.Base.Range` is the base-class of all ranges: construct a
      :class:`~pyVHDLModel.Base.SimpleRange` for a range with two bounds.
-   * pyTooling 8.18 is required.
 
    .. rubric:: Changes
 
+   * pyTooling 8.18 is required.
    * Exceptions follow one pattern: low-level exceptions are chained, and a solution is given as an exception note.
 
    .. rubric:: Bug Fixes
@@ -1480,6 +1480,9 @@ Version 0.27.0
    * Mixin classes end in ``Mixin``, e.g. ``ConcurrentStatements`` is renamed to ``ConcurrentStatementsMixin`` and
      ``InterfaceItem`` to ``InterfaceItemMixin``.
    * The base-classes of predefined libraries and packages moved to the new module :mod:`pyVHDLModel.Predefined`.
+
+   .. rubric:: Changes
+
    * pyTooling 5.0 is required.
 
    .. rubric:: Bug Fixes
@@ -1575,6 +1578,9 @@ Version 0.24.0
 
    * ``SubType`` is renamed to ``Subtype`` and ``SubProgramm`` to ``Subprogram``, also in names of parameters and
      properties.
+
+   .. rubric:: Changes
+
    * pyTooling 4.0 is required.
 
 

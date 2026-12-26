@@ -61,7 +61,10 @@ version 2.38 or newer is required, e.g. Ubuntu 24.04 or Debian 13.
          # Alternatively
          python3 -m pip install pyGHDL
 
-         # Latest nightly build
+         # Latest nightly build of pyGHDL
+         pip3 install --pre pyGHDL
+
+         # Alternatively
          python3 -m pip install --pre pyGHDL
 
    .. tab-item:: Windows
@@ -75,7 +78,10 @@ version 2.38 or newer is required, e.g. Ubuntu 24.04 or Debian 13.
          # Alternatively
          py -m pip install pyGHDL
 
-         # Latest nightly build
+         # Latest nightly build of pyGHDL
+         pip install --pre pyGHDL
+
+         # Alternatively
          py -m pip install --pre pyGHDL
 
 PIP installs ``pyVHDLModel`` as a dependency of ``pyGHDL``. Each ``pyGHDL`` is made for one minor version of

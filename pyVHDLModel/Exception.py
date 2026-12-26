@@ -636,7 +636,7 @@ class CompileOrderCycleWarning(VHDLModelCriticalWarning):
 		"""
 		Read-only property to access the documents depending on each other (:attr:`_documents`).
 
-		:returns: Tuple of documents, in the order of the design (:attr:`Design.Documents <pyVHDLModel.Design.Documents>`).
+		:returns: A tuple containing the documents, in the order of the design (:attr:`~pyVHDLModel.Design.Documents`).
 		"""
 		return self._documents
 
@@ -674,7 +674,7 @@ class DesignUnitCycleWarning(VHDLModelCriticalWarning):
 		"""
 		Read-only property to access the design units depending on each other (:attr:`_designUnits`).
 
-		:returns: Tuple of design units, in the order of their documents.
+		:returns: A tuple containing the design units, in the order of their documents.
 		"""
 		return self._designUnits
 
@@ -2770,7 +2770,7 @@ class CompileOrderCycleError(VHDLModelException, CommonCycleError):
 		"""
 		Read-only property to access the cycles of documents (:attr:`_cycles`).
 
-		:returns: Tuple of cycles, each a tuple of documents in the order of the design.
+		:returns: A tuple containing the cycles, each a tuple of documents in the order of the design.
 		"""
 		return self._cycles
 

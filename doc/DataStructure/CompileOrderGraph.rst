@@ -55,8 +55,9 @@ component is compiled after the package declaring it, in any order to the entity
 destination is in a predefined library built by pyVHDLModel, is skipped: such a design unit has no document to compile.
 A library ``std`` or ``ieee`` read from VHDL source files is ordered like any other library. For each edge, it resolves
 the source and the destination to their documents and adds an edge between their vertices, unless both are the same
-document or the edge exists. It adds the same edge between the document vertices of the dependency graph, then it sets
-the key-value pair ``computed`` of the compile order graph to ``True``.
+document or the edge exists. It adds the same edge between the document vertices of the dependency graph, stores the
+cycles of documents as key-value pair ``cycles`` (:ref:`STRUCT/CompileOrderGraph/Cycles`), then it sets the key-value
+pair ``computed`` of the compile order graph to ``True``.
 
 Documents without dependencies between them have no edges; they may be compiled in any order.
 
@@ -70,15 +71,81 @@ Reading the Graph
 in compile order: a document after all documents it depends on. It iterates the graph topologically
 (:meth:`Graph.IterateTopologically <pyTooling.Graph.BaseGraph.IterateTopologically>`), which yields a vertex after the
 destinations of its outbound edges. Without ``computed`` (not analyzed), it raises
-:exc:`~pyVHDLModel.Exception.CompileOrderNotComputedError`.
+:exc:`~pyVHDLModel.Exception.CompileOrderNotComputedError`, with a cycle (``cycles`` isn't empty) a
+:exc:`~pyVHDLModel.Exception.CompileOrderCycleError`.
 
-.. attention::
 
-   Documents depending on each other in a cycle have no compile order, although their design units have one: e.g.
-   :file:`a.vhdl` declares package ``P`` and an entity using package ``Q``, :file:`b.vhdl` declares package ``Q`` and an
-   entity using package ``P``. :meth:`~pyTooling.Graph.BaseGraph.IterateTopologically` raises
-   :exc:`~pyTooling.Graph.CycleError` then, and so does :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>`: the object
-   analysis (:meth:`~pyVHDLModel.Design.AnalyzeObjects`) iterates the design units in compile order.
+.. _STRUCT/CompileOrderGraph/Cycles:
+
+Cycles
+******
+
+Documents depending on each other in a cycle have no compile order, although their design units may have an order of
+analysis: e.g. :file:`a.vhdl` declares package ``P`` and an entity using package ``Q``, :file:`b.vhdl` declares package
+``Q`` and an entity using package ``P``. A tool analyzing the documents file by file fails in either order, e.g.
+``ghdl -a a.vhdl b.vhdl``; a tool ordering the design units itself succeeds, e.g. ``ghdl -i`` and ``ghdl -m``.
+
+:meth:`~pyVHDLModel.Design.ComputeCompileOrder` reports each cycle as
+:exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`, a critical warning naming the documents
+(:attr:`~pyVHDLModel.Exception.CompileOrderCycleWarning.Documents`), and keeps the cycles as key-value pair ``cycles``:
+a tuple of cycles, each a tuple of documents. :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` completes, as the
+object analysis orders by design units (:ref:`ANALYZE/DependencyAnalysis/ComputeCompileOrder`), but
+:meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raises a :exc:`~pyVHDLModel.Exception.CompileOrderCycleError`
+naming the cycles:
+
+.. code-block:: python
+
+   from pathlib                import Path
+
+   from pyTooling.Warning      import WarningCollector
+
+   from pyVHDLModel            import Design, Document
+   from pyVHDLModel.DesignUnit import Entity, Package, UseClause
+   from pyVHDLModel.Exception  import CompileOrderCycleError
+   from pyVHDLModel.Name       import AllName, SelectedName, SimpleName
+   from pyVHDLModel.Symbol     import AllPackageMembersReferenceSymbol
+
+   def usePackage(identifier):
+     return [UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName(identifier, SimpleName("work"))))])]
+
+   a = Document(Path("a.vhdl"))
+   a.AddDesignUnit(Package("P"))
+   a.AddDesignUnit(Entity("E2", usePackage("Q")))
+   b = Document(Path("b.vhdl"))
+   b.AddDesignUnit(Package("Q"))
+   b.AddDesignUnit(Entity("E1", usePackage("P")))
+
+   cycleDesign = Design("cycle")
+   cycleDesign.LoadStdLibrary()
+   cycleDesign.AddDocument(a, cycleDesign.GetLibrary("lib"))
+   cycleDesign.AddDocument(b, cycleDesign.GetLibrary("lib"))
+
+   with WarningCollector() as collector:
+     cycleDesign.Analyze()
+
+   for warning in collector.Warnings:
+     print(warning)
+
+   # Documents 'a.vhdl', 'b.vhdl' depend on each other in a cycle: they have no compile order.
+
+   print(cycleDesign.CompileOrderGraph["cycles"] == ((a, b), ))  # True
+
+   try:
+     list(cycleDesign.IterateDocumentsInCompileOrder())
+   except CompileOrderCycleError as ex:
+     print(ex.__notes__)  # ['Cycle: a.vhdl, b.vhdl']
+
+.. important::
+
+   Without a :class:`~pyTooling.Warning.WarningCollector`, the critical warning raises an
+   :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` (its cause is the warning), and
+   :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` stops after the dependency analysis, as for the other critical
+   warnings of the analysis.
+
+Design units depending on each other in a cycle, e.g. package ``U`` using ``V``, which uses ``U``, have no order of
+analysis at all (IEEE Std 1076-2008, 13.5); GHDL reports "recursive dependency of design unit". They are reported as
+:exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`, in addition to a ``CompileOrderCycleWarning``, if they are in
+different documents.
 
 
 .. _STRUCT/CompileOrderGraph/Example:

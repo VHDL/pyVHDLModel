@@ -1514,6 +1514,12 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`.
+		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
 		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
 		                                       loop statement, or a next or exit statement without loop label isn't
 		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
@@ -1720,6 +1726,12 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`.
+		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
 		"""
 		self.CreateDependencyGraph()
 		self.CreateCompileOrderGraph()
@@ -3602,8 +3614,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		.. rubric:: Algorithm
 
 		1. Iterate the design units of the predefined libraries (:attr:`Library.IsPredefined`), then the design units of all
-		   documents in compile order (the compile-order graph, :meth:`ComputeCompileOrder`), so a package is resolved
-		   before its users.
+		   documents in their order of analysis (:meth:`ComputeCompileOrder`), so a package is resolved before its users.
 		2. Resolve the references of each design unit itself (:meth:`~pyVHDLModel.Base.ModelEntity.ResolveReferences`):
 		   a package instantiation associates the generics of its uninstantiated package with their actuals and resolves
 		   the references of its copies (:meth:`PackageInstantiation.ResolveReferences
@@ -3875,7 +3886,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		.. rubric:: Algorithm
 
-		* Check if the compile order was computed (:meth:`ComputeCompileOrder`).
+		* Check if the compile order was computed (:meth:`ComputeCompileOrder`) and has no cycle (key-value-pair
+		  ``cycles`` of the compile-order graph).
 
 		1. Iterate compile-order graph in topological order. |br|
 		   :meth:`pyTooling.Graph.Graph.IterateTopologically`

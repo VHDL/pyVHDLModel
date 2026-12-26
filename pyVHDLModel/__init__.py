@@ -485,16 +485,16 @@ class DependencyGraphEdgeKind(Flag):
 	Context =                    4                                #: The destination is a context.
 	Package =                    8                                #: The destination is a package.
 	Entity =                     16                               #: The destination is an entity.
-	Architecture =               8192                             #: The destination is an architecture.
-	Configuration =              32                               #: The destination is a configuration.
-	Component =                  64                               #: The destination is a component.
+	Architecture =               32                               #: The destination is an architecture.
+	Configuration =              64                               #: The destination is a configuration.
+	Component =                  128                              #: The destination is a component.
 
-	DeclaredIn =                 128                              #: The source is declared in the destination.
-	Order =                      256                              #: The source is compiled after the destination.
-	Reference =                  512                              #: The source references the destination by a clause.
-	Implementation =             1024                             #: The source implements the destination.
-	Instantiation =              2048                             #: The source instantiates the destination.
-	Binding =                    4096                             #: The source is bound to the destination.
+	DeclaredIn =                 256                              #: The source is declared in the destination.
+	Order =                      512                              #: The source is compiled after the destination.
+	Reference =                  1024                             #: The source references the destination by a clause.
+	Implementation =             2048                             #: The source implements the destination.
+	Instantiation =              4096                             #: The source instantiates the destination.
+	Binding =                    8192                             #: The source is bound to the destination.
 
 	SourceFile =                 Document | DeclaredIn            #: A design unit is declared in a document.
 	CompileOrder =               Document | Order                 #: A document is compiled after another document.

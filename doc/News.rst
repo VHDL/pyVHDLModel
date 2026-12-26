@@ -79,6 +79,15 @@ Version 0.48.0
      component instantiation's edge points to the component. The hierarchy graph leads through the component to the
      entity as before. The compile order no longer orders a document instantiating a component after the entity's
      document, only after the document declaring the component, as GHDL analyzes them.
+   * Documents depending on each other in a cycle made :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` raise
+     :exc:`pyTooling.Graph.CycleError`, although their design units had an order: the object analysis visited the design
+     units document by document in compile order. :meth:`~pyVHDLModel.Design.ComputeCompileOrder` reports each cycle of
+     documents as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning` (new, critical) and each cycle of design units
+     as :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning` (new, critical); the object analysis visits the design
+     units in their own order of analysis, also within a document. With a cycle,
+     :meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raises
+     :exc:`~pyVHDLModel.Exception.CompileOrderCycleError` (new) naming the documents. Design units depending on each
+     other no longer raise ``CycleError`` while linking context references.
 
    .. rubric:: Documentation
 

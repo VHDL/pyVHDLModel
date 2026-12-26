@@ -52,7 +52,8 @@ from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixi
 from pyVHDLModel.Interface   import GenericInterfaceItemMixin, GenericSubprogramInterfaceItemMixin, \
                                     GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                     GenericPackageInterfaceItem, SingleGenericConstantDeclaration, ConverseModeView
-from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram, SubprogramWithoutBodyMixin
+from pyVHDLModel.Type        import FullType
+from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram, SubprogramWithoutBodyMixin, PredefinedOperation
 from pyVHDLModel.Regions     import DeclarativePartMixin, DeclarativeRegionMixin
 from pyVHDLModel.Symbol      import Symbol, PackageReferenceSymbol, SubprogramReferenceSymbol, SubtypeSymbol
 
@@ -316,9 +317,10 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 	      --      ^                                   <- Identifier
 	      --               ^^                         <- PackageReference
 	"""
-	_packageReference: PackageReferenceSymbol          #: Reference to the instantiated generic package.
-	_actuals:          dict[str, ModelEntity]          #: Actuals of generics, indexed by normalized formal identifier.
-	_copies:           dict[ModelEntity, ModelEntity]  #: Copies of generic package declarations, indexed by original.
+	_packageReference:   PackageReferenceSymbol                #: Reference to the instantiated generic package.
+	_actuals:            dict[str, ModelEntity]                #: Actuals of generics, by normalized formal identifier.
+	_copies:             dict[ModelEntity, ModelEntity]        #: Copies of generic package declarations, by original.
+	_implicitOperations: dict[str, list[PredefinedOperation]]  #: Implicit operations of the types, by designator.
 
 	def __init__(
 		self,
@@ -350,6 +352,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		self._packageReference.Parent = self
 		self._actuals =                 {}
 		self._copies =                  {}
+		self._implicitOperations =      {}
 
 	def Copy(self) -> Self:
 		"""
@@ -457,12 +460,14 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		Return the declarations of this package instantiation an expanded name ``p.item`` denotes.
 
 		These are the declarations of :meth:`IterateDeclarations` of the identifier, e.g. the copy of a generic type, and
-		the enumeration literals and physical units of the designator, which their types declare.
+		the enumeration literals, physical units and implicit operations of the designator, which their types declare
+		(:meth:`IndexImplicitOperations`).
 
 		:param normalizedIdentifier:                The normalized (lower case) identifier or designator of the suffix
 		                                            ``item``.
-		:returns:                                   Tuple of declarations in declaration order, enumeration literals and
-		                                            physical units last.
+		:returns:                                   A tuple containing the declarations in declaration order, then the
+		                                            enumeration literals and physical units, then the implicit operations;
+		                                            empty, if there is none.
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
 		"""
 		declarations =         []
@@ -475,7 +480,45 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 				if implicitDeclaration.NormalizedDesignator == normalizedIdentifier:
 					implicitDeclarations.append(implicitDeclaration)
 
-		return (*declarations, *implicitDeclarations)
+		return (*declarations, *implicitDeclarations, *self._implicitOperations.get(normalizedIdentifier, ()))
+
+	def IndexImplicitOperations(self) -> None:
+		"""
+		Index the implicit operations of the full types declared in this package instantiation by their designator, so
+		:meth:`FindMemberDeclarations` finds them.
+
+		The full types are those of :meth:`IterateDeclarations`. An implicit operation is hidden by an explicitly declared
+		homograph (IEEE Std 1076-2008, 12.3) like in a package
+		(:meth:`~pyVHDLModel.Namespace.Namespace.AddImplicitOperations`): it isn't indexed, and it's added to the hidden
+		operations of this package instantiation's namespace, so no use clause imports it.
+
+		The analysis calls it, after the implicit operations of all types are created and their type marks are resolved
+		(:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
+		"""
+		self._implicitOperations.clear()
+		if self._packageReference._reference is None:
+			return
+
+		homographs: dict[str, list[ModelEntity]] = {}
+		fullTypes =  []
+		for declaration in self.IterateDeclarations():
+			for normalizedIdentifier in declaration.NormalizedIdentifiers:
+				homographs.setdefault(normalizedIdentifier, []).append(declaration)
+
+			if isinstance(declaration, FullType):
+				fullTypes.append(declaration)
+
+		for fullType in fullTypes:
+			for operation in fullType.IterateImplicitOperations():
+				normalizedDesignator = operation.NormalizedDesignator
+				for declaration in homographs.get(normalizedDesignator, ()):
+					if not declaration.IsOverloadable or (
+						isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature)
+					):
+						self._namespace._hiddenOperations.add(operation)
+						break
+				else:
+					self._implicitOperations.setdefault(normalizedDesignator, []).append(operation)
 
 	def Instantiate(self) -> None:
 		"""
@@ -530,6 +573,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		self._packageBody = genericPackage._packageBody
 		copies =            self._copies
 		copies.clear()
+		self._implicitOperations.clear()
 		for item in (*genericPackage._genericItems, *genericPackage.FindDependentDeclarations()):
 			copy =           item.Copy()
 			copy._parent =   self

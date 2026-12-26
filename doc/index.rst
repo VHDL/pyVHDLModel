@@ -69,10 +69,12 @@ Features
 Use Cases
 *********
 
-* High-level API for `GHDL's <https://GitHub.com/ghdl/ghdl>`__ `libghdl` offered via `pyGHDL <https://ghdl.github.io/ghdl/pyGHDL/pyGHDL.html>`__.
+* High-level API for :gh:`GHDL's <ghdl/ghdl>` `libghdl` offered via
+  `pyGHDL <https://ghdl.github.io/ghdl/pyGHDL/pyGHDL.html>`__.
 * Code Document-Object-Model (Code-DOM) in `pyVHDLParser <https://paebbels.github.io/pyVHDLParser/>`__.
-* `PyHDLio <https://github.com/amb5l/PyHDLio>`__ based on an ANTLR4 grammar.
-* `pyVHDLModelTreesitter <https://gitlab.com/dawalters/pyVHDLModelTreesitter>`__ based on `tree-sitter-vhdl <https://github.com/jpt13653903/tree-sitter-vhdl>`__.
+* :gh:`PyHDLio <amb5l/PyHDLio>` based on an ANTLR4 grammar.
+* :gl:`pyVHDLModelTreesitter <dawalters/pyVHDLModelTreesitter>` based on
+  :gh:`tree-sitter-vhdl <jpt13653903/tree-sitter-vhdl>`.
 
 
 .. _CONTRIBUTORS:

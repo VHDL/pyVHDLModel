@@ -97,6 +97,8 @@ Version 0.48.0 (2026)
      how to run the unit tests and type checks and how to build the documentation; the section on ``setup.py`` is
      removed. The landing page lists the :ref:`features <FEATURES>`. The *ChangeLog* page is removed, its entry is part
      of this page.
+   * :ref:`GETTINGSTARTED` lists pyVHDLModelTreesitter as a parser and describes which versions of pyVHDLModel it
+     supports (:ref:`GETTINGSTARTED/pyVHDLModelTreesitterAsParser`).
 
 
 Version 0.47.0 (2026)

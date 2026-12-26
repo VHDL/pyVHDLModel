@@ -938,7 +938,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:attr:`~pyVHDLModel.DesignUnit.DesignUnit.Library`.
 
 		:param entityName:  Name of the searched entity.
-		:returns:           Tuple of entities in the order of the design's libraries, empty if no library contains one.
+		:returns:           A tuple containing the entities, in the order of the design's libraries; empty, if no library
+		                    contains one.
 		:raises ValueError: If parameter 'entityName' is None or empty.
 		:raises TypeError:  If parameter 'entityName' is not of type :class:`str`.
 		"""
@@ -1015,7 +1016,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:attr:`~pyVHDLModel.DesignUnit.DesignUnit.Library`.
 
 		:param packageName: Name of the searched package.
-		:returns:           Tuple of packages in the order of the design's libraries, empty if no library contains one.
+		:returns:           A tuple containing the packages, in the order of the design's libraries; empty, if no library
+		                    contains one.
 		:raises ValueError: If parameter 'packageName' is None or empty.
 		:raises TypeError:  If parameter 'packageName' is not of type :class:`str`.
 		"""
@@ -1092,8 +1094,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:attr:`~pyVHDLModel.DesignUnit.DesignUnit.Library`.
 
 		:param configurationName: Name of the searched configuration.
-		:returns:                 Tuple of configurations in the order of the design's libraries, empty if no library
-		                          contains one.
+		:returns:                 A tuple containing the configurations, in the order of the design's libraries; empty, if
+		                          no library contains one.
 		:raises ValueError:       If parameter 'configurationName' is None or empty.
 		:raises TypeError:        If parameter 'configurationName' is not of type :class:`str`.
 		"""
@@ -1170,7 +1172,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:attr:`~pyVHDLModel.DesignUnit.DesignUnit.Library`.
 
 		:param contextName: Name of the searched context.
-		:returns:           Tuple of contexts in the order of the design's libraries, empty if no library contains one.
+		:returns:           A tuple containing the contexts, in the order of the design's libraries; empty, if no library
+		                    contains one.
 		:raises ValueError: If parameter 'contextName' is None or empty.
 		:raises TypeError:  If parameter 'contextName' is not of type :class:`str`.
 		"""
@@ -2950,7 +2953,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		for a block statement ``blk`` in the second branch of an if-generate statement ``gen``; it's empty for a
 		component declared in the design unit itself.
 
-		:returns: A generator to iterate tuples of the declaring design unit, the region path and a component.
+		:returns: A generator to iterate the components, each as a 3-tuple of the declaring design unit, the region path and
+		          the component.
 		"""
 		def iterateStatements(
 			concurrent: ConcurrentStatementsMixin,
@@ -2961,7 +2965,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 			:param concurrent: The language construct containing concurrent statements.
 			:param regionPath: The region path of the language construct.
-			:returns:          A generator to iterate the region paths and the components declared in the nested statements.
+			:returns:          A generator to iterate the components declared in the nested statements, each as a 2-tuple of
+			                   its region path and the component.
 			"""
 			for statement in concurrent._statements:
 				if isinstance(statement, IfGenerateStatement):
@@ -2998,7 +3003,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 			:param declarationRegion: The declaration region.
 			:param regionPath:        The region path of the declaration region.
-			:returns:                 A generator to iterate the region path and the declared components.
+			:returns:                 A generator to iterate the declared components, each as a 2-tuple of the region path and
+			                          the component.
 			"""
 			for item in declarationRegion._declaredItems:
 				if isinstance(item, Component):

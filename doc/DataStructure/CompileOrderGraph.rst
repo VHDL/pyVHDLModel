@@ -48,7 +48,10 @@ An edge points from a document to a document it depends on, which must be compil
 is ``CompileOrder`` (:class:`~pyVHDLModel.DependencyGraphEdgeKind`); it has no value.
 
 :meth:`~pyVHDLModel.Design.ComputeCompileOrder` iterates the edges of the dependency graph, which make a design unit
-depend on another design unit: an implementation, an instantiation, a use clause or a context reference. An edge, whose
+depend on another design unit: an implementation, an instantiation, a use clause or a context reference. The
+destination of a component instantiation is the design unit declaring the component, not the entity the component is
+bound to: the default binding is resolved at elaboration (IEEE Std 1076-2008, 14.2), so a document instantiating a
+component is compiled after the package declaring it, in any order to the entity's document. An edge, whose
 destination is in a predefined library built by pyVHDLModel, is skipped: such a design unit has no document to compile.
 A library ``std`` or ``ieee`` read from VHDL source files is ordered like any other library. For each edge, it resolves
 the source and the destination to their documents and adds an edge between their vertices, unless both are the same
@@ -92,13 +95,15 @@ The compile order graph of the :ref:`STRUCT/Graphs/ExampleDesign`:
    graph LR
      utilities_vhdl("utilities.vhdl"); counter_vhdl("counter.vhdl"); toplevel_vhdl("toplevel.vhdl")
 
-     toplevel_vhdl -->|CompileOrder| counter_vhdl
+     toplevel_vhdl -->|CompileOrder| utilities_vhdl
      counter_vhdl -->|CompileOrder| utilities_vhdl
 
      classDef node fill:#eee,stroke:#777,font-size:smaller;
 
-:file:`counter.vhdl` depends on :file:`utilities.vhdl` (use clause of entity ``Counter``), :file:`toplevel.vhdl` on
-:file:`counter.vhdl` (instantiation of entity ``Counter``):
+:file:`counter.vhdl` depends on :file:`utilities.vhdl` (use clause of entity ``Counter``), so does
+:file:`toplevel.vhdl` (use clause of entity ``Toplevel``, instantiation of the component ``Counter`` declared in package
+``Utilities``). :file:`toplevel.vhdl` doesn't depend on :file:`counter.vhdl`: both may be compiled in any order after
+:file:`utilities.vhdl`.
 
 .. code-block:: python
 
@@ -113,7 +118,7 @@ The compile order graph of the :ref:`STRUCT/Graphs/ExampleDesign`:
      print(edge.Source.ID, "->", edge.Destination.ID)
 
    # counter.vhdl -> utilities.vhdl
-   # toplevel.vhdl -> counter.vhdl
+   # toplevel.vhdl -> utilities.vhdl
 
    print(design.CompileOrderGraph["computed"])  # True
 

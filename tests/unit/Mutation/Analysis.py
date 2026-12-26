@@ -219,7 +219,11 @@ def _state(design: Design) -> dict[str, Any]:
 		if isinstance(designUnit, Package):
 			designUnitState["packageBody"] = _name(designUnit._packageBody)
 			designUnitState["components"] = {
-				key: (_name(component._entity), component._isBlackbox) for key, component in designUnit._components.items()
+				key: (
+					_name(component._entity),
+					component._isBlackbox,
+					_vertex(component._dependencyVertex, design.DependencyGraph)
+				) for key, component in designUnit._components.items()
 			}
 
 		if isinstance(designUnit, PackageInstantiation):

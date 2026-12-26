@@ -45,7 +45,8 @@ step needs the results of the steps before it, e.g. a use clause of a context ca
 after :ref:`ANALYZE/DependencyAnalysis/LinkPackageInstances`. The steps fill three graphs:
 
 * the dependency graph (:attr:`Design.DependencyGraph <pyVHDLModel.Design.DependencyGraph>`,
-  :ref:`STRUCT/DependencyGraph`): steps 1 and 2 create its vertices, the linking steps add an edge per dependency;
+  :ref:`STRUCT/DependencyGraph`): steps 1, 2 and 15 create its vertices, the linking steps add an edge per
+  dependency;
 * the compile-order graph (:attr:`Design.CompileOrderGraph <pyVHDLModel.Design.CompileOrderGraph>`,
   :ref:`STRUCT/CompileOrderGraph`): step 2 creates its vertices, step 18 its edges;
 * the hierarchy graph (:attr:`Design.HierarchyGraph <pyVHDLModel.Design.HierarchyGraph>`,
@@ -71,6 +72,8 @@ Package Bodies
    The library and package name, followed by ``(body)``: ``library.package(body)``.
 Architectures
    The library and entity name, followed by the architecture name in parenthesis: ``library.entity(architecture)``.
+
+Documents get their vertices in the next step, components in :ref:`ANALYZE/DependencyAnalysis/LinkComponents`.
 
 The vertex' value references the library or design unit. Each vertex has two key-value-pairs:
 
@@ -448,11 +451,58 @@ context referencing another context:
 15. Link Components
 ===================
 
-:meth:`~pyVHDLModel.Design.LinkComponents` links every component declaration of a package or an architecture, also one
-declared in a block or generate statement, to the entity of the same name in the design unit's library
-(:attr:`Component.Entity <pyVHDLModel.DesignUnit.Component.Entity>`). A component without such an entity is a blackbox
-(:attr:`Component.IsBlackbox <pyVHDLModel.DesignUnit.Component.IsBlackbox>`), if it allows blackboxes; otherwise it
-raises a :exc:`~pyVHDLModel.Exception.ComponentEntityNotFoundError`. This step adds no edges: a component has no vertex.
+:meth:`~pyVHDLModel.Design.LinkComponents` adds a vertex to the dependency graph for every component declaration of a
+package or an architecture, also one declared in a block or generate statement, and binds the component to an entity:
+
+1. The vertex' value references the component, the component references the vertex
+   (:attr:`Component.DependencyVertex <pyVHDLModel.DesignUnit.Component.DependencyVertex>`). Its key-value-pair
+   ``"kind"`` is :data:`DependencyGraphVertexKind.Component <pyVHDLModel.DependencyGraphVertexKind.Component>`,
+   ``"predefined"`` is the one of the declaring design unit.
+2. An edge points from the component to its declaring design unit, of kind
+   :data:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringPackage` for a package (also a package instantiation) or
+   :data:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringArchitecture` for an architecture. A component declared in a
+   block or generate statement is declared in the architecture.
+3. The entity of the component's name in the library of the declaring design unit is the component's entity
+   (:attr:`Component.Entity <pyVHDLModel.DesignUnit.Component.Entity>`), and an edge of kind
+   :data:`~pyVHDLModel.DependencyGraphEdgeKind.EntityBinding` points from the component to the entity. A component
+   without such an entity depends on :attr:`AllowBlackbox <pyVHDLModel.Common.AllowBlackboxMixin.AllowBlackbox>`, set
+   on the component or inherited, e.g. from its design unit, library or design:
+
+   * Blackboxes allowed: the component is a blackbox (:attr:`Component.IsBlackbox
+     <pyVHDLModel.DesignUnit.Component.IsBlackbox>`) without a binding edge;
+     :ref:`ANALYZE/DependencyAnalysis/LinkInstantiations` reports each of its instantiations as
+     :exc:`~pyVHDLModel.Exception.BlackboxWarning`.
+   * Blackboxes not allowed: it raises a :exc:`~pyVHDLModel.Exception.ComponentEntityNotFoundError`, also if the
+     component isn't instantiated.
+
+The vertex ID is the ID of the declaring design unit's vertex, followed by the labels of the block and generate
+statements enclosing the component and by the component's identifier, separated by ``:``:
+
+``lib.pkg:adder``
+   Component ``adder`` declared in package ``pkg``.
+``lib.top(rtl):adder``
+   Component ``adder`` declared in architecture ``rtl`` of entity ``top``.
+``lib.top(rtl):blk:adder``
+   Component ``adder`` declared in block statement or for-generate statement ``blk``.
+``lib.top(rtl):gen(fast):adder``
+   Component ``adder`` declared in the branch with alternative label ``fast`` of if-generate statement ``gen``. An
+   alternative of a case-generate statement is named in the same way.
+``lib.top(rtl):gen(2):adder``
+   Component ``adder`` declared in the second branch of if-generate statement ``gen``, which has no alternative label.
+
+A package instantiation copies a component depending on a generic
+(:ref:`ANALYZE/DependencyAnalysis/LinkPackageInstances`); the copy has a vertex declared in the package instantiation,
+e.g. ``lib.ipkg:adder``. A component, which isn't copied, is the component of the generic package: its only vertex is
+declared in the generic package.
+
+.. attention::
+
+   The default binding indication (IEEE Std 1076-2008, 7.3.3) binds a component instance to the first visible entity
+   of the component's name: a) an entity directly visible at the instantiation, b) an entity, which would be directly
+   visible there without the component declaration, c) the entity in the library of the design unit declaring the
+   component. pyVHDLModel binds the component declaration by rule c only. E.g. an architecture of library ``lib``,
+   which declares the component ``adder`` and is in the scope of ``use other.all;``, instantiates ``other.adder`` by
+   rule b, not ``lib.adder``. Configuration specifications and configurations aren't linked yet.
 
 .. _ANALYZE/DependencyAnalysis/LinkInstantiations:
 
@@ -476,10 +526,10 @@ Entity instantiation ``entity e``
    reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 Component instantiation
    The component name is looked up in the namespace of the instantiation's region; the component symbol references the
-   component. An edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` points from the
-   architecture to the component's entity; a blackbox is reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`
-   instead. A name, which isn't directly visible, raises an :exc:`~pyVHDLModel.Namespace.ExtendedKeyError`, a name,
-   which doesn't denote a component, a :exc:`TypeError`.
+   component. An edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` (its value: the
+   instantiation) points from the architecture to the component; the instantiation of a blackbox is reported as
+   :exc:`~pyVHDLModel.Exception.BlackboxWarning`. A name, which isn't directly visible, raises an
+   :exc:`~pyVHDLModel.Namespace.ExtendedKeyError`, a name, which doesn't denote a component, a :exc:`TypeError`.
 Configuration instantiation
    Not linked yet; reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
 
@@ -496,8 +546,10 @@ the hierarchy:
 
 * An :data:`~pyVHDLModel.DependencyGraphEdgeKind.EntityImplementation` edge of the dependency graph becomes an edge from
   the entity to the architecture.
-* An entity or component instantiation edge becomes an edge from the architecture to the instantiated entity; several
-  instantiations of the same entity in an architecture become one edge.
+* An entity instantiation edge becomes an edge from the architecture to the instantiated entity. A component
+  instantiation edge leads through the component's :data:`~pyVHDLModel.DependencyGraphEdgeKind.EntityBinding` edge to
+  the entity the component is bound to and becomes an edge from the architecture to that entity; a blackbox has none.
+  Several instantiations of the same entity in an architecture become one edge.
 
 The only root of the hierarchy graph is the design's top-level (:attr:`Design.TopLevel <pyVHDLModel.Design.TopLevel>`);
 with several roots, the top-level raises an :exc:`~pyVHDLModel.Exception.AmbiguousTopLevelError`.
@@ -511,10 +563,11 @@ with several roots, the top-level raises an :exc:`~pyVHDLModel.Exception.Ambiguo
 graph, which makes a design unit depend on another design unit (an implementation, an instantiation, a use clause or a
 context reference), becomes an edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.CompileOrder` from the document
 of the dependent design unit to the document of the other one: in the compile-order graph and between the two document
-vertices of the dependency graph. An edge within one document and a second edge between the same documents are skipped;
-so is an edge to a design unit of a predefined library built by pyVHDLModel
-(:attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`), which has no document. A library ``std`` or ``ieee``
-read from VHDL source files is ordered like any other library.
+vertices of the dependency graph. The other design unit of a component instantiation is the design unit declaring the
+component, not the entity the component is bound to (:ref:`STRUCT/CompileOrderGraph/Edges`). An edge within one document
+and a second edge between the same documents are skipped; so is an edge to a design unit of a predefined library built
+by pyVHDLModel (:attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`), which has no document. A library
+``std`` or ``ieee`` read from VHDL source files is ordered like any other library.
 
 :meth:`Design.IterateDocumentsInCompileOrder <pyVHDLModel.Design.IterateDocumentsInCompileOrder>` iterates the documents
 in compile order; documents without dependencies between them may be compiled in any order. In the example of

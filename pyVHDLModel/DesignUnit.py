@@ -1956,9 +1956,10 @@ class Component(
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Component,)  #: Reserved words after ``end``.
 	_END_KEYWORDS_OPTIONAL: ClassVar[bool] =                     False                      #: The reserved words after ``end`` are optional.
 
-	_isBlackbox: Nullable[bool]    #: Component is a blackbox.
-	_entity:     Nullable[Entity]  #: Linked entity, or ``None`` if unresolved.
-	_namespace:  Namespace         #: The namespace of this component's declarative region.
+	_isBlackbox:       Nullable[bool]    #: Component is a blackbox.
+	_entity:           Nullable[Entity]  #: Linked entity, or ``None`` if unresolved.
+	_namespace:        Namespace         #: The namespace of this component's declarative region.
+	_dependencyVertex: Nullable[Vertex]  #: Vertex in the dependency graph (:meth:`~pyVHDLModel.Design.LinkComponents`).
 
 	def __init__(
 		self,
@@ -2001,8 +2002,9 @@ class Component(
 		AllowBlackboxMixin.__init__(self, allowBlackbox)
 		CopyMixin.__init__(self)
 
-		self._isBlackbox = None
-		self._entity =     None
+		self._isBlackbox =       None
+		self._entity =           None
+		self._dependencyVertex = None
 
 	@ModelEntity.Parent.setter
 	def Parent(self, parent: ModelEntity) -> None:
@@ -2102,6 +2104,17 @@ class Component(
 	def Entity(self, value: Entity) -> None:
 		self._entity = value
 		self._isBlackbox = False
+
+	@readonly
+	def DependencyVertex(self) -> Nullable[Vertex]:
+		"""
+		Read-only property to access the corresponding dependency vertex (:attr:`_dependencyVertex`).
+
+		The dependency vertex references this component by its value field.
+
+		:returns: The vertex in the dependency graph, or ``None`` if components were not linked yet.
+		"""
+		return self._dependencyVertex
 
 	def __str__(self) -> str:
 		"""

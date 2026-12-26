@@ -5,9 +5,9 @@ Dependency Graph
 
 The dependency graph (:attr:`Design.DependencyGraph <pyVHDLModel.Design.DependencyGraph>`) is a
 :class:`pyTooling.Graph.Graph`. Its vertices are the documents (VHDL source files), the VHDL libraries and the design
-units of a design, its edges are the dependencies between them, e.g. an architecture implementing an entity or a use
-clause referencing a package. The :ref:`STRUCT/HierarchyGraph` and the :ref:`STRUCT/CompileOrderGraph` are derived from
-it.
+units and components of a design, its edges are the dependencies between them, e.g. an architecture implementing an
+entity or a use clause referencing a package. The :ref:`STRUCT/HierarchyGraph` and the :ref:`STRUCT/CompileOrderGraph`
+are derived from it.
 
 The dependency analysis (:ref:`ANALYZE/DependencyAnalysis`, :meth:`Design.AnalyzeDependencies
 <pyVHDLModel.Design.AnalyzeDependencies>`, called by :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>`) creates and
@@ -19,6 +19,8 @@ fills the graph; before, it's empty:
 #. The linking steps, e.g. :ref:`ANALYZE/DependencyAnalysis/LinkArchitectures` or
    :ref:`ANALYZE/DependencyAnalysis/LinkInstantiations`, resolve the references of the design units and add an edge
    per resolved reference (:ref:`STRUCT/DependencyGraph/Edges`).
+   :ref:`ANALYZE/DependencyAnalysis/LinkComponents` adds a vertex per component declaration, with an edge to its
+   declaring design unit and an edge to the entity it's bound to.
 #. :ref:`ANALYZE/DependencyAnalysis/CreateHierarchyGraph` copies the entities, the architectures and their
    implementation and instantiation edges into the hierarchy graph.
 #. :ref:`ANALYZE/DependencyAnalysis/ComputeCompileOrder` adds the edges of the compile order between the documents.
@@ -55,15 +57,27 @@ model element references its vertex. The vertex ID is unique in the graph and bu
    * - :class:`~pyVHDLModel.DesignUnit.Architecture`
      - ``lib.entity(architecture)``
      - :attr:`DesignUnit.DependencyVertex <pyVHDLModel.DesignUnit.DesignUnit.DependencyVertex>`
+   * - :class:`~pyVHDLModel.DesignUnit.Component` declared in a package or an architecture
+     - ``lib.package:component``, ``lib.entity(architecture):component``
+     - :attr:`Component.DependencyVertex <pyVHDLModel.DesignUnit.Component.DependencyVertex>`
+   * - :class:`~pyVHDLModel.DesignUnit.Component` declared in a block or generate statement
+     - ``lib.entity(architecture):label:component``
+     - :attr:`Component.DependencyVertex <pyVHDLModel.DesignUnit.Component.DependencyVertex>`
    * - :class:`~pyVHDLModel.Document`
      - the document's path, e.g. ``counter.vhdl``
      - key-value pair ``dependencyVertex`` of :attr:`Document.CompileOrderVertex
        <pyVHDLModel.Document.CompileOrderVertex>`
 
-A component has no vertex, although :class:`~pyVHDLModel.DependencyGraphVertexKind` has a member ``Component``: the edge
-of a component instantiation points to the component's entity. The documents of the predefined libraries built by
-pyVHDLModel (:attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`, e.g. by
-:meth:`~pyVHDLModel.Design.LoadStdLibrary`) aren't documents of the design: they have no vertex.
+A component's vertex ID starts with the ID of the design unit declaring it, followed by the label of each block or
+generate statement enclosing the component and the component's identifier, separated by ``:``, e.g.
+``lib.toplevel(rtl):gen:counter``. A branch of an if-generate statement and an alternative of a case-generate statement
+add the alternative label in parenthesis, e.g. ``gen(fast)``, or the position of the alternative, starting at 1, if it
+has no alternative label, e.g. ``gen(2)`` for an else branch. A component, which a package instantiation doesn't copy,
+is the component of the generic package: it has one vertex, with the ID of the generic package.
+
+The documents of the predefined libraries built by pyVHDLModel (:attr:`Library.IsPredefined
+<pyVHDLModel.Library.IsPredefined>`, e.g. by :meth:`~pyVHDLModel.Design.LoadStdLibrary`) aren't documents of the design:
+they have no vertex.
 
 .. _STRUCT/DependencyGraph/Vertices/KeyValuePairs:
 
@@ -73,9 +87,9 @@ Key-Value Pairs
 ``kind``
    Every vertex: its kind, a member of :class:`~pyVHDLModel.DependencyGraphVertexKind`.
 ``predefined``
-   Libraries and design units: ``True``, if the library's name is ``std`` or ``ieee``, also for a library read from
-   VHDL source files (unlike :attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`). A document vertex has no
-   ``predefined``.
+   Libraries, design units and components: ``True``, if the library's name is ``std`` or ``ieee``, also for a library
+   read from VHDL source files (unlike :attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`); a component has
+   the value of its declaring design unit. A document vertex has no ``predefined``.
 ``compileOrderVertex``
    Documents: the document's vertex in the :ref:`STRUCT/CompileOrderGraph`.
 ``hierarchyVertex``
@@ -88,8 +102,8 @@ Edges
 *****
 
 An edge points from the dependent vertex (source) to the vertex it depends on (destination), e.g. from an architecture
-to its entity, from a design unit to its document. The key-value pair ``kind`` is the edge kind, a member of
-:class:`~pyVHDLModel.DependencyGraphEdgeKind`.
+to its entity, from a design unit to its document, from a component to its declaring design unit and to the entity
+it's bound to. The key-value pair ``kind`` is the edge kind, a member of :class:`~pyVHDLModel.DependencyGraphEdgeKind`.
 
 An edge kind combines the kind of the destination with a relation, e.g. ``UseClause`` is ``Package | Reference``,
 ``EntityInstantiation`` is ``Entity | Instantiation``. A test for one of the parts selects a group of kinds:
@@ -97,8 +111,9 @@ An edge kind combines the kind of the destination with a relation, e.g. ``UseCla
 
 The edge's value (:attr:`Edge.Value <pyTooling.Graph.Edge.Value>`) references the language construct causing the
 dependency, e.g. the use clause or the instantiation. An implicit dependency has none (``None``): a primary unit
-references library ``std``, its working library and package ``std.standard`` without a clause. Each reference is an edge
-of its own, so two use clauses of the same package are two parallel edges.
+references library ``std``, its working library and package ``std.standard`` without a clause; a component is bound to
+its entity by the default binding indication (IEEE Std 1076-2008, 7.3.3), without a binding indication. Each reference
+is an edge of its own, so two use clauses of the same package are two parallel edges.
 
 .. list-table::
    :header-rows: 1
@@ -143,8 +158,20 @@ of its own, so two use clauses of the same package are two parallel edges.
      - architecture |rarr| instantiated entity
      - the :class:`~pyVHDLModel.Concurrent.EntityInstantiation`
      - :meth:`~pyVHDLModel.Design.LinkInstantiations`
+   * - ``DeclaringPackage``
+     - component |rarr| the package declaring it (also a package instantiation)
+     - ``None``
+     - :meth:`~pyVHDLModel.Design.LinkComponents`
+   * - ``DeclaringArchitecture``
+     - component |rarr| the architecture declaring it
+     - ``None``
+     - :meth:`~pyVHDLModel.Design.LinkComponents`
+   * - ``EntityBinding``
+     - component |rarr| the entity it's bound to
+     - ``None``
+     - :meth:`~pyVHDLModel.Design.LinkComponents`
    * - ``ComponentInstantiation``
-     - architecture |rarr| the component's entity
+     - architecture |rarr| instantiated component
      - the :class:`~pyVHDLModel.Concurrent.ComponentInstantiation`
      - :meth:`~pyVHDLModel.Design.LinkInstantiations`
    * - ``CompileOrder``
@@ -152,11 +179,13 @@ of its own, so two use clauses of the same package are two parallel edges.
      - ``None``
      - :meth:`~pyVHDLModel.Design.ComputeCompileOrder`
 
-A secondary unit has no library edges: it inherits the libraries of its primary unit. An instantiation nested in a block
-or generate statement is an edge of the architecture. A component instantiation of a blackbox component has no edge
-(:exc:`~pyVHDLModel.Exception.BlackboxWarning`). ``ConfigurationInstantiation`` isn't added yet: a configuration
-instantiation is reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`, and a configuration has no edge to its
-entity.
+A secondary unit has no library edges: it inherits the libraries of its primary unit. An instantiation nested in a
+block or generate statement is an edge of the architecture; a component declared there is declared in the architecture
+(``DeclaringArchitecture``). A component is bound to the entity
+of its name in the library of its declaring design unit; a blackbox component has no ``EntityBinding`` edge, its
+instantiations are reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`. ``ConfigurationInstantiation`` isn't
+added yet: a configuration instantiation is reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`, and a
+configuration has no edge to its entity.
 
 
 .. _STRUCT/DependencyGraph/Reading:
@@ -190,7 +219,7 @@ and their bodies:
    %%{init: { "flowchart": { "nodeSpacing": 15, "rankSpacing": 30, "curve": "linear", "useMaxWidth": false } } }%%
    graph LR
      std("std"); std_standard("std.standard"); lib("lib")
-     utilities("lib.utilities"); utilities_body("lib.utilities(body)")
+     utilities("lib.utilities"); utilities_body("lib.utilities(body)"); utilities_counter("lib.utilities:counter")
      counter("lib.counter"); counter_rtl("lib.counter(rtl)")
      toplevel("lib.toplevel"); toplevel_rtl("lib.toplevel(rtl)")
      utilities_vhdl("utilities.vhdl"); counter_vhdl("counter.vhdl"); toplevel_vhdl("toplevel.vhdl")
@@ -215,14 +244,17 @@ and their bodies:
      counter -->|UseClause| std_standard
      counter -->|UseClause| utilities
      toplevel -->|UseClause| std_standard
-     toplevel_rtl -->|EntityInstantiation| counter
+     toplevel -->|UseClause| utilities
+     utilities_counter -->|DeclaringPackage| utilities
+     utilities_counter -->|EntityBinding| counter
+     toplevel_rtl -->|ComponentInstantiation| utilities_counter
      counter_vhdl -->|CompileOrder| utilities_vhdl
-     toplevel_vhdl -->|CompileOrder| counter_vhdl
+     toplevel_vhdl -->|CompileOrder| utilities_vhdl
 
      classDef node fill:#eee,stroke:#777,font-size:smaller;
 
-The architecture ``rtl`` of ``Toplevel`` depends on its document, its entity and the instantiated entity ``Counter``.
-The value of the instantiation edge is the instantiation:
+The architecture ``rtl`` of ``Toplevel`` depends on its document, its entity and the instantiated component
+``Counter``. The value of the instantiation edge is the instantiation:
 
 .. code-block:: python
 
@@ -232,10 +264,29 @@ The value of the instantiation edge is the instantiation:
 
    # toplevel.vhdl SourceFile
    # lib.toplevel EntityImplementation
-   # lib.counter EntityInstantiation
+   # lib.utilities:counter ComponentInstantiation
 
    edge = architecture.DependencyVertex.OutboundEdges[-1]
    print(edge.Value.Label)  # inst
+
+The component ``Counter`` is declared in the package ``Utilities``, bound to the entity ``Counter`` and instantiated by
+the architecture ``rtl`` of ``Toplevel``:
+
+.. code-block:: python
+
+   component = library.Packages["utilities"].Components["counter"]
+   print(component.DependencyVertex.ID)  # lib.utilities:counter
+
+   for edge in component.DependencyVertex.IterateOutboundEdges():
+     print(edge.Destination.ID, edge["kind"].name)
+
+   # lib.utilities DeclaringPackage
+   # lib.counter EntityBinding
+
+   for edge in component.DependencyVertex.IterateInboundEdges():
+     print(edge.Source.ID, edge["kind"].name)
+
+   # lib.toplevel(rtl) ComponentInstantiation
 
 The packages of all libraries, the predefined ones of ``std`` first:
 
@@ -252,7 +303,7 @@ The packages of all libraries, the predefined ones of ``std`` first:
    # std.env True
    # lib.utilities False
 
-All instantiations, and the design units depending on the entity ``Counter``:
+All instantiations, and the vertices depending on the entity ``Counter``:
 
 .. code-block:: python
 
@@ -264,11 +315,11 @@ All instantiations, and the design units depending on the entity ``Counter``:
    for edge in instantiations:
      print(edge.Source.ID, "->", edge.Destination.ID)
 
-   # lib.toplevel(rtl) -> lib.counter
+   # lib.toplevel(rtl) -> lib.utilities:counter
 
    entity = library.Entities["counter"]
    for vertex in entity.DependencyVertex.IteratePredecessorVertices():
      print(vertex.ID)
 
    # lib.counter(rtl)
-   # lib.toplevel(rtl)
+   # lib.utilities:counter

@@ -476,37 +476,45 @@ class DependencyGraphVertexKind(Flag):
 class DependencyGraphEdgeKind(Flag):
 	"""
 	A ``DependencyGraphEdgeKind`` is an enumeration and represents the kind of edge in the dependency graph.
+
+	An edge kind combines the kind of the edge's destination with the relation between source and destination, e.g.
+	:attr:`UseClause` is ``Package | Reference``.
 	"""
-	Document =                   1
-	Library =                    2
-	Context =                    4
-	Package =                    8
-	Entity =                     16
-	# Architecture = auto()
-	Configuration =              32
-	Component =                  64
+	Document =                   1                                #: The destination is a document.
+	Library =                    2                                #: The destination is a library.
+	Context =                    4                                #: The destination is a context.
+	Package =                    8                                #: The destination is a package.
+	Entity =                     16                               #: The destination is an entity.
+	Architecture =               32                               #: The destination is an architecture.
+	Configuration =              64                               #: The destination is a configuration.
+	Component =                  128                              #: The destination is a component.
 
-	DeclaredIn =                 128
-	Order =                      256
-	Reference =                  512
-	Implementation =             1024
-	Instantiation =              2048
+	DeclaredIn =                 256                              #: The source is declared in the destination.
+	Order =                      512                              #: The source is compiled after the destination.
+	Reference =                  1024                             #: The source references the destination by a clause.
+	Implementation =             2048                             #: The source implements the destination.
+	Instantiation =              4096                             #: The source instantiates the destination.
+	Binding =                    8192                             #: The source is bound to the destination.
 
-	SourceFile =                 Document | DeclaredIn
-	CompileOrder =               Document | Order
+	SourceFile =                 Document | DeclaredIn            #: A design unit is declared in a document.
+	CompileOrder =               Document | Order                 #: A document is compiled after another document.
 
-	LibraryClause =              Library | Reference
-	UseClause =                  Package | Reference
-	ContextReference =           Context | Reference
+	LibraryClause =              Library | Reference              #: A library clause references a library.
+	UseClause =                  Package | Reference              #: A use clause references a package.
+	ContextReference =           Context | Reference              #: A context reference references a context.
 
-	EntityImplementation =       Entity | Implementation
-	PackageImplementation =      Package | Implementation
+	EntityImplementation =       Entity | Implementation          #: An architecture implements an entity.
+	PackageImplementation =      Package | Implementation         #: A package body implements a package.
 
-	EntityInstantiation =        Entity | Instantiation
-	ComponentInstantiation =     Component | Instantiation
-	ConfigurationInstantiation = Configuration | Instantiation
+	EntityInstantiation =        Entity | Instantiation           #: An architecture instantiates an entity.
+	ComponentInstantiation =     Component | Instantiation        #: An architecture instantiates a component.
+	ConfigurationInstantiation = Configuration | Instantiation    #: An architecture instantiates a configuration.
 
-	PackageInstantiation =       Package | Instantiation
+	DeclaringPackage =           Package | DeclaredIn             #: A component is declared in a package.
+	DeclaringArchitecture =      Architecture | DeclaredIn        #: A component is declared in an architecture.
+	EntityBinding =              Entity | Binding                 #: A component is bound to an entity.
+
+	PackageInstantiation =       Package | Instantiation          #: A design unit instantiates a generic package.
 
 
 @export
@@ -1653,9 +1661,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			packageBody._package._reference = None
 			packageBody._namespace.ParentNamespace = None
 
-		for _, component in self._IterateComponents():
-			component._entity =     None
-			component._isBlackbox = None
+		for _, _, component in self._IterateComponents():
+			component._entity =           None
+			component._isBlackbox =       None
+			component._dependencyVertex = None
 
 	def AnalyzeDependencies(self) -> None:
 		"""
@@ -1734,7 +1743,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		Create all vertices of the dependency graph by iterating all design units in all libraries.
 
 		This method will purely create a sea of vertices without any linking between vertices. The edges will be created later by other methods. |br|
-		See :meth:`AnalyzeDependencies` for these methods and their algorithmic order.
+		See :meth:`AnalyzeDependencies` for these methods and their algorithmic order. Documents get their vertices from
+		:meth:`CreateCompileOrderGraph`, components from :meth:`LinkComponents`.
 
 		Each vertex has the following properties:
 
@@ -2848,35 +2858,38 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 	def LinkComponents(self) -> None:
 		"""
-		Link components to matching entities found in same VHDL library.
+		Add a vertex per component declaration to the dependency graph and link each component to the entity of the
+		same name in the library of the design unit declaring it.
+
+		The default binding indication (IEEE Std 1076-2008, 7.3.3) binds a component instance to the entity of the
+		component's name in the library of the design unit declaring the component (rule c). The entities directly visible
+		at a component instantiation (rules a and b) aren't considered.
 
 		.. rubric:: Algorithm
 
-		1. Iterate all design units with component declarations (packages and architectures):
+		1. Iterate all component declarations of packages and architectures, also the ones declared in block and generate
+		   statements nested in an architecture: |br|
+		   |rarr| :meth:`_IterateComponents`
 
-		   1. Iterate all component declarations in a package or architecture:
+		   * Create a vertex for that component and reference the component by the vertex' value field. Its ID is the ID
+		     of the declaring design unit's vertex, the labels of the nested regions and the component's identifier,
+		     separated by ``:``. A branch of an if-generate statement and an alternative of a case-generate statement are
+		     named by the generate statement's label, followed by the alternative label in parenthesis, or the position
+		     of the alternative (starting at 1) if it has no alternative label. |br|
+		     In return, set the component's :attr:`~pyVHDLModel.DesignUnit.Component._dependencyVertex` field to
+		     reference the created vertex.
+		   * Add an edge from the component to the declaring design unit, of kind
+		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringPackage` for a package (also a package instantiation)
+		     or :attr:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringArchitecture` for an architecture.
+		   * Look up an entity of the component's name in the library of the declaring design unit:
 
-		      * Check if an entity with matching name can be found in the VHDL library the package is declared within. If
-		        found, set the component's entity reference to that entity, otherwise check if blackboxes are allowed for
-		        that component. If so, mark the component as a blackbox, otherwise, raise an exception.
-
-		   2. Iterate concurrent statements with declaration regions (block statements, generate statements) if the design
-		      unit is an architecture:
-
-		      * If the statement is an :class:`~pyVHDLModel.Concurrent.IfGenerateStatement`:
-
-		        1. Iterate declared components in the :class:`~pyVHDLModel.Concurrent.IfGenerateBranch`.
-		        2. Iterate declared components in each :class:`~pyVHDLModel.Concurrent.ElsifGenerateBranch`.
-		        3. Iterate declared components in the :class:`~pyVHDLModel.Concurrent.ElseGenerateBranch` if it exists.
-
-		      * If the statement is an :class:`~pyVHDLModel.Concurrent.ForGenerateStatement`:
-
-		        1. Iterate declared components.
-
-		      * If the statement is an :class:`~pyVHDLModel.Concurrent.CaseGenerateStatement`:
-
-		        1. Iterate declared components.
-		        2. Iterate
+		     * If found, set the component's entity to that entity and add an edge of kind
+		       :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityBinding` from the component to the entity.
+		     * Otherwise, if the component allows blackboxes (:attr:`~pyVHDLModel.Common.AllowBlackboxMixin.AllowBlackbox`,
+		       set on it or inherited, e.g. from its design unit, library or design), mark the component as a blackbox:
+		       it has no binding edge, and :meth:`LinkInstantiations` reports each of its instantiations as
+		       :exc:`~pyVHDLModel.Exception.BlackboxWarning`. Else raise an exception, also for a component, which isn't
+		       instantiated.
 
 		:raises ComponentEntityNotFoundError: If no entity is found for a component, which doesn't allow blackboxes.
 
@@ -2887,9 +2900,25 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   :meth:`AnalyzeDependencies`
 		     Analyze dependencies in a design (calls this method).
 		"""
-		for library, component in self._IterateComponents():
-			# QUESTION: Add link in dependency graph as dashed line from component to entity?
-			#           Currently, component has no _dependencyVertex field
+		for designUnit, regionPath, component in self._IterateComponents():
+			library =         designUnit._parent
+			declaringVertex = designUnit._dependencyVertex
+
+			dependencyVertex = Vertex(
+				vertexID=f"{declaringVertex.ID}{regionPath}:{component._normalizedIdentifier}",
+				value=component,
+				graph=self._dependencyGraph
+			)
+			dependencyVertex["kind"] =       DependencyGraphVertexKind.Component
+			dependencyVertex["predefined"] = declaringVertex["predefined"]
+			component._dependencyVertex =    dependencyVertex
+
+			declaration = dependencyVertex.EdgeToVertex(declaringVertex)
+			if isinstance(designUnit, Package):
+				declaration["kind"] = DependencyGraphEdgeKind.DeclaringPackage
+			else:
+				declaration["kind"] = DependencyGraphEdgeKind.DeclaringArchitecture
+
 			try:
 				entity = library._entities[component.NormalizedIdentifier]
 			except KeyError:
@@ -2906,61 +2935,83 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 			component.Entity = entity
 
-	def _IterateComponents(self) -> Generator[tuple[Library, Component], None, None]:
+			binding =         dependencyVertex.EdgeToVertex(entity._dependencyVertex)
+			binding["kind"] = DependencyGraphEdgeKind.EntityBinding
+
+	def _IterateComponents(self) -> Generator[tuple[DesignUnit, str, Component], None, None]:
 		"""
 		Iterate all components of packages and architectures, including the components declared in blocks and generate
 		statements nested in architectures.
 
-		:returns: A generator to iterate tuples of the library of the design unit and a component.
+		A component of a package instantiation, which isn't a copy, is a component of the generic package: it's iterated
+		once, with the generic package.
+
+		The region path names the regions nested in the design unit, which enclose the component, e.g. ``:gen(2):blk``
+		for a block statement ``blk`` in the second branch of an if-generate statement ``gen``; it's empty for a
+		component declared in the design unit itself.
+
+		:returns: A generator to iterate tuples of the declaring design unit, the region path and a component.
 		"""
-		def iterateStatements(concurrent: ConcurrentStatementsMixin) -> Generator[Component, None, None]:
+		def iterateStatements(
+			concurrent: ConcurrentStatementsMixin,
+			regionPath: str
+		) -> Generator[tuple[str, Component], None, None]:
 			"""
 			Nested function for recursion.
 
 			:param concurrent: The language construct containing concurrent statements.
-			:returns:          A generator to iterate the components declared in the nested statements.
+			:param regionPath: The region path of the language construct.
+			:returns:          A generator to iterate the region paths and the components declared in the nested statements.
 			"""
 			for statement in concurrent._statements:
 				if isinstance(statement, IfGenerateStatement):
-					yield from iterateDeclaredItems(statement._ifBranch)
-					yield from iterateStatements(statement._ifBranch)
-					for branch in statement._elsifBranches:
-						yield from iterateDeclaredItems(branch)
-						yield from iterateStatements(branch)
+					branches = [statement._ifBranch, *statement._elsifBranches]
+					if statement._elseBranch is not None:
+						branches.append(statement._elseBranch)
 
-					if (branch := statement._elseBranch) is not None:
-						yield from iterateDeclaredItems(branch)
-						yield from iterateStatements(branch)
-				elif isinstance(statement, ForGenerateStatement):
-					yield from iterateDeclaredItems(statement)
-					yield from iterateStatements(statement)
+					for position, branch in enumerate(branches, start=1):
+						if (specification := branch._normalizedAlternativeLabel) is None:
+							specification = position
+
+						branchPath = f"{regionPath}:{statement._normalizedLabel}({specification})"
+						yield from iterateDeclaredItems(branch, branchPath)
+						yield from iterateStatements(branch, branchPath)
 				elif isinstance(statement, CaseGenerateStatement):
-					for case in statement._cases:
-						yield from iterateDeclaredItems(case)
-						yield from iterateStatements(case)
-				elif isinstance(statement, ConcurrentBlockStatement):
-					yield from iterateDeclaredItems(statement)
-					yield from iterateStatements(statement)
+					for position, case in enumerate(statement._cases, start=1):
+						if (specification := case._normalizedLabel) is None:
+							specification = position
 
-		def iterateDeclaredItems(declarationRegion: ConcurrentDeclarationRegionMixin) -> Generator[Component, None, None]:
+						casePath = f"{regionPath}:{statement._normalizedLabel}({specification})"
+						yield from iterateDeclaredItems(case, casePath)
+						yield from iterateStatements(case, casePath)
+				elif isinstance(statement, (ForGenerateStatement, ConcurrentBlockStatement)):
+					statementPath = f"{regionPath}:{statement._normalizedLabel}"
+					yield from iterateDeclaredItems(statement, statementPath)
+					yield from iterateStatements(statement, statementPath)
+
+		def iterateDeclaredItems(
+			declarationRegion: ConcurrentDeclarationRegionMixin,
+			regionPath: str
+		) -> Generator[tuple[str, Component], None, None]:
 			"""
 			Nested function iterating the components declared in a declaration region.
 
 			:param declarationRegion: The declaration region.
-			:returns:                 A generator to iterate the declared components.
+			:param regionPath:        The region path of the declaration region.
+			:returns:                 A generator to iterate the region path and the declared components.
 			"""
 			for item in declarationRegion._declaredItems:
 				if isinstance(item, Component):
-					yield item
+					yield regionPath, item
 
 		for designUnit in self.IterateDesignUnits(DesignUnitKind.Package | DesignUnitKind.Architecture):  # type: Union[Package, Architecture]
-			library = designUnit._parent
 			for component in designUnit._components.values():
-				yield library, component
+				if component._parent is designUnit:
+					yield designUnit, "", component
 
 			if isinstance(designUnit, Architecture):
-				for component in iterateStatements(designUnit):
-					yield library, component
+				for regionPath, component in iterateStatements(designUnit, ""):
+					yield designUnit, regionPath, component
 
 	def LinkInstantiations(self) -> None:
 		"""
@@ -2983,9 +3034,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     symbol's reference and add an edge of kind :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation`
 		     from the architecture to the entity in the dependency graph.
 		   * Component instantiation: look up the component in the namespace of the instantiation's parent, set the
-		     component symbol's reference and, unless the component is a blackbox, add an edge of kind
-		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` from the architecture to the component's
-		     entity. A blackbox is reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`.
+		     component symbol's reference and add an edge of kind
+		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` from the architecture to the component.
+		     The instantiation of a blackbox is reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`.
 		   * Configuration instantiation: not supported yet, reported as
 		     :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
 
@@ -3083,10 +3134,12 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 					instance.Component.Component = component
 
-					if not component.IsBlackbox:
-						dependency = architecture._dependencyVertex.EdgeToVertex(component.Entity._dependencyVertex, edgeValue=instance)
-						dependency["kind"] = DependencyGraphEdgeKind.ComponentInstantiation
-					else:
+					dependency = architecture._dependencyVertex.EdgeToVertex(
+						component._dependencyVertex,
+						edgeValue=instance
+					)
+					dependency["kind"] = DependencyGraphEdgeKind.ComponentInstantiation
+					if component.IsBlackbox:
 						WarningCollector.Raise(BlackboxWarning(
 							f"Blackbox caused by '{instance.Label}: {instance.Component.Name}'.",
 							instance=instance,
@@ -3257,13 +3310,15 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     * Add a key-value-pair called ``hierarchyVertex`` to the dependency graph's vertex.
 		     * Add a key-value-pair called ``dependencyVertex`` to the hierarchy graph's vertex.
 
-		2. Iterate all architectures ...
+		2. Iterate all architecture vertices of the hierarchy graph and the outbound edges of their dependency vertices:
 
-		   .. todo:: Design::CreateHierarchyGraph describe algorithm
+		   * Copy an implementation edge in reverse direction: from the entity to the architecture.
+		   * Copy an entity or component instantiation edge in the same direction, from the architecture to the
+		     instantiated entity; a component instantiation leads to the entities the component is bound to
+		     (:attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityBinding`), a blackbox component to none. An edge to an
+		     entity, which the architecture already has, isn't copied.
 
-		   1. Iterate all outbound edges
-
-		      .. todo:: Design::CreateHierarchyGraph describe algorithm
+		   The copied edge has the key-value-pair ``kind`` of the dependency edge.
 		"""
 		# Copy all entity and architecture vertices from dependency graph to hierarchy graph and double-link them
 		entityArchitectureFilter = lambda v: v["kind"] in DependencyGraphVertexKind.Entity | DependencyGraphVertexKind.Architecture
@@ -3271,25 +3326,32 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			hierarchyVertex = vertex.Copy(self._hierarchyGraph, copyDict=True, linkingKeyToOriginalVertex="dependencyVertex", linkingKeyFromOriginalVertex="hierarchyVertex")
 			vertex.Value._hierarchyVertex = hierarchyVertex
 
+		bindingFilter = lambda e: e["kind"] is DependencyGraphEdgeKind.EntityBinding
+
 		# Copy implementation edges from
 		for hierarchyArchitectureVertex in self._hierarchyGraph.IterateVertices(predicate=lambda v: v["kind"] is DependencyGraphVertexKind.Architecture):
 			for dependencyEdge in hierarchyArchitectureVertex["dependencyVertex"].IterateOutboundEdges():
 				kind: DependencyGraphEdgeKind = dependencyEdge["kind"]
 				if DependencyGraphEdgeKind.Implementation in kind:
 					hierarchyDestinationVertex = dependencyEdge.Destination["hierarchyVertex"]
-					newEdge = hierarchyArchitectureVertex.EdgeFromVertex(hierarchyDestinationVertex)
+					newEdge =                    hierarchyArchitectureVertex.EdgeFromVertex(hierarchyDestinationVertex)
+					newEdge["kind"] =            kind
 				elif DependencyGraphEdgeKind.Instantiation in kind and DependencyGraphEdgeKind.Package not in kind:
-					hierarchyDestinationVertex = dependencyEdge.Destination["hierarchyVertex"]
+					if kind is DependencyGraphEdgeKind.ComponentInstantiation:
+						entityVertices = dependencyEdge.Destination.IterateSuccessorVertices(predicate=bindingFilter)
+					else:
+						entityVertices = (dependencyEdge.Destination, )
 
-					# FIXME: avoid parallel edges, to graph can be converted to a tree until "real" hierarchy is computed (unrole generics and blocks)
-					if hierarchyArchitectureVertex.HasEdgeToDestination(hierarchyDestinationVertex):
-						continue
+					for entityVertex in entityVertices:
+						hierarchyDestinationVertex = entityVertex["hierarchyVertex"]
 
-					newEdge = hierarchyArchitectureVertex.EdgeToVertex(hierarchyDestinationVertex)
-				else:
-					continue
+						# FIXME: avoid parallel edges, to graph can be converted to a tree until "real" hierarchy is computed
+						#        (unrole generics and blocks)
+						if hierarchyArchitectureVertex.HasEdgeToDestination(hierarchyDestinationVertex):
+							continue
 
-				newEdge["kind"] = kind
+						newEdge =         hierarchyArchitectureVertex.EdgeToVertex(hierarchyDestinationVertex)
+						newEdge["kind"] = kind
 
 	def ComputeCompileOrder(self) -> None:
 		"""
@@ -3298,35 +3360,42 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		.. rubric:: Algorithm
 
 		1. Iterate the edges of the dependency graph, which make a design unit depend on another one: an implementation,
-		   an instantiation, a use clause or a context reference, whose destination isn't part of a predefined library
-		   built by pyVHDLModel (:attr:`Library.IsPredefined`): such a design unit has no document to compile. A library
-		   ``std`` or ``ieee`` read from source files is ordered like any other library, although its vertices are
-		   ``predefined``.
-		2. Add an edge from the document of the source design unit to the document of the destination design unit in the
+		   an instantiation, a use clause or a context reference. The destination of a component instantiation is the
+		   design unit declaring the component, not the entity the component is bound to.
+		2. Skip the edge, if the destination is part of a predefined library built by pyVHDLModel
+		   (:attr:`Library.IsPredefined`): such a design unit has no document to compile. A library ``std`` or ``ieee``
+		   read from source files is ordered like any other library, although its vertices are ``predefined``.
+		3. Add an edge from the document of the source design unit to the document of the destination design unit in the
 		   compile-order graph (:data:`CompileOrderGraph`), unless both are the same document or the edge exists.
-		3. Add the same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of
+		4. Add the same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of
 		   the dependency graph (:data:`DependencyGraph`).
-		4. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
+		5. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
 		   them have no edges; they may be compiled in any order.
 		"""
 		def predicate(edge: Edge) -> bool:
 			"""
-			Select the dependency edges, which make a design unit depend on a design unit with a document.
+			Select the dependency edges, which make a design unit depend on another design unit.
 
 			:param edge: The edge of the dependency graph.
-			:returns:    ``True``, if the edge is an implementation, an instantiation, a use clause or a context reference,
-			             whose destination isn't part of a predefined library built by pyVHDLModel.
+			:returns:    ``True``, if the edge is an implementation, an instantiation, a use clause or a context reference.
 			"""
 			return (
 				DependencyGraphEdgeKind.Implementation in edge["kind"] or
 				DependencyGraphEdgeKind.Instantiation in edge["kind"] or
 				DependencyGraphEdgeKind.UseClause in edge["kind"] or
 				DependencyGraphEdgeKind.ContextReference in edge["kind"]
-			) and not edge.Destination.Value._parent.IsPredefined
+			)
 
 		for edge in self._dependencyGraph.IterateEdges(predicate=predicate):
+			destinationUnit = edge.Destination.Value
+			if isinstance(destinationUnit, Component):
+				destinationUnit = destinationUnit.GetAncestor(DesignUnit)
+
+			if destinationUnit._parent.IsPredefined:
+				continue
+
 			sourceDocument:      Document = edge.Source.Value.Document
-			destinationDocument: Document = edge.Destination.Value.Document
+			destinationDocument: Document = destinationUnit.Document
 
 			sourceVertex =      sourceDocument._compileOrderVertex
 			destinationVertex = destinationDocument._compileOrderVertex

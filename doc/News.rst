@@ -1101,6 +1101,122 @@ Version 0.40.0
    * New page :ref:`VHDL Writer <WRITER>`; the documentation is built with pyTooling.Sphinx.
 
 
+.. _NEWS/v0.39.0:
+
+Version 0.39.0
+==============
+
+.. topic:: :gh:`v0.39.0 - 04.08.2026 <VHDL/pyVHDLModel/releases/v0.39.0>`
+
+   .. rubric:: Breaking Changes
+
+   * :class:`~pyVHDLModel.Symbol.ConstrainedScalarSubtypeSymbol` requires its parameter ``constraint``. A type mark
+     without a range is a :class:`~pyVHDLModel.Symbol.SimpleSubtypeSymbol`.
+
+   .. rubric:: Changes
+
+   * pyTooling 8.19 is required.
+
+   .. rubric:: Documentation
+
+   * :class:`~pyVHDLModel.Symbol.ConstrainedScalarSubtypeSymbol` has an example with a range attribute:
+     ``subtype index is natural range vector'range;``.
+
+
+.. _NEWS/v0.38.0:
+
+Version 0.38.0
+==============
+
+.. topic:: :gh:`v0.38.0 - 01.08.2026 <VHDL/pyVHDLModel/releases/v0.38.0>`
+
+   .. rubric:: New Features
+
+   * VHDL-2019 mode views: :class:`~pyVHDLModel.Interface.ModeViewDeclaration`, their elements and symbols, and port and
+     parameter signal interface items with a mode view.
+   * Instantiation of generic subprograms, and :class:`~pyVHDLModel.Declaration.Alias` for alias declarations with and
+     without a subtype indication (VHDL-2008).
+   * New module :mod:`pyVHDLModel.Configuration`: configuration declarations, block and component configurations,
+     binding indications and entity aspects.
+   * Conditional and selected assignments, concurrent and sequential, plus signal force and release.
+   * Ranges given by a name: :class:`~pyVHDLModel.Base.RangeFromName`, with
+     :class:`~pyVHDLModel.Symbol.RangeAttributeSymbol` for ``'range`` and ``'reverse_range``.
+   * A block statement carries its generic clause, generic map, port clause and port map.
+   * Sequential statements, protected types and protected type bodies are declaration regions. Duplicate declarations in
+     a region are reported as :class:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+   * A parenthesis name may be a type conversion.
+   * ``str()`` renders the primary base-classes and the interface items; an interface item shows its mode.
+   * Record elements and libraries carry documentation;
+     :attr:`Library.Documentation <pyVHDLModel.Library.Documentation>` is settable.
+
+   .. rubric:: Breaking Changes
+
+   * ``genericAssociations``, ``portAssociations`` and ``parameterMappings`` are renamed to ``genericAssociationItems``,
+     ``portAssociationItems`` and ``parameterAssociationItems``, as constructor parameters and as properties.
+   * :class:`~pyVHDLModel.Base.Range` is the base-class of all ranges: construct a
+     :class:`~pyVHDLModel.Base.SimpleRange` for a range with two bounds.
+   * pyTooling 8.18 is required.
+
+   .. rubric:: Changes
+
+   * Exceptions follow one pattern: low-level exceptions are chained, and a solution is given as an exception note.
+
+   .. rubric:: Bug Fixes
+
+   * Generic subprogram clauses (VHDL-2008) and :attr:`Function.ReturnType <pyVHDLModel.Subprogram.Function.ReturnType>`
+     raised exceptions; the generics and parameters of a subprogram couldn't be set.
+   * The range constraint of a :class:`~pyVHDLModel.Symbol.ConstrainedScalarSubtypeSymbol` was dropped.
+   * A model containing an expression couldn't be unpickled.
+
+   .. rubric:: Documentation
+
+   * Every class has a doc-string with a VHDL example; all fields, initializers and dunder methods are documented.
+
+   .. rubric:: Unit Tests
+
+   * Every class of the model is instantiated and its properties are checked: 464 tests (before: 60).
+
+
+.. _NEWS/v0.37.0:
+
+Version 0.37.0
+==============
+
+.. topic:: :gh:`v0.37.0 - 05.07.2026 <VHDL/pyVHDLModel/releases/v0.37.0>`
+
+   .. rubric:: New Features
+
+   * A :class:`~pyVHDLModel.Document` knows its VHDL version and library:
+     :attr:`Document.VHDLVersion <pyVHDLModel.Document.VHDLVersion>` and
+     :attr:`Document.Library <pyVHDLModel.Document.Library>`.
+
+   .. rubric:: Breaking Changes
+
+   * The parameter ``uninstantiatedPackage`` of a package instantiation is renamed to ``genericPackage``.
+
+   .. rubric:: Bug Fixes
+
+   * The parent and the parent namespace of nested elements are set correctly, e.g. for block statements.
+
+   .. rubric:: Documentation
+
+   * The PDF is built with LuaLaTeX and a Unicode font.
+
+
+.. _NEWS/v0.36.0:
+
+Version 0.36.0
+==============
+
+.. topic:: :gh:`v0.36.0 - 25.06.2026 <VHDL/pyVHDLModel/releases/v0.36.0>`
+
+   .. rubric:: New Features
+
+   * Package instantiations are linked to their generic packages
+     (:meth:`Design.LinkPackageInstances() <pyVHDLModel.Design.LinkPackageInstances>`).
+   * A package instantiation offers the components of its generic package. Other declared items aren't instantiated.
+
+
 .. _NEWS/v0.35.0:
 
 Version 0.35.0
@@ -1120,9 +1236,28 @@ Version 0.34.0
 
 .. topic:: :gh:`v0.34.0 - 21.04.2026 <VHDL/pyVHDLModel/releases/v0.34.0>`
 
+   Includes the changes of the tag 0.33.2, which has no release page: bumped dependencies.
+
    .. rubric:: New Features
 
    * Link components in architectures and components nested in concurrent statements.
+
+
+.. _NEWS/v0.33.1:
+
+Version 0.33.1
+==============
+
+.. topic:: :gh:`v0.33.1 - 13.01.2026 <VHDL/pyVHDLModel/releases/v0.33.1>`
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+   .. rubric:: Bug Fixes
+
+   * Added missing type hints.
+   * Required versions are written as ``0.X.0``, so the ``~=`` operator works correctly.
 
 
 .. _NEWS/2025:
@@ -1155,6 +1290,36 @@ Version 0.32.0
    * Handle bit-string literals
 
 
+.. _NEWS/v0.31.3:
+
+Version 0.31.3
+==============
+
+.. topic:: :gh:`v0.31.3 - 05.10.2025 <VHDL/pyVHDLModel/releases/v0.31.3>`
+
+   Maintenance release: dependency and pipeline updates only.
+
+
+.. _NEWS/v0.31.2:
+
+Version 0.31.2
+==============
+
+.. topic:: :gh:`v0.31.2 - 04.05.2025 <VHDL/pyVHDLModel/releases/v0.31.2>`
+
+   Maintenance release: dependency and pipeline updates only.
+
+
+.. _NEWS/v0.31.1:
+
+Version 0.31.1
+==============
+
+.. topic:: :gh:`v0.31.1 - 21.04.2025 <VHDL/pyVHDLModel/releases/v0.31.1>`
+
+   Maintenance release: bumped dependencies; the pipeline publishes the code coverage and the unit test results.
+
+
 .. _NEWS/v0.31.0:
 
 Version 0.31.0
@@ -1179,10 +1344,66 @@ Version 0.30.0
    * Added dummy packages for Synopsys and Mentor Graphics "IEEE" packages.
 
 
+.. _NEWS/v0.29.4:
+
+Version 0.29.4
+==============
+
+.. topic:: :gh:`v0.29.4 - 09.02.2025 <VHDL/pyVHDLModel/releases/v0.29.4>`
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+   .. rubric:: Bug Fixes
+
+   * The library clause ``library work;`` raised an exception, as the library ``work`` isn't part of the design.
+
+
 .. _NEWS/2024:
 
 2024
 ****
+
+
+.. _NEWS/v0.29.3:
+
+Version 0.29.3
+==============
+
+.. topic:: :gh:`v0.29.3 - 11.11.2024 <VHDL/pyVHDLModel/releases/v0.29.3>`
+
+   Maintenance release: a pipeline fix only. The package is unchanged; it is v0.29.2 on PyPI.
+
+
+.. _NEWS/v0.29.2:
+
+Version 0.29.2
+==============
+
+.. topic:: :gh:`v0.29.2 - 10.11.2024 <VHDL/pyVHDLModel/releases/v0.29.2>`
+
+   Maintenance release: bumped dependencies and small corrections in the documentation.
+
+
+.. _NEWS/v0.29.1:
+
+Version 0.29.1
+==============
+
+.. topic:: :gh:`v0.29.1 - 03.11.2024 <VHDL/pyVHDLModel/releases/v0.29.1>`
+
+   .. rubric:: New Features
+
+   * Support for Python 3.13.
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+   .. rubric:: Documentation
+
+   * Fixed an indentation bug.
 
 
 .. _NEWS/v0.29.0:
@@ -1198,10 +1419,192 @@ Version 0.29.0
    * Added more doc-strings
 
 
+.. _NEWS/v0.28.0:
+
+Version 0.28.0
+==============
+
+.. topic:: :gh:`v0.28.0 - 21.01.2024 <VHDL/pyVHDLModel/releases/v0.28.0>`
+
+   .. rubric:: New Features
+
+   * :class:`~pyVHDLModel.VHDLVersion` has the members ``AMS93`` and ``Latest``.
+
+   .. rubric:: Changes
+
+   * pyTooling 6.0 is required.
+
+   .. rubric:: Documentation
+
+   * Updated installation instructions.
+   * The documentation shows the documentation coverage, the code coverage and the unit test results.
+
+
 .. _NEWS/2023:
 
 2023
 ****
+
+
+.. _NEWS/v0.27.1:
+
+Version 0.27.1
+==============
+
+.. topic:: :gh:`v0.27.1 - 07.07.2023 <VHDL/pyVHDLModel/releases/v0.27.1>`
+
+   .. rubric:: Changes
+
+   * Exceptions support notes (``add_note(...)``) on Python versions before 3.11. The error message for an unknown
+     library lists the known libraries.
+
+   .. rubric:: Bug Fixes
+
+   * ``str()`` and ``repr()`` of an architecture use the entity symbol correctly.
+
+
+.. _NEWS/v0.27.0:
+
+Version 0.27.0
+==============
+
+.. topic:: :gh:`v0.27.0 - 06.07.2023 <VHDL/pyVHDLModel/releases/v0.27.0>`
+
+   .. rubric:: New Features
+
+   * First steps to resolve types and subtypes, and to link symbols in expressions.
+   * Type and subtype definitions in the packages ``ieee.std_logic_1164`` and ``ieee.numeric_std``.
+
+   .. rubric:: Breaking Changes
+
+   * Mixin classes end in ``Mixin``, e.g. ``ConcurrentStatements`` is renamed to ``ConcurrentStatementsMixin`` and
+     ``InterfaceItem`` to ``InterfaceItemMixin``.
+   * The base-classes of predefined libraries and packages moved to the new module :mod:`pyVHDLModel.Predefined`.
+   * pyTooling 5.0 is required.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the usage of symbols and names.
+
+
+.. _NEWS/v0.26.0:
+
+Version 0.26.0
+==============
+
+.. topic:: :gh:`v0.26.0 - 16.05.2023 <VHDL/pyVHDLModel/releases/v0.26.0>`
+
+   .. rubric:: New Features
+
+   * Preparations for a graph of types and objects: :attr:`Design.ObjectGraph <pyVHDLModel.Design.ObjectGraph>`.
+   * Type declarations in the package ``std.standard``.
+
+   .. rubric:: Breaking Changes
+
+   * ``ConcurrentDeclarations`` is replaced by :class:`~pyVHDLModel.Regions.ConcurrentDeclarationRegionMixin`.
+
+   .. rubric:: Changes
+
+   * Reworked the indexing of statements.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the usage of symbols.
+
+
+.. _NEWS/v0.25.1:
+
+Version 0.25.1
+==============
+
+.. topic:: :gh:`v0.25.1 - 16.04.2023 <VHDL/pyVHDLModel/releases/v0.25.1>`
+
+   .. rubric:: Bug Fixes
+
+   * ``PackageMembersReferenceSymbol`` is renamed to :class:`~pyVHDLModel.Symbol.PackageMemberReferenceSymbol` (typo).
+
+
+.. _NEWS/v0.25.0:
+
+Version 0.25.0
+==============
+
+.. topic:: :gh:`v0.25.0 - 15.04.2023 <VHDL/pyVHDLModel/releases/v0.25.0>`
+
+   .. rubric:: Breaking Changes
+
+   * Symbols are no longer derived from names: a :class:`~pyVHDLModel.Symbol.Symbol` (semantics) has a name of any style
+     (syntax).
+
+   .. rubric:: Changes
+
+   * :class:`~pyVHDLModel.Name.AllName` is derived from :class:`~pyVHDLModel.Name.SelectedName`.
+   * Bumped dependencies.
+
+
+.. _NEWS/v0.24.1:
+
+Version 0.24.1
+==============
+
+.. topic:: :gh:`v0.24.1 - 02.04.2023 <VHDL/pyVHDLModel/releases/v0.24.1>`
+
+   .. rubric:: New Features
+
+   * The Synopsys package ``std_logic_misc`` can be loaded into library ``ieee``:
+     :meth:`Ieee.LoadSynopsysPackages() <pyVHDLModel.IEEE.Ieee.LoadSynopsysPackages>`.
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+
+.. _NEWS/v0.24.0:
+
+Version 0.24.0
+==============
+
+.. topic:: :gh:`v0.24.0 - 27.03.2023 <VHDL/pyVHDLModel/releases/v0.24.0>`
+
+   .. rubric:: New Features
+
+   * The declared items of a package are available by kind, e.g. its types, constants and functions.
+   * The package is typed: it distributes a :file:`py.typed` file.
+
+   .. rubric:: Breaking Changes
+
+   * ``SubType`` is renamed to ``Subtype`` and ``SubProgramm`` to ``Subprogram``, also in names of parameters and
+     properties.
+   * pyTooling 4.0 is required.
+
+
+.. _NEWS/v0.23.0:
+
+Version 0.23.0
+==============
+
+.. topic:: :gh:`v0.23.0 - 05.02.2023 <VHDL/pyVHDLModel/releases/v0.23.0>`
+
+   .. rubric:: New Features
+
+   * A design has a name.
+   * Improved toplevel detection; the hierarchy graph has a key ``toplevel``.
+
+   .. rubric:: Documentation
+
+   * Instructions how to use pyVHDLModel with pyGHDL as a parser; first description of the analysis.
+
+
+.. _NEWS/v0.22.1:
+
+Version 0.22.1
+==============
+
+.. topic:: :gh:`v0.22.1 - 11.01.2023 <VHDL/pyVHDLModel/releases/v0.22.1>`
+
+   .. rubric:: Bug Fixes
+
+   * The required version of pyTooling is 2.11.0.
 
 
 .. _NEWS/v0.22.0:

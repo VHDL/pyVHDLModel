@@ -29,10 +29,10 @@ between documents (VHDL source files), VHDL libraries, design units and componen
 :class:`~pyVHDLModel.DependencyGraphVertexKind` lists the kinds of vertices, e.g. a document, a library, a package or a
 component.
 
-:class:`~pyVHDLModel.DependencyGraphEdgeKind` lists the relations, e.g. a design unit is declared in a document, a use
-clause references a package, an architecture implements an entity or instantiates a component, a component is bound to
-an entity, a document needs to be compiled before another document. An edge points from the source to the destination,
-e.g. from the dependent vertex to the vertex it depends on.
+:class:`~pyVHDLModel.DependencyGraphEdgeKind` lists the relations, e.g. a design unit is declared in a document, a
+component in a package, a use clause references a package, an architecture implements an entity or instantiates a
+component, a component is bound to an entity, a document needs to be compiled before another document. An edge points
+from the dependent vertex to the vertex it depends on.
 
 |rarr| :ref:`STRUCT/DependencyGraph`
 

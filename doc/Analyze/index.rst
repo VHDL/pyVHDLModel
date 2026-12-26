@@ -458,14 +458,22 @@ package or an architecture, also one declared in a block or generate statement, 
    (:attr:`Component.DependencyVertex <pyVHDLModel.DesignUnit.Component.DependencyVertex>`). Its key-value-pair
    ``"kind"`` is :data:`DependencyGraphVertexKind.Component <pyVHDLModel.DependencyGraphVertexKind.Component>`,
    ``"predefined"`` is the one of the declaring design unit.
-2. An edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentDeclaration` points from the declaring design
-   unit to the component. A component declared in a block or generate statement is declared by the architecture.
+2. An edge points from the component to its declaring design unit, of kind
+   :data:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringPackage` for a package (also a package instantiation) or
+   :data:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringArchitecture` for an architecture. A component declared in a
+   block or generate statement is declared in the architecture.
 3. The entity of the component's name in the library of the declaring design unit is the component's entity
    (:attr:`Component.Entity <pyVHDLModel.DesignUnit.Component.Entity>`), and an edge of kind
    :data:`~pyVHDLModel.DependencyGraphEdgeKind.EntityBinding` points from the component to the entity. A component
-   without such an entity is a blackbox (:attr:`Component.IsBlackbox <pyVHDLModel.DesignUnit.Component.IsBlackbox>`)
-   without a binding edge, if it allows blackboxes; otherwise it raises a
-   :exc:`~pyVHDLModel.Exception.ComponentEntityNotFoundError`.
+   without such an entity depends on :attr:`AllowBlackbox <pyVHDLModel.Common.AllowBlackboxMixin.AllowBlackbox>`, set
+   on the component or inherited, e.g. from its design unit, library or design:
+
+   * Blackboxes allowed: the component is a blackbox (:attr:`Component.IsBlackbox
+     <pyVHDLModel.DesignUnit.Component.IsBlackbox>`) without a binding edge;
+     :ref:`ANALYZE/DependencyAnalysis/LinkInstantiations` reports each of its instantiations as
+     :exc:`~pyVHDLModel.Exception.BlackboxWarning`.
+   * Blackboxes not allowed: it raises a :exc:`~pyVHDLModel.Exception.ComponentEntityNotFoundError`, also if the
+     component isn't instantiated.
 
 The vertex ID is the ID of the declaring design unit's vertex, followed by the labels of the block and generate
 statements enclosing the component and by the component's identifier, separated by ``:``:
@@ -483,9 +491,9 @@ statements enclosing the component and by the component's identifier, separated 
    Component ``adder`` declared in the second branch of if-generate statement ``gen``, which has no alternative label.
 
 A package instantiation copies a component depending on a generic
-(:ref:`ANALYZE/DependencyAnalysis/LinkPackageInstances`); the copy has a vertex declared by the package instantiation,
+(:ref:`ANALYZE/DependencyAnalysis/LinkPackageInstances`); the copy has a vertex declared in the package instantiation,
 e.g. ``lib.ipkg:adder``. A component, which isn't copied, is the component of the generic package: its only vertex is
-declared by the generic package.
+declared in the generic package.
 
 .. attention::
 

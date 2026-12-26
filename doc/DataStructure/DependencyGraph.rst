@@ -19,7 +19,7 @@ fills the graph; before, it's empty:
 #. The linking steps, e.g. :ref:`ANALYZE/DependencyAnalysis/LinkArchitectures` or
    :ref:`ANALYZE/DependencyAnalysis/LinkInstantiations`, resolve the references of the design units and add an edge
    per resolved reference (:ref:`STRUCT/DependencyGraph/Edges`).
-   :ref:`ANALYZE/DependencyAnalysis/LinkComponents` adds a vertex per component declaration, with an edge from its
+   :ref:`ANALYZE/DependencyAnalysis/LinkComponents` adds a vertex per component declaration, with an edge to its
    declaring design unit and an edge to the entity it's bound to.
 #. :ref:`ANALYZE/DependencyAnalysis/CreateHierarchyGraph` copies the entities, the architectures and their
    implementation and instantiation edges into the hierarchy graph.
@@ -102,9 +102,8 @@ Edges
 *****
 
 An edge points from the dependent vertex (source) to the vertex it depends on (destination), e.g. from an architecture
-to its entity, from a design unit to its document, from a component to the entity it's bound to. A
-``ComponentDeclaration`` edge points from the declaring design unit to the component. The key-value pair ``kind`` is the
-edge kind, a member of :class:`~pyVHDLModel.DependencyGraphEdgeKind`.
+to its entity, from a design unit to its document, from a component to its declaring design unit and to the entity
+it's bound to. The key-value pair ``kind`` is the edge kind, a member of :class:`~pyVHDLModel.DependencyGraphEdgeKind`.
 
 An edge kind combines the kind of the destination with a relation, e.g. ``UseClause`` is ``Package | Reference``,
 ``EntityInstantiation`` is ``Entity | Instantiation``. A test for one of the parts selects a group of kinds:
@@ -159,8 +158,12 @@ is an edge of its own, so two use clauses of the same package are two parallel e
      - architecture |rarr| instantiated entity
      - the :class:`~pyVHDLModel.Concurrent.EntityInstantiation`
      - :meth:`~pyVHDLModel.Design.LinkInstantiations`
-   * - ``ComponentDeclaration``
-     - package or architecture |rarr| declared component
+   * - ``DeclaringPackage``
+     - component |rarr| the package declaring it (also a package instantiation)
+     - ``None``
+     - :meth:`~pyVHDLModel.Design.LinkComponents`
+   * - ``DeclaringArchitecture``
+     - component |rarr| the architecture declaring it
      - ``None``
      - :meth:`~pyVHDLModel.Design.LinkComponents`
    * - ``EntityBinding``
@@ -176,8 +179,9 @@ is an edge of its own, so two use clauses of the same package are two parallel e
      - ``None``
      - :meth:`~pyVHDLModel.Design.ComputeCompileOrder`
 
-A secondary unit has no library edges: it inherits the libraries of its primary unit. An instantiation or a component
-declaration nested in a block or generate statement is an edge of the architecture. A component is bound to the entity
+A secondary unit has no library edges: it inherits the libraries of its primary unit. An instantiation nested in a
+block or generate statement is an edge of the architecture; a component declared there is declared in the architecture
+(``DeclaringArchitecture``). A component is bound to the entity
 of its name in the library of its declaring design unit; a blackbox component has no ``EntityBinding`` edge, its
 instantiations are reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`. ``ConfigurationInstantiation`` isn't
 added yet: a configuration instantiation is reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`, and a
@@ -241,7 +245,7 @@ and their bodies:
      counter -->|UseClause| utilities
      toplevel -->|UseClause| std_standard
      toplevel -->|UseClause| utilities
-     utilities -->|ComponentDeclaration| utilities_counter
+     utilities_counter -->|DeclaringPackage| utilities
      utilities_counter -->|EntityBinding| counter
      toplevel_rtl -->|ComponentInstantiation| utilities_counter
      counter_vhdl -->|CompileOrder| utilities_vhdl
@@ -265,23 +269,24 @@ The architecture ``rtl`` of ``Toplevel`` depends on its document, its entity and
    edge = architecture.DependencyVertex.OutboundEdges[-1]
    print(edge.Value.Label)  # inst
 
-The component ``Counter`` is declared by the package ``Utilities`` and bound to the entity ``Counter``:
+The component ``Counter`` is declared in the package ``Utilities``, bound to the entity ``Counter`` and instantiated by
+the architecture ``rtl`` of ``Toplevel``:
 
 .. code-block:: python
 
    component = library.Packages["utilities"].Components["counter"]
    print(component.DependencyVertex.ID)  # lib.utilities:counter
 
-   for edge in component.DependencyVertex.IterateInboundEdges():
-     print(edge.Source.ID, edge["kind"].name)
-
-   # lib.utilities ComponentDeclaration
-   # lib.toplevel(rtl) ComponentInstantiation
-
    for edge in component.DependencyVertex.IterateOutboundEdges():
      print(edge.Destination.ID, edge["kind"].name)
 
+   # lib.utilities DeclaringPackage
    # lib.counter EntityBinding
+
+   for edge in component.DependencyVertex.IterateInboundEdges():
+     print(edge.Source.ID, edge["kind"].name)
+
+   # lib.toplevel(rtl) ComponentInstantiation
 
 The packages of all libraries, the predefined ones of ``std`` first:
 

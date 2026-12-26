@@ -100,7 +100,8 @@ class ModeViewElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMix
 		"""
 		Split this mode view element by the mutator of its parent (``SplitElement()``).
 
-		:returns: Tuple of mode view elements, one per identifier in list order, starting with this mode view element.
+		:returns: A tuple containing the mode view elements, one per identifier in list order, starting with this mode view
+		          element.
 		"""
 		return self._parent.SplitElement(self)
 
@@ -596,7 +597,8 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		declaring one identifier is unchanged.
 
 		:param element:         The element to split.
-		:returns:               Tuple of elements, one per identifier in list order, starting with the split element.
+		:returns:               A tuple containing the elements, one per identifier in list order, starting with the split
+		                        element.
 		:raises ValueError:     If parameter 'element' is ``None``.
 		:raises TypeError:      If parameter 'element' is not of type :class:`ModeViewElement`.
 		:raises NotAChildError: If parameter 'element' is not an element of this mode view declaration.
@@ -643,7 +645,8 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		Iterate the type marks of this mode view declaration: the subtype it applies to.
 
 		:param region: The declarative region declaring this mode view.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the mode view's subtype.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the mode view's subtype.
 		"""
 		yield region, self, self._subtype
 
@@ -1130,7 +1133,8 @@ class GenericConstantInterfaceItem(
 		"""
 		Split this generic constant by the mutator of its parent (``SplitGenericItem()``).
 
-		:returns: Tuple of generic constants, one per identifier in list order, starting with this generic constant.
+		:returns: A tuple containing the generic constants, one per identifier in list order, starting with this generic
+		          constant.
 		"""
 		return self._parent.SplitGenericItem(self)
 
@@ -1625,7 +1629,7 @@ class PortSignalInterfaceItem(Signal, PortInterfaceItemMixin):
 		"""
 		Split this port by the mutator of its parent (``SplitPortItem()``).
 
-		:returns: Tuple of ports, one per identifier in list order, starting with this port.
+		:returns: A tuple containing the ports, one per identifier in list order, starting with this port.
 		"""
 		return self._parent.SplitPortItem(self)
 
@@ -2074,7 +2078,8 @@ class ParameterConstantInterfaceItem(
 		"""
 		Split this constant parameter by the mutator of its parent (``SplitParameterItem()``).
 
-		:returns: Tuple of constant parameters, one per identifier in list order, starting with this constant parameter.
+		:returns: A tuple containing the constant parameters, one per identifier in list order, starting with this constant
+		          parameter.
 		"""
 		return self._parent.SplitParameterItem(self)
 
@@ -2168,7 +2173,8 @@ class ParameterVariableInterfaceItem(
 		"""
 		Split this variable parameter by the mutator of its parent (``SplitParameterItem()``).
 
-		:returns: Tuple of variable parameters, one per identifier in list order, starting with this variable parameter.
+		:returns: A tuple containing the variable parameters, one per identifier in list order, starting with this variable
+		          parameter.
 		"""
 		return self._parent.SplitParameterItem(self)
 
@@ -2221,7 +2227,8 @@ class ParameterSignalInterfaceItem(Signal, ParameterInterfaceItemMixin):
 		"""
 		Split this signal parameter by the mutator of its parent (``SplitParameterItem()``).
 
-		:returns: Tuple of signal parameters, one per identifier in list order, starting with this signal parameter.
+		:returns: A tuple containing the signal parameters, one per identifier in list order, starting with this signal
+		          parameter.
 		"""
 		return self._parent.SplitParameterItem(self)
 
@@ -2656,7 +2663,8 @@ class ParameterFileInterfaceItem(File, ParameterInterfaceItemMixin, WithSingleDe
 		"""
 		Split this file parameter by the mutator of its parent (``SplitParameterItem()``).
 
-		:returns: Tuple of file parameters, one per identifier in list order, starting with this file parameter.
+		:returns: A tuple containing the file parameters, one per identifier in list order, starting with this file
+		          parameter.
 		"""
 		return self._parent.SplitParameterItem(self)
 

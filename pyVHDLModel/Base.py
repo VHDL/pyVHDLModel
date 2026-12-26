@@ -494,7 +494,8 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		e.g. an object yields the type mark of its subtype indication, an array type its index and element subtypes.
 
 		:param region: The declarative region declaring this declaration.
-		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order: none.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: none in this base-class.
 		"""
 		yield from ()
 
@@ -664,7 +665,7 @@ class NamedEntityMixin(metaclass=ExtendedType, mixin=True):
 		   :data:`~pyVHDLModel.Base.MultipleNamedEntityMixin.Identifiers`
 		      |rarr| The identifiers of a plurally named entity.
 
-		:returns: Tuple of the identifier.
+		:returns: A 1-tuple consisting of the identifier.
 		"""
 		return (self._identifier, )
 
@@ -681,7 +682,7 @@ class NamedEntityMixin(metaclass=ExtendedType, mixin=True):
 		   :term:`Normalized`
 		      |rarr| Glossary entry of normalized identifiers.
 
-		:returns: Tuple of the normalized identifier.
+		:returns: A 1-tuple consisting of the normalized identifier.
 		"""
 		return (self._normalizedIdentifier, )
 
@@ -786,7 +787,7 @@ class MultipleNamedEntityMixin(
 		"""
 		Read-only property to access the model entity's identifiers (:attr:`_identifiers`).
 
-		:returns: Tuple of identifiers.
+		:returns: A tuple containing the identifiers, in list order.
 		"""
 		return self._identifiers
 
@@ -799,7 +800,7 @@ class MultipleNamedEntityMixin(
 
 		   * :term:`Normalized`
 
-		:returns: Tuple of normalized identifiers.
+		:returns: A tuple containing the normalized identifiers, in list order.
 		"""
 		return self._normalizedIdentifiers
 
@@ -828,8 +829,8 @@ class MultipleNamedEntityMixin(
 
 		A declaration with one identifier is unchanged.
 
-		:returns:                    Tuple of declarations, one per identifier in list order, starting with this
-		                             declaration.
+		:returns:                    A tuple containing the declarations, one per identifier in list order, starting with
+		                             this declaration.
 		:raises NotAChildError:      If this declaration's parent doesn't list it.
 		:raises NotInNamespaceError: If the parent is an indexed declarative region, and an identifier of this declaration
 		                             refers to another element, e.g. a duplicate declaration.
@@ -877,8 +878,8 @@ def normalizedDeclaredNamesOf(item: ModelEntity) -> tuple[str, ...]:
 	the statement, so a labeled statement declares its label.
 
 	:param item: A model entity.
-	:returns:    The normalized identifiers of a singularly or plurally named entity, the normalized label of a labeled
-	             entity, or an empty tuple.
+	:returns:    A tuple containing the normalized identifiers of a singularly or plurally named entity, or the normalized
+	             label of a labeled entity; empty for any other entity.
 
 	.. seealso::
 

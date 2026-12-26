@@ -1519,7 +1519,7 @@ Version 0.25.1
 
 .. topic:: :gh:`v0.25.1 - 16.04.2023 <VHDL/pyVHDLModel/releases/v0.25.1>`
 
-   .. rubric:: Bug Fixes
+   .. rubric:: Breaking Changes
 
    * ``PackageMembersReferenceSymbol`` is renamed to :class:`~pyVHDLModel.Symbol.PackageMemberReferenceSymbol` (typo).
 
@@ -1569,7 +1569,7 @@ Version 0.24.0
    .. rubric:: New Features
 
    * The declared items of a package are available by kind, e.g. its types, constants and functions.
-   * The package is typed: it distributes a :file:`py.typed` file.
+   * The Python package distributes a :file:`py.typed` file.
 
    .. rubric:: Breaking Changes
 

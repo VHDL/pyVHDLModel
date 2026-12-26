@@ -58,8 +58,11 @@ version 2.38 or newer is required, e.g. Ubuntu 24.04 or Debian 13.
          # Install pyGHDL with libghdl and pyVHDLModel
          pip3 install pyGHDL
 
-         # Alternatively, install the latest nightly build
-         pip3 install --pre pyGHDL
+         # Alternatively
+         python3 -m pip install pyGHDL
+
+         # Latest nightly build
+         python3 -m pip install --pre pyGHDL
 
    .. tab-item:: Windows
       :sync: Windows
@@ -69,8 +72,11 @@ version 2.38 or newer is required, e.g. Ubuntu 24.04 or Debian 13.
          # Install pyGHDL with libghdl and pyVHDLModel
          pip install pyGHDL
 
-         # Alternatively, install the latest nightly build
-         pip install --pre pyGHDL
+         # Alternatively
+         py -m pip install pyGHDL
+
+         # Latest nightly build
+         py -m pip install --pre pyGHDL
 
 PIP installs ``pyVHDLModel`` as a dependency of ``pyGHDL``. Each ``pyGHDL`` is made for one minor version of
 pyVHDLModel, e.g. pyGHDL 6.1.0 requires ``pyVHDLModel ~= 0.44.0``, so the installed version might be older than the
@@ -176,6 +182,9 @@ Installation
          # Install pyVHDLModelTreesitter with pyVHDLModel
          pip3 install pyVHDLModelTreesitter
 
+         # Alternatively
+         python3 -m pip install pyVHDLModelTreesitter
+
    .. tab-item:: Windows
       :sync: Windows
 
@@ -183,6 +192,9 @@ Installation
 
          # Install pyVHDLModelTreesitter with pyVHDLModel
          pip install pyVHDLModelTreesitter
+
+         # Alternatively
+         py -m pip install pyVHDLModelTreesitter
 
 
 .. _GETTINGSTARTED/pyVHDLModelTreesitterAsParser/Example:

@@ -360,7 +360,7 @@ steps are explained for Debian and Ubuntu; other distributions need the same too
       export PATH="${HOME}/Tools/GHDL/<version>/bin:${PATH}"
 
       # Install the matching pyGHDL
-      pip3 install ~/Tools/GHDL/sources
+      python3 -m pip install ~/Tools/GHDL/sources
 
 The ``mcode`` backend is only available for x86 and x86-64. On other architectures, e.g. ARM, install LLVM and add
 ``--with-llvm-config`` when configuring GHDL.
@@ -439,7 +439,7 @@ pyGHDL is installed from GHDL's Git repository, using the commit GHDL was built 
    .. code-block:: bash
 
       # Install pyGHDL matching the installed GHDL
-      pip3 install "git+https://github.com/ghdl/ghdl.git@$(ghdl version hash)"
+      python3 -m pip install "git+https://github.com/ghdl/ghdl.git@$(ghdl version hash)"
 
 
 .. _GETTINGSTARTED/pyGHDL/VerifyingGHDL:

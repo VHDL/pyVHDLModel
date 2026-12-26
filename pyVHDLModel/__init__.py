@@ -510,11 +510,11 @@ class DependencyGraphEdgeKind(Flag):
 	ComponentInstantiation =     Component | Instantiation        #: An architecture instantiates a component.
 	ConfigurationInstantiation = Configuration | Instantiation    #: An architecture instantiates a configuration.
 
-	PackageInstantiation =       Package | Instantiation          #: A design unit instantiates a generic package.
-
 	DeclaringPackage =           Package | DeclaredIn             #: A component is declared in a package.
 	DeclaringArchitecture =      Architecture | DeclaredIn        #: A component is declared in an architecture.
 	EntityBinding =              Entity | Binding                 #: A component is bound to an entity.
+
+	PackageInstantiation =       Package | Instantiation          #: A design unit instantiates a generic package.
 
 
 @export

@@ -43,7 +43,7 @@ from typing                   import TYPE_CHECKING, ClassVar, Generic, Optional 
 from pyTooling.Decorators     import export, readonly
 from pyTooling.Exceptions     import ExceptionBase, AlreadyInHierarchyError, DuplicateElementError, InUseError, \
                                      NotAChildError as CommonNotAChildError, ElementNotFoundError, AmbiguousError, \
-                                     UnknownKindError as CommonUnknownKindError
+                                     UnknownKindError as CommonUnknownKindError, CycleError as CommonCycleError
 from pyTooling.Warning        import Warning, CriticalWarning
 
 from pyVHDLModel.Symbol       import Symbol
@@ -599,6 +599,84 @@ class LoopControlWarning(VHDLModelCriticalWarning):
 		:returns: The next or exit statement.
 		"""
 		return self._statement
+
+
+@export
+class CompileOrderCycleWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when documents depend on each other in a cycle, so they have no compile order.
+
+	The analysis reports it once per cycle (:meth:`Design.ComputeCompileOrder <pyVHDLModel.Design.ComputeCompileOrder>`),
+	e.g. for a document declaring package ``P`` and an entity using package ``Q``, and a document declaring package ``Q``
+	and an entity using package ``P``. The design units may still have an order: the object analysis visits them in
+	their own order (:meth:`Design.AnalyzeObjects <pyVHDLModel.Design.AnalyzeObjects>`), but
+	:meth:`Design.IterateDocumentsInCompileOrder <pyVHDLModel.Design.IterateDocumentsInCompileOrder>` raises
+	:exc:`CompileOrderCycleError`.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_documents: tuple[Document, ...]  #: The documents depending on each other.
+
+	def __init__(self, message: str, /, *, documents: tuple[Document, ...]) -> None:
+		"""
+		Initializes the warning with the documents depending on each other.
+
+		:param message:   The warning's message.
+		:param documents: The documents depending on each other, in the order of the design.
+		"""
+		super().__init__(message)
+		self._documents = documents
+
+	@readonly
+	def Documents(self) -> tuple[Document, ...]:
+		"""
+		Read-only property to access the documents depending on each other (:attr:`_documents`).
+
+		:returns: Tuple of documents, in the order of the design (:attr:`Design.Documents <pyVHDLModel.Design.Documents>`).
+		"""
+		return self._documents
+
+
+@export
+class DesignUnitCycleWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when design units depend on each other in a cycle, so they have no order of analysis (IEEE Std 1076-2008,
+	13.5).
+
+	The analysis reports it once per cycle (:meth:`Design.ComputeCompileOrder <pyVHDLModel.Design.ComputeCompileOrder>`),
+	e.g. for a package ``P`` using package ``Q``, which uses package ``P``. The object analysis visits the design units
+	of a cycle in the order of their documents (:meth:`Design.AnalyzeObjects <pyVHDLModel.Design.AnalyzeObjects>`).
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_designUnits: tuple[_DesignUnit, ...]  #: The design units depending on each other.
+
+	def __init__(self, message: str, /, *, designUnits: tuple[_DesignUnit, ...]) -> None:
+		"""
+		Initializes the warning with the design units depending on each other.
+
+		:param message:     The warning's message.
+		:param designUnits: The design units depending on each other, in the order of their documents.
+		"""
+		super().__init__(message)
+		self._designUnits = designUnits
+
+	@readonly
+	def DesignUnits(self) -> tuple[_DesignUnit, ...]:
+		"""
+		Read-only property to access the design units depending on each other (:attr:`_designUnits`).
+
+		:returns: Tuple of design units, in the order of their documents.
+		"""
+		return self._designUnits
 
 
 @export
@@ -2663,6 +2741,38 @@ class CompileOrderNotComputedError(NotComputedError):
 	"""
 	This exception is raised, when documents are iterated in compile order before the compile order is computed.
 	"""
+
+
+@export
+class CompileOrderCycleError(VHDLModelException, CommonCycleError):
+	"""
+	This exception is raised, when documents are iterated in compile order, but documents depend on each other in a
+	cycle.
+
+	:meth:`Design.ComputeCompileOrder <pyVHDLModel.Design.ComputeCompileOrder>` reported each cycle as
+	:exc:`CompileOrderCycleWarning`.
+	"""
+
+	_cycles: tuple[tuple[Document, ...], ...]  #: The cycles, each the documents depending on each other.
+
+	def __init__(self, message: str, /, *, cycles: tuple[tuple[Document, ...], ...]) -> None:
+		"""
+		Initializes the exception with a message and the cycles of documents.
+
+		:param message: The exception message.
+		:param cycles:  The cycles, each the documents depending on each other.
+		"""
+		super().__init__(message)
+		self._cycles = cycles
+
+	@readonly
+	def Cycles(self) -> tuple[tuple[Document, ...], ...]:
+		"""
+		Read-only property to access the cycles of documents (:attr:`_cycles`).
+
+		:returns: Tuple of cycles, each a tuple of documents in the order of the design.
+		"""
+		return self._cycles
 
 
 @export

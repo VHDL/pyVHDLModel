@@ -142,7 +142,7 @@ class PredefinedLibrary(Library):
 
 		:param packages: Pairs of a predefined package's class and its package body's class, or ``None`` for a package
 		                 without body.
-		:returns:        Tuple of the added packages and package bodies, each package followed by its body.
+		:returns:        A tuple containing the added packages and package bodies, each package followed by its body.
 		"""
 		designUnits = []
 		for packageType, packageBodyType in packages:
@@ -387,7 +387,10 @@ class PredefinedPackage(Package, PredefinedPackageMixin):
 		Create the parameters ``JUSTIFIED : SIDE := RIGHT`` and ``FIELD : WIDTH := 0`` of the ``WRITE`` procedures
 		(IEEE Std 1076-2008, 16.4).
 
-		:returns: The two parameters.
+		:returns: A 2-tuple consisting of:
+
+		          * The parameter ``JUSTIFIED``.
+		          * The parameter ``FIELD``.
 		"""
 		return (
 			self._InParameter(("JUSTIFIED",), self._TypeMark("side"), SimpleObjectOrFunctionCallSymbol(SimpleName("right"))),

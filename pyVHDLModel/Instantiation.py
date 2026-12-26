@@ -461,8 +461,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 
 		:param normalizedIdentifier:                The normalized (lower case) identifier or designator of the suffix
 		                                            ``item``.
-		:returns:                                   Tuple of declarations in declaration order, enumeration literals and
-		                                            physical units last.
+		:returns:                                   A tuple containing the declarations in declaration order, then the
+		                                            enumeration literals and physical units; empty, if there is none.
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
 		"""
 		declarations =         []

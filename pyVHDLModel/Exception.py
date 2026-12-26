@@ -309,7 +309,7 @@ class UnresolvedNameWarning(VHDLModelCriticalWarning):
 		"""
 		Read-only property to access the namespaces searched for the name (:attr:`_namespaces`).
 
-		:returns: Tuple of namespaces, innermost first.
+		:returns: A tuple containing the namespaces, innermost first.
 		"""
 		return self._namespaces
 
@@ -318,7 +318,7 @@ class UnresolvedNameWarning(VHDLModelCriticalWarning):
 		"""
 		Read-only property to access the imported declarations conflicting with each other (:attr:`_conflicts`).
 
-		:returns: Tuple of imported declarations with their use clauses, empty if there is no conflict.
+		:returns: A tuple containing the imported declarations, each with its use clause; empty, if there is no conflict.
 		"""
 		return self._conflicts
 
@@ -2088,7 +2088,7 @@ class ElementInUseError(VHDLModelException, InUseError, Generic[ElementType, Use
 		"""
 		Read-only property to access the model entities still using the model entity to remove (:attr:`_users`).
 
-		:returns: Tuple of model entities, empty if they weren't recorded.
+		:returns: A tuple containing the model entities; empty, if they weren't recorded.
 		"""
 		return self._users
 
@@ -2449,7 +2449,7 @@ class ArchitectureEntityNotFoundError(DesignUnitNotFoundError):
 		"""
 		Read-only property to access the architecture names (:attr:`_architectureNames`).
 
-		:returns: Tuple of names of the architectures referencing the entity.
+		:returns: A tuple containing the names of the architectures referencing the entity.
 		"""
 		return self._architectureNames
 
@@ -3042,7 +3042,7 @@ class AmbiguousTopLevelError(VHDLModelException, AmbiguousError):
 		"""
 		Read-only property to access the top-level candidates (:attr:`_topLevels`).
 
-		:returns: Tuple of design units at the roots of the hierarchy graph.
+		:returns: A tuple containing the design units at the roots of the hierarchy graph.
 		"""
 		return self._topLevels
 

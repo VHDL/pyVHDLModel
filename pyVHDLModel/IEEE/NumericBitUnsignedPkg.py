@@ -89,7 +89,8 @@ class Numeric_Bit_Unsigned(PredefinedPackage):
 
 			:param left:  The type mark of parameter ``L``.
 			:param right: The type mark of parameter ``R``.
-			:returns:     The parameters.
+			:returns:     A tuple containing the interface item ``L, R``, if both type marks name the same type, otherwise the
+			              interface items ``L`` and ``R``.
 			"""
 			if left._name._normalizedIdentifier == right._name._normalizedIdentifier:
 				return (self._InParameter(("L", "R"), left), )

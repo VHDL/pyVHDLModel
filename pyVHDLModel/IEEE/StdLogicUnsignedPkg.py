@@ -87,7 +87,10 @@ class Std_Logic_Unsigned(PredefinedPackage):
 
 			:param left:  The name of the type of parameter ``L``.
 			:param right: The name of the type of parameter ``R``.
-			:returns:     The parameters.
+			:returns:     A 2-tuple consisting of:
+
+			              * The interface item ``L``.
+			              * The interface item ``R``.
 			"""
 			return self._InParameter(("L", ), self._TypeMark(left)), self._InParameter(("R", ), self._TypeMark(right))
 

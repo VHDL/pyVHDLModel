@@ -190,7 +190,8 @@ class Attribute(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin)
 		Iterate the type marks of this attribute declaration: the type mark of its values.
 
 		:param region: The declarative region declaring this attribute.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the attribute's type mark.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the attribute's type mark.
 		"""
 		if isinstance(self._subtype, SubtypeSymbol):
 			yield region, self, self._subtype
@@ -674,8 +675,9 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		Iterate the type marks of this alias: the type mark of its subtype indication, or the type marks of its signature.
 
 		:param region: The declarative region declaring this alias.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the alias' subtype indication, if
-		               given, or the type marks of the signature, if given.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the alias' subtype indication, if given, or those of the
+		               signature, if given.
 		"""
 		if self._subtype is not None:
 			yield region, self, self._subtype

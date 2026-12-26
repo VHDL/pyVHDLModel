@@ -46,15 +46,16 @@ from pyTooling.Warning        import WarningCollector
 
 from pyVHDLModel.Base         import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, normalizedDeclaredNamesOf
 from pyVHDLModel.Exception    import NotImplementedWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning, \
-                                     AlreadyInDesignError, NotAChildError, \
+                                     UnresolvedModeViewWarning, AlreadyInDesignError, NotAChildError, \
                                      DuplicateGenericError, DuplicatePortError, DuplicateParameterError, \
                                      DuplicateDeclarationError, DuplicateTypeError, DuplicateSubtypeError, \
                                      DuplicateConstantError, DuplicateSignalError, DuplicateVariableError, \
                                      DuplicateFileError, DuplicateComponentError, DuplicateSubprogramError
-from pyVHDLModel.Name         import Name, AttributeName
+from pyVHDLModel.Name         import Name, AttributeKind, AttributeName, PredefinedAttribute, SelectedName, \
+                                     SimpleName
 from pyVHDLModel.Namespace    import Namespace
 from pyVHDLModel.Object       import BaseConstant, Constant, DeferredConstant, SharedVariable, File, Variable, Signal
-from pyVHDLModel.Symbol       import Symbol, SubtypeSymbol
+from pyVHDLModel.Symbol       import Symbol, SubtypeSymbol, ModeViewSymbol
 if TYPE_CHECKING:
 	from pyVHDLModel.Interface import GenericInterfaceItemMixin, PortInterfaceItemMixin, ParameterInterfaceItemMixin, \
 	                                  PortSignalInterfaceItem, SingleGenericDeclarationMixin, \
@@ -2203,17 +2204,105 @@ class DeclarativeRegionMixin(
 			and declaration._parent is (region := place._parent)
 		):
 			if isinstance(region, DeclarativeRegionMixin):
-				declarationsOfRegion = region._Declarations()
-				if declarationsOfRegion.index(declaration) > declarationsOfRegion.index(place):
-					WarningCollector.Raise(UnresolvedTypeMarkWarning(
-						f"Type mark '{name!s}' denotes an incomplete type, which only an access type may use.",
-						symbol=symbol,
-						place=place,
-						namespaces=(self._namespace, )
-					))
-					return
+				for item in region._Declarations():
+					if item is declaration:
+						break
+					elif item is place:
+						WarningCollector.Raise(UnresolvedTypeMarkWarning(
+							f"Type mark '{name!s}' denotes an incomplete type, which only an access type may use.",
+							symbol=symbol,
+							place=place,
+							namespaces=(self._namespace, )
+						))
+						return
 
 		symbol._reference = declaration
+
+	def ResolveModeView(
+		self,
+		place:  ModelEntity,
+		symbol: ModeViewSymbol
+	) -> None:
+		"""
+		Resolve a mode view name at its place in this region and set the symbol's reference (VHDL-2019).
+
+		.. rubric:: Algorithm
+
+		1. Clear the symbol's reference.
+		2. An attribute name ``V'converse`` (IEEE Std 1076-2019, 16.2.8) denotes the converse of the mode view its prefix
+		   denotes: the attribute name's kind becomes :attr:`~pyVHDLModel.Name.AttributeKind.ModeView`, its prefix is looked
+		   up.
+		3. Look up the simple name or selected name, e.g. ``work.pkg.V`` (:meth:`LookupName`).
+		4. An alias is replaced by what its name references, until it is no alias: the mode view of ``alias A is V;``, the
+		   converse of a mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`) of ``alias A is V'converse;``
+		   (:meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`), or another alias.
+		5. If it is a mode view (:class:`~pyVHDLModel.Interface.ModeViewMixin`), a mode view declaration or a converse of a
+		   mode view, it becomes the symbol's reference; for ``'converse``, a new converse of it
+		   (:meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`) does.
+
+		:param place:                          The declaration containing the mode view name, e.g. a port.
+		:param symbol:                         The mode view name.
+		:raises UnhandledCriticalWarningError: If the mode view name is an attribute name of another attribute than
+		                                       ``'converse``, isn't a simple or a selected name, isn't visible, is
+		                                       ambiguous, has a prefix, which isn't a visible package, denotes an alias,
+		                                       whose name isn't resolved, or denotes no mode view, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		"""
+		from pyVHDLModel.Declaration import Alias
+		from pyVHDLModel.Interface   import ModeViewMixin
+
+		symbol._reference = None
+		name =              symbol._name
+		isConverse =        False
+		if isinstance(name, AttributeName):
+			if name._predefinedAttribute is not PredefinedAttribute.Converse:
+				WarningCollector.Raise(UnresolvedModeViewWarning(
+					f"Mode view '{name!s}' isn't a mode view name or its attribute 'converse.",
+					symbol=symbol,
+					place=place,
+					namespaces=(self._namespace, )
+				))
+				return
+
+			name._kind = AttributeKind.ModeView
+			isConverse = True
+			name =       name._prefix
+
+		if not isinstance(name, (SimpleName, SelectedName)):
+			WarningCollector.Raise(UnresolvedModeViewWarning(
+				f"Mode view '{symbol._name!s}' isn't a simple name or a selected name.",
+				symbol=symbol,
+				place=place,
+				namespaces=(self._namespace, )
+			))
+			return
+		elif len(declarations := self.LookupName(place, symbol, name, UnresolvedModeViewWarning)) == 0:
+			return
+
+		declaration = declarations[0]
+		while isinstance(declaration, Alias):
+			if (aliased := declaration._name._reference) is None:
+				WarningCollector.Raise(UnresolvedModeViewWarning(
+					f"Name of alias '{declaration._identifier}' of mode view '{symbol._name!s}' isn't resolved.",
+					symbol=symbol,
+					place=place,
+					namespaces=(self._namespace, )
+				))
+				return
+
+			declaration = aliased
+
+		if not isinstance(declaration, ModeViewMixin):
+			WarningCollector.Raise(UnresolvedModeViewWarning(
+				f"Mode view '{symbol._name!s}' doesn't denote a mode view (found: {declaration.__class__.__name__}).",
+				symbol=symbol,
+				place=place,
+				namespaces=(self._namespace, )
+			))
+			return
+
+		symbol._reference = declaration.Converse() if isConverse else declaration
 
 	def _ConnectParentNamespace(self, parent: ModelEntity) -> None:
 		"""
@@ -2499,31 +2588,33 @@ class DeclarativePartMixin(
 		"""
 		Hook for declared items the region doesn't handle itself. Derived classes may override it.
 
-		An alias, an attribute declaration and a package (also a package instantiation) declared in the region are added to
-		the namespace, without a lookup table.
+		An alias, an attribute declaration, a mode view declaration and a package (also a package instantiation) declared in
+		the region are added to the namespace, without a lookup table.
 
 		:param item: The declared item.
 		"""
 		from pyVHDLModel.Declaration import Alias, Attribute
 		from pyVHDLModel.DesignUnit  import Package
+		from pyVHDLModel.Interface   import ModeViewDeclaration
 
-		if isinstance(item, (Alias, Attribute, Package)):
+		if isinstance(item, (Alias, Attribute, ModeViewDeclaration, Package)):
 			self._namespace.AddElement(item._normalizedIdentifier, item, overloadable=item.IsOverloadable)
 
 	def _UnindexOtherDeclaredItem(self, item: ModelEntity) -> None:
 		"""
 		Hook to remove declared items the region doesn't handle itself. Derived classes may override it.
 
-		An alias, an attribute declaration and a package are removed from the namespace.
+		An alias, an attribute declaration, a mode view declaration and a package are removed from the namespace.
 
 		:param item:                 The declared item.
-		:raises NotInNamespaceError: If the item is an alias, an attribute declaration or a package, which isn't declared
-		                             in the namespace.
+		:raises NotInNamespaceError: If the item is an alias, an attribute declaration, a mode view declaration or a
+		                             package, which isn't declared in the namespace.
 		"""
 		from pyVHDLModel.Declaration import Alias, Attribute
 		from pyVHDLModel.DesignUnit  import Package
+		from pyVHDLModel.Interface   import ModeViewDeclaration
 
-		if isinstance(item, (Alias, Attribute, Package)):
+		if isinstance(item, (Alias, Attribute, ModeViewDeclaration, Package)):
 			self._namespace.RemoveElement(item._normalizedIdentifier, item)
 
 	def _RemoveDeclaredItemsFromNamespace(self) -> None:

@@ -1,4 +1,4 @@
-.. _vhdlmodel-enum:
+.. _VHDLMODEL/Enumerations:
 
 Enumerations
 ############
@@ -10,7 +10,7 @@ entity. These are not enumerated types defined by VHDL itself, like ``boolean``.
    :local:
 
 
-.. _vhdlmodel-direction:
+.. _VHDLMODEL/Enumerations/Direction:
 
 Direction
 *********
@@ -22,7 +22,7 @@ Ranges and slices have an ascending (``To``) or descending (``DownTo``) directio
 .. condensed-class:: pyVHDLModel.Base.Direction
 
 
-.. _vhdlmodel-mode:
+.. _VHDLMODEL/Enumerations/Mode:
 
 Mode
 ****
@@ -31,12 +31,16 @@ A *mode* describes the direction of data exchange e.g. for entity ports or subpr
 In addition to the modes defined by VHDL (``In``, ``Out``, ``InOut``, ``Buffer`` and ``Linkage``), ``Default``
 is a placeholder for omitted modes. The mode is then determined from the context.
 
+:attr:`~pyVHDLModel.Base.Mode.Converse` is the mode the attribute ``'converse`` of a mode view (VHDL-2019) assigns to
+an element of this mode: ``in`` and ``out`` swap, ``buffer`` becomes ``in``, ``inout`` stays (IEEE Std 1076-2019,
+16.2.8).
+
 **Condensed definition of class** :class:`~pyVHDLModel.Base.Mode`:
 
 .. condensed-class:: pyVHDLModel.Base.Mode
 
 
-.. _vhdlmodel-forcemode:
+.. _VHDLMODEL/Enumerations/ForceMode:
 
 Force Mode
 **********
@@ -50,7 +54,7 @@ from the target.
 .. condensed-class:: pyVHDLModel.Base.ForceMode
 
 
-.. _vhdlmodel-objclass:
+.. _VHDLMODEL/Enumerations/ObjectClass:
 
 Object Class
 ************

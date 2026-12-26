@@ -49,15 +49,32 @@ build higher level features and services on such a model, while supporting multi
 frontends.
 
 
+.. _FEATURES:
+
+Features
+********
+
+* :ref:`Language model <VHDLMODEL>` - classes for the elements of VHDL, e.g. design units, declarations, statements and
+  expressions, up to VHDL-2019's :ref:`mode views <VHDLMODEL/InterfaceItems/ModeViews>`.
+* :ref:`Analysis <ANALYZE>` - links design units, resolves names and type marks, and reports what can't be resolved.
+* :ref:`Graphs <STRUCT/Graphs>` - :ref:`dependencies <STRUCT/DependencyGraph>`,
+  :ref:`design hierarchy <STRUCT/HierarchyGraph>` and :ref:`compile order <STRUCT/CompileOrderGraph>` of a design.
+* :ref:`VHDL writer <WRITER>` - writes a model or parts of it as formatted VHDL source text.
+* Predefined packages - libraries :mod:`std <pyVHDLModel.STD>` and :mod:`ieee <pyVHDLModel.IEEE>` as part of the model,
+  so a design is analyzed without reading their source files.
+
+
 .. _USECASES:
 
 Use Cases
 *********
 
-* High-level API for `GHDL's <https://GitHub.com/ghdl/ghdl>`__ `libghdl` offered via `pyGHDL <https://ghdl.github.io/ghdl/pyGHDL/pyGHDL.html>`__.
+* High-level API for :gh:`GHDL's <ghdl/ghdl>` `libghdl` offered via
+  `pyGHDL <https://ghdl.github.io/ghdl/pyGHDL/pyGHDL.html>`__.
 * Code Document-Object-Model (Code-DOM) in `pyVHDLParser <https://paebbels.github.io/pyVHDLParser/>`__.
-* `PyHDLio <https://github.com/amb5l/PyHDLio>`__ based on an ANTLR4 grammar.
-* `pyVHDLModelTreesitter <https://gitlab.com/dawalters/pyVHDLModelTreesitter>`__ based on `tree-sitter-vhdl <https://github.com/jpt13653903/tree-sitter-vhdl>`__.
+* :gh:`PyHDLio <amb5l/PyHDLio>` based on an ANTLR4 grammar.
+* :gl:`pyVHDLModelTreesitter <dawalters/pyVHDLModelTreesitter>` based on
+  :gh:`tree-sitter-vhdl <jpt13653903/tree-sitter-vhdl>`.
 
 
 .. _CONTRIBUTORS:
@@ -132,7 +149,6 @@ The accompanying documentation is licensed under :ref:`Creative Commons - Attrib
    :caption: Appendix
    :hidden:
 
-   ChangeLog/index
    License
    Doc-License
    Glossary

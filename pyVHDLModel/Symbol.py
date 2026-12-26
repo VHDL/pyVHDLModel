@@ -48,6 +48,7 @@ from pyVHDLModel.Base         import ModelEntity, Range
 from pyVHDLModel.Name         import Name, AllName
 if TYPE_CHECKING:
 	from pyVHDLModel.Expression import AggregateElement
+	from pyVHDLModel.Interface  import ModeViewMixin
 	from pyVHDLModel.Regions    import DeclarativeRegionMixin
 	from pyVHDLModel.Subprogram import Function
 	from pyVHDLModel.Type       import BaseType, RecordType
@@ -149,6 +150,15 @@ class Symbol(ModelEntity):
 		:returns: The name.
 		"""
 		return self._name
+
+	@readonly
+	def PossibleReferences(self) -> PossibleReference:
+		"""
+		Read-only property to access the kinds of language entities the name may reference (:attr:`_possibleReferences`).
+
+		:returns: The possible references.
+		"""
+		return self._possibleReferences
 
 	@readonly
 	def Reference(self) -> Nullable[Any]:
@@ -331,7 +341,7 @@ class ModeViewSymbol(Symbol):
 	Represents a reference to a mode view (VHDL-2019).
 
 	The referenced mode view is available as :data:`Reference` once resolved. A reference may also
-	select the converse view.
+	select the converse view: a converse of the mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`).
 
 	.. admonition:: Example
 
@@ -360,16 +370,20 @@ class ModeViewSymbol(Symbol):
 		super().__init__(name, PossibleReference.View, parent=parent)
 
 	@property
-	def ModeView(self) -> Nullable[ModeViewDeclaration]:
+	def ModeView(self) -> Nullable[ModeViewMixin]:
 		"""
 		Property to access the mode view (:attr:`_reference`).
 
-		:returns: The mode view, or ``None`` if not set.
+		The analysis resolves the name to the mode view it denotes (:meth:`DeclarativeRegionMixin.ResolveModeView
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`): a mode view declaration, or a new converse of the
+		mode view for ``V'converse``; an alias is replaced by what its name denotes.
+
+		:returns: The mode view or the converse of a mode view, or ``None`` if not set.
 		"""
 		return self._reference
 
 	@ModeView.setter
-	def ModeView(self, value: ModeViewDeclaration) -> None:
+	def ModeView(self, value: ModeViewMixin) -> None:
 		self._reference = value
 
 	def Copy(self) -> Self:

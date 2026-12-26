@@ -35,13 +35,13 @@ from pyVHDLModel.Base       import Mode
 from pyVHDLModel.DesignUnit import Entity
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
-                                   PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+                                   PortSimpleSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
                                    ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-                                   ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+                                   ParameterSimpleSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
                                    ParameterFileInterfaceItem, SingleGenericConstantDeclaration, \
-                                   SinglePortSimpleSignalDeclaration, SinglePortViewSignalDeclaration, \
+                                   SinglePortSimpleSignalDeclaration, SinglePortRecordViewSignalDeclaration, \
                                    SingleParameterConstantDeclaration, SingleParameterVariableDeclaration, \
-                                   SingleParameterSimpleSignalDeclaration, SingleParameterViewSignalDeclaration, \
+                                   SingleParameterSimpleSignalDeclaration, SingleParameterArrayViewSignalDeclaration, \
                                    SingleParameterFileDeclaration
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Subprogram import ProcedureDeclaration
@@ -155,16 +155,16 @@ class SinglePorts(Testcase):
 
 	def test_ViewSignal(self) -> None:
 		modeView = ModeViewSymbol(SimpleName("MyView"))
-		port =     PortViewSignalInterfaceItem(("p", "q"), modeView)
+		port =     PortRecordViewSignalInterfaceItem(("p", "q"), modeView)
 		entity =   Entity("ent", portItems=[port])
 
 		singlePorts = list(entity.IterateSinglePortDeclarations())
 
 		self.assertEqual(2, len(singlePorts))
 		for singlePort in singlePorts:
-			self.assertIsInstance(singlePort, SinglePortViewSignalDeclaration)
+			self.assertIsInstance(singlePort, SinglePortRecordViewSignalDeclaration)
 			self.assertIs(modeView, singlePort.ModeViewIndication)
-			self.assertIs(modeView, singlePort.Subtype)
+			self.assertIsNone(singlePort.Subtype)
 			self.assertFalse(hasattr(singlePort, "Mode"))
 
 	def test_Predicate(self) -> None:
@@ -224,13 +224,16 @@ class SingleParameters(Testcase):
 
 	def test_ViewSignal(self) -> None:
 		modeView =  ModeViewSymbol(SimpleName("MyView"))
-		procedure = ProcedureDeclaration("p", parameterItems=[ParameterViewSignalInterfaceItem(("s", ), modeView)])
+		subtype =   _subtypeSymbol("MyRecords")
+		parameter = ParameterArrayViewSignalInterfaceItem(("s", ), modeView, subtype)
+		procedure = ProcedureDeclaration("p", parameterItems=[parameter])
 
 		singleParameters = list(procedure.IterateSingleParameterDeclarations())
 
 		self.assertEqual(1, len(singleParameters))
-		self.assertIsInstance(singleParameters[0], SingleParameterViewSignalDeclaration)
+		self.assertIsInstance(singleParameters[0], SingleParameterArrayViewSignalDeclaration)
 		self.assertIs(modeView, singleParameters[0].ModeViewIndication)
+		self.assertIs(subtype, singleParameters[0].Subtype)
 
 	def test_File(self) -> None:
 		subtype =   _subtypeSymbol("text")

@@ -291,6 +291,29 @@ class Mode(Enum):
 		"""
 		return self._reservedWord
 
+	@readonly
+	def Converse(self) -> Mode:
+		"""
+		Read-only property to return the converse mode, which the attribute ``'converse`` of a mode view assigns to an
+		element of this mode (IEEE Std 1076-2019, 16.2.8).
+
+		Mode ``in`` and ``out`` are converse to each other, ``inout`` is converse to itself, ``buffer`` has the converse
+		mode ``in``.
+
+		:returns:           The converse mode.
+		:raises ValueError: If the mode is ``Default`` or ``Linkage``, which an element of a mode view can't have.
+		"""
+		if self is Mode.In:
+			return Mode.Out
+		elif self is Mode.Out or self is Mode.Buffer:
+			return Mode.In
+		elif self is Mode.InOut:
+			return Mode.InOut
+
+		ex = ValueError(f"Mode '{self.name}' has no converse mode.")
+		ex.add_note("Only an element of a mode view has a converse mode: in, out, inout or buffer.")
+		raise ex
+
 	def __str__(self) -> str:
 		"""
 		Formats the mode.

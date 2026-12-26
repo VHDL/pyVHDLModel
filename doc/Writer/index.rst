@@ -30,12 +30,13 @@ abstract literals (e.g. ``16#FF#`` becomes ``255``) are not preserved.
 The writer formats names, symbols, literals, expressions, association items, subtype indications, object
 declarations, interface items, component declarations, mode view declarations, type and subtype declarations, alias
 declarations, attribute declarations and attribute specifications, subprograms, subprogram instantiations and protected
-types (:ref:`WRITER/declarations`), context items, design units and documents (:ref:`WRITER/designunits`),
+types (:ref:`WRITER/Declarations`), context items, design units and documents (:ref:`WRITER/DesignUnits`),
 concurrent signal assignments, concurrent procedure calls, concurrent assertions, processes, instantiations, block
-statements and generate statements (:ref:`WRITER/concurrent`), and sequential statements (:ref:`WRITER/sequential`).
+statements and generate statements (:ref:`WRITER/Concurrent`), and sequential statements
+(:ref:`WRITER/Sequential`).
 
 
-.. _WRITER/visitor:
+.. _WRITER/Visitor:
 
 Visitor
 *******
@@ -44,13 +45,13 @@ The writer is a :class:`~pyVHDLModel.Visitor.Visitor`. A model element walks its
 (:meth:`~pyVHDLModel.Base.ModelEntity.Visit`): it reports ``Visit<Class>`` to the visitor, walks its children in source
 order and reports ``Depart<Class>``. A token between two parts, which is not a model element itself, is reported by an
 event named after the token, e.g. ``VisitArrow`` for ``=>``. A separator is reported by an event named after the list
-it separates, so the writer can lay out each kind of list on its own (see :ref:`WRITER/separators`). A part of an
-element, which is not a model element itself, is reported by an event pair named after its production in
+it separates, so the writer can lay out each kind of list on its own (see :ref:`WRITER/Separators`). A
+part of an element, which is not a model element itself, is reported by an event pair named after its production in
 IEEE Std 1076-2008, e.g. ``VisitGenericClause`` and ``DepartGenericClause`` around the generics of a component. The
 ``end`` of an element and the semicolon ending a declaration, a statement, a context item or a design unit are reported
-by ``VisitEnd`` and ``VisitTerminator`` before ``Depart<Class>`` (see :ref:`WRITER/ends`). The writer appends the text
-of each event to a buffer, which :meth:`~pyVHDLModel.Formatting.VHDL.VHDLWriter.Format` returns. A parser's subclass
-of a model class inherits the walk of that model class, so it's written like that model class.
+by ``VisitEnd`` and ``VisitTerminator`` before ``Depart<Class>`` (see :ref:`WRITER/Ends`). The writer
+appends the text of each event to a buffer, which :meth:`~pyVHDLModel.Formatting.VHDL.VHDLWriter.Format` returns. A
+parser's subclass of a model class inherits the walk of that model class, so it's written like that model class.
 
 An element of a class without a walk of its own raises :exc:`NotImplementedError` when it is visited. The writer raises
 :exc:`~pyVHDLModel.Exception.VHDLWriterError` for an element without VHDL notation, e.g. a string literal containing a
@@ -80,7 +81,7 @@ needs:
        self._identifiers.append(name.Identifier)
 
 
-.. _WRITER/style:
+.. _WRITER/Style:
 
 Formatting Options
 ******************
@@ -130,7 +131,7 @@ Formatting Options
    writer = VHDLWriter(VHDLStyle(KeywordCase.Upper, IndentStyle.SmartTabs))
 
 
-.. _WRITER/style/lists:
+.. _WRITER/Style/Lists:
 
 List Layout
 ===========
@@ -228,7 +229,7 @@ are ``AssociationListStyle(NewLine.Remove, NewLine.Remove, NewLine.Remove)``. Se
    );
 
 
-.. _WRITER/separators:
+.. _WRITER/Separators:
 
 Separators and Parentheses
 **************************
@@ -245,7 +246,7 @@ Each list reports the separator between two of its items by an event named after
    * - ``VisitInterfaceListSeparator``
      - ``;``
      - generic clause, port clause, formal parameter list
-     - by the construct's list style (:ref:`WRITER/style/lists`), by default ``;`` and a new line
+     - by the construct's list style (:ref:`WRITER/Style/Lists`), by default ``;`` and a new line
    * - ``VisitAssociationListSeparator``
      - ``,``
      - associations of a parenthesis name, generic and port map aspects, actual parameters of a procedure call
@@ -277,7 +278,7 @@ architecture name of an entity aspect, the parameter expression of an attribute 
 name.
 
 
-.. _WRITER/ends:
+.. _WRITER/Ends:
 
 Ends and Terminators
 ********************
@@ -287,7 +288,7 @@ design unit reports ``VisitTerminator`` for its semicolon; both come before ``De
 ``end`` are the class constant ``_END_KEYWORDS`` of the element's class, e.g. ``(ReservedWord.Package,
 ReservedWord.Body)`` of :class:`~pyVHDLModel.DesignUnit.PackageBody`; the class constant ``_END_KEYWORDS_OPTIONAL``
 is ``True``, where they are optional (design units and subprogram bodies). The writer writes them by the options
-``endKeyword`` and ``endName`` (:ref:`WRITER/style`):
+``endKeyword`` and ``endName`` (:ref:`WRITER/Style`):
 
 .. code-block:: VHDL
 
@@ -303,11 +304,11 @@ is ``True``, where they are optional (design units and subprogram bodies). The w
    end package body;
    end process;
 
-A subprogram reports ``VisitEnd`` whether it's written as a body or as a declaration; a declaration has no end. A
-block configuration and a component configuration end with ``end for;``, which has no name.
+A subprogram body reports ``VisitEnd``, a subprogram declaration doesn't: it has no end. A block configuration and a
+component configuration end with ``end for;``, which has no name.
 
 
-.. _WRITER/parentheses:
+.. _WRITER/Parentheses:
 
 Parentheses
 ***********
@@ -365,14 +366,15 @@ Examples:
   too: ``a - (-1)``
 
 
-.. _WRITER/declarations:
+.. _WRITER/Declarations:
 
 Declarations
 ************
 
 A declaration is written on its own line, indented by its nesting level, and ends with a newline. A declaration
 containing other items (e.g. a component declaration) writes each item on its own line, indented one level deeper, and
-ends with ``end``, the reserved word of the declaration and, by default, its identifier (:ref:`WRITER/ends`):
+ends with ``end``, the reserved word of the declaration and, by default, its identifier
+(:ref:`WRITER/Ends`):
 
 .. code-block:: VHDL
 
@@ -401,20 +403,22 @@ Subtype indications
 
 Object declarations
    Constants, deferred constants, variables, shared variables, signals and files are written with their identifiers,
-   their subtype indication and, if present, their default expression. The model has no file open information, so a
-   file declaration is written without one.
+   their subtype indication and, if present, their default expression. A file declaration is written with its file
+   open information, if present (:attr:`~pyVHDLModel.Object.File.OpenKind`,
+   :attr:`~pyVHDLModel.Object.File.LogicalName`): ``file log : text open write_mode is "out.txt";``.
 
 Interface items
    By default, each item of a generic clause or a port clause is written on its own line
-   (:ref:`WRITER/style/lists`); the items are separated by semicolons.
+   (:ref:`WRITER/Style/Lists`); the items are separated by semicolons.
    A clause without items is not written. Generic constants and ports are written without an object class reserved word
    (``BITS : positive``, ``clk : in bit``), parameters with one (``signal clk : in bit``). An item with
    :attr:`Mode.Default <pyVHDLModel.Base.Mode.Default>` is written without a mode. Ports and parameters with a mode view
-   (VHDL-2019) are written with the reserved word ``view`` (``link : view master``).
+   (VHDL-2019) are written with the reserved word ``view`` (``link : view master``), an array mode view indication with
+   the mode view name in parentheses, a subtype indication after ``of`` (``links : view (master) of buses``).
 
 Mode view declarations
-   A mode view declaration (VHDL-2019) is written with one element per line. An element without a mode raises
-   :exc:`~pyVHDLModel.Exception.VHDLWriterError`.
+   A mode view declaration (VHDL-2019) is written with one element per line. An element array mode view indication is
+   written with the mode view name in parentheses (``lanes : view (lane_master);``).
 
 Type and subtype declarations
    Enumerated, integer, floating-point, physical, array, record, access, file and incomplete type declarations
@@ -455,7 +459,7 @@ Protected types
 Documentation comments of the model (:attr:`~pyVHDLModel.Base.DocumentedEntityMixin.Documentation`) are not written.
 
 
-.. _WRITER/designunits:
+.. _WRITER/DesignUnits:
 
 Design Units
 ************
@@ -485,15 +489,15 @@ use clauses and context references), followed by a blank line.
    end architecture rtl;
 
 Entities, architectures, packages, package bodies, package instantiations, context declarations and configurations are
-written with ``end`` and, by default, the reserved words of the design unit and its identifier (:ref:`WRITER/ends`).
-An entity without statements has no ``begin``.
+written with ``end`` and, by default, the reserved words of the design unit and its identifier
+(:ref:`WRITER/Ends`). An entity without statements has no ``begin``.
 
 A configuration writes its block configuration, nested block configurations and component configurations, each ending
 with ``end for;``. A binding indication (``use entity work.sub(rtl)``) and its map aspects are indented one level deeper
 than its component configuration; by default, each association of a map aspect is written on its own line.
 
 
-.. _WRITER/concurrent:
+.. _WRITER/Concurrent:
 
 Concurrent Statements
 *********************
@@ -549,7 +553,7 @@ Generate statements
    end generate gen;
 
 
-.. _WRITER/sequential:
+.. _WRITER/Sequential:
 
 Sequential Statements
 *********************
@@ -570,7 +574,8 @@ Compound statements
    If statements with their branches, case statements with their alternatives, and loops (for, while and without
    iteration scheme) write the statements they contain on their own lines, indented one level deeper, and end with
    ``end if``, ``end case`` or ``end loop`` and, by default, the label, if any. Next and exit statements are written
-   with their condition, if any; the model keeps no loop label for them, so none is written.
+   with their loop label (:attr:`~pyVHDLModel.Sequential.LoopControlStatement.LoopReference`) and their condition, if
+   any (``next outer when skip;``).
 
 .. code-block:: VHDL
 
@@ -580,7 +585,7 @@ Compound statements
      increment : v := v + 1;
      q <= d after 1 ns;
      outer : for i in 0 to 3 loop
-       next when skip;
+       next outer when skip;
        if v = 0 then
          null;
        end if;

@@ -40,12 +40,14 @@ from pyVHDLModel.Base            import Mode
 from pyVHDLModel.DesignUnit      import Entity
 from pyVHDLModel.Expression      import IntegerLiteral
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
-from pyVHDLModel.Interface       import SimpleModeViewElement, CompositeModeViewElement, GenericConstantInterfaceItem, \
-                                        GenericTypeInterfaceItem, GenericProcedureInterfaceItem, \
-                                        GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
-                                        PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+from pyVHDLModel.Interface       import SimpleModeViewElement, RecordModeViewElement, ArrayModeViewElement, \
+                                        GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+                                        GenericProcedureInterfaceItem, GenericFunctionInterfaceItem, \
+                                        GenericPackageInterfaceItem, PortSimpleSignalInterfaceItem, \
+                                        PortRecordViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-                                        ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+                                        ParameterSimpleSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem, \
+                                        ParameterArrayViewSignalInterfaceItem, ConverseModeView, \
                                         ParameterFileInterfaceItem, ModeViewDeclaration, InterfaceGroup, GenericGroup, \
                                         PortGroup, ParameterGroup, InterfacePackageGenericMap
 from pyVHDLModel.Name            import SelectedName, SimpleName
@@ -73,9 +75,10 @@ class CopyMethods(Testcase):
 		Every interface item, mode view element and mode view declaration class has a ``Copy()`` calling its own
 		constructor.
 
-		A single declaration is a view of one identifier of its declaration, created when iterated, and has no copy.
+		A single declaration is a view of one identifier of its declaration, created when iterated, and has no copy. The
+		converse of a mode view has no copy either: the copy of the mode view declaration creates its own converse.
 		"""
-		withoutCopy = (InterfaceGroup, GenericGroup, PortGroup, ParameterGroup)
+		withoutCopy = (InterfaceGroup, GenericGroup, PortGroup, ParameterGroup, ConverseModeView)
 		classes = [
 			cls for cls in _concreteModelClasses(InterfaceModule)
 			if cls not in withoutCopy and not issubclass(cls, InterfaceModule.SingleDeclarationMixin)
@@ -166,10 +169,10 @@ class Groups(Testcase):
 
 class InterfaceItemsWithModeView(Testcase):
 	def test_Copy(self) -> None:
-		for cls in (PortViewSignalInterfaceItem, ParameterViewSignalInterfaceItem):
+		for cls in (PortRecordViewSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem):
 			with self.subTest(cls.__name__):
 				modeView = ModeViewSymbol(SimpleName("MasterView"))
-				original = cls(("p", "q"), modeView, "Documentation.", _Element())
+				original = cls(("p", "q"), modeView, None, "Documentation.", _Element())
 
 				copy = original.Copy()
 
@@ -180,7 +183,23 @@ class InterfaceItemsWithModeView(Testcase):
 				self.assertIs(ModeViewSymbol, type(copy.ModeViewIndication))
 				self.assertIsNot(modeView, copy.ModeViewIndication)
 				self.assertIsNot(modeView.Name, copy.ModeViewIndication.Name)
+				self.assertIsNone(copy.Subtype)
 				self.assertIsNone(copy.DefaultExpression)
+				self.assertEqual(str(original), str(copy))
+
+	def test_Copy_ArrayModeView(self) -> None:
+		"""``p : view (MasterView) of buses``: the copy is an array mode view with a copied subtype indication."""
+		for cls in (PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem):
+			with self.subTest(cls.__name__):
+				subtype =  _subtypeSymbol("buses")
+				original = cls(("p", ), ModeViewSymbol(SimpleName("MasterView")), subtype, None, _Element())
+
+				copy = original.Copy()
+
+				self.assertIs(cls, type(copy))
+				self.assertIsNot(subtype, copy.Subtype)
+				self.assertIs(copy, copy.Subtype.Parent)
+				self.assertEqual("buses", str(copy.Subtype.Name))
 				self.assertEqual(str(original), str(copy))
 
 
@@ -353,18 +372,26 @@ class ModeViewElements(Testcase):
 		self.assertIs(Mode.Out, copy.Mode)
 		self.assertEqual("Documentation.", copy.Documentation)
 
-	def test_Composite(self) -> None:
+	def test_Record(self) -> None:
 		modeView = ModeViewSymbol(SimpleName("InnerView"))
-		original = CompositeModeViewElement(("b", ), modeView, "Documentation.", _Element())
+		original = RecordModeViewElement(("b", ), modeView, "Documentation.", _Element())
 
 		copy = original.Copy()
 
-		self.assertIs(CompositeModeViewElement, type(copy))
+		self.assertIs(RecordModeViewElement, type(copy))
 		self.assertIsNone(copy.Parent)
 		self.assertTupleEqual(("b", ), copy.Identifiers)
 		self.assertIsNot(modeView, copy.ModeViewName)
 		self.assertIsNot(modeView.Name, copy.ModeViewName.Name)
 		self.assertEqual("Documentation.", copy.Documentation)
+
+	def test_Array(self) -> None:
+		"""``b : view (InnerView);``: the copy is an element array mode view indication."""
+		original = ArrayModeViewElement(("b", ), ModeViewSymbol(SimpleName("InnerView")))
+
+		copy = original.Copy()
+
+		self.assertIs(ArrayModeViewElement, type(copy))
 
 
 class ModeViewDeclarations(Testcase):
@@ -375,7 +402,7 @@ class ModeViewDeclarations(Testcase):
 			_subtypeSymbol("rec"),
 			[
 				SimpleModeViewElement(("a", ), Mode.In),
-				CompositeModeViewElement(("b", ), ModeViewSymbol(SimpleName("inner")))
+				RecordModeViewElement(("b", ), ModeViewSymbol(SimpleName("inner")))
 			],
 			"Documentation.",
 			_Element()
@@ -396,3 +423,16 @@ class ModeViewDeclarations(Testcase):
 			self.assertIs(originalElement.__class__, element.__class__)
 			self.assertIsNot(originalElement, element)
 			self.assertIs(copy, element.Parent)
+
+	def test_Copy_Converse(self) -> None:
+		"""The copy of a mode view declaration is another declaration: its converses differ from the original's."""
+		original = ModeViewDeclaration("v", _subtypeSymbol("rec"), [SimpleModeViewElement(("a", ), Mode.In)])
+
+		copy = original.Copy()
+
+		self.assertIs(copy, copy.Declaration)
+		self.assertNotEqual(original, copy)
+		self.assertNotEqual(original.Converse(), copy.Converse())
+		self.assertIs(copy, copy.Converse().Declaration)
+		self.assertEqual(copy, copy.Converse().Converse())
+		self.assertIs(Mode.Out, copy.Converse().Elements[0].Mode)

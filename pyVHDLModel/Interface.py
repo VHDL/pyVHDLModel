@@ -37,23 +37,26 @@ Interface items are used in generic, port and parameter declarations.
 from __future__              import annotations
 
 from enum                    import Enum, unique
-from typing                  import TYPE_CHECKING, ClassVar, Generator, Iterable, Optional as Nullable, Iterator, Self
+from typing                  import TYPE_CHECKING, Any, ClassVar, Generator, Iterable, Optional as Nullable, Iterator, \
+                                    Self
 
 from pyTooling.Common        import getFullyQualifiedName, getTypeName
 from pyTooling.Decorators    import export, readonly
-from pyTooling.MetaClasses   import ExtendedType, abstractclass, expects
+from pyTooling.MetaClasses   import ExtendedType, abstractclass, abstractmethod, expects
+from pyTooling.Warning       import WarningCollector
 
 from pyVHDLModel.Symbol      import Symbol, SubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol, \
                                     SubprogramReferenceSymbol, SubprogramBoxSymbol, InterfaceSubprogramDefaultSymbols
 from pyVHDLModel.Base        import ModelEntity, DocumentedEntityMixin, NamedEntityMixin, OptionallyNamedEntityMixin, \
                                     MultipleNamedEntityMixin, CopyMixin, ExpressionUnion, Mode, ReservedWord
-from pyVHDLModel.Exception   import NotAChildError
+from pyVHDLModel.Exception   import NotAChildError, UnresolvedTypeMarkWarning
 from pyVHDLModel.Object      import Constant, Signal, Variable, File
 from pyVHDLModel.Subprogram  import Procedure, Function, SubprogramWithoutBodyMixin
 from pyVHDLModel.Type        import Type
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
 
 if TYPE_CHECKING:
+	from pyVHDLModel.DesignUnit    import DesignUnit
 	from pyVHDLModel.Instantiation import PackageInstantiation
 	from pyVHDLModel.Name          import Name
 	from pyVHDLModel.Regions       import DeclarativeRegionMixin
@@ -101,6 +104,16 @@ class ModeViewElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMix
 		"""
 		return self._parent.SplitElement(self)
 
+	@abstractmethod
+	def _CreateConverse(self) -> Self:
+		"""
+		Create the element of the converse mode view, which corresponds to this element.
+
+		The converse element has no parent.
+
+		:returns: The new converse element.
+		"""
+
 	def __str__(self) -> str:
 		"""
 		Formats the mode view element as its identifiers.
@@ -144,8 +157,25 @@ class SimpleModeViewElement(ModeViewElement):
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:   If parameter 'mode' is ``None``.
+		:raises TypeError:    If parameter 'mode' is not of type :class:`~pyVHDLModel.Base.Mode`.
+		:raises ValueError:   If parameter 'mode' is ``Mode.Default`` or ``Mode.Linkage``. |br|
+		                      Allowed modes: In, Out, InOut, Buffer (IEEE Std 1076-2019, 6.5.2).
 		"""
 		super().__init__(identifiers, documentation, parent)
+
+		if mode is None:
+			raise ValueError("Parameter 'mode' is None.")
+		elif not isinstance(mode, Mode):
+			ex = TypeError("Parameter 'mode' is not of type 'Mode'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(mode)}'.")
+			raise ex
+		elif mode is Mode.Default or mode is Mode.Linkage:
+			ex = ValueError("Parameter 'mode' is no mode of a mode view element.")
+			ex.add_note(f"Got value '{mode.name}'.")
+			ex.add_note("Allowed modes: In, Out, InOut, Buffer (IEEE Std 1076-2019, 6.5.2).")
+			raise ex
+
 		self._mode = mode
 
 	def Visit(self, visitor: Visitor) -> None:
@@ -177,19 +207,28 @@ class SimpleModeViewElement(ModeViewElement):
 		"""
 		return self._ModelClass()(self._identifiers, self._mode, self._documentation)
 
+	def _CreateConverse(self) -> Self:
+		"""
+		Create the element of the converse mode view, which corresponds to this element: it has the converse mode.
+
+		The converse element has no parent.
+
+		:returns: The new simple mode view element with the converse mode (:attr:`Mode.Converse
+		          <pyVHDLModel.Base.Mode.Converse>`).
+		"""
+		return self._ModelClass()(self._identifiers, self._mode.Converse, self._documentation)
+
 
 @export
+@abstractclass
 class CompositeModeViewElement(ModeViewElement):
 	"""
-	A mode view element that refers to another (named) mode view for an array or record sub-element.
-	.. admonition:: Example
+	Base-class for a mode view element that refers to another (named) mode view for a record or an array element.
 
-	   .. code-block:: VHDL
+	.. seealso::
 
-	      view OuterView of OuterRecord is
-	        b : view InnerView;
-	        --       ^^^^^^^^^
-	      end view;
+	   * :class:`Record mode view element <pyVHDLModel.Interface.RecordModeViewElement>`
+	   * :class:`Array mode view element <pyVHDLModel.Interface.ArrayModeViewElement>`
 	"""
 
 	_modeViewName: ModeViewSymbol  #: Reference to the mode view applied to this element.
@@ -215,17 +254,6 @@ class CompositeModeViewElement(ModeViewElement):
 		self._modeViewName = modeViewName
 		modeViewName.Parent = self
 
-	def Visit(self, visitor: Visitor) -> None:
-		"""
-		Walk this composite mode view element and its mode view name with a visitor.
-
-		:param visitor: The visitor receiving the events.
-		"""
-		visitor.VisitCompositeModeViewElement(self)
-		self._modeViewName.Visit(visitor)
-		visitor.VisitTerminator(self)
-		visitor.DepartCompositeModeViewElement(self)
-
 	@readonly
 	def ModeViewName(self) -> ModeViewSymbol:
 		"""
@@ -245,9 +273,237 @@ class CompositeModeViewElement(ModeViewElement):
 		"""
 		return self._ModelClass()(self._identifiers, self._modeViewName.Copy(), self._documentation)
 
+	def _CreateConverse(self) -> Self:
+		"""
+		Create the element of the converse mode view, which corresponds to this element: it references a new converse of
+		this element's mode view (:meth:`ModeViewMixin.Converse`), if resolved.
+
+		The converse element has no parent. Its mode view name is a copy of this element's mode view name.
+
+		:returns: The new composite mode view element.
+		"""
+		symbol = self._modeViewName.Copy()
+		if (reference := symbol._reference) is not None:
+			symbol._reference = reference.Converse()
+
+		return self._ModelClass()(self._identifiers, symbol, self._documentation)
+
 
 @export
-class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
+class RecordModeViewElement(CompositeModeViewElement):
+	"""
+	A mode view element with an element record mode view indication: the mode view applies to a record element (IEEE Std
+	1076-2019, 6.5.2).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      view OuterView of OuterRecord is
+	        b : view InnerView;
+	      --         ^^^^^^^^^     <- ModeViewName
+	      end view;
+	"""
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this record mode view element and its mode view name with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitRecordModeViewElement(self)
+		self._modeViewName.Visit(visitor)
+		visitor.VisitTerminator(self)
+		visitor.DepartRecordModeViewElement(self)
+
+
+@export
+class ArrayModeViewElement(CompositeModeViewElement):
+	"""
+	A mode view element with an element array mode view indication: the mode view applies to each element of an array
+	element (IEEE Std 1076-2019, 6.5.2).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      view OuterView of OuterRecord is
+	        c : view (InnerView);
+	      --          ^^^^^^^^^     <- ModeViewName
+	      end view;
+	"""
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this array mode view element and its mode view name, enclosed in parentheses, with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitArrayModeViewElement(self)
+		visitor.VisitLeftParenthesis(self)
+		self._modeViewName.Visit(visitor)
+		visitor.VisitRightParenthesis(self)
+		visitor.VisitTerminator(self)
+		visitor.DepartArrayModeViewElement(self)
+
+
+@export
+class ModeViewMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A mixin-class for the common interface of mode views (VHDL-2019): a mode view declaration and the converse of a mode
+	view.
+
+	A mode view has elements (:data:`Elements`) and applies to a subtype (:data:`Subtype`). A converse of a mode view
+	(``V'converse``, :meth:`Converse`) is below the mode view declaration behind it (:data:`Declaration`), at the depth of
+	the applications of ``'converse`` (:data:`Depth`). Mode views are equal, if they have the same mode view declaration
+	and the same direction, the parity of the depth: ``V'converse'converse`` equals ``V``. The mixin keeps these fields
+	itself, so it expects nothing from its host.
+
+	.. seealso::
+
+	   * :class:`Mode view declaration <pyVHDLModel.Interface.ModeViewDeclaration>`
+	   * :class:`Converse of a mode view <pyVHDLModel.Interface.ConverseModeView>`
+	   * :class:`Reference to a mode view <pyVHDLModel.Symbol.ModeViewSymbol>`
+	"""
+
+	_declaration: ModeViewDeclaration    #: The mode view declaration behind this mode view.
+	_depth:       int                    #: Number of applications of ``'converse`` below the mode view declaration.
+	_elements:    list[ModeViewElement]  #: List of all mode view elements, in declaration order.
+
+	def __init__(
+		self,
+		declaration: ModeViewDeclaration,
+		depth:       int,
+		elements:    Nullable[Iterable[ModeViewElement]]
+	) -> None:
+		"""
+		Initializes the elements of a mode view, the mode view declaration behind it and its depth below it.
+
+		:param declaration: The mode view declaration behind this mode view; a mode view declaration passes itself.
+		:param depth:       Number of applications of ``'converse`` below the mode view declaration, ``0`` for the mode
+		                    view declaration.
+		:param elements:    List of all mode view elements, in declaration order, or ``None`` for no elements.
+		"""
+		self._declaration = declaration
+		self._depth =       depth
+
+		self._elements = elementList = []
+		if elements is not None:
+			for element in elements:
+				elementList.append(element)
+				element.Parent = self
+
+	@readonly
+	def Declaration(self) -> ModeViewDeclaration:
+		"""
+		Read-only property to access the mode view declaration behind this mode view (:attr:`_declaration`).
+
+		:returns: The mode view declaration.
+		"""
+		return self._declaration
+
+	@readonly
+	def Depth(self) -> int:
+		"""
+		Read-only property to access the number of applications of ``'converse`` below the mode view declaration
+		(:attr:`_depth`).
+
+		:returns: The depth below the mode view declaration, ``0`` for the mode view declaration.
+		"""
+		return self._depth
+
+	@readonly
+	def Subtype(self) -> SubtypeSymbol:
+		"""
+		Read-only property to access the subtype this mode view applies to: the subtype of the mode view declaration
+		(:attr:`ModeViewDeclaration._subtype <pyVHDLModel.Interface.ModeViewDeclaration._subtype>`).
+
+		:returns: The subtype.
+		"""
+		return self._declaration._subtype
+
+	@readonly
+	def Elements(self) -> list[ModeViewElement]:
+		"""
+		Read-only property to access the elements (:attr:`_elements`).
+
+		:returns: List of elements.
+		"""
+		return self._elements
+
+	def Converse(self) -> ConverseModeView:
+		"""
+		Create the converse of this mode view, which ``V'converse`` denotes (IEEE Std 1076-2019, 16.2.8).
+
+		Every call creates a new converse mode view: its parent is this mode view, its depth (:data:`Depth`) is one more
+		than this mode view's depth. It builds its elements from the elements of this mode view, when it is created.
+
+		:returns: The new converse mode view.
+		"""
+		return ConverseModeView(parent=self)
+
+	def __eq__(self, other: Any) -> bool:
+		"""
+		Compare two mode views, if they are equal: same mode view declaration and same direction.
+
+		The direction is the parity of the depth (:data:`Depth`), e.g. ``V'converse'converse`` equals ``V`` and two
+		converses of ``V`` are equal. The converse of ``buffer`` is ``in``, so an element of ``V'converse'converse`` has
+		the mode ``out``, where the element of ``V`` has the mode ``buffer``.
+
+		Another model entity, e.g. a signal in the same list of declared items, is never equal to a mode view, so
+		``signal in package.DeclaredItems`` works.
+
+		:param other:      Operand to compare against.
+		:returns:          ``True``, if both mode views have the same mode view declaration and depths of the same parity;
+		                   ``False`` for another model entity.
+		:raises TypeError: If parameter ``other`` is not of type :class:`~pyVHDLModel.Base.ModelEntity`.
+		"""
+		if isinstance(other, ModeViewMixin):
+			return self._declaration is other._declaration and self._depth % 2 == other._depth % 2
+		elif isinstance(other, ModelEntity):
+			return False
+
+		ex = TypeError("Second operand is not supported by == operator.")
+		ex.add_note(f"Got type '{getFullyQualifiedName(other)}'.")
+		ex.add_note("Supported types for second operand: ModelEntity")
+		raise ex
+
+	def __ne__(self, other: Any) -> bool:
+		"""
+		Compare two mode views, if they are unequal: different mode view declarations or different directions.
+
+		The direction is the parity of the depth (:data:`Depth`), e.g. ``V'converse`` differs from ``V``.
+
+		Another model entity is always unequal to a mode view.
+
+		:param other:      Operand to compare against.
+		:returns:          ``True``, if the mode views have different mode view declarations or depths of different parity,
+		                   or for another model entity.
+		:raises TypeError: If parameter ``other`` is not of type :class:`~pyVHDLModel.Base.ModelEntity`.
+		"""
+		if isinstance(other, ModeViewMixin):
+			return self._declaration is not other._declaration or self._depth % 2 != other._depth % 2
+		elif isinstance(other, ModelEntity):
+			return True
+
+		ex = TypeError("Second operand is not supported by != operator.")
+		ex.add_note(f"Got type '{getFullyQualifiedName(other)}'.")
+		ex.add_note("Supported types for second operand: ModelEntity")
+		raise ex
+
+	def __hash__(self) -> int:
+		"""
+		Return the hash of the mode view from the identity of its mode view declaration and its direction.
+
+		The direction is the parity of the depth (:data:`Depth`), so equal mode views have the same hash.
+
+		:returns: The hash value.
+		"""
+		return hash((id(self._declaration), self._depth % 2))
+
+
+@export
+class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, ModeViewMixin, CopyMixin):
 	"""
 	Represents a mode view declaration (VHDL-2019).
 
@@ -270,8 +526,7 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.View,)  #: Reserved words after ``end``.
 	_END_KEYWORDS_OPTIONAL: ClassVar[bool] =                     False                 #: The reserved words after ``end`` are optional.
 
-	_subtype:  SubtypeSymbol          #: Reference to the subtype this mode view applies to.
-	_elements: list[ModeViewElement]  #: List of all mode view elements, in declaration order.
+	_subtype: SubtypeSymbol  #: Reference to the subtype this mode view applies to.
 
 	def __init__(
 		self,
@@ -295,16 +550,11 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		super().__init__(parent)
 		NamedEntityMixin.__init__(self, identifier)
 		DocumentedEntityMixin.__init__(self, documentation)
+		ModeViewMixin.__init__(self, self, 0, elements)
 		CopyMixin.__init__(self)
 
 		self._subtype = subtype
 		subtype.Parent = self
-
-		self._elements = elementList = []
-		if elements is not None:
-			for element in elements:
-				elementList.append(element)
-				element.Parent = self
 
 	def Copy(self) -> Self:
 		"""
@@ -336,24 +586,6 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		visitor.VisitEnd(self)
 		visitor.VisitTerminator(self)
 		visitor.DepartModeViewDeclaration(self)
-
-	@readonly
-	def Subtype(self) -> SubtypeSymbol:
-		"""
-		Read-only property to access the subtype (:attr:`_subtype`).
-
-		:returns: The subtype.
-		"""
-		return self._subtype
-
-	@readonly
-	def Elements(self) -> list[ModeViewElement]:
-		"""
-		Read-only property to access the elements (:attr:`_elements`).
-
-		:returns: List of elements.
-		"""
-		return self._elements
 
 	def SplitElement(self, element: ModeViewElement) -> tuple[ModeViewElement, ...]:
 		"""
@@ -415,6 +647,61 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		"""
 		yield region, self, self._subtype
 
+	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Resolve the subtype of this mode view declaration, then the mode view names of its composite elements.
+
+		A mode view name is resolved at this mode view declaration (:meth:`DeclarativeRegionMixin.ResolveModeView
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`).
+
+		:param designUnit:                     The design unit containing this declaration.
+		:param region:                         The declarative region declaring this declaration.
+		:raises UnhandledCriticalWarningError: If the subtype can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If a mode view name can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		"""
+		super().ResolveReferences(designUnit, region)
+
+		for element in self._elements:
+			if isinstance(element, CompositeModeViewElement):
+				region.ResolveModeView(self, element._modeViewName)
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this mode view declaration's subtype and of the mode view names of its composite elements.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		for element in self._elements:
+			if isinstance(element, CompositeModeViewElement):
+				symbol =            element._modeViewName
+				symbol._reference = None
+				symbol._name.ResetKinds()
+
+	def MapReferences(self, original: ModeViewDeclaration, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's subtype and of the mode view names of its composite elements to what those of
+		its original denote in a package instantiation.
+
+		:param original: The mode view declaration this mode view declaration is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		for originalElement, element in zip(original._elements, self._elements):
+			if isinstance(element, CompositeModeViewElement):
+				symbol = element._modeViewName
+				if (reference := originalElement._modeViewName._reference) is None:
+					symbol._reference = None
+				else:
+					symbol._reference = instance.MapToInstance(reference)
+
 	def __str__(self) -> str:
 		"""
 		Formats the mode view declaration.
@@ -425,6 +712,63 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		"""
 		elements = ", ".join(str(element) for element in self._elements)
 		return f"view {self._identifier} of {self._subtype}: {elements}"
+
+
+@export
+class ConverseModeView(ModelEntity, ModeViewMixin):
+	"""
+	Represents the implicit, anonymous converse of a mode view (VHDL-2019), which ``V'converse`` denotes (IEEE Std
+	1076-2019, 16.2.8).
+
+	Each element has the converse mode (:attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>`) of the corresponding
+	element of the parent mode view; a composite element references a converse of that element's mode view. The elements
+	are built once, when the converse is created by :meth:`~ModeViewMixin.Converse` of its parent: a mode view
+	declaration or another converse. Its depth (:data:`~ModeViewMixin.Depth`) is one more than its parent's, so the
+	converse of a converse is two levels below the mode view declaration (:data:`~ModeViewMixin.Declaration`) and equals
+	it. An alias of ``V'converse`` gives the converse a name. It isn't declared in a declarative region, so it isn't in a
+	namespace, and the VHDL writer doesn't write it.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      view OutView of RecordType is
+	        a : out;
+	        b : in;
+	      end view;
+	      alias InView is OutView'converse;   -- a : in; b : out;
+	      alias SameView is InView'converse;  -- a : out; b : in;
+
+	.. seealso::
+
+	   * :class:`Mode view declaration <pyVHDLModel.Interface.ModeViewDeclaration>`
+	"""
+
+	def __init__(self, *, parent: ModeViewMixin) -> None:
+		"""
+		Initializes the converse of a mode view and builds its elements; :meth:`ModeViewMixin.Converse` creates it.
+
+		:param parent: The mode view, whose converse this is: a mode view declaration or another converse.
+		"""
+		super().__init__(parent)
+		ModeViewMixin.__init__(
+			self,
+			parent._declaration,
+			parent._depth + 1,
+			(element._CreateConverse() for element in parent._elements)
+		)
+
+	def __str__(self) -> str:
+		"""
+		Formats the converse of the mode view, with one ``'converse`` per level below the mode view declaration.
+
+		**Format:** ``view myView'converse of myRecord: a, b``
+
+		:returns: Formatted converse of the mode view.
+		"""
+		converse = "'converse" * self._depth
+		elements = ", ".join(str(element) for element in self._elements)
+		return f"view {self._declaration._identifier}{converse} of {self._declaration._subtype}: {elements}"
 
 
 @export
@@ -461,7 +805,7 @@ class InterfaceItemMixin(metaclass=ExtendedType, mixin=True):
 		return self._group
 
 	@expects("_OBJECT_KEYWORD", "_identifiers", "_subtype")
-	def _FormatInterfaceItem(self, mode: Nullable[Mode] = None, isModeView: bool = False) -> str:
+	def _FormatInterfaceItem(self, mode: Nullable[Mode] = None) -> str:
 		"""
 		Format this interface item as a single-line declaration.
 
@@ -470,15 +814,10 @@ class InterfaceItemMixin(metaclass=ExtendedType, mixin=True):
 		adds it, for the derived class's :meth:`__str__` to return. The host class provides the object's reserved words
 		``_OBJECT_KEYWORD``, identifiers ``_identifiers`` and subtype ``_subtype``.
 
-		:param mode:       Optional, this item's mode. Default: ``None``, no mode declared.
-		:param isModeView: Optional, ``True`` if the subtype position holds a mode view (VHDL-2019), not a subtype.
-		                   Default: ``False``.
-		:returns:          Formatted interface item.
+		:param mode: Optional, this item's mode. Default: ``None``, no mode declared.
+		:returns:    Formatted interface item.
 		"""
 		prefix = "" if mode is None or mode is Mode.Default else f"{mode!s} "
-		if isModeView:
-			prefix = "view "
-
 		return f"{' '.join(self._OBJECT_KEYWORD)} {', '.join(self._identifiers)} : {prefix}{self._subtype}"
 
 
@@ -516,6 +855,70 @@ class InterfaceItemWithModeMixin(metaclass=ExtendedType, mixin=True):
 		:returns: The mode.
 		"""
 		return self._mode
+
+
+@export
+class ModeViewIndicationMixin(metaclass=ExtendedType, mixin=True):
+	"""
+	A mixin-class for the mode view indication of an interface signal declared with a mode view (VHDL-2019).
+
+	The mode view indication names a mode view (:data:`ModeViewIndication`). The subtype indication after ``of`` is the
+	interface signal's subtype (:data:`~pyVHDLModel.Object.Obj.Subtype`) (IEEE Std 1076-2019, 6.5.2).
+
+	.. seealso::
+
+	   * :class:`Port declared with a mode view <pyVHDLModel.Interface.PortViewSignalInterfaceItem>`
+	   * :class:`Parameter declared with a mode view <pyVHDLModel.Interface.ParameterViewSignalInterfaceItem>`
+	"""
+
+	_modeViewIndication: ModeViewSymbol  #: Reference to the mode view applied to the interface signal.
+
+	def __init__(self, modeViewIndication: ModeViewSymbol) -> None:
+		"""
+		Initializes the mode view indication of an interface signal.
+
+		The mode view name becomes a child of the interface signal.
+
+		:param modeViewIndication: Reference to the mode view applied to the interface signal.
+		"""
+		self._modeViewIndication =  modeViewIndication
+		modeViewIndication.Parent = self
+
+	@readonly
+	def ModeViewIndication(self) -> ModeViewSymbol:
+		"""
+		Read-only property to access the mode view indication (:attr:`_modeViewIndication`).
+
+		:returns: The mode view indication.
+		"""
+		return self._modeViewIndication
+
+	@expects("_subtype")
+	def _VisitSubtypeIndication(self, visitor: Visitor) -> None:
+		"""
+		Walk the subtype indication after ``of`` of this interface signal, if given, with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		if self._subtype is not None:
+			visitor.VisitOf(self)
+			self._subtype.Visit(visitor)
+
+	@expects("_OBJECT_KEYWORD", "_identifiers", "_subtype")
+	def _FormatModeViewInterfaceItem(self, modeView: str) -> str:
+		"""
+		Format this interface signal as a single-line declaration with its mode view indication.
+
+		The host class provides the object's reserved words ``_OBJECT_KEYWORD``, identifiers ``_identifiers`` and subtype
+		``_subtype``.
+
+		:param modeView: The formatted mode view name, e.g. ``(myView)`` of an array mode view indication.
+		:returns:        Formatted interface signal.
+		"""
+		subtype =     "" if self._subtype is None else f" of {self._subtype}"
+		keywords =    " ".join(self._OBJECT_KEYWORD)
+		identifiers = ", ".join(self._identifiers)
+		return f"{keywords} {identifiers} : view {modeView}{subtype}"
 
 
 @export
@@ -1313,20 +1716,15 @@ class PortSimpleSignalInterfaceItem(PortSignalInterfaceItem, InterfaceItemWithMo
 
 
 @export
-class PortViewSignalInterfaceItem(PortSignalInterfaceItem, WithSingleDeclarationsMixin):
+@abstractclass
+class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMixin, WithSingleDeclarationsMixin):
 	"""
-	Represents a port declared with a mode view (VHDL-2019).
+	Base-class of a port declared with a mode view (VHDL-2019).
 
-	Instead of a mode, the port names a mode view (:data:`ModeViewIndication`) that assigns a mode to
-	each element of its record type.
-
-	.. admonition:: Example
-
-	   .. code-block:: VHDL
-
-	      port (p : view MyView);
-	      --    ^                   <- Identifiers
-	      --             ^^^^^^     <- ModeViewIndication
+	Instead of a mode, the port names a mode view (:data:`ModeViewIndication`) that assigns a mode to each element of its
+	record type (:class:`PortRecordViewSignalInterfaceItem`), or to the elements of each element of its array type
+	(:class:`PortArrayViewSignalInterfaceItem`). The subtype indication after ``of`` is the port's subtype
+	(:data:`Subtype`).
 
 	.. seealso::
 
@@ -1338,6 +1736,7 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, WithSingleDeclaration
 		self,
 		identifiers: Iterable[str],
 		modeViewIndication: ModeViewSymbol,
+		subtypeIndication: Nullable[SubtypeSymbol] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -1346,52 +1745,265 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, WithSingleDeclaration
 
 		:param identifiers:        A list of identifiers.
 		:param modeViewIndication: Reference to the mode view applied to this port.
+		:param subtypeIndication:  Optional, the subtype indication after ``of``. Default: ``None``, the subtype is the
+		                           one of the mode view.
 		:param documentation:      Optional, the documentation comment associated with this declaration.
 		                           Default: ``None``, no documentation.
 		:param parent:             Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError:         If parameter 'subtypeIndication' is not of type
+		                           :class:`~pyVHDLModel.Symbol.SubtypeSymbol`.
 		"""
-		super().__init__(identifiers, modeViewIndication, None, documentation, parent)
+		super().__init__(identifiers, subtypeIndication, None, documentation, parent)
 		PortInterfaceItemMixin.__init__(self)
+		ModeViewIndicationMixin.__init__(self, modeViewIndication)
 
-	def Visit(self, visitor: Visitor) -> None:
-		"""
-		Walk this port and its mode view indication with a visitor.
-
-		:param visitor: The visitor receiving the events.
-		"""
-		visitor.VisitPortViewSignalInterfaceItem(self)
-		self._subtype.Visit(visitor)
-		visitor.DepartPortViewSignalInterfaceItem(self)
-
-	@readonly
-	def ModeViewIndication(self) -> ModeViewSymbol:
-		"""
-		Read-only property to access the mode view indication (:attr:`_subtype`).
-
-		:returns: The mode view indication.
-		"""
-		return self._subtype
+		if subtypeIndication is not None and not isinstance(subtypeIndication, SubtypeSymbol):
+			ex = TypeError("Parameter 'subtypeIndication' is not of type 'SubtypeSymbol'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(subtypeIndication)}'.")
+			raise ex
 
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this port declared with a mode view.
 
-		The copy has no parent and no object vertex. Its mode view indication is a copy of this item's mode view
-		indication.
+		The copy has no parent and no object vertex. Its mode view indication and subtype indication are copies of this
+		item's mode view indication and subtype indication.
 
 		:returns: The new port declared with a mode view.
 		"""
-		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
+		subtypeIndication = None if self._subtype is None else self._subtype.Copy()
+		return self._ModelClass()(
+			self._identifiers,
+			self._modeViewIndication.Copy(),
+			subtypeIndication,
+			self._documentation
+		)
+
+	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Resolve the subtype indication of this port, if given, then its mode view name.
+
+		The mode view name is resolved at this port (:meth:`DeclarativeRegionMixin.ResolveModeView
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`).
+
+		:param designUnit:                     The design unit containing this declaration.
+		:param region:                         The declarative region declaring this declaration.
+		:raises UnhandledCriticalWarningError: If the subtype indication can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the mode view name can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		"""
+		super().ResolveReferences(designUnit, region)
+
+		region.ResolveModeView(self, self._modeViewIndication)
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this port's subtype indication and mode view name.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		symbol =            self._modeViewIndication
+		symbol._reference = None
+		symbol._name.ResetKinds()
+
+	def MapReferences(self, original: PortViewSignalInterfaceItem, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's subtype indication and mode view name to what those of its original denote in a
+		package instantiation.
+
+		:param original: The port this port is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		symbol = self._modeViewIndication
+		if (reference := original._modeViewIndication._reference) is None:
+			symbol._reference = None
+		else:
+			symbol._reference = instance.MapToInstance(reference)
+
+	def DenoteBy(
+		self,
+		name:   Name,
+		region: DeclarativeRegionMixin,
+		place:  ModelEntity,
+		symbol: Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Determine the model entity a name denoting this port denotes, as a part of a type mark: this port, if it has a
+		subtype indication.
+
+		Without a subtype indication after ``of``, the subtype of the port, e.g. of ``p'subtype``, is the subtype of the
+		mode view, which isn't supported as a part of a type mark.
+
+		:param name:                           The name denoting this declaration, a part of the type mark.
+		:param region:                         The declarative region containing the type mark.
+		:param place:                          The declaration containing the type mark.
+		:param symbol:                         The type mark.
+		:returns:                              This port, or ``None`` if a name can't denote it here, or it has no subtype
+		                                       indication (reported as a warning).
+		:raises UnhandledCriticalWarningError: If the port is used in its own interface list, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the port has no subtype indication, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._subtype is None:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with a mode view without a subtype "
+				"indication, whose subtype isn't supported.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+			return None
+
+		return entity
+
+
+@export
+class PortRecordViewSignalInterfaceItem(PortViewSignalInterfaceItem):
+	"""
+	Represents a port declared with a record mode view indication (VHDL-2019).
+
+	The mode view (:data:`ModeViewIndication`) assigns a mode to each element of the port's record type. The subtype
+	indication after ``of`` is optional (:data:`Subtype`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      port (p : view MyView);
+	      --    ^                   <- Identifiers
+	      --             ^^^^^^     <- ModeViewIndication
+
+	      port (q : view MyView of MyRecord);
+	      --             ^^^^^^                 <- ModeViewIndication
+	      --                       ^^^^^^^^     <- Subtype
+
+	.. seealso::
+
+	   * :class:`Port declared with an array mode view indication
+	     <pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem>`
+	"""
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this port, its mode view indication and its subtype indication (if any) with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitPortRecordViewSignalInterfaceItem(self)
+		self._modeViewIndication.Visit(visitor)
+		self._VisitSubtypeIndication(visitor)
+		visitor.DepartPortRecordViewSignalInterfaceItem(self)
 
 	def __str__(self) -> str:
 		"""
-		Formats the port declared with a mode view.
+		Formats the port declared with a record mode view indication.
 
-		**Format:** ``signal p : view myView``
+		**Format:** ``signal p : view myView``, ``signal p : view myView of myRecord``
 
-		:returns: Formatted port declared with a mode view.
+		:returns: Formatted port declared with a record mode view indication.
 		"""
-		return self._FormatInterfaceItem(isModeView=True)
+		return self._FormatModeViewInterfaceItem(str(self._modeViewIndication))
+
+
+@export
+class PortArrayViewSignalInterfaceItem(PortViewSignalInterfaceItem):
+	"""
+	Represents a port declared with an array mode view indication (VHDL-2019).
+
+	The mode view (:data:`ModeViewIndication`) assigns a mode to the elements of each element of the port's array type
+	(:data:`Subtype`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      port (q : view (MyView) of MyRecords(3 downto 0));
+	      --              ^^^^^^                               <- ModeViewIndication
+	      --                         ^^^^^^^^^^^^^^^^^^^^^     <- Subtype
+
+	.. seealso::
+
+	   * :class:`Port declared with a record mode view indication
+	     <pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem>`
+	"""
+
+	def __init__(
+		self,
+		identifiers: Iterable[str],
+		modeViewIndication: ModeViewSymbol,
+		subtypeIndication: SubtypeSymbol,
+		documentation: Nullable[str] = None,
+		parent: Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a port declared with an array mode view indication (VHDL-2019).
+
+		:param identifiers:        A list of identifiers.
+		:param modeViewIndication: Reference to the mode view applied to each element of this port.
+		:param subtypeIndication:  The subtype indication after ``of``.
+		:param documentation:      Optional, the documentation comment associated with this declaration.
+		                           Default: ``None``, no documentation.
+		:param parent:             Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:        If parameter 'subtypeIndication' is ``None``.
+		:raises TypeError:         If parameter 'subtypeIndication' is not of type
+		                           :class:`~pyVHDLModel.Symbol.SubtypeSymbol`.
+		"""
+		super().__init__(identifiers, modeViewIndication, subtypeIndication, documentation, parent)
+
+		if subtypeIndication is None:
+			ex = ValueError("Parameter 'subtypeIndication' is None.")
+			ex.add_note("An array mode view indication requires a subtype indication: 'view (V) of T'.")
+			raise ex
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this port declared with an array mode view indication.
+
+		The copy has no parent and no object vertex. Its mode view indication and subtype indication are copies of this
+		item's mode view indication and subtype indication.
+
+		:returns: The new port declared with an array mode view indication.
+		"""
+		return self._ModelClass()(
+			self._identifiers,
+			self._modeViewIndication.Copy(),
+			self._subtype.Copy(),
+			self._documentation
+		)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this port, its mode view indication enclosed in parentheses and its subtype indication with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitPortArrayViewSignalInterfaceItem(self)
+		visitor.VisitLeftParenthesis(self)
+		self._modeViewIndication.Visit(visitor)
+		visitor.VisitRightParenthesis(self)
+		self._VisitSubtypeIndication(visitor)
+		visitor.DepartPortArrayViewSignalInterfaceItem(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the port declared with an array mode view indication.
+
+		**Format:** ``signal p : view (myView) of myRecords``
+
+		:returns: Formatted port declared with an array mode view indication.
+		"""
+		return self._FormatModeViewInterfaceItem(f"({self._modeViewIndication})")
 
 
 @export
@@ -1700,20 +2312,19 @@ class ParameterSimpleSignalInterfaceItem(
 
 
 @export
-class ParameterViewSignalInterfaceItem(ParameterSignalInterfaceItem, WithSingleDeclarationsMixin):
+@abstractclass
+class ParameterViewSignalInterfaceItem(
+	ParameterSignalInterfaceItem,
+	ModeViewIndicationMixin,
+	WithSingleDeclarationsMixin
+):
 	"""
-	Represents a signal parameter declared with a mode view (VHDL-2019).
+	Base-class of a signal parameter declared with a mode view (VHDL-2019).
 
-	Instead of a mode, the parameter names a mode view (:data:`ModeViewIndication`) that assigns a mode
-	to each element of its record type.
-
-	.. admonition:: Example
-
-	   .. code-block:: VHDL
-
-	      procedure proc(signal sig : view MasterView);
-	      --                    ^^^                       <- Identifiers
-	      --                               ^^^^^^^^^^     <- ModeViewIndication
+	Instead of a mode, the parameter names a mode view (:data:`ModeViewIndication`) that assigns a mode to each element
+	of its record type (:class:`ParameterRecordViewSignalInterfaceItem`), or to the elements of each element of its array
+	type (:class:`ParameterArrayViewSignalInterfaceItem`). The subtype indication after ``of`` is the parameter's subtype
+	(:data:`Subtype`).
 
 	.. seealso::
 
@@ -1725,6 +2336,7 @@ class ParameterViewSignalInterfaceItem(ParameterSignalInterfaceItem, WithSingleD
 		self,
 		identifiers: Iterable[str],
 		modeViewIndication: ModeViewSymbol,
+		subtypeIndication: Nullable[SubtypeSymbol] = None,
 		documentation: Nullable[str] = None,
 		parent: Nullable[ModelEntity] = None
 	) -> None:
@@ -1733,52 +2345,266 @@ class ParameterViewSignalInterfaceItem(ParameterSignalInterfaceItem, WithSingleD
 
 		:param identifiers:        A list of identifiers.
 		:param modeViewIndication: Reference to the mode view applied to this parameter.
+		:param subtypeIndication:  Optional, the subtype indication after ``of``. Default: ``None``, the subtype is the
+		                           one of the mode view.
 		:param documentation:      Optional, the documentation comment associated with this declaration.
 		                           Default: ``None``, no documentation.
 		:param parent:             Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises TypeError:         If parameter 'subtypeIndication' is not of type
+		                           :class:`~pyVHDLModel.Symbol.SubtypeSymbol`.
 		"""
-		super().__init__(identifiers, modeViewIndication, None, documentation, parent)
+		super().__init__(identifiers, subtypeIndication, None, documentation, parent)
 		ParameterInterfaceItemMixin.__init__(self)
+		ModeViewIndicationMixin.__init__(self, modeViewIndication)
 
-	def Visit(self, visitor: Visitor) -> None:
-		"""
-		Walk this signal parameter and its mode view indication with a visitor.
-
-		:param visitor: The visitor receiving the events.
-		"""
-		visitor.VisitParameterViewSignalInterfaceItem(self)
-		self._subtype.Visit(visitor)
-		visitor.DepartParameterViewSignalInterfaceItem(self)
-
-	@readonly
-	def ModeViewIndication(self) -> ModeViewSymbol:
-		"""
-		Read-only property to access the mode view indication (:attr:`_subtype`).
-
-		:returns: The mode view indication.
-		"""
-		return self._subtype
+		if subtypeIndication is not None and not isinstance(subtypeIndication, SubtypeSymbol):
+			ex = TypeError("Parameter 'subtypeIndication' is not of type 'SubtypeSymbol'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(subtypeIndication)}'.")
+			raise ex
 
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this signal parameter declared with a mode view.
 
-		The copy has no parent and no object vertex. Its mode view indication is a copy of this item's mode view
-		indication.
+		The copy has no parent and no object vertex. Its mode view indication and subtype indication are copies of this
+		item's mode view indication and subtype indication.
 
 		:returns: The new signal parameter declared with a mode view.
 		"""
-		return self._ModelClass()(self._identifiers, self._subtype.Copy(), self._documentation)
+		subtypeIndication = None if self._subtype is None else self._subtype.Copy()
+		return self._ModelClass()(
+			self._identifiers,
+			self._modeViewIndication.Copy(),
+			subtypeIndication,
+			self._documentation
+		)
+
+	def ResolveReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Resolve the subtype indication of this parameter, if given, then its mode view name.
+
+		The mode view name is resolved at this parameter (:meth:`DeclarativeRegionMixin.ResolveModeView
+		<pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView>`).
+
+		:param designUnit:                     The design unit containing this declaration.
+		:param region:                         The declarative region declaring this declaration.
+		:raises UnhandledCriticalWarningError: If the subtype indication can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the mode view name can't be resolved, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		"""
+		super().ResolveReferences(designUnit, region)
+
+		region.ResolveModeView(self, self._modeViewIndication)
+
+	def ResetReferences(self, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> None:
+		"""
+		Reset the references of this parameter's subtype indication and mode view name.
+
+		:param designUnit: The design unit containing this declaration.
+		:param region:     The declarative region declaring this declaration.
+		"""
+		super().ResetReferences(designUnit, region)
+
+		symbol =            self._modeViewIndication
+		symbol._reference = None
+		symbol._name.ResetKinds()
+
+	def MapReferences(self, original: ParameterViewSignalInterfaceItem, instance: PackageInstantiation) -> None:
+		"""
+		Set the references of this copy's subtype indication and mode view name to what those of its original denote in a
+		package instantiation.
+
+		:param original: The parameter this parameter is a copy of.
+		:param instance: The package instantiation owning the copy.
+		"""
+		super().MapReferences(original, instance)
+
+		symbol = self._modeViewIndication
+		if (reference := original._modeViewIndication._reference) is None:
+			symbol._reference = None
+		else:
+			symbol._reference = instance.MapToInstance(reference)
+
+	def DenoteBy(
+		self,
+		name:   Name,
+		region: DeclarativeRegionMixin,
+		place:  ModelEntity,
+		symbol: Symbol
+	) -> Nullable[ModelEntity]:
+		"""
+		Determine the model entity a name denoting this parameter denotes, as a part of a type mark: this parameter, if it
+		has a subtype indication.
+
+		Without a subtype indication after ``of``, the subtype of the parameter, e.g. of ``s'subtype``, is the subtype of
+		the mode view, which isn't supported as a part of a type mark.
+
+		:param name:                           The name denoting this declaration, a part of the type mark.
+		:param region:                         The declarative region containing the type mark.
+		:param place:                          The declaration containing the type mark.
+		:param symbol:                         The type mark.
+		:returns:                              This parameter, or ``None`` if a name can't denote it here, or it has no
+		                                       subtype indication (reported as a warning).
+		:raises UnhandledCriticalWarningError: If the parameter is used in its own interface list, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		:raises UnhandledCriticalWarningError: If the parameter has no subtype indication, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		"""
+		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._subtype is None:
+			WarningCollector.Raise(UnresolvedTypeMarkWarning(
+				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with a mode view without a subtype "
+				"indication, whose subtype isn't supported.",
+				symbol=symbol,
+				place=place,
+				namespaces=(region._namespace, )
+			))
+			return None
+
+		return entity
+
+
+@export
+class ParameterRecordViewSignalInterfaceItem(ParameterViewSignalInterfaceItem):
+	"""
+	Represents a signal parameter declared with a record mode view indication (VHDL-2019).
+
+	The mode view (:data:`ModeViewIndication`) assigns a mode to each element of the parameter's record type. The subtype
+	indication after ``of`` is optional (:data:`Subtype`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      procedure proc(signal sig : view MasterView);
+	      --                    ^^^                       <- Identifiers
+	      --                               ^^^^^^^^^^     <- ModeViewIndication
+
+	      procedure proc(signal sig : view MasterView of Bus);
+	      --                               ^^^^^^^^^^            <- ModeViewIndication
+	      --                                             ^^^     <- Subtype
+
+	.. seealso::
+
+	   * :class:`Parameter declared with an array mode view indication
+	     <pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem>`
+	"""
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this signal parameter, its mode view indication and its subtype indication (if any) with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitParameterRecordViewSignalInterfaceItem(self)
+		self._modeViewIndication.Visit(visitor)
+		self._VisitSubtypeIndication(visitor)
+		visitor.DepartParameterRecordViewSignalInterfaceItem(self)
 
 	def __str__(self) -> str:
 		"""
-		Formats the signal parameter declared with a mode view.
+		Formats the signal parameter declared with a record mode view indication.
 
-		**Format:** ``signal s : view myView``
+		**Format:** ``signal s : view myView``, ``signal s : view myView of myRecord``
 
-		:returns: Formatted signal parameter declared with a mode view.
+		:returns: Formatted signal parameter declared with a record mode view indication.
 		"""
-		return self._FormatInterfaceItem(isModeView=True)
+		return self._FormatModeViewInterfaceItem(str(self._modeViewIndication))
+
+
+@export
+class ParameterArrayViewSignalInterfaceItem(ParameterViewSignalInterfaceItem):
+	"""
+	Represents a signal parameter declared with an array mode view indication (VHDL-2019).
+
+	The mode view (:data:`ModeViewIndication`) assigns a mode to the elements of each element of the parameter's array
+	type (:data:`Subtype`).
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      procedure proc(signal sig : view (MasterView) of Buses);
+	      --                                ^^^^^^^^^^               <- ModeViewIndication
+	      --                                               ^^^^^     <- Subtype
+
+	.. seealso::
+
+	   * :class:`Parameter declared with a record mode view indication
+	     <pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem>`
+	"""
+
+	def __init__(
+		self,
+		identifiers: Iterable[str],
+		modeViewIndication: ModeViewSymbol,
+		subtypeIndication: SubtypeSymbol,
+		documentation: Nullable[str] = None,
+		parent: Nullable[ModelEntity] = None
+	) -> None:
+		"""
+		Initializes a signal parameter declared with an array mode view indication (VHDL-2019).
+
+		:param identifiers:        A list of identifiers.
+		:param modeViewIndication: Reference to the mode view applied to each element of this parameter.
+		:param subtypeIndication:  The subtype indication after ``of``.
+		:param documentation:      Optional, the documentation comment associated with this declaration.
+		                           Default: ``None``, no documentation.
+		:param parent:             Optional, the parent model entity of this entity. Default: ``None``, no parent.
+		:raises ValueError:        If parameter 'subtypeIndication' is ``None``.
+		:raises TypeError:         If parameter 'subtypeIndication' is not of type
+		                           :class:`~pyVHDLModel.Symbol.SubtypeSymbol`.
+		"""
+		super().__init__(identifiers, modeViewIndication, subtypeIndication, documentation, parent)
+
+		if subtypeIndication is None:
+			ex = ValueError("Parameter 'subtypeIndication' is None.")
+			ex.add_note("An array mode view indication requires a subtype indication: 'view (V) of T'.")
+			raise ex
+
+	def Copy(self) -> Self:
+		"""
+		Create a copy of this signal parameter declared with an array mode view indication.
+
+		The copy has no parent and no object vertex. Its mode view indication and subtype indication are copies of this
+		item's mode view indication and subtype indication.
+
+		:returns: The new signal parameter declared with an array mode view indication.
+		"""
+		return self._ModelClass()(
+			self._identifiers,
+			self._modeViewIndication.Copy(),
+			self._subtype.Copy(),
+			self._documentation
+		)
+
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this signal parameter, its mode view indication enclosed in parentheses and its subtype indication with a
+		visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitParameterArrayViewSignalInterfaceItem(self)
+		visitor.VisitLeftParenthesis(self)
+		self._modeViewIndication.Visit(visitor)
+		visitor.VisitRightParenthesis(self)
+		self._VisitSubtypeIndication(visitor)
+		visitor.DepartParameterArrayViewSignalInterfaceItem(self)
+
+	def __str__(self) -> str:
+		"""
+		Formats the signal parameter declared with an array mode view indication.
+
+		**Format:** ``signal s : view (myView) of myRecords``
+
+		:returns: Formatted signal parameter declared with an array mode view indication.
+		"""
+		return self._FormatModeViewInterfaceItem(f"({self._modeViewIndication})")
 
 
 @export
@@ -1949,11 +2775,12 @@ class SingleDeclarationMixin(metaclass=ExtendedType, mixin=True, expects=("_pare
 		return self._parent
 
 	@readonly
-	def Subtype(self) -> Symbol:
+	def Subtype(self) -> Nullable[Symbol]:
 		"""
 		Read-only property to access the subtype of the declaration.
 
-		:returns: The declaration's subtype, or its mode view indication if it's declared with a mode view.
+		:returns: The declaration's subtype, or ``None`` if not set (a declaration with a mode view without subtype
+		          indication).
 		"""
 		return self._parent._subtype
 
@@ -2155,24 +2982,22 @@ PortSimpleSignalInterfaceItem._SINGLE_DECLARATION = SinglePortSimpleSignalDeclar
 
 
 @export
+@abstractclass
 class SinglePortViewSignalDeclaration(
 	ModelEntity,
 	SinglePortDeclarationMixin,
 	SingleDeclarationWithDefaultExpressionMixin
 ):
 	"""
-	Represents one identifier of a port with a mode view.
+	Base-class of one identifier of a port with a mode view.
 
-	.. admonition:: Example
+	.. seealso::
 
-	   .. code-block:: VHDL
-
-	      port (a, b : view axi_slave);
-	      --    ^                        <- first single declaration
-	      --       ^                     <- second single declaration
+	   * :class:`One identifier of a port with a record mode view indication
+	     <pyVHDLModel.Interface.SinglePortRecordViewSignalDeclaration>`
+	   * :class:`One identifier of a port with an array mode view indication
+	     <pyVHDLModel.Interface.SinglePortArrayViewSignalDeclaration>`
 	"""
-
-	_DECLARATION_TYPE: ClassVar[type] = PortViewSignalInterfaceItem  #: Accepted type of the declaration.
 
 	def __init__(
 		self,
@@ -2190,7 +3015,8 @@ class SinglePortViewSignalDeclaration(
 		:param position:             The identifier's position in the identifier list of ``parent``.
 		:param parent:               The port declaring the identifier.
 		:raises ValueError:          If parameter 'parent' is None.
-		:raises TypeError:           If parameter 'parent' is not of type :class:`PortViewSignalInterfaceItem`.
+		:raises TypeError:           If parameter 'parent' is not of the port type this class accepts
+		                             (:attr:`~pyVHDLModel.Interface.SingleDeclarationMixin._DECLARATION_TYPE`).
 		"""
 		super().__init__(parent)
 		SinglePortDeclarationMixin.__init__(self, identifier, normalizedIdentifier, position)
@@ -2202,10 +3028,45 @@ class SinglePortViewSignalDeclaration(
 
 		:returns: The declaration's mode view indication.
 		"""
-		return self._parent._subtype
+		return self._parent._modeViewIndication
 
 
-PortViewSignalInterfaceItem._SINGLE_DECLARATION = SinglePortViewSignalDeclaration
+@export
+class SinglePortRecordViewSignalDeclaration(SinglePortViewSignalDeclaration):
+	"""
+	Represents one identifier of a port with a record mode view indication.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      port (a, b : view axi_slave);
+	      --    ^                        <- first single declaration
+	      --       ^                     <- second single declaration
+	"""
+
+	_DECLARATION_TYPE: ClassVar[type] = PortRecordViewSignalInterfaceItem  #: Accepted type of the declaration.
+
+
+@export
+class SinglePortArrayViewSignalDeclaration(SinglePortViewSignalDeclaration):
+	"""
+	Represents one identifier of a port with an array mode view indication.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      port (a, b : view (axi_slave) of axi_buses);
+	      --    ^                                       <- first single declaration
+	      --       ^                                    <- second single declaration
+	"""
+
+	_DECLARATION_TYPE: ClassVar[type] = PortArrayViewSignalInterfaceItem  #: Accepted type of the declaration.
+
+
+PortRecordViewSignalInterfaceItem._SINGLE_DECLARATION = SinglePortRecordViewSignalDeclaration
+PortArrayViewSignalInterfaceItem._SINGLE_DECLARATION =  SinglePortArrayViewSignalDeclaration
 
 
 @export
@@ -2347,24 +3208,22 @@ ParameterSimpleSignalInterfaceItem._SINGLE_DECLARATION = SingleParameterSimpleSi
 
 
 @export
+@abstractclass
 class SingleParameterViewSignalDeclaration(
 	ModelEntity,
 	SingleParameterDeclarationMixin,
 	SingleDeclarationWithDefaultExpressionMixin
 ):
 	"""
-	Represents one identifier of a signal parameter with a mode view.
+	Base-class of one identifier of a signal parameter with a mode view.
 
-	.. admonition:: Example
+	.. seealso::
 
-	   .. code-block:: VHDL
-
-	      procedure p(signal a, b : view axi_slave);
-	      --                 ^                        <- first single declaration
-	      --                    ^                     <- second single declaration
+	   * :class:`One identifier of a signal parameter with a record mode view indication
+	     <pyVHDLModel.Interface.SingleParameterRecordViewSignalDeclaration>`
+	   * :class:`One identifier of a signal parameter with an array mode view indication
+	     <pyVHDLModel.Interface.SingleParameterArrayViewSignalDeclaration>`
 	"""
-
-	_DECLARATION_TYPE: ClassVar[type] = ParameterViewSignalInterfaceItem  #: Accepted type of the declaration.
 
 	def __init__(
 		self,
@@ -2382,7 +3241,8 @@ class SingleParameterViewSignalDeclaration(
 		:param position:             The identifier's position in the identifier list of ``parent``.
 		:param parent:               The parameter declaring the identifier.
 		:raises ValueError:          If parameter 'parent' is None.
-		:raises TypeError:           If parameter 'parent' is not of type :class:`ParameterViewSignalInterfaceItem`.
+		:raises TypeError:           If parameter 'parent' is not of the parameter type this class accepts
+		                             (:attr:`~pyVHDLModel.Interface.SingleDeclarationMixin._DECLARATION_TYPE`).
 		"""
 		super().__init__(parent)
 		SingleParameterDeclarationMixin.__init__(self, identifier, normalizedIdentifier, position)
@@ -2394,10 +3254,45 @@ class SingleParameterViewSignalDeclaration(
 
 		:returns: The declaration's mode view indication.
 		"""
-		return self._parent._subtype
+		return self._parent._modeViewIndication
 
 
-ParameterViewSignalInterfaceItem._SINGLE_DECLARATION = SingleParameterViewSignalDeclaration
+@export
+class SingleParameterRecordViewSignalDeclaration(SingleParameterViewSignalDeclaration):
+	"""
+	Represents one identifier of a signal parameter with a record mode view indication.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      procedure p(signal a, b : view axi_slave);
+	      --                 ^                        <- first single declaration
+	      --                    ^                     <- second single declaration
+	"""
+
+	_DECLARATION_TYPE: ClassVar[type] = ParameterRecordViewSignalInterfaceItem  #: Accepted type of the declaration.
+
+
+@export
+class SingleParameterArrayViewSignalDeclaration(SingleParameterViewSignalDeclaration):
+	"""
+	Represents one identifier of a signal parameter with an array mode view indication.
+
+	.. admonition:: Example
+
+	   .. code-block:: VHDL
+
+	      procedure p(signal a, b : view (axi_slave) of axi_buses);
+	      --                 ^                                       <- first single declaration
+	      --                    ^                                    <- second single declaration
+	"""
+
+	_DECLARATION_TYPE: ClassVar[type] = ParameterArrayViewSignalInterfaceItem  #: Accepted type of the declaration.
+
+
+ParameterRecordViewSignalInterfaceItem._SINGLE_DECLARATION = SingleParameterRecordViewSignalDeclaration
+ParameterArrayViewSignalInterfaceItem._SINGLE_DECLARATION =  SingleParameterArrayViewSignalDeclaration
 
 
 @export

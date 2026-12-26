@@ -86,11 +86,13 @@ from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, 
                                       AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
                                       RelativeUpPathName, SimplePathName, IndexedPathName, ExternalName, \
                                       ExternalConstantName, ExternalSignalName, ExternalVariableName
-from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement, CompositeModeViewElement, \
-                                      GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement, RecordModeViewElement, \
+                                      ArrayModeViewElement, GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                       PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+                                      PortRecordViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
                                       ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
                                       ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+                                      ParameterRecordViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
                                       ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
                                       GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
 from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
@@ -941,13 +943,16 @@ class VHDLWriter(Visitor):
 
 	def VisitLeftParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName |
+		         ArrayModeViewElement | PortArrayViewSignalInterfaceItem | ParameterArrayViewSignalInterfaceItem
 	) -> None:
 		"""
 		Write the left parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name, the discrete range of a sliced name or the index of an indexed path name.
+		expression of an attribute name, the discrete range of a sliced name, the index of an indexed path name or the mode
+		view name of an array mode view indication.
 
-		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)``, ``v(3 downto 0)`` or ``gen(3)``
+		**Format:** ``integer(r)``, ``entity work.counter(rtl)``, ``m'range(2)``, ``v(3 downto 0)``, ``gen(3)`` or
+		``view (master)``
 
 		:param element: The element enclosing the item.
 		"""
@@ -2513,11 +2518,22 @@ class VHDLWriter(Visitor):
 		"""
 		self._WriteInterfaceItem(item, (), item.Mode)
 
-	def VisitPortViewSignalInterfaceItem(self, item: PortViewSignalInterfaceItem) -> None:
+	def VisitPortRecordViewSignalInterfaceItem(self, item: PortRecordViewSignalInterfaceItem) -> None:
 		"""
-		Write the identifiers and the reserved word ``view`` of a port with a mode view.
+		Write the identifiers and the reserved word ``view`` of a port with a record mode view indication.
 
-		**Format:** ``link : view master``
+		**Format:** ``link : view master`` or ``link : view master of bus``
+
+		:param item: The port.
+		"""
+		self._WriteInterfaceItem(item, (), Mode.Default)
+		self._Write(f"{self._Keyword(ReservedWord.View)} ")
+
+	def VisitPortArrayViewSignalInterfaceItem(self, item: PortArrayViewSignalInterfaceItem) -> None:
+		"""
+		Write the identifiers and the reserved word ``view`` of a port with an array mode view indication.
+
+		**Format:** ``links : view (master) of buses``
 
 		:param item: The port.
 		"""
@@ -2554,11 +2570,24 @@ class VHDLWriter(Visitor):
 		"""
 		self._WriteInterfaceItem(item, item._OBJECT_KEYWORD, item.Mode)
 
-	def VisitParameterViewSignalInterfaceItem(self, item: ParameterViewSignalInterfaceItem) -> None:
+	def VisitParameterRecordViewSignalInterfaceItem(self, item: ParameterRecordViewSignalInterfaceItem) -> None:
 		"""
-		Write the reserved word ``signal``, the identifiers and the reserved word ``view`` of a signal parameter.
+		Write the reserved word ``signal``, the identifiers and the reserved word ``view`` of a signal parameter with a
+		record mode view indication.
 
-		**Format:** ``signal link : view master``
+		**Format:** ``signal link : view master`` or ``signal link : view master of bus``
+
+		:param item: The signal parameter.
+		"""
+		self._WriteInterfaceItem(item, item._OBJECT_KEYWORD, Mode.Default)
+		self._Write(f"{self._Keyword(ReservedWord.View)} ")
+
+	def VisitParameterArrayViewSignalInterfaceItem(self, item: ParameterArrayViewSignalInterfaceItem) -> None:
+		"""
+		Write the reserved word ``signal``, the identifiers and the reserved word ``view`` of a signal parameter with an
+		array mode view indication.
+
+		**Format:** ``signal links : view (master) of buses``
 
 		:param item: The signal parameter.
 		"""
@@ -2643,20 +2672,29 @@ class VHDLWriter(Visitor):
 
 		**Format:** ``valid, data : out;``
 
-		:param element:          The mode view element.
-		:raises VHDLWriterError: If the mode view element has no mode.
+		:param element: The mode view element.
 		"""
-		if element.Mode is Mode.Default:
-			raise VHDLWriterError("Mode view element has no mode.", element)
-
 		self._WriteIndentation()
 		self._Write(f"{', '.join(element.Identifiers)} : {self._Keyword(element.Mode.ReservedWord)}")
 
-	def VisitCompositeModeViewElement(self, element: CompositeModeViewElement) -> None:
+	def VisitRecordModeViewElement(self, element: RecordModeViewElement) -> None:
 		"""
-		Write the identifiers and the reserved word ``view`` of an element of a mode view with a mode view.
+		Write the identifiers and the reserved word ``view`` of an element of a mode view with an element record mode view
+		indication.
 
 		**Format:** ``request : view master;``
+
+		:param element: The mode view element.
+		"""
+		self._WriteIndentation()
+		self._Write(f"{', '.join(element.Identifiers)} : {self._Keyword(ReservedWord.View)} ")
+
+	def VisitArrayModeViewElement(self, element: ArrayModeViewElement) -> None:
+		"""
+		Write the identifiers and the reserved word ``view`` of an element of a mode view with an element array mode view
+		indication.
+
+		**Format:** ``requests : view (master);``
 
 		:param element: The mode view element.
 		"""
@@ -2685,11 +2723,12 @@ class VHDLWriter(Visitor):
 		"""
 		self._Write(f" {self._Keyword(ReservedWord.Range)} <>")
 
-	def VisitOf(self, arrayType: ArrayType) -> None:
+	def VisitOf(self, element: ArrayType | PortViewSignalInterfaceItem | ParameterViewSignalInterfaceItem) -> None:
 		"""
-		Write the reserved word ``of`` before the element subtype of an array type.
+		Write the reserved word ``of`` before the element subtype of an array type or before the subtype indication of a
+		mode view indication.
 
-		:param arrayType: The array type.
+		:param element: The array type, or the port or parameter declared with a mode view.
 		"""
 		self._Write(f" {self._Keyword(ReservedWord.Of)} ")
 
@@ -3775,11 +3814,13 @@ class VHDLWriter(Visitor):
 
 	def VisitRightParenthesis(
 		self,
-		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName
+		element: TypeConversion | EntityAspectEntity | EntityInstantiation | AttributeName | SlicedName | IndexedPathName |
+		         ArrayModeViewElement | PortArrayViewSignalInterfaceItem | ParameterArrayViewSignalInterfaceItem
 	) -> None:
 		"""
 		Write the right parenthesis enclosing the operand of a type conversion, an architecture name, the parameter
-		expression of an attribute name, the discrete range of a sliced name or the index of an indexed path name.
+		expression of an attribute name, the discrete range of a sliced name, the index of an indexed path name or the mode
+		view name of an array mode view indication.
 
 		:param element: The element enclosing the item.
 		"""

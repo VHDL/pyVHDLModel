@@ -141,6 +141,22 @@ class ModeEnum(Testcase):
 		self.assertIs(Mode.InOut, Mode(3))
 		self.assertIs(Mode.Default, Mode(0))
 
+	def test_Converse(self) -> None:
+		"""The converse modes of the attribute ``'converse`` (IEEE Std 1076-2019, 16.2.8)."""
+		self.assertIs(Mode.Out,   Mode.In.Converse)
+		self.assertIs(Mode.In,    Mode.Out.Converse)
+		self.assertIs(Mode.InOut, Mode.InOut.Converse)
+		self.assertIs(Mode.In,    Mode.Buffer.Converse)
+
+	def test_Converse_NoConverseMode(self) -> None:
+		"""A mode view element can't have the mode ``Default`` or ``Linkage``: no converse mode."""
+		for mode in (Mode.Default, Mode.Linkage):
+			with self.subTest(mode=mode.name):
+				with self.assertRaises(ValueError) as context:
+					_ = mode.Converse
+
+				self.assertEqual(f"Mode '{mode.name}' has no converse mode.", str(context.exception))
+
 
 class ForceModeEnum(Testcase):
 	def test_In(self) -> None:

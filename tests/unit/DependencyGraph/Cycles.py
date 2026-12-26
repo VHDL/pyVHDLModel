@@ -262,26 +262,3 @@ class AnalysisOrder(Testcase):
 			["standard", "textio", "env", "standard", "textio", "env", "p"],
 			[designUnit.NormalizedIdentifier for designUnit in design._DesignUnitsInAnalysisOrder()]
 		)
-
-
-class StronglyConnectedComponents(Testcase):
-	"""Tarjan's algorithm: a component follows the components it depends on."""
-
-	def test_Chain(self) -> None:
-		"""``1`` depends on ``2``, ``2`` on ``3``."""
-		successors = {1: [2], 2: [3], 3: []}
-
-		self.assertListEqual([[3], [2], [1]], Design._StronglyConnectedComponents([1, 2, 3], successors.__getitem__))
-
-	def test_Cycle(self) -> None:
-		"""``1`` depends on ``2``, ``2`` on ``3``, ``3`` on ``1`` and on ``4``: one component in the order of the nodes."""
-		successors = {1: [2], 2: [3], 3: [1, 4], 4: []}
-
-		self.assertListEqual([[4], [1, 2, 3]], Design._StronglyConnectedComponents([1, 2, 3, 4], successors.__getitem__))
-		self.assertListEqual([[4], [3, 1, 2]], Design._StronglyConnectedComponents([3, 1, 2, 4], successors.__getitem__))
-
-	def test_SelfLoop(self) -> None:
-		"""A node depending on itself is a component of its own."""
-		successors = {1: [1]}
-
-		self.assertListEqual([[1]], Design._StronglyConnectedComponents([1], successors.__getitem__))

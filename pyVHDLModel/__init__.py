@@ -60,7 +60,7 @@ __issue_tracker_url__ = "https://GitHub.com/VHDL/pyVHDLModel/issues"
 from enum                      import unique, Enum, Flag
 from pathlib                   import Path
 
-from typing                    import TYPE_CHECKING, Callable, Iterable, Union, cast, Generator, Optional as Nullable
+from typing                    import TYPE_CHECKING, Union, cast, Generator, Optional as Nullable
 
 from pyTooling.Common          import getFullyQualifiedName, getTypeName, firstValue
 from pyTooling.Decorators      import export, readonly
@@ -2750,8 +2750,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		          * Add an entry in the design unit's ``_referencedContexts`` dictionary referencing the referenced context.
 		          * Add an edge in the dependency graph from design unit to the referenced context.
 
-		2. Iterate all contexts, a context after the contexts it references (:meth:`_StronglyConnectedComponents`; contexts
-		   referencing each other in a cycle in the order of the design):
+		2. Iterate all contexts, a context after the contexts it references
+		   (:meth:`~pyTooling.Graph.BaseGraph.IterateStronglyConnectedComponents`, so contexts may reference each other in a
+		   cycle):
 
 		   * Iterate all predecessor vertices (design unit vertices) of the context's vertex:
 
@@ -2832,16 +2833,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 					dependency = designUnit._dependencyVertex.EdgeToVertex(referencedContext._dependencyVertex, edgeValue=contextReference)
 					dependency["kind"] = DependencyGraphEdgeKind.ContextReference
 
-		contextFilter = lambda e: e["kind"] is DependencyGraphEdgeKind.ContextReference
-		components =    self._StronglyConnectedComponents(
-			list(self.IterateDesignUnits(DesignUnitKind.Context)),
-			lambda context: [
-				edge.Destination.Value for edge in context._dependencyVertex.IterateOutboundEdges(predicate=contextFilter)
-			]
+		components = self._dependencyGraph.IterateStronglyConnectedComponents(
+			vertexPredicate=lambda v: v["kind"] is DependencyGraphVertexKind.Context,
+			edgePredicate=lambda e: e["kind"] is DependencyGraphEdgeKind.ContextReference
 		)
 		for component in components:
-			for context in component:  # type: Context
-				for designUnitVertex in context._dependencyVertex.IteratePredecessorVertices():
+			for vertex in component:
+				context: Context = vertex.Value
+				for designUnitVertex in vertex.IteratePredecessorVertices():
 					designUnit: DesignUnit = designUnitVertex.Value
 					for libraryIdentifier, library in context._referencedLibraries.items():
 						# if libraryIdentifier in designUnit._referencedLibraries:
@@ -2879,63 +2878,6 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				for normalizedIdentifier, imports in context._namespace._imports.items():
 					for imported in imports:
 						designUnit._namespace.AddImport(normalizedIdentifier, imported._element, imported._useClause)
-
-	@staticmethod
-	def _StronglyConnectedComponents(nodes: list, successors: Callable[[object], Iterable]) -> list[list]:
-		"""
-		Compute the strongly connected components of a directed graph (Tarjan's algorithm).
-
-		Nodes depending on each other in a cycle are one component, every other node is a component of its own. A component
-		follows the components its nodes depend on; the nodes of a component are in the order of ``nodes``.
-
-		:param nodes:      The nodes, in the order of the design.
-		:param successors: Function returning the nodes a node depends on.
-		:returns:          List of components, each a list of nodes.
-		"""
-		positions =  {node: position for position, node in enumerate(nodes)}
-		indices =    {}
-		lowLinks =   {}
-		stack =      []
-		onStack =    set()
-		components = []
-		for root in nodes:
-			if root in indices:
-				continue
-
-			indices[root] = lowLinks[root] = len(indices)
-			stack.append(root)
-			onStack.add(root)
-			path = [(root, iter(successors(root)))]
-			while len(path) > 0:
-				node, nodeSuccessors = path[-1]
-				for successor in nodeSuccessors:
-					if successor not in indices:
-						indices[successor] = lowLinks[successor] = len(indices)
-						stack.append(successor)
-						onStack.add(successor)
-						path.append((successor, iter(successors(successor))))
-						break
-					elif successor in onStack:
-						lowLinks[node] = min(lowLinks[node], indices[successor])
-				else:
-					path.pop()
-					if len(path) > 0:
-						parent =           path[-1][0]
-						lowLinks[parent] = min(lowLinks[parent], lowLinks[node])
-
-					if lowLinks[node] == indices[node]:
-						component = []
-						while True:
-							member = stack.pop()
-							onStack.discard(member)
-							component.append(member)
-							if member is node:
-								break
-
-						component.sort(key=positions.__getitem__)
-						components.append(component)
-
-		return components
 
 	def LinkComponents(self) -> None:
 		"""
@@ -3441,25 +3383,26 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		.. rubric:: Algorithm
 
-		1. Iterate the design units of all documents and the outbound edges of their dependency vertices, which make a
-		   design unit depend on another one: an implementation, an instantiation, a use clause or a context reference.
-		   The destination of a component instantiation is the design unit declaring the component, not the entity the
-		   component is bound to. An edge to a design unit of a predefined library built by pyVHDLModel
-		   (:attr:`Library.IsPredefined`) is skipped: such a design unit has no document to compile. A library ``std`` or
-		   ``ieee`` read from source files is ordered like any other library, although its vertices are ``predefined``.
-		2. Add an edge from the document of the design unit to the document of the destination design unit in the
-		   compile-order graph (:data:`CompileOrderGraph`), unless both are the same document or the edge exists. Add the
-		   same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of the
-		   dependency graph (:data:`DependencyGraph`).
-		3. Compute the strongly connected components of the documents: documents depending on each other in a cycle are
-		   one component. Store the cycles as key-value-pair ``cycles`` of the compile-order graph, each a tuple of
-		   documents in the order of the design.
-		4. Compute the strongly connected components of the design units the same way: a component follows the components
-		   it depends on, its design units are in the order of their documents. The design units with declared items are
-		   the order of analysis of the object analysis (:meth:`AnalyzeObjects`).
-		5. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
+		1. Iterate the edges of the dependency graph, which make a design unit depend on another one: an implementation,
+		   an instantiation, a use clause or a context reference. The destination of a component instantiation is the
+		   design unit declaring the component, not the entity the component is bound to.
+		2. Skip the edge, if the destination is part of a predefined library built by pyVHDLModel
+		   (:attr:`Library.IsPredefined`): such a design unit has no document to compile. A library ``std`` or ``ieee``
+		   read from source files is ordered like any other library, although its vertices are ``predefined``.
+		3. Add an edge from the document of the source design unit to the document of the destination design unit in the
+		   compile-order graph (:data:`CompileOrderGraph`), unless both are the same document or the edge exists.
+		4. Add the same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of
+		   the dependency graph (:data:`DependencyGraph`).
+		5. Iterate the strongly connected components of the compile-order graph
+		   (:meth:`~pyTooling.Graph.BaseGraph.IterateStronglyConnectedComponents`): documents depending on each other in a
+		   cycle are one component. Store the cycles as key-value-pair ``cycles`` of the compile-order graph, each a tuple
+		   of documents in the order of the design.
+		6. Iterate the strongly connected components of the design units in the dependency graph: a component follows the
+		   components it depends on. The design units of a cycle are sorted in the order of their documents. The design
+		   units with declared items are the order of analysis of the object analysis (:meth:`AnalyzeObjects`).
+		7. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
 		   them have no edges; they may be compiled in any order.
-		6. Report each cycle of documents as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`, each cycle of design
+		8. Report each cycle of documents as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`, each cycle of design
 		   units as :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
 
 		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
@@ -3483,50 +3426,62 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				DependencyGraphEdgeKind.ContextReference in edge["kind"]
 			)
 
-		designUnits =  [designUnit for document in self._documents for designUnit in document._designUnits]
-		dependencies = {}
-		for designUnit in designUnits:
-			dependencies[designUnit] = destinationUnits = []
-			for edge in designUnit._dependencyVertex.IterateOutboundEdges(predicate=predicate):
-				destinationUnit = edge.Destination.Value
-				if isinstance(destinationUnit, Component):
-					destinationUnit = destinationUnit.GetAncestor(DesignUnit)
+		for edge in self._dependencyGraph.IterateEdges(predicate=predicate):
+			destinationUnit = edge.Destination.Value
+			if isinstance(destinationUnit, Component):
+				destinationUnit = destinationUnit.GetAncestor(DesignUnit)
 
-				if destinationUnit is designUnit or destinationUnit._parent.IsPredefined:
-					continue
+			if destinationUnit._parent.IsPredefined:
+				continue
 
-				destinationUnits.append(destinationUnit)
+			sourceDocument:      Document = edge.Source.Value.Document
+			destinationDocument: Document = destinationUnit.Document
 
-				sourceVertex =      designUnit._document._compileOrderVertex
-				destinationVertex = destinationUnit._document._compileOrderVertex
+			sourceVertex =      sourceDocument._compileOrderVertex
+			destinationVertex = destinationDocument._compileOrderVertex
 
-				# Don't add self-edges
-				if sourceVertex is destinationVertex:
-					continue
-				# Don't add parallel edges
-				elif sourceVertex.HasEdgeToDestination(destinationVertex):
-					continue
+			# Don't add self-edges
+			if sourceVertex is destinationVertex:
+				continue
+			# Don't add parallel edges
+			elif sourceVertex.HasEdgeToDestination(destinationVertex):
+				continue
 
-				e =         sourceVertex.EdgeToVertex(destinationVertex)
-				e["kind"] = DependencyGraphEdgeKind.CompileOrder
+			e = sourceVertex.EdgeToVertex(destinationVertex)
+			e["kind"] = DependencyGraphEdgeKind.CompileOrder
 
-				e =         sourceVertex["dependencyVertex"].EdgeToVertex(destinationVertex["dependencyVertex"])
-				e["kind"] = DependencyGraphEdgeKind.CompileOrder
+			e = sourceVertex["dependencyVertex"].EdgeToVertex(destinationVertex["dependencyVertex"])
+			e["kind"] = DependencyGraphEdgeKind.CompileOrder
 
 		documentCycles = tuple(
-			tuple(component) for component in self._StronglyConnectedComponents(
-				self._documents,
-				lambda document: [edge.Destination.Value for edge in document._compileOrderVertex.IterateOutboundEdges()]
-			) if len(component) > 1
+			tuple(vertex.Value for vertex in component)
+			for component in self._compileOrderGraph.IterateStronglyConnectedComponents() if len(component) > 1
 		)
 
-		designUnitCycles = []
-		analysisOrder =    self._analysisOrder = []
-		for component in self._StronglyConnectedComponents(designUnits, dependencies.__getitem__):
-			if len(component) > 1:
-				designUnitCycles.append(tuple(component))
+		def isAnalyzed(vertex: Vertex) -> bool:
+			"""
+			Select the design units to analyze, which aren't in a predefined library, and the components connecting them.
 
-			for designUnit in component:
+			:param vertex: The vertex of the dependency graph.
+			:returns:      ``True``, if the vertex is such a design unit or a component.
+			"""
+			value = vertex.Value
+			return isinstance(value, Component) or (isinstance(value, DesignUnit) and not value._parent.IsPredefined)
+
+		# An instantiated component leads to the design unit declaring it.
+		components = self._dependencyGraph.IterateStronglyConnectedComponents(
+			vertexPredicate=isAnalyzed,
+			edgePredicate=lambda e: predicate(e) or DependencyGraphEdgeKind.DeclaredIn in e["kind"]
+		)
+		designUnitCycles =    []
+		self._analysisOrder = analysisOrder = []
+		for component in components:
+			designUnits = [vertex.Value for vertex in component if isinstance(vertex.Value, DesignUnit)]
+			if len(designUnits) > 1:
+				designUnits.sort(key=lambda u: (self._documents.index(u._document), u._document._designUnits.index(u)))
+				designUnitCycles.append(tuple(designUnits))
+
+			for designUnit in designUnits:
 				if isinstance(designUnit, (Package, PackageBody, Entity, Architecture)):
 					analysisOrder.append(designUnit)
 

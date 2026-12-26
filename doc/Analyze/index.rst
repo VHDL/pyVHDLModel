@@ -582,8 +582,9 @@ The step orders the design units too: a design unit follows the design units it 
 also within one document. The object analysis (:ref:`ANALYZE/ObjectAnalysis`) visits the design units with declared
 items in this order of analysis, not document by document.
 
-Both orders are computed as strongly connected components (Tarjan's algorithm): documents or design units depending on
-each other in a cycle are one component.
+Both orders are the strongly connected components of a graph
+(:meth:`~pyTooling.Graph.BaseGraph.IterateStronglyConnectedComponents`): documents or design units depending on each
+other in a cycle are one component.
 
 * Each cycle of documents is reported as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning` and kept as key-value
   pair ``"cycles"`` of the compile-order graph. The design units of such documents may still have an order of analysis,

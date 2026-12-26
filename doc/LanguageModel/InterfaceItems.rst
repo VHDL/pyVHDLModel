@@ -40,9 +40,9 @@ and functions also derive from :class:`~pyVHDLModel.Interface.GenericSubprogramI
 GenericConstantInterfaceItem
 ============================
 
-.. todo::
-
-   Write documentation.
+A generic constant (``generic (BITS : positive := 8);``) is a constant (:class:`~pyVHDLModel.Object.Constant`) with a
+mode, a subtype and an optional default expression. A generic without object class is a generic constant. The mode is
+:attr:`Mode.Default <pyVHDLModel.Base.Mode.Default>`, if it's omitted; ``in`` is the only mode VHDL allows for it.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericConstantInterfaceItem`:
 
@@ -54,9 +54,8 @@ GenericConstantInterfaceItem
 GenericTypeInterfaceItem
 ========================
 
-.. todo::
-
-   Write documentation.
+A generic type (``generic (type T);``, IEEE Std 1076-2008, 6.5.3) introduces a type name without defining the type. In a
+package instantiation, the name denotes the actual type (:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericTypeInterfaceItem`:
 
@@ -68,9 +67,11 @@ GenericTypeInterfaceItem
 GenericProcedureInterfaceItem
 =============================
 
-.. todo::
-
-   Write documentation.
+A generic procedure (``generic (procedure log(msg : string) is <>);``, IEEE Std 1076-2008, 6.5.4) is a procedure
+specification with parameters, but without body. Its interface subprogram default
+(:attr:`~pyVHDLModel.Interface.GenericSubprogramInterfaceItemMixin.Default`) is a subprogram name
+(:class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`, ``is log_to_file``), a box
+(:class:`~pyVHDLModel.Symbol.SubprogramBoxSymbol`, ``is <>``) or ``None`` without default.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericProcedureInterfaceItem`:
 
@@ -82,9 +83,9 @@ GenericProcedureInterfaceItem
 GenericFunctionInterfaceItem
 ============================
 
-.. todo::
-
-   Write documentation.
+A generic function (``generic (function cmp(a, b : integer) return boolean is less);``) is a function specification
+with parameters and a return type, but without body. Its interface subprogram default is the one of a generic
+procedure (:ref:`VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericProcedureInterfaceItem`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericFunctionInterfaceItem`:
 
@@ -96,9 +97,11 @@ GenericFunctionInterfaceItem
 GenericPackageInterfaceItem
 ===========================
 
-.. todo::
-
-   Write documentation.
+A generic package (``generic (package fixed_pkg is new ieee.fixed_generic_pkg generic map (<>));``, IEEE Std
+1076-2008, 6.5.5) parameterises a design unit with an instance of an uninstantiated package
+(:attr:`~pyVHDLModel.Interface.InterfacePackage.PackageReference`). Its generic map
+(:attr:`~pyVHDLModel.Interface.InterfacePackage.GenericMap`, :class:`~pyVHDLModel.Interface.InterfacePackageGenericMap`)
+is a box (``<>``, any actuals), ``default`` or a list of generic associations.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericPackageInterfaceItem`:
 
@@ -124,9 +127,9 @@ VHDL-2019 mode views) - see below. It is not meant to be instantiated directly.
 PortSimpleSignalInterfaceItem
 =============================
 
-.. todo::
-
-   Write documentation.
+A port with a mode (``port (clk : in bit; q : out bit_vector(7 downto 0) := (others => '0'));``) is a signal
+(:class:`~pyVHDLModel.Object.Signal`) with a mode, a subtype and an optional default expression. The mode is
+:attr:`Mode.Default <pyVHDLModel.Base.Mode.Default>`, if it's omitted (``in``).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.PortSimpleSignalInterfaceItem`:
 
@@ -181,9 +184,9 @@ Parameter Interface Items
 ParameterConstantInterfaceItem
 ==============================
 
-.. todo::
-
-   Write documentation.
+A constant parameter (``function f(constant c : in integer) return integer;``) is a constant with mode ``in``, a
+subtype and an optional default expression. A parameter without object class of mode ``in`` is a constant parameter
+too (:ref:`VHDLMODEL/ObjectDeclarations/Constants/ConstantAsParameter`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterConstantInterfaceItem`:
 
@@ -195,9 +198,9 @@ ParameterConstantInterfaceItem
 ParameterVariableInterfaceItem
 ==============================
 
-.. todo::
-
-   Write documentation.
+A variable parameter (``procedure p(variable v : out bit);``) is a variable with a mode, a subtype and an optional
+default expression. A parameter without object class of mode ``out`` or ``inout`` of a procedure is a variable
+parameter too (:ref:`VHDLMODEL/ObjectDeclarations/Variables/VariableAsParameter`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterVariableInterfaceItem`:
 
@@ -219,9 +222,8 @@ mode views) - see below. It is not meant to be instantiated directly.
 ParameterSimpleSignalInterfaceItem
 ==================================
 
-.. todo::
-
-   Write documentation.
+A signal parameter with a mode (``procedure p(signal s : in bit);``) is a signal with a mode, a subtype and an optional
+default expression. VHDL requires the object class ``signal`` for it.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem`:
 
@@ -254,9 +256,8 @@ is an abstract base-class of
 ParameterFileInterfaceItem
 ==========================
 
-.. todo::
-
-   Write documentation.
+A file parameter (``procedure p(file f : text);``) is a file (:class:`~pyVHDLModel.Object.File`) with a subtype. It has
+neither a mode nor a default expression.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterFileInterfaceItem`:
 

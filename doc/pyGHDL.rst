@@ -32,13 +32,13 @@ simulate or synthesize - or where no wheel is provided.
      - pyGHDL wheel (incl. ``libghdl``)
      - GHDL archive
    * - Windows, x86-64
-     - `PyPI <https://pypi.org/project/pyGHDL/>`__, GHDL's release page
+     - :pypi:`PyPI <pyGHDL>`, GHDL's release page
      - ``ghdl-mcode-<version>-ucrt64.zip``
    * - Windows, MSYS2 (UCRT64)
      - GHDL's release page
      - MSYS2 package
    * - Linux, x86-64
-     - `PyPI <https://pypi.org/project/pyGHDL/>`__, GHDL's release page |br|
+     - :pypi:`PyPI <pyGHDL>`, GHDL's release page |br|
        (``manylinux_2_38``: glibc 2.38 or newer)
      - ``ghdl-<backend>-<version>-ubuntu<release>-x86_64.tar.gz``
    * - macOS, Apple Silicon
@@ -51,8 +51,8 @@ analyzing sources and doesn't write ``*.o`` files to the disk. It generates code
 
 All files are provided on GHDL's release pages:
 
-* `Latest release <https://github.com/ghdl/ghdl/releases/latest>`__
-* `Nightly build <https://github.com/ghdl/ghdl/releases/tag/nightly>`__
+* :gh:`Latest release <ghdl/ghdl/releases/latest>`
+* :gh:`Nightly build <ghdl/ghdl/releases/tag/nightly>`
 
 .. seealso::
 
@@ -154,10 +154,6 @@ GHDL's release page provides a wheel for MSYS2's current Python version (``<pyth
 
       # Install Python and PIP
       pacman -S mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-python-pip
-
-      # Create and activate a virtual environment
-      python -m venv ghdl-venv
-      source ghdl-venv/bin/activate
 
       # Install pyGHDL from the wheel downloaded from GHDL's release page
       python -m pip install ./pyghdl-<version>-<python>-<python>-mingw_x86_64_ucrt_gnu.whl
@@ -363,10 +359,8 @@ steps are explained for Debian and Ubuntu; other distributions need the same too
       # Add GHDL to PATH, so pyGHDL finds libghdl
       export PATH="${HOME}/Tools/GHDL/<version>/bin:${PATH}"
 
-      # Create and activate a virtual environment, then install the matching pyGHDL
-      python3 -m venv ~/Tools/GHDL/venv
-      source ~/Tools/GHDL/venv/bin/activate
-      python3 -m pip install ~/Tools/GHDL/sources
+      # Install the matching pyGHDL
+      pip3 install ~/Tools/GHDL/sources
 
 The ``mcode`` backend is only available for x86 and x86-64. On other architectures, e.g. ARM, install LLVM and add
 ``--with-llvm-config`` when configuring GHDL.
@@ -390,7 +384,6 @@ The directory structure will look like this:
        > :file:`build`                  | build directory
        > :file:`pyGHDL`                 | sources of the Python package
        > :file:`src`                    | sources of GHDL and ``libghdl``
-     > :file:`venv`                     | virtual environment with pyGHDL and pyVHDLModel
 
 
 .. _GETTINGSTARTED/pyGHDL/OnMacOS:
@@ -445,12 +438,8 @@ pyGHDL is installed from GHDL's Git repository, using the commit GHDL was built 
 
    .. code-block:: bash
 
-      # Create and activate a virtual environment
-      python3 -m venv ~/Tools/GHDL/venv
-      source ~/Tools/GHDL/venv/bin/activate
-
       # Install pyGHDL matching the installed GHDL
-      python3 -m pip install "git+https://github.com/ghdl/ghdl.git@$(ghdl version hash)"
+      pip3 install "git+https://github.com/ghdl/ghdl.git@$(ghdl version hash)"
 
 
 .. _GETTINGSTARTED/pyGHDL/VerifyingGHDL:

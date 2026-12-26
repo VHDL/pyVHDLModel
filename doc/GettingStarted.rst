@@ -6,9 +6,9 @@ Getting Started
 *pyVHDLModel* is a VHDL language model without any parser. There are currently three parsers available that can serve as
 a frontend to pyVHDLModel. These parsers can generate a VHDL language model instance from VHDL source files:
 
-* pyVHDLParser (currently broken)
-* GHDL
-* pyVHDLModelTreesitter (early development)
+* :ref:`pyVHDLParser <GETTINGSTARTED/pyVHDLParser>` (currently broken)
+* :ref:`GHDL <GETTINGSTARTED/GHDLAsParser>`
+* :ref:`pyVHDLModelTreesitter <GETTINGSTARTED/pyVHDLModelTreesitterAsParser>` (early development)
 
 .. toctree::
    :hidden:
@@ -44,10 +44,9 @@ GHDL's internal data structure IIR to the code document object model (CodeDOM) o
 Installation
 ============
 
-``pyGHDL`` is installed from `PyPI <https://pypi.org/project/pyGHDL/>`__. Its binary packages (wheels) for Windows and
-Linux (x86-64) include ``libghdl`` and GHDL's analyzed VHDL libraries (``std``, ``ieee``), so no installation of GHDL is
-needed. On Linux, a glibc of version 2.38 or newer is required, e.g. Ubuntu 24.04 or Debian 13. Many Linux distributions
-don't allow PIP to install packages into the system's Python installation, so a virtual environment is used.
+:pypi:`pyGHDL` is installed from PyPI. Its binary packages (wheels) for Windows and Linux (x86-64) include ``libghdl``
+and GHDL's analyzed VHDL libraries (``std``, ``ieee``), so no installation of GHDL is needed. On Linux, a glibc of
+version 2.38 or newer is required, e.g. Ubuntu 24.04 or Debian 13.
 
 .. tab-set::
 
@@ -56,30 +55,22 @@ don't allow PIP to install packages into the system's Python installation, so a 
 
       .. code-block:: bash
 
-         # Create and activate a virtual environment
-         python3 -m venv ghdl-venv
-         source ghdl-venv/bin/activate
-
          # Install pyGHDL with libghdl and pyVHDLModel
-         python3 -m pip install pyGHDL
+         pip3 install pyGHDL
 
          # Alternatively, install the latest nightly build
-         python3 -m pip install --pre pyGHDL
+         pip3 install --pre pyGHDL
 
    .. tab-item:: Windows
       :sync: Windows
 
       .. code-block:: powershell
 
-         # Create and activate a virtual environment
-         py -m venv ghdl-venv
-         .\ghdl-venv\Scripts\Activate.ps1
-
          # Install pyGHDL with libghdl and pyVHDLModel
-         python -m pip install pyGHDL
+         pip install pyGHDL
 
          # Alternatively, install the latest nightly build
-         python -m pip install --pre pyGHDL
+         pip install --pre pyGHDL
 
 PIP installs ``pyVHDLModel`` as a dependency of ``pyGHDL``. Each ``pyGHDL`` is made for one minor version of
 pyVHDLModel, e.g. pyGHDL 6.1.0 requires ``pyVHDLModel ~= 0.44.0``, so the installed version might be older than the
@@ -153,13 +144,12 @@ The following example reads VHDL files and analyzes the design:
 pyVHDLModelTreesitter as Parser
 *******************************
 
-`pyVHDLModelTreesitter <https://gitlab.com/dawalters/pyVHDLModelTreesitter>`__ implements pyVHDLModel's API based on the
-grammar `tree-sitter-vhdl <https://github.com/jpt13653903/tree-sitter-vhdl>`__. It's a Python package on
-`PyPI <https://pypi.org/project/pyVHDLModelTreesitter/>`__, which doesn't need GHDL.
+:gl:`pyVHDLModelTreesitter <dawalters/pyVHDLModelTreesitter>` implements pyVHDLModel's API based on the grammar
+:gh:`tree-sitter-vhdl <jpt13653903/tree-sitter-vhdl>`. It's installed from PyPI (:pypi:`pyVHDLModelTreesitter`) and
+doesn't need GHDL.
 
 The project is in early development and implements a part of pyVHDLModel's classes only, see its
-`implementation status
-<https://gitlab.com/dawalters/pyVHDLModelTreesitter/-/blob/develop/docs/IMPLEMENTATION_STATUS.md>`__.
+:gl:`implementation status <dawalters/pyVHDLModelTreesitter/-/blob/develop/docs/IMPLEMENTATION_STATUS.md>`.
 
 .. attention::
 
@@ -168,7 +158,7 @@ The project is in early development and implements a part of pyVHDLModel's class
 
    * PIP installs pyVHDLModel 0.39.0, so features of later versions aren't available.
    * It can't be used together with a later version of pyVHDLModel or with a current pyGHDL (e.g. pyGHDL 6.1.0 requires
-     ``pyVHDLModel ~= 0.44.0``) in the same Python environment. Use a virtual environment of its own.
+     ``pyVHDLModel ~= 0.44.0``) in the same Python installation.
 
 
 .. _GETTINGSTARTED/pyVHDLModelTreesitterAsParser/Installation:
@@ -183,24 +173,16 @@ Installation
 
       .. code-block:: bash
 
-         # Create and activate a virtual environment
-         python3 -m venv treesitter-venv
-         source treesitter-venv/bin/activate
-
          # Install pyVHDLModelTreesitter with pyVHDLModel
-         python3 -m pip install pyVHDLModelTreesitter
+         pip3 install pyVHDLModelTreesitter
 
    .. tab-item:: Windows
       :sync: Windows
 
       .. code-block:: powershell
 
-         # Create and activate a virtual environment
-         py -m venv treesitter-venv
-         .\treesitter-venv\Scripts\Activate.ps1
-
          # Install pyVHDLModelTreesitter with pyVHDLModel
-         python -m pip install pyVHDLModelTreesitter
+         pip install pyVHDLModelTreesitter
 
 
 .. _GETTINGSTARTED/pyVHDLModelTreesitterAsParser/Example:

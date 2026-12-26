@@ -485,7 +485,7 @@ class DependencyGraphEdgeKind(Flag):
 	Context =                    4                                #: The destination is a context.
 	Package =                    8                                #: The destination is a package.
 	Entity =                     16                               #: The destination is an entity.
-	# Architecture = auto()
+	Architecture =               8192                             #: The destination is an architecture.
 	Configuration =              32                               #: The destination is a configuration.
 	Component =                  64                               #: The destination is a component.
 
@@ -494,8 +494,7 @@ class DependencyGraphEdgeKind(Flag):
 	Reference =                  512                              #: The source references the destination by a clause.
 	Implementation =             1024                             #: The source implements the destination.
 	Instantiation =              2048                             #: The source instantiates the destination.
-	Declaration =                4096                             #: The source declares the destination.
-	Binding =                    8192                             #: The source is bound to the destination.
+	Binding =                    4096                             #: The source is bound to the destination.
 
 	SourceFile =                 Document | DeclaredIn            #: A design unit is declared in a document.
 	CompileOrder =               Document | Order                 #: A document is compiled after another document.
@@ -513,7 +512,8 @@ class DependencyGraphEdgeKind(Flag):
 
 	PackageInstantiation =       Package | Instantiation          #: A design unit instantiates a generic package.
 
-	ComponentDeclaration =       Component | Declaration          #: A design unit declares a component.
+	DeclaringPackage =           Package | DeclaredIn             #: A component is declared in a package.
+	DeclaringArchitecture =      Architecture | DeclaredIn        #: A component is declared in an architecture.
 	EntityBinding =              Entity | Binding                 #: A component is bound to an entity.
 
 
@@ -2878,13 +2878,18 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     of the alternative (starting at 1) if it has no alternative label. |br|
 		     In return, set the component's :attr:`~pyVHDLModel.DesignUnit.Component._dependencyVertex` field to
 		     reference the created vertex.
-		   * Add an edge of kind :attr:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentDeclaration` from the declaring
-		     design unit to the component.
+		   * Add an edge from the component to the declaring design unit, of kind
+		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringPackage` for a package (also a package instantiation)
+		     or :attr:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringArchitecture` for an architecture.
 		   * Look up an entity of the component's name in the library of the declaring design unit:
 
 		     * If found, set the component's entity to that entity and add an edge of kind
 		       :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityBinding` from the component to the entity.
-		     * Otherwise, mark the component as a blackbox, if it allows blackboxes, else raise an exception.
+		     * Otherwise, if the component allows blackboxes (:attr:`~pyVHDLModel.Common.AllowBlackboxMixin.AllowBlackbox`,
+		       set on it or inherited, e.g. from its design unit, library or design), mark the component as a blackbox:
+		       it has no binding edge, and :meth:`LinkInstantiations` reports each of its instantiations as
+		       :exc:`~pyVHDLModel.Exception.BlackboxWarning`. Else raise an exception, also for a component, which isn't
+		       instantiated.
 
 		:raises ComponentEntityNotFoundError: If no entity is found for a component, which doesn't allow blackboxes.
 
@@ -2908,8 +2913,11 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			dependencyVertex["predefined"] = declaringVertex["predefined"]
 			component._dependencyVertex =    dependencyVertex
 
-			declaration =         declaringVertex.EdgeToVertex(dependencyVertex)
-			declaration["kind"] = DependencyGraphEdgeKind.ComponentDeclaration
+			declaration = dependencyVertex.EdgeToVertex(declaringVertex)
+			if isinstance(designUnit, Package):
+				declaration["kind"] = DependencyGraphEdgeKind.DeclaringPackage
+			else:
+				declaration["kind"] = DependencyGraphEdgeKind.DeclaringArchitecture
 
 			try:
 				entity = library._entities[component.NormalizedIdentifier]

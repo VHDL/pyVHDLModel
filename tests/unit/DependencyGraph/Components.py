@@ -265,24 +265,57 @@ class Edges(Testcase):
 	"""The edges of a component: declared by a design unit, bound to an entity, instantiated by architectures."""
 
 	def test_Declaration_Package(self) -> None:
+		"""The edge points from the component to its package."""
 		component = Component("adder")
 		design =    _design(_package(component), _adder())
 
 		package = design.GetLibrary("lib").Packages["pkg"]
-		edges =   [edge for edge in package.DependencyVertex.IterateOutboundEdges() if edge.Destination.Value is component]
+		edges =   list(component.DependencyVertex.IterateOutboundEdges(
+			predicate=lambda e: DependencyGraphEdgeKind.DeclaredIn in e["kind"]
+		))
 		self.assertEqual(1, len(edges))
-		self.assertIs(DependencyGraphEdgeKind.ComponentDeclaration, edges[0]["kind"])
+		self.assertIs(package.DependencyVertex, edges[0].Destination)
+		self.assertIs(DependencyGraphEdgeKind.DeclaringPackage, edges[0]["kind"])
 		self.assertIsNone(edges[0].Value)
 
-	def test_Declaration_NestedRegion(self) -> None:
-		"""A component declared in a block statement is declared by the architecture."""
-		component = Component("adder")
-		design =    _design(_package(), _adder(), _top([], [ConcurrentBlockStatement("blk", declaredItems=[component])]))
+	def test_Declaration_PackageInstantiation(self) -> None:
+		"""The copy of a component in a package instantiation is declared in the package instantiation."""
+		port =      PortSimpleSignalInterfaceItem(["x"], Mode.In, _subtypeSymbol("T"))
+		component = Component("adder", portItems=[port])
+		design =    _design(
+			_document(
+				"pkg.vhdl",
+				Package("gpkg", genericItems=[GenericTypeInterfaceItem("T")], declaredItems=[component]),
+				PackageInstantiation(
+					"ipkg",
+					PackageReferenceSymbol(SelectedName("gpkg", SimpleName("work"))),
+					genericAssociationItems=[GenericAssociationItem(SimpleName("T"), _subtypeSymbol("bit"))]
+				)
+			),
+			_adder()
+		)
 
-		architecture = design.GetLibrary("lib").Architectures["top"]["rtl"]
+		copy = design.GetLibrary("lib").Packages["ipkg"].Components["adder"]
+		self.assertIs(component, copy.Original)
+		self.assertListEqual(["lib.ipkg"], _edges(copy.DependencyVertex, DependencyGraphEdgeKind.DeclaringPackage))
+
+	def test_Declaration_Architecture(self) -> None:
+		component = Component("adder")
+		_design(_package(), _adder(), _top([component], []))
+
 		self.assertListEqual(
-			["lib.top(rtl):blk:adder"],
-			_edges(architecture.DependencyVertex, DependencyGraphEdgeKind.ComponentDeclaration)
+			["lib.top(rtl)"],
+			_edges(component.DependencyVertex, DependencyGraphEdgeKind.DeclaringArchitecture)
+		)
+
+	def test_Declaration_NestedRegion(self) -> None:
+		"""A component declared in a block statement is declared in the architecture."""
+		component = Component("adder")
+		_design(_package(), _adder(), _top([], [ConcurrentBlockStatement("blk", declaredItems=[component])]))
+
+		self.assertListEqual(
+			["lib.top(rtl)"],
+			_edges(component.DependencyVertex, DependencyGraphEdgeKind.DeclaringArchitecture)
 		)
 
 	def test_Binding(self) -> None:
@@ -290,12 +323,24 @@ class Edges(Testcase):
 		design =    _design(_package(component), _adder())
 
 		entity = design.GetLibrary("lib").Entities["adder"]
-		edges =  list(component.DependencyVertex.IterateOutboundEdges())
+		edges =  list(component.DependencyVertex.IterateOutboundEdges(
+			predicate=lambda e: DependencyGraphEdgeKind.Binding in e["kind"]
+		))
 		self.assertIs(entity, component.Entity)
 		self.assertEqual(1, len(edges))
 		self.assertIs(entity.DependencyVertex, edges[0].Destination)
 		self.assertIs(DependencyGraphEdgeKind.EntityBinding, edges[0]["kind"])
 		self.assertIsNone(edges[0].Value)
+
+	def test_OutboundEdges(self) -> None:
+		"""A component depends on its declaring design unit and on the entity it's bound to."""
+		component = Component("adder")
+		_design(_package(component), _adder())
+
+		self.assertListEqual(
+			[("lib.pkg", DependencyGraphEdgeKind.DeclaringPackage), ("lib.adder", DependencyGraphEdgeKind.EntityBinding)],
+			[(edge.Destination.ID, edge["kind"]) for edge in component.DependencyVertex.IterateOutboundEdges()]
+		)
 
 	def test_Instantiation_Package(self) -> None:
 		"""``inst: component adder;`` of the component declared in package ``pkg``, made visible by a use clause."""
@@ -359,7 +404,10 @@ class Unbound(Testcase):
 		self.assertTrue(component.IsBlackbox)
 		self.assertIsNone(component.Entity)
 		self.assertEqual("lib.top(rtl):primitive", component.DependencyVertex.ID)
-		self.assertEqual(0, component.DependencyVertex.OutboundEdgeCount)
+		self.assertListEqual(
+			[("lib.top(rtl)", DependencyGraphEdgeKind.DeclaringArchitecture)],
+			[(edge.Destination.ID, edge["kind"]) for edge in component.DependencyVertex.IterateOutboundEdges()]
+		)
 		self.assertListEqual(
 			["lib.top(rtl):primitive"],
 			_edges(architecture.DependencyVertex, DependencyGraphEdgeKind.ComponentInstantiation)

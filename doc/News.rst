@@ -68,6 +68,9 @@ Version 0.48.0 (2026)
      ``VHDLMODEL/InterfaceItems/PortInterfaceItems/PortSignalInterfaceItem`` (was ``vhdlmodel-portsignal``).
      Intersphinx references and links to the section anchors need the new names. The code license on the start page
      links to this project's license page, not to pyTooling's (``CODELICENSE``).
+   * :ref:`ANALYZE` lists the steps of :meth:`~pyVHDLModel.Design.Analyze` in the order of the code and documents each
+     step of the dependency analysis: what it links, which graph vertices and edges it adds, what it reports. The
+     dependency analysis has 18 steps (was 15, in another order), the object analysis 4 (was 1).
 
 
 Version 0.47.0 (2026)

@@ -3,142 +3,527 @@
 Analyze
 #######
 
-1. Dependency analysis
+:meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` analyzes a design in five steps:
+
+1. :meth:`~pyVHDLModel.Design.ResetAnalysis` resets a previous analysis.
+2. :meth:`~pyVHDLModel.Design.CheckVHDLVersions` checks the VHDL version of each document against the VHDL version of
+   the predefined library ``std``. A document of another VHDL version is reported as
+   :exc:`~pyVHDLModel.Exception.VHDLVersionWarning`. A design without a predefined library ``std``
+   (:attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`) isn't checked.
+3. :meth:`~pyVHDLModel.Design.AnalyzeDependencies` links the design units to each other and builds the dependency,
+   hierarchy and compile-order graph (:ref:`ANALYZE/DependencyAnalysis`).
+4. :meth:`~pyVHDLModel.Design.AnalyzeObjects` resolves the type marks and names of declarations
+   (:ref:`ANALYZE/ObjectAnalysis`).
+5. :meth:`~pyVHDLModel.Design.AnalyzeStatements` links statements, e.g. a next statement to its loop statement
+   (:ref:`ANALYZE/StatementAnalysis`).
 
 :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` can be called again, e.g. after documents or design units were added
 to or removed from the design: it resets the previous analysis first (:meth:`~pyVHDLModel.Design.ResetAnalysis`). The
 reset replaces the graphs and clears everything the analysis derived from the design units, while libraries, documents,
 design units and their declarations are kept.
 
+The analysis reports in two ways:
+
+Exceptions
+   A design, which can't be analyzed further, raises an exception and the analysis stops, e.g. a library clause naming a
+   library, which isn't in the design (:exc:`~pyVHDLModel.Exception.LibraryClauseLibraryNotFoundError`).
+Warnings
+   A part of the design, which can't be resolved, is reported as a warning and stays unresolved; the analysis continues,
+   e.g. a use clause naming a declaration, which the package doesn't declare
+   (:exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`). Most warnings are critical warnings: a critical warning, which
+   no :class:`~pyTooling.Warning.WarningCollector` collects, raises an
+   :exc:`~pyTooling.Warning.UnhandledCriticalWarningError`. A non-critical warning, e.g. a
+   :exc:`~pyVHDLModel.Exception.BlackboxWarning`, is dropped without a collector.
+
 .. _ANALYZE/DependencyAnalysis:
 
 Dependency Analysis
 *******************
+
+:meth:`Design.AnalyzeDependencies <pyVHDLModel.Design.AnalyzeDependencies>` runs the steps below in this order. Each
+step needs the results of the steps before it, e.g. a use clause of a context can name a package instantiation only
+after :ref:`ANALYZE/DependencyAnalysis/LinkPackageInstances`. The steps fill three graphs:
+
+* the dependency graph (:attr:`Design.DependencyGraph <pyVHDLModel.Design.DependencyGraph>`,
+  :ref:`STRUCT/DependencyGraph`): steps 1 and 2 create its vertices, the linking steps add an edge per dependency;
+* the compile-order graph (:attr:`Design.CompileOrderGraph <pyVHDLModel.Design.CompileOrderGraph>`,
+  :ref:`STRUCT/CompileOrderGraph`): step 2 creates its vertices, step 18 its edges;
+* the hierarchy graph (:attr:`Design.HierarchyGraph <pyVHDLModel.Design.HierarchyGraph>`,
+  :ref:`STRUCT/HierarchyGraph`): step 17.
+
+An edge of the dependency graph points from the dependent vertex to the vertex it depends on, e.g. from an architecture
+to its entity. Its key-value-pair ``kind`` is a :class:`~pyVHDLModel.DependencyGraphEdgeKind`.
 
 .. _ANALYZE/DependencyAnalysis/CreateDependencyGraph:
 
 1. Create Dependency Graph
 ==========================
 
-Create unconnected vertices in the design's dependency graph for every VHDL library object and every design unit.
-
-The vertex's ``ID`` field is set to a unique identifying string. |br|
-The following patterns are used:
+:meth:`~pyVHDLModel.Design.CreateDependencyGraph` creates an unconnected vertex in the dependency graph for every
+library and every design unit (context, package, package body, entity, architecture, configuration). The vertex' ID is a
+unique string made of normalized identifiers:
 
 Libraries
-   The normalized library name: ``library``.
-Contexts
-   The normalized library and context name: ``library.context``.
-Entities
-   The normalized library and entity name: ``library.entity``.
-Architectures
-   The normalized library, entity and architecture name in parenthesis: ``library.entity(architecture)``.
-Packages
-   The normalized library and package name: ``library.package``.
+   The library name: ``library``.
+Contexts, Packages, Entities, Configurations
+   The library and design unit name: ``library.unit``.
 Package Bodies
-   The normalized library and package name: ``library.package(body)``.
+   The library and package name, followed by ``(body)``: ``library.package(body)``.
+Architectures
+   The library and entity name, followed by the architecture name in parenthesis: ``library.entity(architecture)``.
 
-The vertex's ``Value`` field references to the library or design unit object respectively.
-
-Each vertex has two attributes:
+The vertex' value references the library or design unit. Each vertex has two key-value-pairs:
 
 ``"kind"``
-   A kind attribute is set to an enumeration value of :py:class:`~pyVHDLModel.DependencyGraphVertexKind` representing
-   vertex kind (type).
+   The vertex kind, a :class:`~pyVHDLModel.DependencyGraphVertexKind`.
 ``"predefined"``
-   A predefined attribute is set to ``True``, if the library or design unit is a VHDL predefined language entity from
-   e.g. from ``std`` or ``ieee``.
+   ``True``, if the library's name is ``std`` or ``ieee`` (IEEE Std 1076-2008, 16), also if it was read from VHDL source
+   files.
 
-Lastly, every vertex is assigned to a :py:attr:``~pyVHDLModel.DesignUnit.DesignUnit._dependencyVertex`` field. Thus,
-there is a double reference from graph's vertex via ``Value`` to the DOM object as well as in reverse via
-``_dependencyVertex`` to the representing vertex.
+In return, the library or design unit references its vertex (:attr:`Library.DependencyVertex
+<pyVHDLModel.Library.DependencyVertex>`, :attr:`DesignUnit.DependencyVertex
+<pyVHDLModel.DesignUnit.DesignUnit.DependencyVertex>`).
+
+A package ``p`` with its package body in :file:`p.vhdl`, an entity ``e`` using it with its architecture ``rtl`` in
+:file:`e.vhdl`, both analyzed into the library ``lib``:
 
 .. code-block:: vhdl
 
-   predefinedLibraries = ("std", "ieee")
+   -- p.vhdl
+   package p is
+   end package;
 
-   for libraryIdentifier, library in self._libraries.items():
-     dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}", value=library, graph=self._dependencyGraph)
-     dependencyVertex["kind"] = DependencyGraphVertexKind.Library
-     dependencyVertex["predefined"] = libraryIdentifier in predefinedLibraries
-     library._dependencyVertex = dependencyVertex
+   package body p is
+   end package body;
 
-     for contextIdentifier, context in library._contexts.items():
-       dependencyVertex = Vertex(vertexID=f"{libraryIdentifier}.{contextIdentifier}", value=context, graph=self._dependencyGraph)
-       dependencyVertex["kind"] = DependencyGraphVertexKind.Context
-       dependencyVertex["predefined"] = context._library._normalizedIdentifier in predefinedLibraries
-       context._dependencyVertex = dependencyVertex
+   -- e.vhdl
+   use work.p.all;
 
+   entity e is
+   end entity;
+
+   architecture rtl of e is
+   begin
+   end architecture;
+
+The same as pyVHDLModel instances; the loop prints the vertices of the library ``lib``:
+
+.. code-block:: python
+
+   from pathlib                import Path
+
+   from pyTooling.Warning      import WarningCollector
+
+   from pyVHDLModel            import Design, Document
+   from pyVHDLModel.DesignUnit import Architecture, Entity, Package, PackageBody, UseClause
+   from pyVHDLModel.Name       import AllName, SelectedName, SimpleName
+   from pyVHDLModel.Symbol     import AllPackageMembersReferenceSymbol, EntitySymbol, PackageSymbol
+
+   packageDocument = Document(Path("p.vhdl"))
+   packageDocument.AddDesignUnit(Package("p"))
+   packageDocument.AddDesignUnit(PackageBody(PackageSymbol(SimpleName("p"))))
+   entityDocument = Document(Path("e.vhdl"))
+   entityDocument.AddDesignUnit(Entity("e", contextItems=[
+     UseClause([AllPackageMembersReferenceSymbol(AllName(SelectedName("p", SimpleName("work"))))])
+   ]))
+   entityDocument.AddDesignUnit(Architecture("rtl", EntitySymbol(SimpleName("e"))))
+
+   design =  Design("design")
+   design.LoadStdLibrary()
+   library = design.GetLibrary("lib")
+   design.AddDocument(entityDocument, library)
+   design.AddDocument(packageDocument, library)
+
+   with WarningCollector() as collector:
+     design.Analyze()
+
+   print(len(collector.Warnings))  # 0
+   for vertex in design.DependencyGraph.IterateVertices():
+     if vertex.ID.startswith("lib"):
+       print(f"{vertex.ID:11} {vertex['kind'].name:12} {vertex['predefined']}")
+
+   # lib         Library      False
+   # lib.p       Package      False
+   # lib.p(body) PackageBody  False
+   # lib.e       Entity       False
+   # lib.e(rtl)  Architecture False
 
 .. _ANALYZE/DependencyAnalysis/CreateCompileOrderGraph:
 
 2. Create Compile Order Graph
 =============================
 
+:meth:`~pyVHDLModel.Design.CreateCompileOrderGraph` creates a vertex in the dependency graph for every document. Its ID
+is the document's path, its value references the document, its key-value-pair ``"kind"`` is
+:data:`DependencyGraphVertexKind.Document <pyVHDLModel.DependencyGraphVertexKind.Document>`; it has no ``"predefined"``.
+Each document vertex is copied into the compile-order graph. The two vertices reference each other by the
+key-value-pairs ``"compileOrderVertex"`` (in the dependency graph) and ``"dependencyVertex"`` (in the compile-order
+graph); the document references both (:attr:`Document.CompileOrderVertex <pyVHDLModel.Document.CompileOrderVertex>`).
+
+For every design unit of a document, an edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.SourceFile` points from
+the design unit's vertex to the document's vertex. In the example above, the document vertices have the IDs ``e.vhdl``
+and ``p.vhdl``. The compile-order graph has no edges yet
+(:ref:`ANALYZE/DependencyAnalysis/ComputeCompileOrder`).
+
 .. _ANALYZE/DependencyAnalysis/IndexPackages:
 
 3. Index Packages
 =================
+
+:meth:`~pyVHDLModel.Design.IndexPackages` indexes the declared items of every package (:meth:`Package.IndexDeclaredItems
+<pyVHDLModel.DesignUnit.Package.IndexDeclaredItems>`): the generics and every declared item enter the package's
+namespace, and each declared item is added to the lookup table of its kind, e.g. a type to
+:attr:`~pyVHDLModel.Regions.ConcurrentDeclarationRegionMixin.Types`, a deferred constant to
+:attr:`Package.DeferredConstants <pyVHDLModel.DesignUnit.Package.DeferredConstants>`. A protected type body isn't added
+to the namespace: it completes its protected type. Indexing clears the lookup tables first, so indexing again yields the
+same lookup tables. An identifier declared twice in the package is reported as
+:exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 
 .. _ANALYZE/DependencyAnalysis/IndexEntities:
 
 4. Index Entities
 =================
 
-.. _ANALYZE/DependencyAnalysis/IndexArchitectures:
-
-5. Index Architectures
-======================
-
-.. _ANALYZE/DependencyAnalysis/LinkContexts:
-
-6. Link Contexts
-================
+:meth:`~pyVHDLModel.Design.IndexEntities` indexes every entity the same way
+(:meth:`Entity.IndexDeclaredItems <pyVHDLModel.DesignUnit.Entity.IndexDeclaredItems>`): its generics, ports and
+declared items share one declarative region. An identifier declared twice is reported as
+:exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 
 .. _ANALYZE/DependencyAnalysis/LinkArchitectures:
 
-7. Link Architectures
+5. Link Architectures
 =====================
+
+:meth:`~pyVHDLModel.Design.LinkArchitectures` links every architecture to its entity in the same library
+(:meth:`Library.LinkArchitectures <pyVHDLModel.Library.LinkArchitectures>`):
+
+* The entity lists the architecture (:attr:`Entity.Architectures <pyVHDLModel.DesignUnit.Entity.Architectures>`), the
+  architecture's entity symbol references the entity (:attr:`Architecture.Entity
+  <pyVHDLModel.DesignUnit.Architecture.Entity>`).
+* The architecture's namespace continues in the entity's namespace: an entity and its architecture form one declarative
+  region (IEEE Std 1076-2008, 12.1).
+* An edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.EntityImplementation` points from the architecture to the
+  entity.
+
+An architecture of an entity, which isn't in the library, raises an
+:exc:`~pyVHDLModel.Exception.ArchitectureEntityNotFoundError`; a second architecture of the same name raises an
+:exc:`~pyVHDLModel.Exception.ArchitectureExistsInLibraryError`.
+
+.. _ANALYZE/DependencyAnalysis/IndexArchitectures:
+
+6. Index Architectures
+======================
+
+:meth:`~pyVHDLModel.Design.IndexArchitectures` indexes every architecture (:meth:`Library.IndexArchitectures
+<pyVHDLModel.Library.IndexArchitectures>`):
+
+* its declared items (:meth:`Architecture.IndexDeclaredItems
+  <pyVHDLModel.DesignUnit.Architecture.IndexDeclaredItems>`),
+* its instantiations, block and generate statements, also the nested ones
+  (:meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IndexStatements`), which
+  :ref:`ANALYZE/DependencyAnalysis/LinkInstantiations` iterates,
+* the declared items of every declarative region nested in it, e.g. a block statement, a generate statement, a process
+  or a subprogram (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.IterateDeclarationRegions`), so a component
+  declared in a generate statement is found.
+
+The architecture is linked to its entity before: a declaration in the architecture, whose identifier the entity already
+declares, is reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`:
+
+.. code-block:: vhdl
+
+   entity e is
+     constant c : integer := 1;
+   end entity;
+
+   architecture rtl of e is
+     constant c : integer := 2;   -- 'c' is already declared in entity 'e'
+   begin
+   end architecture;
+
+The same as pyVHDLModel instances:
+
+.. code-block:: python
+
+   from pathlib                import Path
+
+   from pyTooling.Warning      import WarningCollector
+
+   from pyVHDLModel            import Design, Document
+   from pyVHDLModel.DesignUnit import Architecture, Entity
+   from pyVHDLModel.Expression import IntegerLiteral
+   from pyVHDLModel.Name       import SimpleName
+   from pyVHDLModel.Object     import Constant
+   from pyVHDLModel.Symbol     import EntitySymbol, SimpleSubtypeSymbol
+
+   document = Document(Path("e.vhdl"))
+   document.AddDesignUnit(Entity("e", declaredItems=[
+     Constant(["c"], SimpleSubtypeSymbol(SimpleName("integer")), IntegerLiteral(1))
+   ]))
+   document.AddDesignUnit(Architecture("rtl", EntitySymbol(SimpleName("e")), declaredItems=[
+     Constant(["c"], SimpleSubtypeSymbol(SimpleName("integer")), IntegerLiteral(2))
+   ]))
+
+   design = Design("design")
+   design.LoadStdLibrary()
+   design.AddDocument(document, design.GetLibrary("lib"))
+
+   with WarningCollector() as collector:
+     design.Analyze()
+
+   warning = collector.Warnings[0]
+   print(len(collector.Warnings))        # 1
+   print(warning.__class__.__name__)     # DuplicateDeclarationWarning
+   print(warning)                        # Identifier 'c' is already used for a declaration in 'e'.
 
 .. _ANALYZE/DependencyAnalysis/LinkPackageBodies:
 
-8. Link Package Bodies
+7. Link Package Bodies
 ======================
+
+:meth:`~pyVHDLModel.Design.LinkPackageBodies` links every package body to its package in the same library
+(:meth:`Library.LinkPackageBodies <pyVHDLModel.Library.LinkPackageBodies>`):
+
+* The package references the package body (:attr:`Package.PackageBody <pyVHDLModel.DesignUnit.Package.PackageBody>`),
+  the package body's package symbol references the package (:attr:`PackageBody.Package
+  <pyVHDLModel.DesignUnit.PackageBody.Package>`).
+* The package body's namespace continues in the package's namespace: they form one declarative region.
+* An edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.PackageImplementation` points from the package body to the
+  package.
+
+A package body of a package, which isn't in the library, raises a
+:exc:`~pyVHDLModel.Exception.PackageBodyPackageNotFoundError`. A second package body of a package replaces the first one
+and is reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+
+.. _ANALYZE/DependencyAnalysis/IndexPackageBodies:
+
+8. Index Package Bodies
+=======================
+
+:meth:`~pyVHDLModel.Design.IndexPackageBodies` indexes the declared items of every package body
+(:meth:`PackageBody.IndexDeclaredItems <pyVHDLModel.DesignUnit.PackageBody.IndexDeclaredItems>`). As for an
+architecture, the package body is linked before: a declaration, whose identifier the package already declares, is
+reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+
+.. _ANALYZE/DependencyAnalysis/LinkDeferredConstants:
+
+9. Link Deferred Constants
+==========================
+
+:meth:`~pyVHDLModel.Design.LinkDeferredConstants` links the deferred constants of every package to their full
+declarations in the package body (IEEE Std 1076-2008, 4.8; :meth:`PackageBody.LinkDeclaredItemsToPackage
+<pyVHDLModel.DesignUnit.PackageBody.LinkDeclaredItemsToPackage>`): a deferred constant references the constant
+declaration of its identifier (:attr:`DeferredConstant.ConstantReference
+<pyVHDLModel.Object.DeferredConstant.ConstantReference>`).
+
+* A deferred constant without full declaration, also one of a package without package body, is reported as
+  :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`, once per identifier.
+* A deferred constant ``a, b``, whose identifiers are completed by two constant declarations, isn't linked; it's
+  reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+
+.. _ANALYZE/DependencyAnalysis/LinkPackageInstances:
+
+10. Link Package Instances
+==========================
+
+:meth:`~pyVHDLModel.Design.LinkPackageInstances` links every package instantiation to its uninstantiated package
+(:meth:`Library.LinkPackageInstances <pyVHDLModel.Library.LinkPackageInstances>`): the package instantiations, which are
+library units, and those declared in a declarative region of a design unit, e.g. in an architecture, a process or a
+subprogram.
+
+* The name of the uninstantiated package is resolved in the library its prefix names (``work`` is the package
+  instantiation's library). The package instantiation's package symbol references the package
+  (:attr:`PackageInstantiation.PackageReference <pyVHDLModel.Instantiation.PackageInstantiation.PackageReference>`).
+* An edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.PackageInstantiation` points from the package
+  instantiation (a declared one: from its design unit) to the uninstantiated package, and a second one to its package
+  body, if it has one: the package body is analyzed before the package instantiation.
+* The package instantiation copies the declarations depending on a generic
+  (:meth:`PackageInstantiation.Instantiate <pyVHDLModel.Instantiation.PackageInstantiation.Instantiate>`,
+  :ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`). The generic map aspect is resolved later
+  (:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps`).
+
+A library, which isn't in the design, raises a :exc:`~pyVHDLModel.Exception.PackageInstantiationLibraryNotFoundError`; a
+library name, which isn't visible, a :exc:`~pyVHDLModel.Exception.PackageInstantiationLibraryNotVisibleError`; a
+package, which isn't in the library, a :exc:`~pyVHDLModel.Exception.PackageNotFoundError`; a package without generics a
+:exc:`~pyVHDLModel.Exception.NotAGenericPackageError`.
+
+.. _ANALYZE/DependencyAnalysis/LinkContexts:
+
+11. Link Contexts
+=================
+
+:meth:`~pyVHDLModel.Design.LinkContexts` links the context clauses of every context declaration (IEEE Std 1076-2008,
+13.3) in two passes:
+
+1. The library clauses of all contexts: a library symbol references its library, the context lists it in its referenced
+   libraries (:attr:`DesignUnit.ReferencedLibraries <pyVHDLModel.DesignUnit.DesignUnit.ReferencedLibraries>`, the
+   context's own library too), and an edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.LibraryClause` points
+   from the context to the library. A library, which isn't in the design, raises a
+   :exc:`~pyVHDLModel.Exception.ReferencedLibraryNotExistingError`.
+2. The use clauses of all contexts, linked as described in :ref:`ANALYZE/DependencyAnalysis/LinkPackageReferences`: the
+   declarations they make potentially visible are imported into the context's namespace. The design units referencing
+   the context import them from there (:ref:`ANALYZE/DependencyAnalysis/LinkContextReferences`).
 
 .. _ANALYZE/DependencyAnalysis/LinkLibraryReferences:
 
-9. Link Library References
-==========================
+12. Link Library References
+===========================
+
+:meth:`~pyVHDLModel.Design.LinkLibraryReferences` links the library clauses of every design unit with a context clause
+(all design units except contexts) and fills its referenced libraries (:attr:`DesignUnit.ReferencedLibraries
+<pyVHDLModel.DesignUnit.DesignUnit.ReferencedLibraries>`):
+
+* A primary unit references the library ``std`` and its own library implicitly (IEEE Std 1076-2008, 13.2), each with an
+  edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.LibraryClause`. A design without library ``std`` raises a
+  :exc:`~pyVHDLModel.Exception.LibraryNotFoundError`.
+* A secondary unit inherits the referenced libraries of its primary unit, without edges.
+* Each library symbol of a library clause references its library, with an edge of kind
+  :data:`~pyVHDLModel.DependencyGraphEdgeKind.LibraryClause` (its value: the library clause); ``library work;`` is
+  skipped. A library, which isn't in the design, raises a
+  :exc:`~pyVHDLModel.Exception.LibraryClauseLibraryNotFoundError`.
 
 .. _ANALYZE/DependencyAnalysis/LinkPackageReferences:
 
-10. Link Package References
+13. Link Package References
 ===========================
+
+:meth:`~pyVHDLModel.Design.LinkPackageReferences` links the use clauses of every design unit with a context clause and
+imports the declarations they make potentially visible (IEEE Std 1076-2008, 12.4):
+
+1. A primary unit uses ``std.standard.all`` implicitly (13.2): it references the package, an edge of kind
+   :data:`~pyVHDLModel.DependencyGraphEdgeKind.UseClause` points to it, and all its declarations are imported into the
+   design unit's namespace. A secondary unit inherits the referenced packages of its primary unit
+   (:attr:`DesignUnit.ReferencedPackages <pyVHDLModel.DesignUnit.DesignUnit.ReferencedPackages>`).
+2. The use clauses of the context clause are imported into the design unit's namespace.
+3. The uninstantiated package of every interface package in the design unit's generic clause is linked, with an edge of
+   kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.PackageInstantiation`.
+4. The use clauses in the declarative part of the design unit and of every declarative region nested in it, e.g. a
+   process, a subprogram or a block statement, are imported into the namespace of their region.
+
+Each symbol of a use clause references what it names (:attr:`Symbol.Reference <pyVHDLModel.Symbol.Symbol.Reference>`)
+and imports it into the namespace with the use clause as its origin:
+
+``use lib.pkg.all;``
+   Every declaration of the package, including the enumeration literals and physical units of its types
+   (:meth:`Package.IterateDeclarations <pyVHDLModel.DesignUnit.Package.IterateDeclarations>`).
+``use lib.pkg.item;``
+   Every declaration of the package named ``item``, e.g. all overloads of a subprogram
+   (:meth:`Package.IterateMemberDeclarations <pyVHDLModel.DesignUnit.Package.IterateMemberDeclarations>`), and the
+   enumeration literals and physical units of a type.
+``use lib.pkg;``
+   The package itself; a later ``use pkg.all;`` names the directly visible package.
+``use work.all;``, ``use lib.unit;``
+   The primary units of the library, or the primary unit ``unit``, which isn't a package.
+``use pkg.item;``, ``use pkg.all;``
+   With a prefix ``pkg``, which is a visible package or interface package, not a library: its declarations.
+
+A package named with its library adds an edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.UseClause` (its value:
+the use clause) from the design unit to the package. A library name, which isn't visible
+(:meth:`~pyVHDLModel.DesignUnit.DesignUnit.IsLibraryVisible`), raises a
+:exc:`~pyVHDLModel.Exception.UseClauseLibraryNotVisibleError`, a package, which isn't in its library, a
+:exc:`~pyVHDLModel.Exception.PackageNotFoundError`. A name, which the package or library doesn't declare, a prefix,
+which isn't a visible package, an uninstantiated generic package, and an interface package, whose uninstantiated package
+isn't found or isn't a generic package, are reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
 
 .. _ANALYZE/DependencyAnalysis/LinkContextReferences:
 
-11. Link Context References
+14. Link Context References
 ===========================
+
+:meth:`~pyVHDLModel.Design.LinkContextReferences` links the context references of every design unit, also of a
+context referencing another context:
+
+1. Each context symbol references its context, the design unit lists it in its referenced contexts
+   (:attr:`DesignUnit.ReferencedContexts <pyVHDLModel.DesignUnit.DesignUnit.ReferencedContexts>`), and an edge of kind
+   :data:`~pyVHDLModel.DependencyGraphEdgeKind.ContextReference` (its value: the context reference) points from the
+   design unit to the context. A library name, which isn't visible, raises a
+   :exc:`~pyVHDLModel.Exception.ContextReferenceLibraryNotVisibleError`, a context, which isn't in its library, a
+   :exc:`~pyVHDLModel.Exception.ContextNotFoundError`.
+2. The contexts are iterated in topological order of the dependency graph: a design unit referencing a context gets the
+   context's referenced libraries and packages.
+3. Each design unit imports the declarations, which :ref:`ANALYZE/DependencyAnalysis/LinkContexts` imported into the
+   namespaces of its referenced contexts and of the contexts these reference.
 
 .. _ANALYZE/DependencyAnalysis/LinkComponents:
 
-12. Link Components
+15. Link Components
 ===================
+
+:meth:`~pyVHDLModel.Design.LinkComponents` links every component declaration of a package or an architecture, also one
+declared in a block or generate statement, to the entity of the same name in the design unit's library
+(:attr:`Component.Entity <pyVHDLModel.DesignUnit.Component.Entity>`). A component without such an entity is a blackbox
+(:attr:`Component.IsBlackbox <pyVHDLModel.DesignUnit.Component.IsBlackbox>`), if it allows blackboxes; otherwise it
+raises a :exc:`~pyVHDLModel.Exception.ComponentEntityNotFoundError`. This step adds no edges: a component has no vertex.
 
 .. _ANALYZE/DependencyAnalysis/LinkInstantiations:
 
-13. Link Instantiations
+16. Link Instantiations
 =======================
+
+:meth:`~pyVHDLModel.Design.LinkInstantiations` links the instantiations of every architecture, also those nested in
+block and generate statements (:meth:`~pyVHDLModel.Concurrent.ConcurrentStatementsMixin.IterateInstantiations`):
+
+Entity instantiation ``entity lib.e``
+   The library prefix is resolved (``work`` is the architecture's library, another library name must be visible), the
+   entity symbol references the entity of the library, and an edge of kind
+   :data:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation` (its value: the instantiation) points from the
+   architecture to the entity. A library name, which isn't visible, raises an
+   :exc:`~pyVHDLModel.Exception.EntityInstantiationLibraryNotVisibleError`, a library, which isn't in the design, an
+   :exc:`~pyVHDLModel.Exception.EntityInstantiationLibraryNotFoundError`, an entity, which isn't in the library, an
+   :exc:`~pyVHDLModel.Exception.InstantiatedEntityNotFoundError`.
+Entity instantiation ``entity e``
+   The entity name is looked up at the instantiation, where it must be directly visible, e.g. by ``use work.all;``; the
+   entity symbol references the entity, with the same edge. A name, which isn't visible or doesn't denote an entity, is
+   reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+Component instantiation
+   The component name is looked up in the namespace of the instantiation's region; the component symbol references the
+   component. An edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` points from the
+   architecture to the component's entity; a blackbox is reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`
+   instead. A name, which isn't directly visible, raises an :exc:`~pyVHDLModel.Namespace.ExtendedKeyError`, a name,
+   which doesn't denote a component, a :exc:`TypeError`.
+Configuration instantiation
+   Not linked yet; reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
 
 .. _ANALYZE/DependencyAnalysis/CreateHierarchyGraph:
 
-14. Create Hierarchy Graph
+17. Create Hierarchy Graph
 ==========================
+
+:meth:`~pyVHDLModel.Design.CreateHierarchyGraph` copies the entity and architecture vertices of the dependency graph
+into the hierarchy graph. The two vertices reference each other by the key-value-pairs ``"hierarchyVertex"`` (in the
+dependency graph) and ``"dependencyVertex"`` (in the hierarchy graph); the design unit references its hierarchy vertex
+(:attr:`DesignUnit.HierarchyVertex <pyVHDLModel.DesignUnit.DesignUnit.HierarchyVertex>`). The edges point downwards in
+the hierarchy:
+
+* An :data:`~pyVHDLModel.DependencyGraphEdgeKind.EntityImplementation` edge of the dependency graph becomes an edge from
+  the entity to the architecture.
+* An entity or component instantiation edge becomes an edge from the architecture to the instantiated entity; several
+  instantiations of the same entity in an architecture become one edge.
+
+The only root of the hierarchy graph is the design's top-level (:attr:`Design.TopLevel <pyVHDLModel.Design.TopLevel>`);
+with several roots, the top-level raises an :exc:`~pyVHDLModel.Exception.AmbiguousTopLevelError`.
 
 .. _ANALYZE/DependencyAnalysis/ComputeCompileOrder:
 
-15. Compute Compile Order
+18. Compute Compile Order
 =========================
+
+:meth:`~pyVHDLModel.Design.ComputeCompileOrder` adds the edges of the compile-order graph. Every edge of the dependency
+graph, which makes a design unit depend on another design unit (an implementation, an instantiation, a use clause or a
+context reference), becomes an edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.CompileOrder` from the document
+of the dependent design unit to the document of the other one: in the compile-order graph and between the two document
+vertices of the dependency graph. An edge within one document and a second edge between the same documents are skipped;
+so is an edge to a design unit of a predefined library built by pyVHDLModel
+(:attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`), which has no document. A library ``std`` or ``ieee``
+read from VHDL source files is ordered like any other library.
+
+:meth:`Design.IterateDocumentsInCompileOrder <pyVHDLModel.Design.IterateDocumentsInCompileOrder>` iterates the documents
+in compile order; documents without dependencies between them may be compiled in any order. In the example of
+:ref:`ANALYZE/DependencyAnalysis/CreateDependencyGraph`, the use clause of ``e`` makes :file:`e.vhdl` depend on
+:file:`p.vhdl`, although :file:`e.vhdl` was added first:
+
+.. code-block:: python
+
+   print([document.Path.name for document in design.IterateDocumentsInCompileOrder()])  # ['p.vhdl', 'e.vhdl']
 
 
 .. _ANALYZE/ObjectAnalysis:
@@ -147,7 +532,9 @@ Object Analysis
 ***************
 
 :meth:`Design.AnalyzeObjects <pyVHDLModel.Design.AnalyzeObjects>` runs after the dependency analysis, which linked the
-use clauses and computed the compile order.
+use clauses and computed the compile order. It runs the four steps below in this order. Each step visits the design
+units of the predefined libraries (:attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`) first, then the
+design units of all documents in compile order, so a package is resolved before its users.
 
 .. _ANALYZE/ObjectAnalysis/ResolveTypeMarks:
 
@@ -673,15 +1060,58 @@ expression naming it is resolved.
 A shared declaration is one declaration in all instances of a package: two use clauses importing ``bits`` from two
 instances import the same declaration, which is no conflict in the model, while VHDL declares one type per instance.
 
+.. _ANALYZE/ObjectAnalysis/IndexImplicitOperations:
 
-.. _ANALYZE/LoopControlStatements:
+2. Index Implicit Operations
+============================
 
-Loop Control Statements
-***********************
+:meth:`Design.IndexImplicitOperations <pyVHDLModel.Design.IndexImplicitOperations>` creates the implicit operations of
+every full type (IEEE Std 1076-2008, 5 and 9.2; :attr:`FullType.ImplicitOperations
+<pyVHDLModel.Type.FullType.ImplicitOperations>`) and adds them to the namespace of the region declaring the type. It
+runs after :ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks`: the operations of an array type depend on its element type.
+The implicit operations of a type imported by a use clause are imported with it. A design without library ``std`` raises
+a :exc:`~pyVHDLModel.Exception.LibraryNotFoundError`.
 
-:meth:`Design.AnalyzeStatements <pyVHDLModel.Design.AnalyzeStatements>` runs last; its first step
-:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>` links each next
-and exit statement of a process or subprogram to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12;
+.. _ANALYZE/ObjectAnalysis/ResolveAliasSignatures:
+
+3. Resolve Alias Signatures
+===========================
+
+:meth:`Design.ResolveAliasSignatures <pyVHDLModel.Design.ResolveAliasSignatures>` resolves the name of every alias with
+a signature to the overload of the same parameter and result type profile (:meth:`Alias.ResolveSignature
+<pyVHDLModel.Declaration.Alias.ResolveSignature>`). It runs after :ref:`ANALYZE/ObjectAnalysis/IndexImplicitOperations`:
+an alias may denote an implicit operation. A name, which can't be resolved, and a signature, which no overload matches,
+are reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+
+.. _ANALYZE/ObjectAnalysis/ResolveResolutionFunctions:
+
+4. Resolve Resolution Functions
+===============================
+
+:meth:`Design.ResolveResolutionFunctions <pyVHDLModel.Design.ResolveResolutionFunctions>` resolves the resolution
+indications of all subtype indications (IEEE Std 1076-2008, 4.6;
+:meth:`SubtypeSymbol.ResolveResolutionFunctions <pyVHDLModel.Symbol.SubtypeSymbol.ResolveResolutionFunctions>`): a
+resolution function name references the first function of its name visible at the declaration, which resolves the
+base type of the subtype indication (:meth:`Function.IsResolutionFunctionOf
+<pyVHDLModel.Subprogram.Function.IsResolutionFunctionOf>`), e.g. the implicit ``maximum`` of ``integer_vector`` or an
+alias of a function; an array element resolution resolves the element type, a record resolution each named record
+element's type. A name, which can't be resolved, is reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+
+
+.. _ANALYZE/StatementAnalysis:
+
+Statement Analysis
+******************
+
+:meth:`Design.AnalyzeStatements <pyVHDLModel.Design.AnalyzeStatements>` runs last, after the object analysis.
+
+.. _ANALYZE/StatementAnalysis/LinkLoopControlStatements:
+
+1. Link Loop Control Statements
+===============================
+
+:meth:`Design.LinkLoopControlStatements <pyVHDLModel.Design.LinkLoopControlStatements>` links each next and exit
+statement of a process or subprogram to the loop statement it controls (IEEE Std 1076-2008, 10.11 and 10.12;
 :data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>`):
 
 .. code-block:: VHDL

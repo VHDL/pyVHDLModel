@@ -1795,6 +1795,9 @@ Version 0.14.4
    .. rubric:: Breaking Changes
 
    * Python 3.6 is no longer supported.
+
+   .. rubric:: Changes
+
    * pyTooling 2.1 is required.
 
    .. rubric:: Documentation

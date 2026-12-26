@@ -3,11 +3,12 @@
 Getting Started
 ###############
 
-*pyVHDLModel* is a VHDL language model without any parser. There are currently two parsers available that can serve as a
-frontend to pyVHDLModel. These parsers can generate a VHDL language model instance from VHDL source files:
+*pyVHDLModel* is a VHDL language model without any parser. There are currently three parsers available that can serve as
+a frontend to pyVHDLModel. These parsers can generate a VHDL language model instance from VHDL source files:
 
 * pyVHDLParser (currently broken)
 * GHDL
+* pyVHDLModelTreesitter (early development)
 
 .. toctree::
    :hidden:
@@ -145,3 +146,73 @@ The following example reads VHDL files and analyzes the design:
       design.DependencyGraph
       design.HierarchyGraph
       design.CompileOrderGraph
+
+
+.. _GETTINGSTARTED/pyVHDLModelTreesitterAsParser:
+
+pyVHDLModelTreesitter as Parser
+*******************************
+
+`pyVHDLModelTreesitter <https://gitlab.com/dawalters/pyVHDLModelTreesitter>`__ implements pyVHDLModel's API based on the
+grammar `tree-sitter-vhdl <https://github.com/jpt13653903/tree-sitter-vhdl>`__. It's a Python package on
+`PyPI <https://pypi.org/project/pyVHDLModelTreesitter/>`__, which doesn't need GHDL.
+
+The project is in early development and implements a part of pyVHDLModel's classes only, see its
+`implementation status
+<https://gitlab.com/dawalters/pyVHDLModelTreesitter/-/blob/develop/docs/IMPLEMENTATION_STATUS.md>`__.
+
+.. attention::
+
+   pyVHDLModelTreesitter supports pyVHDLModel up to v0.39: release 0.12.1 (30.10.2026, the latest release when checked
+   in December 2026) requires ``pyVHDLModel >= 0.38.0, <= 0.39.0`` and ``pyTooling <= 8.19.0``.
+
+   * PIP installs pyVHDLModel 0.39.0, so features of later versions aren't available.
+   * It can't be used together with a later version of pyVHDLModel or with a current pyGHDL (e.g. pyGHDL 6.1.0 requires
+     ``pyVHDLModel ~= 0.44.0``) in the same Python environment. Use a virtual environment of its own.
+
+
+.. _GETTINGSTARTED/pyVHDLModelTreesitterAsParser/Installation:
+
+Installation
+============
+
+.. tab-set::
+
+   .. tab-item:: Linux/macOS
+      :sync: Linux
+
+      .. code-block:: bash
+
+         # Create and activate a virtual environment
+         python3 -m venv treesitter-venv
+         source treesitter-venv/bin/activate
+
+         # Install pyVHDLModelTreesitter with pyVHDLModel
+         python3 -m pip install pyVHDLModelTreesitter
+
+   .. tab-item:: Windows
+      :sync: Windows
+
+      .. code-block:: powershell
+
+         # Create and activate a virtual environment
+         py -m venv treesitter-venv
+         .\treesitter-venv\Scripts\Activate.ps1
+
+         # Install pyVHDLModelTreesitter with pyVHDLModel
+         python -m pip install pyVHDLModelTreesitter
+
+
+.. _GETTINGSTARTED/pyVHDLModelTreesitterAsParser/Example:
+
+Example
+=======
+
+The following example parses a VHDL file. The class ``pyVHDLModelTreesitter.Document`` is derived from
+:class:`pyVHDLModel.Document`.
+
+.. code-block:: Python
+
+   import pyVHDLModelTreesitter
+
+   document = pyVHDLModelTreesitter.Document.from_file("path/to/file.vhd")

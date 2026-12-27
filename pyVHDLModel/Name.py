@@ -375,7 +375,10 @@ class Name(ModelEntity):
 
 		if self._DENOTES_OBJECT:
 			return entity.BaseType
-		elif isinstance(entity, (Obj, RecordTypeElement, Alias)) and (subtype := entity._subtype._reference) is not None:
+		elif (
+			isinstance(entity, (Obj, RecordTypeElement, Alias))
+			and (subtype := entity.EffectiveSubtype._reference) is not None
+		):
 			return subtype.BaseType
 
 		return None
@@ -1330,7 +1333,7 @@ class AttributeName(Name):
 				return None
 
 			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
-				prefixType = prefix._subtype._reference
+				prefixType = prefix.EffectiveSubtype._reference
 			elif isinstance(prefix, BaseType):
 				prefixType = prefix
 			else:
@@ -1383,7 +1386,7 @@ class AttributeName(Name):
 					place=place,
 					namespaces=(region._namespace, )
 				))
-			elif (subtype := prefix._subtype._reference) is None:
+			elif (subtype := prefix.EffectiveSubtype._reference) is None:
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
 					f"Subtype of prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't resolved.",
 					symbol=symbol,
@@ -1398,7 +1401,7 @@ class AttributeName(Name):
 			or attribute is PredefinedAttribute.DesignatedSubtype
 		):
 			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
-				prefixType = prefix._subtype._reference
+				prefixType = prefix.EffectiveSubtype._reference
 			elif isinstance(prefix, BaseType):
 				prefixType = prefix
 			else:

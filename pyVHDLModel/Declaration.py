@@ -637,6 +637,20 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		return self._subtype
 
 	@readonly
+	def EffectiveSubtype(self) -> Nullable[SubtypeSymbol]:
+		"""
+		Read-only property to access the subtype of this alias: its subtype indication (:attr:`_subtype`).
+
+		.. seealso::
+
+		   :attr:`Obj.EffectiveSubtype <pyVHDLModel.Object.Obj.EffectiveSubtype>`
+		      |rarr| The subtype of an object, also if it isn't given by a subtype indication.
+
+		:returns: The subtype, or ``None`` if not set.
+		"""
+		return self._subtype
+
+	@readonly
 	def Signature(self) -> Nullable[SubprogramSignature]:
 		"""
 		Read-only property to access the signature selecting an overload of the aliased subprogram (:attr:`_signature`).

@@ -2053,6 +2053,20 @@ class RecordTypeElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityM
 		"""
 		return self._subtype
 
+	@readonly
+	def EffectiveSubtype(self) -> Symbol:
+		"""
+		Read-only property to access the subtype of this record element: its subtype indication (:attr:`_subtype`).
+
+		.. seealso::
+
+		   :attr:`Obj.EffectiveSubtype <pyVHDLModel.Object.Obj.EffectiveSubtype>`
+		      |rarr| The subtype of an object, also if it isn't given by a subtype indication.
+
+		:returns: The subtype.
+		"""
+		return self._subtype
+
 	def DenoteBy(
 		self,
 		name:   Name,

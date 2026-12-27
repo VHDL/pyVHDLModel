@@ -1681,7 +1681,7 @@ class MethodMixin(metaclass=ExtendedType, mixin=True):
 	   * :class:`Function method body <pyVHDLModel.Subprogram.FunctionMethodBody>`
 	"""
 
-	_protectedType: ProtectedType  #: Reference to the protected type this method belongs to.
+	_protectedType: Nullable[ProtectedType]  #: Reference to the protected type this method belongs to.
 
 	def __init__(self, protectedType: Nullable[ProtectedType] = None) -> None:
 		"""
@@ -1690,17 +1690,26 @@ class MethodMixin(metaclass=ExtendedType, mixin=True):
 		:param protectedType: Optional, reference to the protected type this method belongs to. Default: ``None``.
 		"""
 		self._protectedType = protectedType
-		if protectedType is not None:
-			protectedType.Parent = self
 
 	@readonly
-	def ProtectedType(self) -> ProtectedType:
+	def ProtectedType(self) -> Nullable[ProtectedType]:
 		"""
 		Read-only property to access the protected type (:attr:`_protectedType`).
 
-		:returns: The protected type.
+		A protected type declaring a method is set as the method's protected type; removing the method clears it.
+
+		:returns: The protected type, or ``None`` if not set.
 		"""
 		return self._protectedType
+
+	def _ConnectProtectedType(self, parent: Nullable[ModelEntity]) -> None:
+		"""
+		Set the protected type of this method to the method's parent, if it's a protected type.
+
+		:param parent: The parent of this method.
+		"""
+		if isinstance(parent, ProtectedType):
+			self._protectedType = parent
 
 
 @export
@@ -1751,6 +1760,12 @@ class ProcedureMethod(ProcedureDeclaration, MethodMixin):
 			parameterGroups
 		)
 		MethodMixin.__init__(self, protectedType)
+		self._ConnectProtectedType(parent)
+
+	@ProcedureDeclaration.Parent.setter
+	def Parent(self, parent: ModelEntity) -> None:
+		ProcedureDeclaration.Parent.fset(self, parent)
+		self._ConnectProtectedType(parent)
 
 
 @export
@@ -1807,6 +1822,12 @@ class FunctionMethod(FunctionDeclaration, MethodMixin):
 			parameterGroups
 		)
 		MethodMixin.__init__(self, protectedType)
+		self._ConnectProtectedType(parent)
+
+	@FunctionDeclaration.Parent.setter
+	def Parent(self, parent: ModelEntity) -> None:
+		FunctionDeclaration.Parent.fset(self, parent)
+		self._ConnectProtectedType(parent)
 
 
 @export

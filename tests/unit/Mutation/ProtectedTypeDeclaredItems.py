@@ -32,12 +32,13 @@
 Mutation tests for the declared items of protected type declarations
 (:class:`~pyVHDLModel.Regions.ProtectedTypeDeclarationRegionMixin`).
 """
-from pyTooling.Testing     import Testcase
+from pyTooling.Testing      import Testcase
 
-from pyVHDLModel.Exception import AlreadyInDesignError, NotAChildError
-from pyVHDLModel.Type      import ProtectedType
+from pyVHDLModel.Exception  import AlreadyInDesignError, NotAChildError
+from pyVHDLModel.Subprogram import ProcedureMethod
+from pyVHDLModel.Type       import ProtectedType
 
-from tests.unit.Mutation   import _constant, _function, _procedure
+from tests.unit.Mutation    import _constant, _function, _procedure
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -126,6 +127,20 @@ class ProtectedTypeDeclaredItems(Testcase):
 		self.assertIsNone(procedure.Parent)
 		self.assertDictEqual({}, protectedType.Procedures)
 		self.assertDictEqual({"get": function}, protectedType._namespace._elements)
+
+	def test_Method(self) -> None:
+		method = ProcedureMethod("increment")
+		first =  ProtectedType("counter1")
+		second = ProtectedType("counter2")
+
+		first.AddDeclaredItem(method)
+		self.assertIs(first, method.ProtectedType)
+
+		first.RemoveDeclaredItem(method)
+		self.assertIsNone(method.ProtectedType)
+
+		second.InsertDeclaredItem(0, method)
+		self.assertIs(second, method.ProtectedType)
 
 	def test_Remove_NotAChild(self) -> None:
 		protectedType = ProtectedType("counter")

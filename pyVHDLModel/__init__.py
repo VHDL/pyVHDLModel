@@ -89,7 +89,8 @@ from pyVHDLModel.Exception     import VHDLModelException, LibraryExistsInDesignE
                                       CompileOrderCycleError
 from pyVHDLModel.Warning       import NotImplementedWarning, BlackboxWarning, DuplicateDeclarationWarning, \
                                       UnresolvedNameWarning, VHDLVersionWarning, LoopControlWarning, \
-                                      DeferredConstantWarning, CompileOrderCycleWarning, DesignUnitCycleWarning
+                                      DeferredConstantWarning, CompileOrderCycleWarning, DesignUnitCycleWarning, \
+                                      DesignUnitOrderWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin
 from pyVHDLModel.Name          import AllName
 from pyVHDLModel.Namespace     import Namespace
@@ -1524,6 +1525,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
+		:raises UnhandledCriticalWarningError: If a design unit references a primary unit declared after it in the same
+		                                       document, and no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`.
 		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
 		                                       loop statement, or a next or exit statement without loop label isn't
 		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
@@ -1736,6 +1740,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
+		:raises UnhandledCriticalWarningError: If a design unit references a primary unit declared after it in the same
+		                                       document, and no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`.
 		"""
 		self.CreateDependencyGraph()
 		self.CreateCompileOrderGraph()
@@ -3411,6 +3418,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   them have no edges; they may be compiled in any order.
 		8. Report each cycle of documents as :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`, each cycle of design
 		   units as :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
+		9. Report each design unit referencing primary units declared after it in the same document as
+		   :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`, unless they depend on each other in a cycle.
 
 		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
@@ -3418,6 +3427,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
+		:raises UnhandledCriticalWarningError: If a design unit references a primary unit declared after it in the same
+		                                       document, and no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`.
 		"""
 		def predicate(edge: Edge) -> bool:
 			"""
@@ -3433,7 +3445,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				DependencyGraphEdgeKind.ContextReference in edge["kind"]
 			)
 
+		sameDocument = []
 		for edge in self._dependencyGraph.IterateEdges(predicate=predicate):
+			sourceUnit =      edge.Source.Value
 			destinationUnit = edge.Destination.Value
 			if isinstance(destinationUnit, Component):
 				destinationUnit = destinationUnit.GetAncestor(DesignUnit)
@@ -3441,7 +3455,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			if destinationUnit._parent.IsPredefined:
 				continue
 
-			sourceDocument:      Document = edge.Source.Value.Document
+			sourceDocument:      Document = sourceUnit.Document
 			destinationDocument: Document = destinationUnit.Document
 
 			sourceVertex =      sourceDocument._compileOrderVertex
@@ -3449,6 +3463,9 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 			# Don't add self-edges
 			if sourceVertex is destinationVertex:
+				if isinstance(destinationUnit, PrimaryUnit):
+					sameDocument.append((sourceUnit, destinationUnit))
+
 				continue
 			# Don't add parallel edges
 			elif sourceVertex.HasEdgeToDestination(destinationVertex):
@@ -3511,6 +3528,34 @@ class Design(ModelEntity, AllowBlackboxMixin):
 				designUnits=cycle
 			)
 			warning.add_note("A design unit is analyzed after the primary units it references (IEEE Std 1076-2008, 13.5).")
+			WarningCollector.Raise(warning)
+
+		cycleIndices = {designUnit: index for index, cycle in enumerate(designUnitCycles) for designUnit in cycle}
+		positions =    {}
+		for document in self._documents:
+			for designUnit in document._designUnits:
+				positions[designUnit] = len(positions)
+
+		laterUnits = {}
+		for designUnit, primaryUnit in sameDocument:
+			if positions[primaryUnit] <= positions[designUnit]:
+				continue
+			elif designUnit in cycleIndices and cycleIndices[designUnit] == cycleIndices.get(primaryUnit):
+				continue
+
+			laterUnits.setdefault(designUnit, set()).add(primaryUnit)
+
+		for designUnit in sorted(laterUnits, key=positions.__getitem__):
+			primaryUnits = tuple(sorted(laterUnits[designUnit], key=positions.__getitem__))
+			names =        ", ".join(f"{getTypeName(unit)} '{unit._identifier}'" for unit in primaryUnits)
+			warning =      DesignUnitOrderWarning(
+				f"{getTypeName(designUnit)} '{designUnit._identifier}' references {names} declared after it in document "
+				f"'{designUnit._document._path}'.",
+				designUnit=designUnit,
+				primaryUnits=primaryUnits
+			)
+			warning.add_note("Design units are analyzed in the order of their declaration (IEEE Std 1076-2008, 13.1, 13.5).")
+			warning.add_note("Declare the design unit after the design units it references.")
 			WarningCollector.Raise(warning)
 
 	def AnalyzeObjects(self) -> None:

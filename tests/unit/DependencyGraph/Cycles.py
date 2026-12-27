@@ -29,26 +29,31 @@
 # ==================================================================================================================== #
 #
 """
-Cycles in the compile order: documents or design units depending on each other.
+Cycles in the compile order: documents or design units depending on each other; design units declared too early.
 
 Documents depending on each other have no compile order, although their design units may have an order of analysis
 (IEEE Std 1076-2008, 13.5): GHDL fails analyzing such documents file by file, in either order, but analyzes their design
 units by ``ghdl -i`` and ``ghdl -m``. Design units depending on each other have no order of analysis at all.
 """
-from pathlib                import Path
+from pathlib                   import Path
 
-from pyTooling.Exceptions   import CycleError
-from pyTooling.Testing      import Testcase
-from pyTooling.Warning      import UnhandledCriticalWarningError, WarningCollector
+from pyTooling.Exceptions      import CycleError
+from pyTooling.Testing         import Testcase
+from pyTooling.Warning         import UnhandledCriticalWarningError, WarningCollector
 
-from pyVHDLModel            import Design, Document, VHDLModelException
-from pyVHDLModel.DesignUnit import Context, ContextReference, DesignUnit, Entity, Package, UseClause
-from pyVHDLModel.Exception  import CompileOrderCycleError
-from pyVHDLModel.Warning    import CompileOrderCycleWarning, DesignUnitCycleWarning
-from pyVHDLModel.Name       import AllName, SelectedName, SimpleName
-from pyVHDLModel.Symbol     import AllPackageMembersReferenceSymbol, ContextReferenceSymbol
+from pyVHDLModel               import Design, Document, VHDLModelException
+from pyVHDLModel.Association   import GenericAssociationItem
+from pyVHDLModel.DesignUnit    import Architecture, Context, ContextReference, DesignUnit, Entity, Package, \
+                                      PackageBody, UseClause
+from pyVHDLModel.Exception     import CompileOrderCycleError
+from pyVHDLModel.Instantiation import PackageInstantiation
+from pyVHDLModel.Interface     import GenericTypeInterfaceItem
+from pyVHDLModel.Name          import AllName, SelectedName, SimpleName
+from pyVHDLModel.Symbol        import AllPackageMembersReferenceSymbol, ContextReferenceSymbol, \
+                                      PackageReferenceSymbol, PackageSymbol
+from pyVHDLModel.Warning       import CompileOrderCycleWarning, DesignUnitCycleWarning, DesignUnitOrderWarning
 
-from tests.unit             import _warningsOfType
+from tests.unit                import _entitySymbol, _subtypeSymbol, _warningsOfType
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -150,8 +155,8 @@ class DocumentCycles(Testcase):
 		self.assertListEqual([(a, b), (c, d)], [warning.Documents for warning in warnings])
 
 	def test_SelfDependency(self) -> None:
-		"""An entity using a package declared after it in the same document: no cycle, the package is analyzed first."""
-		design = _design(_document("s.vhdl", Entity("E3", _use("R")), Package("R")))
+		"""An entity using a package declared before it in the same document: no cycle."""
+		design = _design(_document("s.vhdl", Package("R"), Entity("E3", _use("R"))))
 
 		warnings = _analyze(design)
 
@@ -242,6 +247,131 @@ class DesignUnitCycles(Testcase):
 			[(c1, c2)],
 			[warning.DesignUnits for warning in _warningsOfType(warnings, DesignUnitCycleWarning)]
 		)
+
+
+class DesignUnitOrder(Testcase):
+	"""
+	A design unit referencing a primary unit declared after it in the same document: a critical warning per design unit
+	(IEEE Std 1076-2008, 13.1 and 13.5). GHDL can't analyze such a document (``ghdl -a``).
+	"""
+
+	def test_UseClause(self) -> None:
+		"""The object analysis visits the package first, the document is ordered."""
+		entity =   Entity("E", _use("P"))
+		package =  Package("P")
+		document = _document("d.vhdl", entity, package)
+		design =   _design(document)
+
+		warnings = _analyze(design)
+
+		self.assertEqual(1, len(warnings))
+		self.assertIsInstance(warnings[0], DesignUnitOrderWarning)
+		self.assertEqual(
+			"Entity 'E' references Package 'P' declared after it in document 'd.vhdl'.",
+			str(warnings[0])
+		)
+		self.assertIs(entity, warnings[0].DesignUnit)
+		self.assertTupleEqual((package, ), warnings[0].PrimaryUnits)
+		self.assertListEqual(["P", "E"], _order(design))
+		self.assertListEqual([document], list(design.IterateDocumentsInCompileOrder()))
+
+	def test_SeveralPrimaryUnits(self) -> None:
+		"""One warning per design unit, naming the later packages in the document's order, a package used twice once."""
+		entity = Entity("E", _use("R", "P", "Q", "P"))
+		q =      Package("Q")
+		r =      Package("R")
+		design = _design(_document("d.vhdl", Package("P"), entity, q, r))
+
+		warnings = _analyze(design)
+
+		self.assertEqual(1, len(warnings))
+		self.assertTupleEqual((q, r), warnings[0].PrimaryUnits)
+		self.assertEqual(
+			"Entity 'E' references Package 'Q', Package 'R' declared after it in document 'd.vhdl'.",
+			str(warnings[0])
+		)
+
+	def test_SeveralDesignUnits(self) -> None:
+		"""The warnings are in the order of the design units."""
+		first =  Entity("E1", _use("P"))
+		second = Entity("E2", _use("P"))
+		design = _design(_document("d.vhdl", first, second, Package("P")))
+
+		warnings = _analyze(design)
+
+		self.assertListEqual([first, second], [warning.DesignUnit for warning in warnings])
+
+	def test_Architecture(self) -> None:
+		"""An architecture declared before its entity."""
+		entity =       Entity("E")
+		architecture = Architecture("rtl", _entitySymbol("E"))
+		design =       _design(_document("d.vhdl", architecture, entity))
+
+		warnings = _analyze(design)
+
+		self.assertListEqual([(architecture, (entity, ))], [(w.DesignUnit, w.PrimaryUnits) for w in warnings])
+
+	def test_PackageBody(self) -> None:
+		"""A package body declared before its package."""
+		package =     Package("P")
+		packageBody = PackageBody(PackageSymbol(SimpleName("P")))
+		design =      _design(_document("d.vhdl", packageBody, package))
+
+		warnings = _analyze(design)
+
+		self.assertListEqual([(packageBody, (package, ))], [(w.DesignUnit, w.PrimaryUnits) for w in warnings])
+
+	def test_Context(self) -> None:
+		"""An entity referencing a context declared after it."""
+		context = Context("C")
+		entity =  Entity("E", [ContextReference([ContextReferenceSymbol(SelectedName("C", SimpleName("work")))])])
+		design =  _design(_document("d.vhdl", entity, context))
+
+		warnings = _analyze(design)
+
+		self.assertListEqual([(entity, (context, ))], [(w.DesignUnit, w.PrimaryUnits) for w in warnings])
+
+	def test_GenericPackageBody(self) -> None:
+		"""The body of a generic package may follow a package instantiation: a package body is no primary unit."""
+		generic =  Package("GP", genericItems=[GenericTypeInterfaceItem("T")])
+		instance = PackageInstantiation(
+			"IP",
+			PackageReferenceSymbol(SelectedName("GP", SimpleName("work"))),
+			genericAssociationItems=[GenericAssociationItem(SimpleName("T"), _subtypeSymbol("bit"))]
+		)
+		design =   _design(_document("d.vhdl", generic, instance, PackageBody(PackageSymbol(SimpleName("GP")))))
+
+		self.assertListEqual([], _analyze(design))
+
+	def test_OtherDocument(self) -> None:
+		"""A package in a later document is a matter of the compile order."""
+		design = _design(_document("a.vhdl", Entity("E", _use("P"))), _document("b.vhdl", Package("P")))
+
+		self.assertListEqual([], _analyze(design))
+
+	def test_Cycle(self) -> None:
+		"""Design units of a cycle are reported as a cycle only, a design unit using them as declared too early."""
+		entity = Entity("E", _use("U"))
+		u =      Package("U", _use("V"))
+		v =      Package("V", _use("U"))
+		design = _design(_document("d.vhdl", entity, u, v))
+
+		warnings = _analyze(design)
+
+		self.assertEqual(2, len(warnings))
+		self.assertEqual(1, len(_warningsOfType(warnings, DesignUnitCycleWarning)))
+		self.assertListEqual(
+			[(entity, (u, ))],
+			[(w.DesignUnit, w.PrimaryUnits) for w in _warningsOfType(warnings, DesignUnitOrderWarning)]
+		)
+
+	def test_WithoutCollector(self) -> None:
+		design = _design(_document("d.vhdl", Entity("E", _use("P")), Package("P")))
+
+		with self.assertRaises(UnhandledCriticalWarningError) as context:
+			design.Analyze()
+
+		self.assertIsInstance(context.exception.__cause__, DesignUnitOrderWarning)
 
 
 class AnalysisOrder(Testcase):

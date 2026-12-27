@@ -67,7 +67,7 @@ Version 0.48.0
 
    .. rubric:: Changes
 
-   * pyTooling 10.9 is required.
+   * pyTooling 10.10 is required.
    * :class:`~pyVHDLModel.Interface.SimpleModeViewElement` raises :exc:`ValueError` for ``Mode.Default`` and
      ``Mode.Linkage`` (IEEE Std 1076-2019, 6.5.2), :exc:`TypeError` for another type than
      :class:`~pyVHDLModel.Base.Mode`; the VHDL writer no longer checks the mode.

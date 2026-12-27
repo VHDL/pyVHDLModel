@@ -441,8 +441,8 @@ context referencing another context:
    design unit to the context. A library name, which isn't visible, raises a
    :exc:`~pyVHDLModel.Exception.ContextReferenceLibraryNotVisibleError`, a context, which isn't in its library, a
    :exc:`~pyVHDLModel.Exception.ContextNotFoundError`.
-2. The contexts are iterated in topological order of the dependency graph: a design unit referencing a context gets the
-   context's referenced libraries and packages.
+2. The contexts are iterated in the order of their context references, a context after the contexts it references: a
+   design unit referencing a context gets the context's referenced libraries and packages.
 3. Each design unit imports the declarations, which :ref:`ANALYZE/DependencyAnalysis/LinkContexts` imported into the
    namespaces of its referenced contexts and of the contexts these reference.
 
@@ -578,6 +578,27 @@ in compile order; documents without dependencies between them may be compiled in
 
    print([document.Path.name for document in design.IterateDocumentsInCompileOrder()])  # ['p.vhdl', 'e.vhdl']
 
+The step orders the design units too: a design unit follows the design units it depends on (IEEE Std 1076-2008, 13.5),
+also within one document. The object analysis (:ref:`ANALYZE/ObjectAnalysis`) visits the design units with declared
+items in this order of analysis, not document by document.
+
+Both orders are the strongly connected components of a graph
+(:meth:`~pyTooling.Graph.BaseGraph.IterateStronglyConnectedComponents`): documents or design units depending on each
+other in a cycle are one component.
+
+* Each cycle of documents is reported as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning` and kept as key-value
+  pair ``"cycles"`` of the compile-order graph. The design units of such documents may still have an order of analysis,
+  so the analysis continues; but the documents have no compile order:
+  :meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raises a
+  :exc:`~pyVHDLModel.Exception.CompileOrderCycleError` (:ref:`STRUCT/CompileOrderGraph/Cycles`).
+* Each cycle of design units, e.g. package ``U`` using ``V``, which uses ``U``, is reported as
+  :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`. The object analysis visits the design units of a cycle in the
+  order of their documents.
+
+Both are critical warnings: without a :class:`~pyTooling.Warning.WarningCollector`, the first one raises an
+:exc:`~pyTooling.Warning.UnhandledCriticalWarningError`, and the analysis stops after the dependency analysis, as for
+the other critical warnings of the analysis. The graphs and the orders are complete then.
+
 
 .. _ANALYZE/ObjectAnalysis:
 
@@ -587,14 +608,15 @@ Object Analysis
 :meth:`Design.AnalyzeObjects <pyVHDLModel.Design.AnalyzeObjects>` runs after the dependency analysis, which linked the
 use clauses and computed the compile order. It runs the four steps below in this order. Each step visits the design
 units of the predefined libraries (:attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`) first, then the
-design units of all documents in compile order, so a package is resolved before its users.
+design units of all documents in their order of analysis (:ref:`ANALYZE/DependencyAnalysis/ComputeCompileOrder`), so a
+package is resolved before its users.
 
 .. _ANALYZE/ObjectAnalysis/ResolveTypeMarks:
 
 1. Resolve Type Marks
 =====================
 
-:meth:`Design.ResolveTypeMarks <pyVHDLModel.Design.ResolveTypeMarks>` iterates the design units in compile order and
+:meth:`Design.ResolveTypeMarks <pyVHDLModel.Design.ResolveTypeMarks>` iterates the design units in order of analysis and
 their declarative regions. Each declaration resolves its type marks
 (:meth:`ModelEntity.ResolveReferences <pyVHDLModel.Base.ModelEntity.ResolveReferences>`) by the region declaring it
 (:meth:`DeclarativeRegionMixin.ResolveTypeMark <pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveTypeMark>`). A

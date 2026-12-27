@@ -251,6 +251,19 @@ class VHDLLibrary(Testcase):
 		for edge in edges:
 			self.assertIs(entity.DependencyVertex, edge.Destination)
 
+	def test_CreateCompileOrderGraph(self) -> None:
+		design =   self.CreateDesign()
+		document = design.Documents[0]
+
+		self.assertIsNone(document.DependencyVertex)
+
+		design.CreateDependencyGraph()
+		design.CreateCompileOrderGraph()
+
+		self.assertIs(document, document.DependencyVertex.Value)
+		self.assertIs(design.DependencyGraph, document.DependencyVertex.Graph)
+		self.assertIs(document.CompileOrderVertex, document.DependencyVertex["compileOrderVertex"])
+
 	def test_CreateHierarchyGraph(self) -> None:
 		design = self.CreateDesign()
 

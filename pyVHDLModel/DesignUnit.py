@@ -329,7 +329,7 @@ class DesignUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 
 	_referencedLibraries: dict[str, Library]               #: Referenced libraries based on explicit library clauses or implicit inheritance
 	_referencedPackages:  dict[str, dict[str, Package]]    #: Referenced packages based on explicit use clauses or implicit inheritance
-	_referencedContexts:  dict[str, Context]               #: Referenced contexts based on explicit context references or implicit inheritance
+	_referencedContexts:  dict[str, dict[str, Context]]    #: Referenced contexts based on explicit context references or implicit inheritance
 
 	_dependencyVertex:    Vertex  #: Reference to the vertex in the dependency graph representing the design unit. |br| This reference is set by :meth:`~pyVHDLModel.Design.CreateDependencyGraph`.
 	_hierarchyVertex:     Vertex  #: The vertex in the hierarchy graph
@@ -633,20 +633,22 @@ class DesignUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		return self._referencedLibraries
 
 	@readonly
-	def ReferencedPackages(self) -> dict[str, Package]:
+	def ReferencedPackages(self) -> dict[str, dict[str, Package]]:
 		"""
 		Read-only property to access the referenced packages (:attr:`_referencedPackages`).
 
-		:returns: Dictionary of referenced packages, indexed by normalized identifier.
+		:returns: Dictionary of dictionaries of referenced packages, indexed by the library's normalized identifier, then by
+		          the package's normalized identifier.
 		"""
 		return self._referencedPackages
 
 	@readonly
-	def ReferencedContexts(self) -> dict[str, Context]:
+	def ReferencedContexts(self) -> dict[str, dict[str, Context]]:
 		"""
 		Read-only property to access the referenced contexts (:attr:`_referencedContexts`).
 
-		:returns: Dictionary of referenced contexts, indexed by normalized identifier.
+		:returns: Dictionary of dictionaries of referenced contexts, indexed by the library's normalized identifier, then by
+		          the context's normalized identifier.
 		"""
 		return self._referencedContexts
 

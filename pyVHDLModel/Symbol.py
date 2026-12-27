@@ -1491,13 +1491,13 @@ class ResolutionFunctionSymbol(Symbol, ResolutionIndicationMixin):
 		:raises UnhandledCriticalWarningError: If the name isn't visible, is ambiguous, or has a prefix, which isn't a
 		                                       visible package or an enclosing region, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If no visible function of the name resolves the type, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		from pyVHDLModel.Declaration import Alias
-		from pyVHDLModel.Exception   import UnresolvedNameWarning
+		from pyVHDLModel.Warning     import UnresolvedNameWarning
 		from pyVHDLModel.Subprogram  import Function
 
 		self._reference = None
@@ -1604,12 +1604,12 @@ class ArrayElementResolution(ModelEntity, ResolutionIndicationMixin):
 		:param resolvedType:                   The type to resolve: an array type.
 		:raises UnhandledCriticalWarningError: If the type isn't an array type, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If a resolution function of the elements can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedNameWarning
+		from pyVHDLModel.Warning   import UnresolvedNameWarning
 		from pyVHDLModel.Type      import ArrayType
 
 		if not isinstance(resolvedType, ArrayType):
@@ -1743,12 +1743,12 @@ class RecordResolution(ModelEntity, ResolutionIndicationMixin):
 		:param resolvedType:                   The type to resolve: a record type.
 		:raises UnhandledCriticalWarningError: If the type isn't a record type, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If a record element or a resolution function of a record element can't be
 		                                       resolved, and no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedNameWarning
+		from pyVHDLModel.Warning   import UnresolvedNameWarning
 		from pyVHDLModel.Type      import RecordType
 
 		if not isinstance(resolvedType, RecordType):
@@ -1909,12 +1909,12 @@ class RecordElementResolution(ModelEntity):
 		:param recordType:                     The record type declaring the record element.
 		:raises UnhandledCriticalWarningError: If the record type has no element of the name, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If a resolution function of the record element can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedNameWarning
+		from pyVHDLModel.Warning   import UnresolvedNameWarning
 
 		name =                     self._element._name
 		self._element._reference = None
@@ -2041,7 +2041,7 @@ class SubtypeSymbol(Symbol):
 		:param place:                          The declaration containing the subtype indication.
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		if self._resolution is None or (reference := self._reference) is None or (baseType := reference.BaseType) is None:
 			return
@@ -2161,7 +2161,6 @@ class SimpleSubtypeSymbol(SubtypeSymbol):
 	      signal s : bit := '0';
 	      --         ^^^           <- Name
 	"""
-	pass
 
 
 @export
@@ -2175,7 +2174,6 @@ class ConstraintMixin(metaclass=ExtendedType, mixin=True):
 	   * :class:`Array constraint <pyVHDLModel.Symbol.ArrayConstraintMixin>`
 	   * :class:`Record constraint <pyVHDLModel.Symbol.RecordConstraintMixin>`
 	"""
-	pass
 
 
 @export

@@ -48,8 +48,9 @@ from pyVHDLModel               import DependencyGraphEdgeKind
 from pyVHDLModel.Declaration   import Alias, Attribute, AttributeSpecification, EntityClass
 from pyVHDLModel.DesignUnit    import Component, ContextReference, Entity, LibraryClause, Package, PackageBody, \
                                       UseClause
-from pyVHDLModel.Exception     import GenericMapWarning, NotImplementedWarning, PackageInstantiationNotLinkedError, \
-                                      UnresolvedNameWarning, UnresolvedTypeMarkWarning
+from pyVHDLModel.Exception     import PackageInstantiationNotLinkedError
+from pyVHDLModel.Warning       import GenericMapWarning, NotImplementedWarning, UnresolvedNameWarning, \
+                                      UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression    import AdditionExpression, IntegerLiteral, PhysicalIntegerLiteral, SubtractionExpression
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import ArrayModeViewElement, CompositeModeViewElement, GenericConstantInterfaceItem, \

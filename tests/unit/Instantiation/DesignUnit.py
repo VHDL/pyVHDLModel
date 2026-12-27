@@ -41,7 +41,7 @@ from pyTooling.Warning      import CriticalWarning
 from pyTooling.Testing      import Testcase
 
 from pyVHDLModel.Base       import Mode
-from pyVHDLModel.Exception  import BlackboxWarning, VHDLModelWarning
+from pyVHDLModel.Warning    import BlackboxWarning, VHDLModelWarning
 from pyVHDLModel.Name       import SimpleName, SelectedName, AllName
 from pyVHDLModel.Symbol     import EntitySymbol, PackageSymbol, LibraryReferenceSymbol, SimpleSubtypeSymbol, \
                                    PackageMemberReferenceSymbol, ContextReferenceSymbol

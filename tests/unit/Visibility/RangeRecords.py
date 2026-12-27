@@ -40,7 +40,7 @@ from pyTooling.Warning      import WarningCollector
 from pyVHDLModel            import VHDLVersion
 from pyVHDLModel.Base       import Mode
 from pyVHDLModel.DesignUnit import Entity, Package
-from pyVHDLModel.Exception  import UnresolvedNameWarning, UnresolvedTypeMarkWarning
+from pyVHDLModel.Warning    import UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Interface  import ParameterConstantInterfaceItem
 from pyVHDLModel.Name       import AttributeName, SelectedName, SimpleName

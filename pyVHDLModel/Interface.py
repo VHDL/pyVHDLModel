@@ -49,7 +49,8 @@ from pyVHDLModel.Symbol      import Symbol, SubtypeSymbol, ModeViewSymbol, Packa
                                     SubprogramReferenceSymbol, SubprogramBoxSymbol, InterfaceSubprogramDefaultSymbols
 from pyVHDLModel.Base        import ModelEntity, DocumentedEntityMixin, NamedEntityMixin, OptionallyNamedEntityMixin, \
                                     MultipleNamedEntityMixin, CopyMixin, ExpressionUnion, Mode, ReservedWord
-from pyVHDLModel.Exception   import NotAChildError, UnresolvedTypeMarkWarning
+from pyVHDLModel.Exception   import NotAChildError
+from pyVHDLModel.Warning     import UnresolvedTypeMarkWarning
 from pyVHDLModel.Object      import Constant, Signal, Variable, File
 from pyVHDLModel.Subprogram  import Procedure, Function, SubprogramWithoutBodyMixin
 from pyVHDLModel.Type        import Type
@@ -661,10 +662,10 @@ class ModeViewDeclaration(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, 
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If the subtype can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If a mode view name can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`.
 		"""
 		super().ResolveReferences(designUnit, region)
 
@@ -1794,10 +1795,10 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If the subtype indication can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the mode view name can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`.
 		"""
 		super().ResolveReferences(designUnit, region)
 
@@ -1854,10 +1855,10 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		                                       indication (reported as a warning).
 		:raises UnhandledCriticalWarningError: If the port is used in its own interface list, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the port has no subtype indication, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._subtype is None:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
@@ -2397,10 +2398,10 @@ class ParameterViewSignalInterfaceItem(
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If the subtype indication can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the mode view name can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`.
 		"""
 		super().ResolveReferences(designUnit, region)
 
@@ -2457,10 +2458,10 @@ class ParameterViewSignalInterfaceItem(
 		                                       subtype indication (reported as a warning).
 		:raises UnhandledCriticalWarningError: If the parameter is used in its own interface list, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the parameter has no subtype indication, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._subtype is None:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(

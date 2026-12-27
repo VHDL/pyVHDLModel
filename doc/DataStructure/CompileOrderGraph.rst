@@ -86,8 +86,8 @@ analysis: e.g. :file:`a.vhdl` declares package ``P`` and an entity using package
 ``ghdl -a a.vhdl b.vhdl``; a tool ordering the design units itself succeeds, e.g. ``ghdl -i`` and ``ghdl -m``.
 
 :meth:`~pyVHDLModel.Design.ComputeCompileOrder` reports each cycle as
-:exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`, a critical warning naming the documents
-(:attr:`~pyVHDLModel.Exception.CompileOrderCycleWarning.Documents`), and keeps the cycles as key-value pair ``cycles``:
+:exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`, a critical warning naming the documents
+(:attr:`~pyVHDLModel.Warning.CompileOrderCycleWarning.Documents`), and keeps the cycles as key-value pair ``cycles``:
 a tuple of cycles, each a tuple of documents. :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` completes, as the
 object analysis orders by design units (:ref:`ANALYZE/DependencyAnalysis/ComputeCompileOrder`), but
 :meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raises a :exc:`~pyVHDLModel.Exception.CompileOrderCycleError`
@@ -144,7 +144,7 @@ naming the cycles:
 
 Design units depending on each other in a cycle, e.g. package ``U`` using ``V``, which uses ``U``, have no order of
 analysis at all (IEEE Std 1076-2008, 13.5); GHDL reports "recursive dependency of design unit". They are reported as
-:exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`, in addition to a ``CompileOrderCycleWarning``, if they are in
+:exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`, in addition to a ``CompileOrderCycleWarning``, if they are in
 different documents.
 
 

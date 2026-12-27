@@ -8,7 +8,7 @@ Analyze
 1. :meth:`~pyVHDLModel.Design.ResetAnalysis` resets a previous analysis.
 2. :meth:`~pyVHDLModel.Design.CheckVHDLVersions` checks the VHDL version of each document against the VHDL version of
    the predefined library ``std``. A document of another VHDL version is reported as
-   :exc:`~pyVHDLModel.Exception.VHDLVersionWarning`. A design without a predefined library ``std``
+   :exc:`~pyVHDLModel.Warning.VHDLVersionWarning`. A design without a predefined library ``std``
    (:attr:`Library.IsPredefined <pyVHDLModel.Library.IsPredefined>`) isn't checked.
 3. :meth:`~pyVHDLModel.Design.AnalyzeDependencies` links the design units to each other and builds the dependency,
    hierarchy and compile-order graph (:ref:`ANALYZE/DependencyAnalysis`).
@@ -30,10 +30,10 @@ Exceptions
 Warnings
    A part of the design, which can't be resolved, is reported as a warning and stays unresolved; the analysis continues,
    e.g. a use clause naming a declaration, which the package doesn't declare
-   (:exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`). Most warnings are critical warnings: a critical warning, which
+   (:exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`). Most warnings are critical warnings: a critical warning, which
    no :class:`~pyTooling.Warning.WarningCollector` collects, raises an
    :exc:`~pyTooling.Warning.UnhandledCriticalWarningError`. A non-critical warning, e.g. a
-   :exc:`~pyVHDLModel.Exception.BlackboxWarning`, is dropped without a collector.
+   :exc:`~pyVHDLModel.Warning.BlackboxWarning`, is dropped without a collector.
 
 .. _ANALYZE/DependencyAnalysis:
 
@@ -180,7 +180,7 @@ namespace, and each declared item is added to the lookup table of its kind, e.g.
 :attr:`Package.DeferredConstants <pyVHDLModel.DesignUnit.Package.DeferredConstants>`. A protected type body isn't added
 to the namespace: it completes its protected type. Indexing clears the lookup tables first, so indexing again yields the
 same lookup tables. An identifier declared twice in the package is reported as
-:exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+:exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 
 .. _ANALYZE/DependencyAnalysis/IndexEntities:
 
@@ -190,7 +190,7 @@ same lookup tables. An identifier declared twice in the package is reported as
 :meth:`~pyVHDLModel.Design.IndexEntities` indexes every entity the same way
 (:meth:`Entity.IndexDeclaredItems <pyVHDLModel.DesignUnit.Entity.IndexDeclaredItems>`): its generics, ports and
 declared items share one declarative region. An identifier declared twice is reported as
-:exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+:exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 
 .. _ANALYZE/DependencyAnalysis/LinkArchitectures:
 
@@ -230,7 +230,7 @@ An architecture of an entity, which isn't in the library, raises an
   declared in a generate statement is found.
 
 The architecture is linked to its entity before: a declaration in the architecture, whose identifier the entity already
-declares, is reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`:
+declares, is reported as :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`:
 
 .. code-block:: vhdl
 
@@ -295,7 +295,7 @@ The same as pyVHDLModel instances:
 
 A package body of a package, which isn't in the library, raises a
 :exc:`~pyVHDLModel.Exception.PackageBodyPackageNotFoundError`. A second package body of a package replaces the first one
-and is reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+and is reported as :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 
 .. _ANALYZE/DependencyAnalysis/IndexPackageBodies:
 
@@ -305,7 +305,7 @@ and is reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
 :meth:`~pyVHDLModel.Design.IndexPackageBodies` indexes the declared items of every package body
 (:meth:`PackageBody.IndexDeclaredItems <pyVHDLModel.DesignUnit.PackageBody.IndexDeclaredItems>`). As for an
 architecture, the package body is linked before: a declaration, whose identifier the package already declares, is
-reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+reported as :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 
 .. _ANALYZE/DependencyAnalysis/LinkDeferredConstants:
 
@@ -319,9 +319,9 @@ declaration of its identifier (:attr:`DeferredConstant.ConstantReference
 <pyVHDLModel.Object.DeferredConstant.ConstantReference>`).
 
 * A deferred constant without full declaration, also one of a package without package body, is reported as
-  :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`, once per identifier.
+  :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`, once per identifier.
 * A deferred constant ``a, b``, whose identifiers are completed by two constant declarations, isn't linked; it's
-  reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+  reported as :exc:`~pyVHDLModel.Warning.NotImplementedWarning`.
 
 .. _ANALYZE/DependencyAnalysis/LinkPackageInstances:
 
@@ -425,7 +425,7 @@ the use clause) from the design unit to the package. A library name, which isn't
 :exc:`~pyVHDLModel.Exception.UseClauseLibraryNotVisibleError`, a package, which isn't in its library, a
 :exc:`~pyVHDLModel.Exception.PackageNotFoundError`. A name, which the package or library doesn't declare, a prefix,
 which isn't a visible package, an uninstantiated generic package, and an interface package, whose uninstantiated package
-isn't found or isn't a generic package, are reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+isn't found or isn't a generic package, are reported as :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 
 .. _ANALYZE/DependencyAnalysis/LinkContextReferences:
 
@@ -471,7 +471,7 @@ package or an architecture, also one declared in a block or generate statement, 
    * Blackboxes allowed: the component is a blackbox (:attr:`Component.IsBlackbox
      <pyVHDLModel.DesignUnit.Component.IsBlackbox>`) without a binding edge;
      :ref:`ANALYZE/DependencyAnalysis/LinkInstantiations` reports each of its instantiations as
-     :exc:`~pyVHDLModel.Exception.BlackboxWarning`.
+     :exc:`~pyVHDLModel.Warning.BlackboxWarning`.
    * Blackboxes not allowed: it raises a :exc:`~pyVHDLModel.Exception.ComponentEntityNotFoundError`, also if the
      component isn't instantiated.
 
@@ -523,15 +523,15 @@ Entity instantiation ``entity lib.e``
 Entity instantiation ``entity e``
    The entity name is looked up at the instantiation, where it must be directly visible, e.g. by ``use work.all;``; the
    entity symbol references the entity, with the same edge. A name, which isn't visible or doesn't denote an entity, is
-   reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+   reported as :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 Component instantiation
    The component name is looked up in the namespace of the instantiation's region; the component symbol references the
    component. An edge of kind :data:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` (its value: the
    instantiation) points from the architecture to the component; the instantiation of a blackbox is reported as
-   :exc:`~pyVHDLModel.Exception.BlackboxWarning`. A name, which isn't directly visible, raises an
+   :exc:`~pyVHDLModel.Warning.BlackboxWarning`. A name, which isn't directly visible, raises an
    :exc:`~pyVHDLModel.Namespace.ExtendedKeyError`, a name, which doesn't denote a component, a :exc:`TypeError`.
 Configuration instantiation
-   Not linked yet; reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+   Not linked yet; reported as :exc:`~pyVHDLModel.Warning.NotImplementedWarning`.
 
 .. _ANALYZE/DependencyAnalysis/CreateHierarchyGraph:
 
@@ -586,13 +586,13 @@ Both orders are the strongly connected components of a graph
 (:meth:`~pyTooling.Graph.BaseGraph.IterateStronglyConnectedComponents`): documents or design units depending on each
 other in a cycle are one component.
 
-* Each cycle of documents is reported as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning` and kept as key-value
+* Each cycle of documents is reported as :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning` and kept as key-value
   pair ``"cycles"`` of the compile-order graph. The design units of such documents may still have an order of analysis,
   so the analysis continues; but the documents have no compile order:
   :meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raises a
   :exc:`~pyVHDLModel.Exception.CompileOrderCycleError` (:ref:`STRUCT/CompileOrderGraph/Cycles`).
 * Each cycle of design units, e.g. package ``U`` using ``V``, which uses ``U``, is reported as
-  :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`. The object analysis visits the design units of a cycle in the
+  :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`. The object analysis visits the design units of a cycle in the
   order of their documents.
 
 Both are critical warnings: without a :class:`~pyTooling.Warning.WarningCollector`, the first one raises an
@@ -776,7 +776,7 @@ declaration, is an expanded name of an enclosing declarative region, e.g. ``e.x'
 designated subtype of an access or a file type, or of an object of such a type (IEEE Std 1076-2019, 16.2.2).
 
 A part, which can't be resolved, is reported where it fails as an
-:exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
+:exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning` and the type mark stays unresolved, e.g. ``Prefix 'rec' of type
 mark 'rec.g'subtype' has no record element 'g'.``
 
 .. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/ModeViews:
@@ -822,7 +822,7 @@ mode view:
    end entity;
 
 A mode view name, which doesn't denote a mode view or an alias of one, is an
-:exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`, e.g. ``Mode view 'R' doesn't denote a mode view (found:
+:exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`, e.g. ``Mode view 'R' doesn't denote a mode view (found:
 RecordType).``
 
 .. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps:
@@ -932,7 +932,7 @@ instantiation: ``float_generic_pkg`` declares the generic package ``fixed_pkg``,
 ``ieee.float_pkg`` associates it with ``ieee.fixed_pkg``. In ``float_pkg``, the generic ``fixed_round_style`` of
 ``fixed_generic_pkg`` denotes ``IEEE.fixed_float_types.fixed_round``, its actual in ``fixed_pkg``.
 
-A generic map aspect, which doesn't fit the generics, is reported as :exc:`~pyVHDLModel.Exception.GenericMapWarning`,
+A generic map aspect, which doesn't fit the generics, is reported as :exc:`~pyVHDLModel.Warning.GenericMapWarning`,
 e.g. ``Generic 'T' of package instantiation 'p' has no actual.``; the generic has no actual then.
 
 .. _ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies:
@@ -1123,7 +1123,7 @@ integer, C => 5);``,
   (:meth:`PackageInstantiation.FindMemberDeclarations
   <pyVHDLModel.Instantiation.PackageInstantiation.FindMemberDeclarations>`);
 * ``use work.gp.all;`` names the uninstantiated package, which is reported
-  (:exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`).
+  (:exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`).
 
 A type mark naming the copy of a generic type denotes the actual
 (:meth:`DeclarativeRegionMixin.ResolveTypeMark <pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveTypeMark>`):
@@ -1156,7 +1156,7 @@ a :exc:`~pyVHDLModel.Exception.LibraryNotFoundError`.
 a signature to the overload of the same parameter and result type profile (:meth:`Alias.ResolveSignature
 <pyVHDLModel.Declaration.Alias.ResolveSignature>`). It runs after :ref:`ANALYZE/ObjectAnalysis/IndexImplicitOperations`:
 an alias may denote an implicit operation. A name, which can't be resolved, and a signature, which no overload matches,
-are reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+are reported as :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 
 .. _ANALYZE/ObjectAnalysis/ResolveResolutionFunctions:
 
@@ -1170,7 +1170,7 @@ resolution function name references the first function of its name visible at th
 base type of the subtype indication (:meth:`Function.IsResolutionFunctionOf
 <pyVHDLModel.Subprogram.Function.IsResolutionFunctionOf>`), e.g. the implicit ``maximum`` of ``integer_vector`` or an
 alias of a function; an array element resolution resolves the element type, a record resolution each named record
-element's type. A name, which can't be resolved, is reported as :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+element's type. A name, which can't be resolved, is reported as :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 
 
 .. _ANALYZE/StatementAnalysis:
@@ -1201,8 +1201,8 @@ statement of a process or subprogram to the loop statement it controls (IEEE Std
 * A loop label denotes an enclosing loop statement of that label; the loop symbol references it too
   (:data:`LoopSymbol.Loop <pyVHDLModel.Symbol.LoopSymbol.Loop>`). A loop label naming another statement, a loop
   statement not enclosing the next or exit statement, or no statement at all is reported as
-  :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+  :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 * A statement without loop label controls the innermost enclosing loop statement. Outside of every loop statement, it's
-  reported as :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+  reported as :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 * The search ends at the process or subprogram containing the statement: a procedure declared in a process can't leave
   a loop of the process.

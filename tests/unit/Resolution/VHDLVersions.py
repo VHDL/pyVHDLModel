@@ -38,7 +38,7 @@ from pyTooling.Testing     import Testcase
 from pyTooling.Warning     import WarningCollector
 
 from pyVHDLModel           import Design, Document, VHDLVersion
-from pyVHDLModel.Exception import VHDLVersionWarning
+from pyVHDLModel.Warning   import VHDLVersionWarning
 
 
 if __name__ == "__main__":  # pragma: no cover

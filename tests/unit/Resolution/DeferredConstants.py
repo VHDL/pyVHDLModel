@@ -39,7 +39,7 @@ from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel            import Design, VHDLVersion
 from pyVHDLModel.DesignUnit import Package, PackageBody
-from pyVHDLModel.Exception  import DeferredConstantWarning, NotImplementedWarning
+from pyVHDLModel.Warning    import DeferredConstantWarning, NotImplementedWarning
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Object     import Constant, DeferredConstant

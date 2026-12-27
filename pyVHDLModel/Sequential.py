@@ -47,7 +47,8 @@ from pyVHDLModel.Base        import ModelEntity, ExpressionUnion, Range, BaseCho
                                     IfBranchMixin, ElsifBranchMixin, ElseBranchMixin, ReportStatementMixin, \
                                     AssertStatementMixin, WaveformElement, ChoicesMixin, LabeledEntityMixin, \
                                     DocumentedEntityMixin, ReservedWord, ForceMode as _ForceMode
-from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError, LoopControlWarning
+from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError
+from pyVHDLModel.Warning     import LoopControlWarning
 from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, LoopSymbol, \
                                     SignalTargetSymbols, VariableTargetSymbols
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, AssignmentMixin, SignalAssignmentMixin, \
@@ -2747,7 +2748,7 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 		:raises UnhandledCriticalWarningError: If the loop label doesn't denote an enclosing loop statement, or the
 		                                       statement without loop label isn't inside a loop statement, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 		"""
 		label =           None if self._loopReference is None else self._loopReference._name._normalizedIdentifier
 		enclosingLabels = []

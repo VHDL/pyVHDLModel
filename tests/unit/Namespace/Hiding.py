@@ -51,7 +51,7 @@ from pyVHDLModel            import Design, Document, Library
 from pyVHDLModel.Base       import Direction, SimpleRange
 from pyVHDLModel.Concurrent import ConcurrentBlockStatement, ForGenerateStatement
 from pyVHDLModel.DesignUnit import Architecture, Entity, Package
-from pyVHDLModel.Exception  import DuplicateDeclarationWarning
+from pyVHDLModel.Warning    import DuplicateDeclarationWarning
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Namespace  import Namespace

@@ -45,7 +45,7 @@ from pyVHDLModel            import Design, Document
 from pyVHDLModel.Base       import SimpleRange, Direction
 from pyVHDLModel.Concurrent import ProcessStatement
 from pyVHDLModel.DesignUnit import Architecture, Entity
-from pyVHDLModel.Exception  import LoopControlWarning
+from pyVHDLModel.Warning    import LoopControlWarning
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Sequential import EndlessLoopStatement, ForLoopStatement, WhileLoopStatement, NextStatement, \

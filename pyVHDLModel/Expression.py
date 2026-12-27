@@ -2313,7 +2313,6 @@ class MatchingRelationalExpression(RelationalExpression):
 	   * :class:`Matching less than expression <pyVHDLModel.Expression.MatchingLessThanExpression>`
 	   * :class:`Matching less equal expression <pyVHDLModel.Expression.MatchingLessEqualExpression>`
 	"""
-	pass
 
 
 @export
@@ -2478,7 +2477,6 @@ class ShiftLogicExpression(ShiftExpression):
 	   * :class:`Shift right logic expression <pyVHDLModel.Expression.ShiftRightLogicExpression>`
 	   * :class:`Shift left logic expression <pyVHDLModel.Expression.ShiftLeftLogicExpression>`
 	"""
-	pass
 
 
 @export
@@ -2494,7 +2492,6 @@ class ShiftArithmeticExpression(ShiftExpression):
 	   * :class:`Shift right arithmetic expression <pyVHDLModel.Expression.ShiftRightArithmeticExpression>`
 	   * :class:`Shift left arithmetic expression <pyVHDLModel.Expression.ShiftLeftArithmeticExpression>`
 	"""
-	pass
 
 
 @export
@@ -2510,7 +2507,6 @@ class RotateExpression(ShiftExpression):
 	   * :class:`Rotate right expression <pyVHDLModel.Expression.RotateRightExpression>`
 	   * :class:`Rotate left expression <pyVHDLModel.Expression.RotateLeftExpression>`
 	"""
-	pass
 
 
 @export
@@ -2906,7 +2902,6 @@ class Allocation(BaseExpression):
 	   * :class:`Subtype allocation <pyVHDLModel.Expression.SubtypeAllocation>`
 	   * :class:`Qualified expression allocation <pyVHDLModel.Expression.QualifiedExpressionAllocation>`
 	"""
-	pass
 
 
 @export

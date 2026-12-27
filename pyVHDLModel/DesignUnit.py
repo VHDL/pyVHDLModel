@@ -45,8 +45,8 @@ from pyTooling.Graph           import Vertex
 from pyTooling.Warning         import WarningCollector
 
 from pyVHDLModel.Common        import AllowBlackboxMixin
-from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError, DeferredConstantWarning, \
-                                      NotImplementedWarning
+from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError
+from pyVHDLModel.Warning       import DeferredConstantWarning, NotImplementedWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
                                       CopyMixin, ReservedWord
 from pyVHDLModel.Name          import Name
@@ -1412,7 +1412,7 @@ class Package(
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._deferredConstants.clear()
 		self._IndexGenericItems()
@@ -1538,7 +1538,7 @@ class PackageBody(
 
 		:raises UnhandledCriticalWarningError: If an identifier of a deferred constant has no full declaration and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
 		"""
 		package = self._package._reference
 
@@ -1759,7 +1759,7 @@ class Entity(PrimaryUnit, DesignUnitWithContextMixin, WithGenericsMixin, WithPor
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._IndexGenericItems()
 		self._IndexPortItems()
@@ -2064,7 +2064,7 @@ class Component(
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in the component and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._IndexGenericItems()
 		self._IndexPortItems()

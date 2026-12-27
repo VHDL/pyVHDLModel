@@ -39,7 +39,7 @@ from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel            import DependencyGraphEdgeKind
 from pyVHDLModel.DesignUnit import LibraryClause, Package
-from pyVHDLModel.Exception  import UnresolvedNameWarning
+from pyVHDLModel.Warning    import UnresolvedNameWarning
 from pyVHDLModel.Interface  import GenericPackageInterfaceItem, GenericTypeInterfaceItem
 from pyVHDLModel.Name       import SelectedName, SimpleName
 from pyVHDLModel.Symbol     import LibraryReferenceSymbol, PackageReferenceSymbol

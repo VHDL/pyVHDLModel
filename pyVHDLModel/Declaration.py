@@ -46,7 +46,7 @@ from pyTooling.Warning        import WarningCollector
 from pyVHDLModel.Base         import ExpressionUnion, ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin, \
                                      ReservedWord as _ReservedWord
 from pyVHDLModel.Expression   import Literal
-from pyVHDLModel.Exception    import UnresolvedNameWarning, UnresolvedTypeMarkWarning
+from pyVHDLModel.Warning      import UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Name         import Name, AttributeKind, AttributeName, PredefinedAttribute, SelectedName, SimpleName
 from pyVHDLModel.Symbol       import PossibleReference, Symbol, SubtypeSymbol
 
@@ -710,14 +710,14 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the name can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix of ``'converse`` isn't a simple or a selected name, or doesn't
 		                                       denote a mode view or an alias of one, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		from pyVHDLModel.Interface import ModeViewMixin
 
@@ -778,10 +778,10 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		:param region:                         The declarative region declaring this alias.
 		:raises UnhandledCriticalWarningError: If the name can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If no subprogram of the name has the signature's type profile, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		from pyVHDLModel.Subprogram import Subprogram
 
@@ -856,10 +856,10 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		                                       warning).
 		:raises UnhandledCriticalWarningError: If the alias' name isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the declaration the alias' name references can't be denoted, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		if self._subtype is not None:
 			return self

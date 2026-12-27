@@ -48,6 +48,8 @@ Version 0.48.0
      :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`.
    * :attr:`Symbol.PossibleReferences <pyVHDLModel.Symbol.Symbol.PossibleReferences>` (new): the kinds of language
      entities a symbol's name may reference.
+   * :attr:`Document.DependencyVertex <pyVHDLModel.Document.DependencyVertex>` (new): the document's vertex in the
+     dependency graph.
 
    .. rubric:: Breaking Changes
 
@@ -98,6 +100,18 @@ Version 0.48.0
    * Predefined operators and subprograms of a type declared in a generic package weren't found by an expanded name of a
      package instantiation, e.g. ``work.p."="`` or ``work.p.to_string``. An implicit operation hidden by an explicit
      declaration isn't imported by a use clause of the instantiation anymore, if its type depends on a generic.
+   * The VHDL writer raised :exc:`NotImplementedError` for a generic package
+     (:class:`~pyVHDLModel.Interface.GenericPackageInterfaceItem`): it writes the package's reference and its generic
+     map aspect. New visitor events:
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitGenericPackageInterfaceItem`,
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitInterfacePackageGenericMap` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.DepartGenericPackageInterfaceItem`.
+   * A method constructed with its protected type became the parent of the protected type. A protected type now sets
+     itself as :attr:`MethodMixin.ProtectedType <pyVHDLModel.Subprogram.MethodMixin.ProtectedType>` of the methods it
+     declares; the property was ``None`` for these methods.
+   * The type hints of :attr:`DesignUnit.ReferencedPackages <pyVHDLModel.DesignUnit.DesignUnit.ReferencedPackages>` and
+     :attr:`DesignUnit.ReferencedContexts <pyVHDLModel.DesignUnit.DesignUnit.ReferencedContexts>` missed the outer
+     dictionary, indexed by the library; :attr:`Design.TopLevel <pyVHDLModel.Design.TopLevel>` is always an entity.
 
    .. rubric:: Documentation
 

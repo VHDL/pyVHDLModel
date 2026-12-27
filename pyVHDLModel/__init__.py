@@ -573,7 +573,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 	_compileOrderGraph: Graph                 #: A graph derived from dependency graph containing the order of documents for compilation.
 	_hierarchyGraph:    Graph                 #: A graph derived from dependency graph containing the design hierarchy.
 	_objectGraph:       Graph                 #: The graph of all types and objects in the design.
-	_toplevel:          Union[Entity, Configuration]  #: When computed, the toplevel design unit is cached in this field.
+	_toplevel:          Nullable[Entity]      #: When computed, the toplevel design unit is cached in this field.
 	_analysisOrder:     list[DesignUnit]      #: Design units of the documents with declared items, in order of analysis.
 
 
@@ -678,7 +678,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		return self._objectGraph
 
 	@readonly
-	def TopLevel(self) -> Union[Entity, Configuration]:
+	def TopLevel(self) -> Entity:
 		"""
 		Read-only property to return the design's *top-level* (:attr:`_toplevel`).
 
@@ -5284,6 +5284,17 @@ class Document(ModelEntity, DocumentedEntityMixin):
 		:returns: Dictionary of all verification mode declarations, indexed by normalized identifier.
 		"""
 		return self._verificationModes
+
+	@readonly
+	def DependencyVertex(self) -> Nullable[Vertex]:
+		"""
+		Read-only property to access the corresponding dependency vertex (:attr:`_dependencyVertex`).
+
+		The dependency vertex references this document by its value field.
+
+		:returns: The vertex in the dependency graph, or ``None`` if the compile-order graph wasn't created yet.
+		"""
+		return self._dependencyVertex
 
 	@readonly
 	def CompileOrderVertex(self) -> Vertex:

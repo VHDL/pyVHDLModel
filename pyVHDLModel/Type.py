@@ -2450,6 +2450,29 @@ class ProtectedType(FullType, ProtectedTypeDeclarationRegionMixin, WithoutStatem
 		visitor.VisitTerminator(self)
 		visitor.DepartProtectedType(self)
 
+	def RemoveDeclaredItem(self, declaredItem: ModelEntity) -> None:
+		"""
+		Remove a declared item from the protected type declaration.
+
+		A removed method belongs to no protected type anymore
+		(:attr:`MethodMixin.ProtectedType <pyVHDLModel.Subprogram.MethodMixin.ProtectedType>` is ``None``).
+
+		:param declaredItem:         The declared item to remove.
+		:raises ValueError:          If parameter 'declaredItem' is ``None``.
+		:raises TypeError:           If parameter 'declaredItem' is not of type :class:`~pyVHDLModel.Base.ModelEntity`.
+		:raises NotAChildError:      If parameter 'declaredItem' is not a declared item of this protected type.
+		:raises NotInNamespaceError: If the protected type is indexed, and an identifier of the declared item isn't declared
+		                             in its namespace.
+		:raises NotInNamespaceError: If the protected type is indexed, and an identifier of the declared item refers to
+		                             another declaration, e.g. a duplicate declaration.
+		"""
+		from pyVHDLModel.Subprogram import MethodMixin
+
+		ProtectedTypeDeclarationRegionMixin.RemoveDeclaredItem(self, declaredItem)
+
+		if isinstance(declaredItem, MethodMixin):
+			declaredItem._protectedType = None
+
 	@readonly
 	def Methods(self) -> list[Union[Procedure, Function]]:
 		"""

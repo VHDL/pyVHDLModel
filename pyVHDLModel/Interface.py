@@ -1587,6 +1587,23 @@ class GenericPackageInterfaceItem(InterfacePackage, GenericInterfaceItemMixin):
 		)
 		GenericInterfaceItemMixin.__init__(self)
 
+	def Visit(self, visitor: Visitor) -> None:
+		"""
+		Walk this generic package, its uninstantiated package (if any) and its generic map aspect with a visitor.
+
+		:param visitor: The visitor receiving the events.
+		"""
+		visitor.VisitGenericPackageInterfaceItem(self)
+		if self._packageReference is not None:
+			self._packageReference.Visit(visitor)
+
+		if self._genericMap is InterfacePackageGenericMap.Associations:
+			self._VisitGenericMapAspect(visitor)
+		else:
+			visitor.VisitInterfacePackageGenericMap(self)
+
+		visitor.DepartGenericPackageInterfaceItem(self)
+
 	def Copy(self) -> Self:
 		"""
 		Create a copy of this generic package, with copies of its package reference and generic associations.

@@ -94,7 +94,8 @@ from pyVHDLModel.Interface     import ModeViewDeclaration, SimpleModeViewElement
                                       ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
                                       ParameterRecordViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
                                       ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
-                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
+                                      GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
+                                      InterfacePackageGenericMap, GenericSubprogramInterfaceItemMixin
 from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 from pyVHDLModel.Object        import Obj, WithDefaultExpressionMixin, Constant, DeferredConstant, Variable, \
                                       SharedVariable, Signal, File
@@ -2507,6 +2508,32 @@ class VHDLWriter(Visitor):
 		:param item: The generic type.
 		"""
 		self._Write(f"{self._Keyword(ReservedWord.Type)} {item.Identifier}")
+
+	def VisitGenericPackageInterfaceItem(self, item: GenericPackageInterfaceItem) -> None:
+		"""
+		Write the reserved word ``package``, the identifier and the reserved words ``is new`` of a generic package.
+
+		**Format:** ``package fixed_pkg is new ieee.fixed_generic_pkg generic map (<>)``
+
+		:param item:             The generic package.
+		:raises VHDLWriterError: If the generic package has no reference to an uninstantiated package.
+		"""
+		if item.PackageReference is None:
+			raise VHDLWriterError("Generic package has no uninstantiated package.", item)
+
+		self._Write(f"{self._Keyword(ReservedWord.Package)} {item.Identifier} ")
+		self._Write(f"{self._Keywords((ReservedWord.Is, ReservedWord.New))} ")
+
+	def VisitInterfacePackageGenericMap(self, item: GenericPackageInterfaceItem) -> None:
+		"""
+		Write the generic map aspect of a generic package, which is a box or ``default``.
+
+		**Format:** ``generic map (<>)`` or ``generic map (default)``
+
+		:param item: The generic package.
+		"""
+		actuals = "<>" if item.GenericMap is InterfacePackageGenericMap.Box else self._Keyword(ReservedWord.Default)
+		self._Write(f" {self._Keywords((ReservedWord.Generic, ReservedWord.Map))} ({actuals})")
 
 	def VisitPortSimpleSignalInterfaceItem(self, item: PortSimpleSignalInterfaceItem) -> None:
 		"""

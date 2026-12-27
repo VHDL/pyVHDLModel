@@ -33,12 +33,15 @@ from textwrap                    import dedent
 
 from pyTooling.Testing           import Testcase
 
+from pyVHDLModel.Association     import GenericAssociationItem
 from pyVHDLModel.Base            import Mode
 from pyVHDLModel.DesignUnit      import Component
+from pyVHDLModel.Exception       import VHDLWriterError
 from pyVHDLModel.Expression      import IntegerLiteral, CharacterLiteral
 from pyVHDLModel.Formatting.VHDL import KeywordCase, IndentStyle, NewLine, InterfaceListStyle, VHDLStyle, \
                                         VHDLWriter
 from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+                                        GenericPackageInterfaceItem, InterfacePackageGenericMap, \
                                         PortSimpleSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
                                         PortArrayViewSignalInterfaceItem, ParameterConstantInterfaceItem, \
                                         ParameterVariableInterfaceItem, ParameterSimpleSignalInterfaceItem, \
@@ -46,9 +49,9 @@ from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTyp
                                         ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
                                         RecordModeViewElement, ArrayModeViewElement, GenericGroup, PortGroup, \
                                         ParameterGroup
-from pyVHDLModel.Name            import AttributeName, SimpleName
+from pyVHDLModel.Name            import AttributeName, SelectedName, SimpleName
 from pyVHDLModel.Subprogram      import ProcedureDeclaration
-from pyVHDLModel.Symbol          import ModeViewSymbol
+from pyVHDLModel.Symbol          import ModeViewSymbol, PackageReferenceSymbol
 
 from tests.unit                  import _subtypeSymbol
 
@@ -62,6 +65,11 @@ if __name__ == "__main__":  # pragma: no cover
 def _view(name: str) -> ModeViewSymbol:
 	"""Reference to a mode view."""
 	return ModeViewSymbol(SimpleName(name))
+
+
+def _genericPackage() -> PackageReferenceSymbol:
+	"""Reference to the uninstantiated package ``work.gp``."""
+	return PackageReferenceSymbol(SelectedName("gp", SimpleName("work")))
 
 
 def _component() -> Component:
@@ -92,6 +100,53 @@ class GenericItems(Testcase):
 
 	def test_Type(self) -> None:
 		self.assertEqual("type T", VHDLWriter().Format(GenericTypeInterfaceItem("T")))
+
+	def test_Package(self) -> None:
+		for genericMap, text in (
+			(InterfacePackageGenericMap.Box,     "<>"),
+			(InterfacePackageGenericMap.Default, "default")
+		):
+			with self.subTest(genericMap=genericMap.name):
+				item = GenericPackageInterfaceItem("p", genericPackage=_genericPackage(), genericMap=genericMap)
+
+				self.assertEqual(f"package p is new work.gp generic map ({text})", VHDLWriter().Format(item))
+
+	def test_Package_UpperCase(self) -> None:
+		item = GenericPackageInterfaceItem(
+			"p",
+			genericPackage=_genericPackage(),
+			genericMap=InterfacePackageGenericMap.Default
+		)
+
+		self.assertEqual(
+			"PACKAGE p IS NEW work.gp GENERIC MAP (DEFAULT)",
+			VHDLWriter(VHDLStyle(KeywordCase.Upper)).Format(item)
+		)
+
+	def test_Package_Associations(self) -> None:
+		item = GenericPackageInterfaceItem(
+			"p",
+			genericPackage=_genericPackage(),
+			genericMap=InterfacePackageGenericMap.Associations,
+			genericAssociationItems=[GenericAssociationItem(SimpleName("N"), IntegerLiteral(1))]
+		)
+
+		self.assertEqual(
+			"package p is new work.gp\n"
+			"  generic map (\n"
+			"    N => 1\n"
+			"  )",
+			VHDLWriter().Format(item)
+		)
+
+	def test_Package_WithoutPackageReference(self) -> None:
+		item = GenericPackageInterfaceItem("p")
+
+		with self.assertRaises(VHDLWriterError) as context:
+			VHDLWriter().Format(item)
+
+		self.assertEqual("Generic package has no uninstantiated package.", str(context.exception))
+		self.assertIs(item, context.exception.Element)
 
 
 class PortItems(Testcase):

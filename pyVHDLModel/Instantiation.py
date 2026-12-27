@@ -76,7 +76,6 @@ class GenericInstantiationMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a generic instantiation.
 		"""
-		pass
 
 
 @export
@@ -88,7 +87,6 @@ class GenericEntityInstantiationMixin(GenericInstantiationMixin, mixin=True):
 		"""
 		Initializes a generic entity instantiation.
 		"""
-		pass
 
 
 @export

@@ -1068,7 +1068,6 @@ class BranchMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a branch.
 		"""
-		pass
 
 
 @export
@@ -1234,7 +1233,6 @@ class BlockStatementMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a block statement.
 		"""
-		pass
 
 
 @export

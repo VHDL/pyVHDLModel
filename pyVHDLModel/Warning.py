@@ -78,7 +78,6 @@ class VHDLModelWarning(Warning):
 	   * :class:`Not implemented warning <pyVHDLModel.Warning.NotImplementedWarning>`
 	   * :class:`Blackbox warning <pyVHDLModel.Warning.BlackboxWarning>`
 	"""
-	pass
 
 
 @export
@@ -133,7 +132,6 @@ class VHDLModelCriticalWarning(CriticalWarning):
 	   * :class:`Incomplete type warning <pyVHDLModel.Warning.IncompleteTypeWarning>`
 	   * :class:`Generic map warning <pyVHDLModel.Warning.GenericMapWarning>`
 	"""
-	pass
 
 
 @export

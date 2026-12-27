@@ -2161,7 +2161,6 @@ class SimpleSubtypeSymbol(SubtypeSymbol):
 	      signal s : bit := '0';
 	      --         ^^^           <- Name
 	"""
-	pass
 
 
 @export
@@ -2175,7 +2174,6 @@ class ConstraintMixin(metaclass=ExtendedType, mixin=True):
 	   * :class:`Array constraint <pyVHDLModel.Symbol.ArrayConstraintMixin>`
 	   * :class:`Record constraint <pyVHDLModel.Symbol.RecordConstraintMixin>`
 	"""
-	pass
 
 
 @export

@@ -155,7 +155,6 @@ class Type(BaseType):
 	   * :class:`Generic type interface item <pyVHDLModel.Interface.GenericTypeInterfaceItem>`
 	   * :class:`Anonymous type <pyVHDLModel.Type.AnonymousType>`
 	"""
-	pass
 
 
 @export
@@ -990,7 +989,6 @@ class NumericTypeMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a numeric type.
 		"""
-		pass
 
 
 @export
@@ -1008,7 +1006,6 @@ class DiscreteTypeMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a discrete type.
 		"""
-		pass
 
 
 @export

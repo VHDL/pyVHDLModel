@@ -77,7 +77,6 @@ class PSLPrimaryUnit(PrimaryUnit):
 	   * :class:`Verification property <pyVHDLModel.PSLModel.VerificationProperty>`
 	   * :class:`Verification mode <pyVHDLModel.PSLModel.VerificationMode>`
 	"""
-	pass
 
 
 @export

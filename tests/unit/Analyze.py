@@ -88,6 +88,17 @@ class VHDLLibrary(Testcase):
 		context = Context("ctx_1", contextReferences, documentation="My first context.", parent=None)
 		document._AddDesignUnit(context)
 
+		packageReferences = [
+			ContextReference([
+				ContextReferenceSymbol(SelectedName("ctx_1", SimpleName("work"))),
+			]),
+		]
+		package = Package("pack_1", packageReferences, documentation="My first utility package.", parent=None)
+		document._AddDesignUnit(package)
+
+		packageBody = PackageBody(PackageSymbol(SimpleName("pack_1")), parent=None)
+		document._AddDesignUnit(packageBody)
+
 		entityAReferences = [
 			# UseClause([
 			# 	PackageMemberReferenceSymbol("Stop", PackageReferenceSymbol("env", LibraryReferenceSymbol("std"))),
@@ -132,17 +143,6 @@ class VHDLLibrary(Testcase):
 		architectureB = Architecture("arch_B", EntitySymbol(SimpleName("entity_B")), None, None, architectureBStatements,
 																 documentation="My second entity implementation.", parent=None)
 		document._AddDesignUnit(architectureB)
-
-		packageReferences = [
-			ContextReference([
-				ContextReferenceSymbol(SelectedName("ctx_1", SimpleName("work"))),
-			]),
-		]
-		package = Package("pack_1", packageReferences, documentation="My first utility package.", parent=None)
-		document._AddDesignUnit(package)
-
-		packageBody = PackageBody(PackageSymbol(SimpleName("pack_1")), parent=None)
-		document._AddDesignUnit(packageBody)
 
 		configuration = Configuration(
 			"cfg_1",

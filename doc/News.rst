@@ -12,30 +12,6 @@ See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail relea
 ****
 
 
-.. _NEWS/v0.49.0:
-
-Version 0.49.0
-==============
-
-.. topic:: :gh:`v0.49.0 - unreleased <VHDL/pyVHDLModel/releases/v0.49.0>`
-
-   .. rubric:: Changes
-
-   * pyTooling 10.9 is required.
-
-   .. rubric:: Bug Fixes
-
-   * Documents depending on each other in a cycle made :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` raise
-     :exc:`pyTooling.Graph.CycleError`, although their design units had an order: the object analysis visited the design
-     units document by document in compile order. :meth:`~pyVHDLModel.Design.ComputeCompileOrder` reports each cycle of
-     documents as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning` (new, critical) and each cycle of design units
-     as :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning` (new, critical); the object analysis visits the design
-     units in their own order of analysis, also within a document. With a cycle,
-     :meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raises
-     :exc:`~pyVHDLModel.Exception.CompileOrderCycleError` (new) naming the documents. Design units depending on each
-     other no longer raise ``CycleError`` while linking context references.
-
-
 .. _NEWS/v0.48.0:
 
 Version 0.48.0
@@ -80,9 +56,15 @@ Version 0.48.0
      or array class. Their visitor events (e.g. ``VisitPortViewSignalInterfaceItem``) are replaced by the events of the
      new classes (e.g. ``VisitPortRecordViewSignalInterfaceItem``). ``Subtype`` of a port or a signal parameter with a
      mode view is the subtype indication after ``of``, no longer the mode view name: use ``ModeViewIndication``.
+   * :meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raises
+     :exc:`~pyVHDLModel.Exception.CompileOrderCycleError` (new) for documents depending on each other, before it yields
+     a document, no longer :exc:`pyTooling.Graph.CycleError`. :meth:`~pyVHDLModel.Design.Analyze` reports such a cycle
+     as a critical warning: collect it with a :class:`~pyTooling.Warning.WarningCollector`, otherwise
+     :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
 
    .. rubric:: Changes
 
+   * pyTooling 10.9 is required.
    * :class:`~pyVHDLModel.Interface.SimpleModeViewElement` raises :exc:`ValueError` for ``Mode.Default`` and
      ``Mode.Linkage`` (IEEE Std 1076-2019, 6.5.2), :exc:`TypeError` for another type than
      :class:`~pyVHDLModel.Base.Mode`; the VHDL writer no longer checks the mode.
@@ -92,6 +74,13 @@ Version 0.48.0
 
    * A mode view declaration is indexed in the namespace of its declarative region, so a name can denote it, e.g.
      imported by ``use work.p.all;``.
+   * Documents depending on each other in a cycle made :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` raise
+     :exc:`pyTooling.Graph.CycleError`, although their design units had an order: the object analysis visited the design
+     units document by document in compile order. :meth:`~pyVHDLModel.Design.ComputeCompileOrder` reports each cycle of
+     documents as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning` (new, critical) and each cycle of design units
+     as :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning` (new, critical); the object analysis visits the design
+     units in their own order of analysis, also within a document. Design units depending on each other no longer raise
+     ``CycleError`` while linking context references.
    * Components had no vertex in the dependency graph, although :class:`~pyVHDLModel.DependencyGraphVertexKind` has a
      member ``Component``: a component instantiation's edge pointed to the component's entity, a blackbox's
      instantiation had none. :meth:`~pyVHDLModel.Design.LinkComponents` adds a vertex per component declaration

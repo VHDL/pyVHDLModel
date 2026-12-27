@@ -17,7 +17,7 @@ See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail relea
 Version 0.48.0
 ==============
 
-.. topic:: :gh:`v0.48.0 - unreleased <VHDL/pyVHDLModel/releases/v0.48.0>`
+.. topic:: :gh:`v0.48.0 - 27.12.2026 <VHDL/pyVHDLModel/releases/v0.48.0>`
 
    .. rubric:: New Features
 

@@ -139,10 +139,10 @@ Version 0.48.0
      design units, subtype declarations, interface items, shared variables, files and subprogram instantiations are
      described; new section :ref:`VHDLMODEL/DesignUnits/PrimaryUnits/PackageInstantiation`.
    * :ref:`GETTINGSTARTED` describes the installation of pyGHDL from PyPI; the new page :ref:`GETTINGSTARTED/pyGHDL`
-     describes the alternatives on Windows, Linux and macOS from GHDL's current releases. :ref:`INSTALL` describes
-     how to run the unit tests and type checks and how to build the documentation; the section on ``setup.py`` is
-     removed. The landing page lists the :ref:`features <FEATURES>`. The *ChangeLog* page is removed, its entry is part
-     of this page.
+     describes the alternatives on Windows, Linux and macOS from GHDL's current releases. :ref:`INSTALL` describes how
+     to run the unit tests and type checks and how to build the documentation; the section on ``setup.py`` is removed.
+     The landing page lists the :ref:`features <FEATURES>` and the :ref:`known issues <KNOWNISSUES>`. The *ChangeLog*
+     page is removed, its entry is part of this page.
    * :ref:`GETTINGSTARTED` lists pyVHDLModelTreesitter as a parser and describes which versions of pyVHDLModel it
      supports (:ref:`GETTINGSTARTED/pyVHDLModelTreesitterAsParser`).
 

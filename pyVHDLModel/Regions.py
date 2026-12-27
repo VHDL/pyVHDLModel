@@ -593,8 +593,8 @@ class WithGenericsMixin(
 		identifiers refer to the new generics. A generic declaring one identifier is unchanged.
 
 		:param genericItem:          The generic to split.
-		:returns:                    Tuple of generics, one per identifier in list order, starting with the split
-		                             generic.
+		:returns:                    A tuple containing the generics, one per identifier in list order, starting with the
+		                             split generic.
 		:raises ValueError:          If parameter 'genericItem' is ``None``.
 		:raises TypeError:           If parameter 'genericItem' is not of type
 		                             :class:`~pyVHDLModel.Interface.GenericInterfaceItemMixin`.
@@ -657,7 +657,10 @@ class WithGenericsMixin(
 
 		Each group of the copies has the name and the documentation of its group.
 
-		:returns: Tuple of the copied generics and their generic groups.
+		:returns: A 2-tuple consisting of:
+
+		          * A list of the copied generics, in the order of the generics.
+		          * A list of the generic groups of the copies, in the order of the generic groups.
 		"""
 		from pyVHDLModel.Interface import GenericGroup
 
@@ -1195,7 +1198,7 @@ class WithPortsMixin(
 		refer to the new ports. A port declaring one identifier is unchanged.
 
 		:param portItem:             The port to split.
-		:returns:                    Tuple of ports, one per identifier in list order, starting with the split
+		:returns:                    A tuple containing the ports, one per identifier in list order, starting with the split
 		                             port.
 		:raises ValueError:          If parameter 'portItem' is ``None``.
 		:raises TypeError:           If parameter 'portItem' is not of type
@@ -1259,7 +1262,10 @@ class WithPortsMixin(
 
 		Each group of the copies has the name and the documentation of its group.
 
-		:returns: Tuple of the copied ports and their port groups.
+		:returns: A 2-tuple consisting of:
+
+		          * A list of the copied ports, in the order of the ports.
+		          * A list of the port groups of the copies, in the order of the port groups.
 		"""
 		from pyVHDLModel.Interface import PortGroup
 
@@ -1816,8 +1822,8 @@ class WithParametersMixin(
 		other identifiers refer to the new parameters. A parameter declaring one identifier is unchanged.
 
 		:param parameterItem:        The parameter to split.
-		:returns:                    Tuple of parameters, one per identifier in list order, starting with the split
-		                             parameter.
+		:returns:                    A tuple containing the parameters, one per identifier in list order, starting with the
+		                             split parameter.
 		:raises ValueError:          If parameter 'parameterItem' is ``None``.
 		:raises TypeError:           If parameter 'parameterItem' is not of type
 		                             :class:`~pyVHDLModel.Interface.ParameterInterfaceItemMixin`.
@@ -1881,7 +1887,10 @@ class WithParametersMixin(
 
 		Each group of the copies has the name and the documentation of its group.
 
-		:returns: Tuple of the copied parameters and their parameter groups.
+		:returns: A 2-tuple consisting of:
+
+		          * A list of the copied parameters, in the order of the parameters.
+		          * A list of the parameter groups of the copies, in the order of the parameter groups.
 		"""
 		from pyVHDLModel.Interface import ParameterGroup
 
@@ -2046,7 +2055,8 @@ class DeclarativeRegionMixin(
 		:param symbol:                         The symbol containing the name.
 		:param name:                           The simple name or expanded name: the symbol's name or a part of it.
 		:param warningType:                    The warning class reporting a failure.
-		:returns:                              Tuple of the directly visible declarations, empty if none is.
+		:returns:                              A tuple containing the declarations the name denotes; empty, if a failure is
+		                                       reported.
 		:raises UnhandledCriticalWarningError: If the name isn't visible, is ambiguous, or has a prefix, which isn't a
 		                                       visible package or an enclosing region, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the warning.
@@ -2426,7 +2436,7 @@ class DeclarativeRegionMixin(
 		An entity and each of its architectures form one declarative region, as do a package and its body. Derived classes
 		override it.
 
-		:returns: Tuple of declarative regions.
+		:returns: An empty tuple.
 		"""
 		return ()
 
@@ -2469,8 +2479,9 @@ class DeclarativeRegionMixin(
 		implicitly. Items imported into the namespace (e.g. by a use clause) are no declarations.
 
 		:param item: The new declaration, or the new labeled statement.
-		:returns:    Tuple of clashing declarations, interface items first, then declared items in declaration order, then
-		             labeled statements.
+		:returns:    A tuple containing the clashing declarations of this region, then those of the regions sharing it; of
+		             each region the interface items first, then the declared items in declaration order, then the labeled
+		             statements.
 		"""
 		if len(names := set(normalizedDeclaredNamesOf(item))) == 0:
 			return ()
@@ -3223,8 +3234,8 @@ class DeclarativePartMixin(
 		are checked before anything is changed. A declared item declaring one identifier is unchanged.
 
 		:param declaredItem:         The declared item to split.
-		:returns:                    Tuple of declarations, one per identifier in list order, starting with the split
-		                             declared item.
+		:returns:                    A tuple containing the declarations, one per identifier in list order, starting with
+		                             the split declared item.
 		:raises ValueError:          If parameter 'declaredItem' is ``None``.
 		:raises TypeError:           If parameter 'declaredItem' is not of type :class:`~pyVHDLModel.Base.ModelEntity`.
 		:raises NotAChildError:      If parameter 'declaredItem' is not a declared item of this declarative region.
@@ -3561,7 +3572,7 @@ class ConcurrentDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		A host class with interface items provides them (:meth:`~DeclarativePartMixin._InterfaceDeclarations`); they are
 		listed first.
 
-		:returns: Tuple of declarations: the interface items, then the declared items in declaration order.
+		:returns: A tuple containing the declarations: the interface items, then the declared items in declaration order.
 		"""
 		return (*self._InterfaceDeclarations(), *self._declaredItems)
 
@@ -3869,7 +3880,7 @@ class SequentialDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		A host class with interface items provides them (:meth:`~DeclarativePartMixin._InterfaceDeclarations`); they are
 		listed first.
 
-		:returns: Tuple of declarations: the interface items, then the declared items in declaration order.
+		:returns: A tuple containing the declarations: the interface items, then the declared items in declaration order.
 		"""
 		return (*self._InterfaceDeclarations(), *self._declaredItems)
 
@@ -4062,7 +4073,7 @@ class ProtectedTypeDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		A host class with interface items provides them (:meth:`~DeclarativePartMixin._InterfaceDeclarations`); they are
 		listed first.
 
-		:returns: Tuple of declarations: the interface items, then the declared items in declaration order.
+		:returns: A tuple containing the declarations: the interface items, then the declared items in declaration order.
 		"""
 		return (*self._InterfaceDeclarations(), *self._declaredItems)
 

@@ -150,7 +150,7 @@ class ConcurrentStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_C
 
 		A statement nested in a block or generate statement is declared in that statement's declarative region.
 
-		:returns: Tuple of labeled statements, in statement order.
+		:returns: A tuple containing the labeled statements, in statement order.
 		"""
 		return tuple(statement for statement in self._statements if statement._normalizedLabel is not None)
 
@@ -1326,7 +1326,7 @@ class ConcurrentBlockStatement(
 		"""
 		Return the interface items of this block: its generics and ports share the declarative region.
 
-		:returns: Tuple of the generics, then the ports.
+		:returns: A tuple containing the generics, then the ports.
 		"""
 		return (*self._genericItems, *self._portItems)
 

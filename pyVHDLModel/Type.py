@@ -279,7 +279,7 @@ class FullType(BaseType):
 		analysis indexes them in the namespace of the type's region after the type marks are resolved
 		(:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
 
-		:returns: Tuple of predefined operators, functions and procedures.
+		:returns: A tuple containing the predefined operators, functions and procedures.
 		"""
 		if self._implicitOperations is None:
 			self._implicitOperations = tuple(self._CreateImplicitOperations())
@@ -688,7 +688,8 @@ class Subtype(BaseType):
 		Iterate the type marks of this subtype declaration: the type mark it is derived from.
 
 		:param region: The declarative region declaring this subtype.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the subtype's type mark.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the subtype's type mark.
 		"""
 		if isinstance(self._type, SubtypeSymbol):
 			yield region, self, self._type
@@ -1764,7 +1765,8 @@ class ArrayType(CompositeType):
 		Iterate the type marks of this array type: its index subtypes, then its element subtype.
 
 		:param region: The declarative region declaring this type.
-		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: those of the index subtypes, then the one of the element subtype.
 		"""
 		for dimension in self._dimensions:
 			if isinstance(dimension, SubtypeSymbol):
@@ -2085,7 +2087,8 @@ class RecordTypeElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityM
 		"""
 		Split this element declaration by the mutator of its parent (``SplitElement()``).
 
-		:returns: Tuple of element declarations, one per identifier in list order, starting with this element declaration.
+		:returns: A tuple containing the element declarations, one per identifier in list order, starting with this element
+		          declaration.
 		"""
 		return self._parent.SplitElement(self)
 
@@ -2195,7 +2198,8 @@ class RecordType(CompositeType):
 		identifier is unchanged.
 
 		:param element:         The element to split.
-		:returns:               Tuple of elements, one per identifier in list order, starting with the split element.
+		:returns:               A tuple containing the elements, one per identifier in list order, starting with the split
+		                        element.
 		:raises ValueError:     If parameter 'element' is ``None``.
 		:raises TypeError:      If parameter 'element' is not of type :class:`RecordTypeElement`.
 		:raises NotAChildError: If parameter 'element' is not an element of this record type.
@@ -2245,7 +2249,8 @@ class RecordType(CompositeType):
 		Iterate the type marks of this record type: the element subtypes.
 
 		:param region: The declarative region declaring this type.
-		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: those of the element subtypes, in declaration order.
 		"""
 		for element in self._elements:
 			if isinstance(element._subtype, SubtypeSymbol):
@@ -2612,7 +2617,8 @@ class AccessType(FullType):
 		Iterate the type marks of this access type: the subtype its values designate.
 
 		:param region: The declarative region declaring this type.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the designated subtype.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the designated subtype.
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
@@ -2718,7 +2724,8 @@ class FileType(FullType):
 		Iterate the type marks of this file type: the subtype of its values.
 
 		:param region: The declarative region declaring this type.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the designated subtype.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the values' subtype.
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
@@ -2758,7 +2765,10 @@ class FileType(FullType):
 			Nested function creating the parameters ``External_Name: in STRING`` and
 			``Open_Kind: in FILE_OPEN_KIND := READ_MODE`` of ``FILE_OPEN``.
 
-			:returns: The two parameters.
+			:returns: A 2-tuple consisting of:
+
+			          * The parameter ``External_Name``.
+			          * The parameter ``Open_Kind``.
 			"""
 			return (
 				self._Parameter("External_Name", SimpleSubtypeSymbol(SimpleName("string"))),

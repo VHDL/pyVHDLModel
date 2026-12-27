@@ -142,7 +142,8 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		"""
 		Split this object declaration by the mutator of its parent (``SplitDeclaredItem()``).
 
-		:returns: Tuple of declarations, one per identifier in list order, starting with this object declaration.
+		:returns: A tuple containing the declarations, one per identifier in list order, starting with this object
+		          declaration.
 		"""
 		return self._parent.SplitDeclaredItem(self)
 
@@ -154,7 +155,8 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		Iterate the type marks of this object: the type mark of its subtype indication.
 
 		:param region: The declarative region declaring this object.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the object's subtype indication.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the object's subtype indication.
 		"""
 		if isinstance(self._subtype, SubtypeSymbol):
 			yield region, self, self._subtype

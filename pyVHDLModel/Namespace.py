@@ -198,7 +198,7 @@ class LookupResult(metaclass=ExtendedType, slots=True):
 		Declarations of the innermost declarative region come first, then those of enclosing regions, then imported
 		declarations.
 
-		:returns: Tuple of directly visible declarations.
+		:returns: A tuple containing the directly visible declarations; empty, if there is none.
 		"""
 		return self._declarations
 
@@ -207,7 +207,7 @@ class LookupResult(metaclass=ExtendedType, slots=True):
 		"""
 		Read-only property to access the imported declarations among the directly visible ones (:attr:`_imports`).
 
-		:returns: Tuple of imported declarations with their use clauses.
+		:returns: A tuple containing the imported declarations, each with its use clause.
 		"""
 		return self._imports
 
@@ -216,7 +216,7 @@ class LookupResult(metaclass=ExtendedType, slots=True):
 		"""
 		Read-only property to access the imported declarations conflicting with each other (:attr:`_conflicts`).
 
-		:returns: Tuple of imported declarations with their use clauses, empty if there is no conflict.
+		:returns: A tuple containing the imported declarations, each with its use clause; empty, if there is no conflict.
 		"""
 		return self._conflicts
 
@@ -225,7 +225,7 @@ class LookupResult(metaclass=ExtendedType, slots=True):
 		"""
 		Read-only property to access the namespaces searched (:attr:`_searchedNamespaces`).
 
-		:returns: Tuple of namespaces, innermost first.
+		:returns: A tuple containing the namespaces, innermost first.
 		"""
 		return self._searchedNamespaces
 
@@ -812,8 +812,8 @@ class Namespace(Generic[K, O]):
 
 		:param normalizedIdentifier: The normalized (lower case) identifier or designator
 		                             (:attr:`~pyVHDLModel.Expression.EnumerationLiteral.NormalizedDesignator`).
-		:returns:                    Tuple of declarations in declaration order, enumeration literals and physical units
-		                             last.
+		:returns:                    A tuple containing the declarations in declaration order, then the enumeration literals
+		                             and physical units, then the implicit operations; empty, if there is none.
 		"""
 		return tuple(declaration for declaration, _ in self._GetDeclarationsOf(normalizedIdentifier))
 
@@ -826,7 +826,8 @@ class Namespace(Generic[K, O]):
 		implicit operation of a range record by the record's scalar type.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier or designator.
-		:returns:                    List of (declaration, item in declaration order) pairs.
+		:returns:                    A list containing a 2-tuple for each declaration: the declaration and the item deciding
+		                             its declaration order.
 		"""
 		from pyVHDLModel.Regions import DeclarativeRegionMixin
 

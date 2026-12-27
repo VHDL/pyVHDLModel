@@ -763,7 +763,7 @@ class AggregateSymbol(Symbol):
 		"""
 		Read-only property to return the targets, the expressions of the element associations (:attr:`_elements`).
 
-		:returns: Tuple of the targets, in source order.
+		:returns: A tuple containing the targets, in source order.
 		"""
 		return tuple(element._expression for element in self._elements)
 

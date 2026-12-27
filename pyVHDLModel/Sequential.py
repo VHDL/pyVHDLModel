@@ -126,7 +126,7 @@ class SequentialStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_L
 		Every label of a process or subprogram body is declared in the process' or subprogram's declarative region, also
 		a label inside an if branch, a case alternative or a loop.
 
-		:returns: Tuple of labeled statements, depth-first in statement order.
+		:returns: A tuple containing the labeled statements, depth-first in statement order.
 		"""
 		return tuple(label for statement in self._statements for label in self._LabelsOf(statement))
 
@@ -144,7 +144,7 @@ class SequentialStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_L
 		Return a statement, if it's labeled, and the labeled statements nested in it.
 
 		:param statement: The sequential statement.
-		:returns:         Tuple of labeled statements, depth-first in statement order.
+		:returns:         A tuple containing the labeled statements, depth-first in statement order.
 		"""
 		labels: list[SequentialStatement] = [] if statement._normalizedLabel is None else [statement]
 		if isinstance(statement, SequentialStatementsMixin):

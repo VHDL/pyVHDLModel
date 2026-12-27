@@ -208,7 +208,7 @@ class SubprogramSignature(ModelEntity):
 		"""
 		Read-only property to access the type marks of the parameters (:attr:`_parameterTypes`).
 
-		:returns: Tuple of the parameters' type marks, one per parameter identifier, in declaration order.
+		:returns: A tuple containing the parameters' type marks, one per parameter identifier, in declaration order.
 		"""
 		return self._parameterTypes
 
@@ -228,7 +228,7 @@ class SubprogramSignature(ModelEntity):
 
 		Each name is a type mark's :data:`~pyVHDLModel.Symbol.SubtypeSymbol.TypeMark`.
 
-		:returns: Tuple of the type marks' names, one per parameter identifier, in declaration order.
+		:returns: A tuple containing the type marks' names, one per parameter identifier, in declaration order.
 		"""
 		return self._parameterTypeNames
 
@@ -253,7 +253,7 @@ class SubprogramSignature(ModelEntity):
 
 		   * :term:`Normalized`
 
-		:returns: Tuple of the type marks' normalized names, one per parameter identifier, in declaration order.
+		:returns: A tuple containing the type marks' normalized names, one per parameter identifier, in declaration order.
 		"""
 		return self._normalizedParameterTypeNames
 
@@ -355,7 +355,8 @@ class SubprogramSignature(ModelEntity):
 
 		The base types are the ones the resolved type marks reference (:meth:`~pyVHDLModel.Design.ResolveTypeMarks`).
 
-		:returns: Tuple of base types, or ``None``, if a type mark is unresolved.
+		:returns: A tuple containing the base type of the return value (``None`` for a procedure), then the base types of
+		          the parameters. Or ``None``, if a type mark is unresolved.
 		"""
 		if self._returnType is None:
 			typeMarks =   self._parameterTypes
@@ -471,7 +472,12 @@ class Subprogram(
 
 		Each group of the copies has the name and the documentation of its group.
 
-		:returns: Tuple of the copied generics, their generic groups, the copied parameters and their parameter groups.
+		:returns: A 4-tuple consisting of:
+
+		          * A list of the copied generics, in the order of the generics.
+		          * A list of the generic groups of the copies, in the order of the generic groups.
+		          * A list of the copied parameters, in the order of the parameters.
+		          * A list of the parameter groups of the copies, in the order of the parameter groups.
 		"""
 		return (*self._CopyGenericItems(), *self._CopyParameterItems())
 
@@ -547,7 +553,7 @@ class Subprogram(
 		"""
 		Return the interface items of this subprogram: its generics and parameters share the declarative region.
 
-		:returns: Tuple of the generics, then the parameters.
+		:returns: A tuple containing the generics, then the parameters.
 		"""
 		return (*self._genericItems, *self._parameterItems)
 
@@ -623,7 +629,7 @@ class SubprogramWithoutBodyMixin(DeclarativeRegionMixin, WithoutStatementsMixin,
 		"""
 		Return all declarations of this subprogram.
 
-		:returns: Tuple of declarations: the generics, then the parameters.
+		:returns: A tuple containing the declarations: the generics, then the parameters.
 		"""
 		return self._InterfaceDeclarations()
 
@@ -1047,7 +1053,8 @@ class Function(Subprogram):
 		declared item, or at the function itself. The function's parameters are declarations of its own region.
 
 		:param region: The declarative region declaring this function.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the return type.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the return type.
 		"""
 		yield self, self._SpecificationPlace(), self._returnType
 

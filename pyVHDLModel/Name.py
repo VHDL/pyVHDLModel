@@ -347,9 +347,9 @@ class Name(ModelEntity):
 		                                       warning).
 		:raises UnhandledCriticalWarningError: If this kind of name isn't supported as a part of a type mark, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning   import UnresolvedTypeMarkWarning
 
 		WarningCollector.Raise(UnresolvedTypeMarkWarning(
 			f"Prefix '{self!s}' of type mark '{symbol._name!s}' isn't supported: {self.__class__.__name__}.",
@@ -375,7 +375,10 @@ class Name(ModelEntity):
 
 		if self._DENOTES_OBJECT:
 			return entity.BaseType
-		elif isinstance(entity, (Obj, RecordTypeElement, Alias)) and (subtype := entity._subtype._reference) is not None:
+		elif (
+			isinstance(entity, (Obj, RecordTypeElement, Alias))
+			and (subtype := entity.EffectiveSubtype._reference) is not None
+		):
 			return subtype.BaseType
 
 		return None
@@ -464,10 +467,10 @@ class SimpleName(Name):
 		                                       warning).
 		:raises UnhandledCriticalWarningError: If the name isn't visible, is ambiguous, or denotes neither an object, a type
 		                                       nor a package, and no :class:`~pyTooling.Warning.WarningCollector` collects
-		                                       the :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       the :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel.DesignUnit import DesignUnit
-		from pyVHDLModel.Exception  import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning    import UnresolvedTypeMarkWarning
 
 		normalizedIdentifier = self._normalizedIdentifier
 		designUnit =           place.GetAncestor(DesignUnit)
@@ -559,18 +562,18 @@ class ParenthesisName(Name):
 		                                       resolved (reported as a warning).
 		:raises UnhandledCriticalWarningError: If the prefix isn't an array object, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix of a slice isn't a one-dimensional array, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the number of index values differs from the array's number of
 		                                       dimensions, and no :class:`~pyTooling.Warning.WarningCollector` collects
-		                                       the :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       the :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the array's element type isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception  import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning    import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Expression import RangeExpression
 		from pyVHDLModel.Symbol     import Symbol
 		from pyVHDLModel.Type       import ArrayType
@@ -725,15 +728,15 @@ class IndexedName(Name):
 		                                       warning).
 		:raises UnhandledCriticalWarningError: If the prefix isn't an array object, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the number of indices differs from the array's number of dimensions, and
 		                                       no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the array's element type isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning   import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Type      import ArrayType
 
 		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
@@ -882,12 +885,12 @@ class SlicedName(Name):
 		                                       warning).
 		:raises UnhandledCriticalWarningError: If the prefix isn't an array object, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix isn't a one-dimensional array, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning   import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Type      import ArrayType
 
 		if (prefix := self._prefix.Denote(region, place, symbol)) is None:
@@ -1010,20 +1013,20 @@ class SelectedName(Name):
 		:raises UnhandledCriticalWarningError: If the prefix is neither visible nor an enclosing region, or the region
 		                                       declares nothing of this name, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the library has no package of this name, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the package declares nothing of this name, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix isn't an object of a record type with an element of this
 		                                       name, and no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel            import Library
 		from pyVHDLModel.DesignUnit import DesignUnit, Package
-		from pyVHDLModel.Exception  import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning    import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Type       import RecordType
 
 		if isinstance(prefixName := self._prefix, SimpleName):
@@ -1277,35 +1280,35 @@ class AttributeName(Name):
 		                                       a warning).
 		:raises UnhandledCriticalWarningError: If the prefix of ``'subtype`` isn't an object, or the object's subtype isn't
 		                                       resolved, and no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix of ``'element`` or ``'index`` isn't an array, or the array's
 		                                       element type isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix of ``'designated_subtype`` isn't of an access or a file type,
 		                                       or the designated subtype isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the parameter of ``'index`` or of the range attribute of ``'record``
 		                                       isn't an integer literal, or doesn't select a dimension, or the
 		                                       dimension's index subtype isn't a resolved type mark, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If ``'base`` is the type mark itself, or its prefix isn't a type, or its
 		                                       base type isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the prefix of ``'record`` isn't ``'range`` or ``'reverse_range`` of a
 		                                       scalar type, an array type, or of an object of such a subtype, or the range
 		                                       attribute of a scalar type has a parameter, or the scalar type has no range
 		                                       record, and no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the attribute denotes no type, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel.Declaration import Alias
-		from pyVHDLModel.Exception   import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning     import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Object      import Obj
 		from pyVHDLModel.Type        import AccessType, ArrayType, BaseType, FileType, RecordTypeElement, ScalarType
 
@@ -1330,7 +1333,7 @@ class AttributeName(Name):
 				return None
 
 			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
-				prefixType = prefix._subtype._reference
+				prefixType = prefix.EffectiveSubtype._reference
 			elif isinstance(prefix, BaseType):
 				prefixType = prefix
 			else:
@@ -1383,7 +1386,7 @@ class AttributeName(Name):
 					place=place,
 					namespaces=(region._namespace, )
 				))
-			elif (subtype := prefix._subtype._reference) is None:
+			elif (subtype := prefix.EffectiveSubtype._reference) is None:
 				WarningCollector.Raise(UnresolvedTypeMarkWarning(
 					f"Subtype of prefix '{self._prefix!s}' of type mark '{symbol._name!s}' isn't resolved.",
 					symbol=symbol,
@@ -1398,7 +1401,7 @@ class AttributeName(Name):
 			or attribute is PredefinedAttribute.DesignatedSubtype
 		):
 			if isinstance(prefix, (Obj, RecordTypeElement, Alias)):
-				prefixType = prefix._subtype._reference
+				prefixType = prefix.EffectiveSubtype._reference
 			elif isinstance(prefix, BaseType):
 				prefixType = prefix
 			else:
@@ -1501,9 +1504,9 @@ class AttributeName(Name):
 		:raises UnhandledCriticalWarningError: If the parameter isn't an integer literal, or doesn't select a dimension,
 		                                       or the dimension's index subtype isn't a resolved type mark, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception  import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning    import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Expression import IntegerLiteral
 		from pyVHDLModel.Symbol     import SubtypeSymbol
 
@@ -1648,12 +1651,12 @@ class AllName(SelectedName):
 		                                       warning).
 		:raises UnhandledCriticalWarningError: If the prefix isn't an object of an access type, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the designated subtype isn't resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning   import UnresolvedTypeMarkWarning
 		from pyVHDLModel.Type      import AccessType
 
 		if (prefix := self._prefix.Denote(region, place, symbol)) is None:

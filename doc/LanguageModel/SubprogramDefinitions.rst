@@ -1,4 +1,4 @@
-.. _vhdlmodel-subprog:
+.. _VHDLMODEL/SubprogramDeclarations:
 
 Subprogram Declarations
 #######################
@@ -24,6 +24,8 @@ Subprogram Declarations
                          pyVHDLModel.Interface.GenericFunctionInterfaceItem
    :parts: 1
 
+
+.. _VHDLMODEL/SubprogramDeclarations/DeclarationsAndBodies:
 
 Declarations and Bodies
 ***********************
@@ -65,7 +67,7 @@ implicitly declared operations of a type are declarations.
 .. condensed-class:: pyVHDLModel.Subprogram.SubprogramBodyMixin
 
 
-.. _vhdlmodel-procedures:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures:
 
 Procedures
 **********
@@ -80,7 +82,7 @@ Procedures
 
 
 
-.. _vhdlmodel-procedure:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures/Procedure:
 
 Procedure
 =========
@@ -98,18 +100,23 @@ Procedure
 .. condensed-class:: pyVHDLModel.Subprogram.ProcedureBody
 
 
-.. _vhdlmodel-procedureinstantiation:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures/ProcedureInstantiation:
 
 Procedure Instantiation
 =======================
 
-.. todo::
+A procedure instantiation (``procedure p is new gp generic map (N => 1);``, IEEE Std 1076-2008, 4.4) names the
+uninstantiated procedure by a :class:`~pyVHDLModel.Symbol.SubprogramReferenceSymbol`
+(:attr:`~pyVHDLModel.Instantiation.SubprogramInstantiationMixin.SubprogramReference`) and holds the generic map aspect.
+It has no declarative part and no statements.
 
-   Write documentation.
+**Condensed definition of class** :class:`~pyVHDLModel.Instantiation.ProcedureInstantiation`:
+
+.. condensed-class:: pyVHDLModel.Instantiation.ProcedureInstantiation
 
 
 
-.. _vhdlmodel-proceduremethod:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures/ProcedureAsMethod:
 
 Procedure as Method
 ===================
@@ -123,7 +130,7 @@ Procedure as Method
 .. condensed-class:: pyVHDLModel.Subprogram.ProcedureMethodBody
 
 
-.. _vhdlmodel-sub-genericprocedure:
+.. _VHDLMODEL/SubprogramDeclarations/Procedures/GenericProcedure:
 
 Generic Procedure
 =================
@@ -132,11 +139,11 @@ A generic procedure is a *regular* procedure.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-genericprocedure` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericProcedureInterfaceItem` for details.
 
 
 
-.. _vhdlmodel-functions:
+.. _VHDLMODEL/SubprogramDeclarations/Functions:
 
 Functions
 *********
@@ -153,7 +160,7 @@ Functions
 
 
 
-.. _vhdlmodel-function:
+.. _VHDLMODEL/SubprogramDeclarations/Functions/Function:
 
 Function
 ========
@@ -171,6 +178,8 @@ Function
 .. condensed-class:: pyVHDLModel.Subprogram.FunctionBody
 
 
+.. _VHDLMODEL/SubprogramDeclarations/Functions/Operator:
+
 Operator
 ========
 
@@ -187,18 +196,22 @@ Operator
 .. condensed-class:: pyVHDLModel.Subprogram.OperatorBody
 
 
-.. _vhdlmodel-functioninstantiation:
+.. _VHDLMODEL/SubprogramDeclarations/Functions/FunctionInstantiation:
 
 Function Instantiation
 ======================
 
-.. todo::
+A function instantiation (``function f is new gf generic map (N => 1);``, IEEE Std 1076-2008, 4.4) names the
+uninstantiated function like a procedure instantiation
+(:ref:`VHDLMODEL/SubprogramDeclarations/Procedures/ProcedureInstantiation`); it is pure by default (``isPure``).
 
-   Write documentation.
+**Condensed definition of class** :class:`~pyVHDLModel.Instantiation.FunctionInstantiation`:
+
+.. condensed-class:: pyVHDLModel.Instantiation.FunctionInstantiation
 
 
 
-.. _vhdlmodel-functionmethod:
+.. _VHDLMODEL/SubprogramDeclarations/Functions/FunctionAsMethod:
 
 Function as Method
 ==================
@@ -212,7 +225,7 @@ Function as Method
 .. condensed-class:: pyVHDLModel.Subprogram.FunctionMethodBody
 
 
-.. _vhdlmodel-sub-genericfunction:
+.. _VHDLMODEL/SubprogramDeclarations/Functions/GenericFunction:
 
 Generic Function
 ================
@@ -221,10 +234,10 @@ A generic function is a *regular* function.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-genericfunction` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericFunctionInterfaceItem` for details.
 
 
-.. _vhdlmodel-signature:
+.. _VHDLMODEL/SubprogramDeclarations/Signatures:
 
 Signatures
 **********
@@ -233,11 +246,20 @@ A subprogram's signature (:attr:`Subprogram.Signature <pyVHDLModel.Subprogram.Su
 marks of its parameters - one per parameter identifier - and of a function's return value; the overloads of a
 subprogram differ in it. Its string form is VHDL's notation of a signature (IEEE Std 1076-2019, 4.5.3), e.g.
 ``[unsigned, positive, positive return natural]``. A type mark's name is given as written
-(:attr:`SubtypeSymbol.TypeMark <pyVHDLModel.Symbol.SubtypeSymbol.TypeMark>`): the model doesn't resolve type marks yet.
-The signature's parent is its subprogram, which keeps the signature until its parameter list changes.
+(:attr:`SubtypeSymbol.TypeMark <pyVHDLModel.Symbol.SubtypeSymbol.TypeMark>`). The signature's parent is its
+subprogram, which keeps the signature until its parameter list changes. An alias of a subprogram
+(:attr:`Alias.Signature <pyVHDLModel.Declaration.Alias.Signature>`) and an attribute name
+(:attr:`AttributeName.Signature <pyVHDLModel.Name.AttributeName.Signature>`) write a signature to select one overload;
+they are its parent.
 
 Two signatures are equal and have the same hash, if their type marks have the same normalized (lower case) names; the
-parent isn't compared. So a signature can be used as dictionary key or set member to tell overloads apart. A changed
-parameter list gives the subprogram a new signature; a signature already used as key keeps its profile.
+parent isn't compared. So a signature can be used as dictionary key or set member to tell overloads apart. The names
+are compared as written: ``natural`` and ``std.standard.natural`` differ. A changed parameter list gives the subprogram
+a new signature; a signature already used as key keeps its profile.
+
+:meth:`~pyVHDLModel.Subprogram.SubprogramSignature.HasSameTypeProfile` compares the parameter and result type profile
+(IEEE Std 1076-2008, 4.5.1): the base types of the type marks, which the analysis resolved
+(:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks`). A signature with an unresolved type mark has no type profile, the
+result is ``False``.
 
 .. condensed-class:: pyVHDLModel.Subprogram.SubprogramSignature

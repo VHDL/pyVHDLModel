@@ -45,8 +45,8 @@ from pyTooling.Graph           import Vertex
 from pyTooling.Warning         import WarningCollector
 
 from pyVHDLModel.Common        import AllowBlackboxMixin
-from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError, DeferredConstantWarning, \
-                                      NotImplementedWarning
+from pyVHDLModel.Exception     import AlreadyInDesignError, NotAChildError
+from pyVHDLModel.Warning       import DeferredConstantWarning, NotImplementedWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
                                       CopyMixin, ReservedWord
 from pyVHDLModel.Name          import Name
@@ -329,7 +329,7 @@ class DesignUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 
 	_referencedLibraries: dict[str, Library]               #: Referenced libraries based on explicit library clauses or implicit inheritance
 	_referencedPackages:  dict[str, dict[str, Package]]    #: Referenced packages based on explicit use clauses or implicit inheritance
-	_referencedContexts:  dict[str, Context]               #: Referenced contexts based on explicit context references or implicit inheritance
+	_referencedContexts:  dict[str, dict[str, Context]]    #: Referenced contexts based on explicit context references or implicit inheritance
 
 	_dependencyVertex:    Vertex  #: Reference to the vertex in the dependency graph representing the design unit. |br| This reference is set by :meth:`~pyVHDLModel.Design.CreateDependencyGraph`.
 	_hierarchyVertex:     Vertex  #: The vertex in the hierarchy graph
@@ -633,20 +633,22 @@ class DesignUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		return self._referencedLibraries
 
 	@readonly
-	def ReferencedPackages(self) -> dict[str, Package]:
+	def ReferencedPackages(self) -> dict[str, dict[str, Package]]:
 		"""
 		Read-only property to access the referenced packages (:attr:`_referencedPackages`).
 
-		:returns: Dictionary of referenced packages, indexed by normalized identifier.
+		:returns: Dictionary of dictionaries of referenced packages, indexed by the library's normalized identifier, then by
+		          the package's normalized identifier.
 		"""
 		return self._referencedPackages
 
 	@readonly
-	def ReferencedContexts(self) -> dict[str, Context]:
+	def ReferencedContexts(self) -> dict[str, dict[str, Context]]:
 		"""
 		Read-only property to access the referenced contexts (:attr:`_referencedContexts`).
 
-		:returns: Dictionary of referenced contexts, indexed by normalized identifier.
+		:returns: Dictionary of dictionaries of referenced contexts, indexed by the library's normalized identifier, then by
+		          the context's normalized identifier.
 		"""
 		return self._referencedContexts
 
@@ -709,7 +711,7 @@ class DesignUnit(ModelEntity, NamedEntityMixin, DocumentedEntityMixin):
 		"""
 		Return the design units whose context clause applies to this design unit.
 
-		:returns: Tuple of this design unit.
+		:returns: A 1-tuple consisting of this design unit.
 		"""
 		return (self, )
 
@@ -1174,8 +1176,8 @@ class Package(
 		literals and physical units of its types and their implicit operations.
 
 		:param normalizedIdentifier: The normalized (lower case) identifier or designator of the suffix ``item``.
-		:returns:                    Tuple of declarations in declaration order, enumeration literals and physical units
-		                             last.
+		:returns:                    A tuple containing the declarations in declaration order, then the enumeration literals
+		                             and physical units, then the implicit operations; empty, if there is none.
 		"""
 		return self._namespace.FindDeclarations(normalizedIdentifier)
 
@@ -1188,7 +1190,8 @@ class Package(
 		aren't resolved yet, so the rule works on the designators an item names (:class:`DesignatorCollector`), in its
 		type marks, subtype indications, default expressions, signatures and constraints alike, and in the declared items
 		and statements of a subprogram body. A designator is dependent, if it's the identifier of a generic, or of a
-		dependent declared item. An algorithm and an example are in :ref:`analyze/genericcopies`.
+		dependent declared item. An algorithm and an example are in
+		:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`.
 
 		.. rubric:: Algorithm
 
@@ -1204,8 +1207,8 @@ class Package(
 		   declarations become dependent designators. If the uninstantiated package isn't found, each later declared item
 		   naming anything is dependent.
 
-		:returns: Tuple of dependent declared items in declaration order, the package's first, then its package body's,
-		          without use clauses.
+		:returns: A tuple containing the dependent declared items in declaration order, the package's first, then its
+		          package body's, without use clauses.
 		"""
 		from pyVHDLModel import Library
 
@@ -1362,7 +1365,7 @@ class Package(
 		"""
 		Return the other language constructs forming one declarative region with this package.
 
-		:returns: Tuple of the package body, if linked (:attr:`_packageBody`).
+		:returns: A tuple containing the package body (:attr:`_packageBody`); empty, if it isn't linked.
 		"""
 		return () if self._packageBody is None else (self._packageBody, )
 
@@ -1411,7 +1414,7 @@ class Package(
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._deferredConstants.clear()
 		self._IndexGenericItems()
@@ -1422,7 +1425,7 @@ class Package(
 		"""
 		Return the interface items of this package: its generics share the declarative region.
 
-		:returns: Tuple of the generics.
+		:returns: A tuple containing the generics.
 		"""
 		return tuple(self._genericItems)
 
@@ -1537,7 +1540,7 @@ class PackageBody(
 
 		:raises UnhandledCriticalWarningError: If an identifier of a deferred constant has no full declaration and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
 		"""
 		package = self._package._reference
 
@@ -1572,7 +1575,7 @@ class PackageBody(
 		"""
 		Return the other language constructs forming one declarative region with this package body.
 
-		:returns: Tuple of the package, if linked.
+		:returns: A tuple containing the package; empty, if it isn't linked.
 		"""
 		package = self._package.Package
 		return () if package is None else (package, )
@@ -1581,7 +1584,7 @@ class PackageBody(
 		"""
 		Return the design units whose context clause applies to this package body.
 
-		:returns: Tuple of this package body and its package, if linked.
+		:returns: A tuple containing this package body, then its package, if linked.
 		"""
 		package = self._package.Package
 		return (self, ) if package is None else (self, package)
@@ -1758,7 +1761,7 @@ class Entity(PrimaryUnit, DesignUnitWithContextMixin, WithGenericsMixin, WithPor
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._IndexGenericItems()
 		self._IndexPortItems()
@@ -1769,7 +1772,7 @@ class Entity(PrimaryUnit, DesignUnitWithContextMixin, WithGenericsMixin, WithPor
 		"""
 		Return the interface items of this entity: its generics and ports share the declarative region.
 
-		:returns: Tuple of the generics, then the ports.
+		:returns: A tuple containing the generics, then the ports.
 		"""
 		return (*self._genericItems, *self._portItems)
 
@@ -1777,7 +1780,7 @@ class Entity(PrimaryUnit, DesignUnitWithContextMixin, WithGenericsMixin, WithPor
 		"""
 		Return the other language constructs forming one declarative region with this entity.
 
-		:returns: Tuple of the linked architectures (:attr:`_architectures`).
+		:returns: A tuple containing the linked architectures (:attr:`_architectures`).
 		"""
 		return tuple(self._architectures.values())
 
@@ -1904,7 +1907,7 @@ class Architecture(SecondaryUnit, DesignUnitWithContextMixin, ConcurrentDeclarat
 		"""
 		Return the other language constructs forming one declarative region with this architecture.
 
-		:returns: Tuple of the entity, if linked.
+		:returns: A tuple containing the entity; empty, if it isn't linked.
 		"""
 		entity = self._entity.Entity
 		return () if entity is None else (entity, )
@@ -1913,7 +1916,7 @@ class Architecture(SecondaryUnit, DesignUnitWithContextMixin, ConcurrentDeclarat
 		"""
 		Return the design units whose context clause applies to this architecture.
 
-		:returns: Tuple of this architecture and its entity, if linked.
+		:returns: A tuple containing this architecture, then its entity, if linked.
 		"""
 		entity = self._entity.Entity
 		return (self, ) if entity is None else (self, entity)
@@ -1955,9 +1958,10 @@ class Component(
 	_END_KEYWORDS:          ClassVar[tuple[ReservedWord, ...]] = (ReservedWord.Component,)  #: Reserved words after ``end``.
 	_END_KEYWORDS_OPTIONAL: ClassVar[bool] =                     False                      #: The reserved words after ``end`` are optional.
 
-	_isBlackbox: Nullable[bool]    #: Component is a blackbox.
-	_entity:     Nullable[Entity]  #: Linked entity, or ``None`` if unresolved.
-	_namespace:  Namespace         #: The namespace of this component's declarative region.
+	_isBlackbox:       Nullable[bool]    #: Component is a blackbox.
+	_entity:           Nullable[Entity]  #: Linked entity, or ``None`` if unresolved.
+	_namespace:        Namespace         #: The namespace of this component's declarative region.
+	_dependencyVertex: Nullable[Vertex]  #: Vertex in the dependency graph (:meth:`~pyVHDLModel.Design.LinkComponents`).
 
 	def __init__(
 		self,
@@ -2000,8 +2004,9 @@ class Component(
 		AllowBlackboxMixin.__init__(self, allowBlackbox)
 		CopyMixin.__init__(self)
 
-		self._isBlackbox = None
-		self._entity =     None
+		self._isBlackbox =       None
+		self._entity =           None
+		self._dependencyVertex = None
 
 	@ModelEntity.Parent.setter
 	def Parent(self, parent: ModelEntity) -> None:
@@ -2061,7 +2066,7 @@ class Component(
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in the component and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._IndexGenericItems()
 		self._IndexPortItems()
@@ -2072,7 +2077,7 @@ class Component(
 		"""
 		Return all declarations of this component.
 
-		:returns: Tuple of declarations: the generics, then the ports.
+		:returns: A tuple containing the declarations: the generics, then the ports.
 		"""
 		return (*self._genericItems, *self._portItems)
 
@@ -2101,6 +2106,17 @@ class Component(
 	def Entity(self, value: Entity) -> None:
 		self._entity = value
 		self._isBlackbox = False
+
+	@readonly
+	def DependencyVertex(self) -> Nullable[Vertex]:
+		"""
+		Read-only property to access the corresponding dependency vertex (:attr:`_dependencyVertex`).
+
+		The dependency vertex references this component by its value field.
+
+		:returns: The vertex in the dependency graph, or ``None`` if components were not linked yet.
+		"""
+		return self._dependencyVertex
 
 	def __str__(self) -> str:
 		"""

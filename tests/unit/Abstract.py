@@ -48,8 +48,10 @@ from pyVHDLModel.Expression    import AddingExpression, AggregateElement, Alloca
                                       PhysicalLiteral, RangeExpression, RelationalExpression, RotateExpression, \
                                       ShiftArithmeticExpression, ShiftExpression, ShiftLogicExpression, \
                                       TernaryExpression, UnaryExpression
-from pyVHDLModel.Interface     import InterfacePackage, ModeViewElement, ParameterSignalInterfaceItem, \
-                                      PortSignalInterfaceItem
+from pyVHDLModel.Interface     import CompositeModeViewElement, InterfacePackage, ModeViewElement, \
+                                      ParameterSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
+                                      PortSignalInterfaceItem, PortViewSignalInterfaceItem, \
+                                      SingleParameterViewSignalDeclaration, SinglePortViewSignalDeclaration
 from pyVHDLModel.Name          import Name
 from pyVHDLModel.Object        import BaseConstant, Obj
 from pyVHDLModel.PSLModel      import PSLEntity, PSLPrimaryUnit
@@ -254,6 +256,10 @@ class ExpressionClasses(Testcase):
 class InterfaceClasses(Testcase):
 	"""Abstract base-classes of :mod:`pyVHDLModel.Interface`."""
 
+	def test_CompositeModeViewElement(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			CompositeModeViewElement()
+
 	def test_InterfacePackage(self) -> None:
 		with self.assertRaises(AbstractClassError):
 			InterfacePackage()
@@ -266,9 +272,25 @@ class InterfaceClasses(Testcase):
 		with self.assertRaises(AbstractClassError):
 			ParameterSignalInterfaceItem()
 
+	def test_ParameterViewSignalInterfaceItem(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			ParameterViewSignalInterfaceItem()
+
 	def test_PortSignalInterfaceItem(self) -> None:
 		with self.assertRaises(AbstractClassError):
 			PortSignalInterfaceItem()
+
+	def test_PortViewSignalInterfaceItem(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			PortViewSignalInterfaceItem()
+
+	def test_SingleParameterViewSignalDeclaration(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			SingleParameterViewSignalDeclaration()
+
+	def test_SinglePortViewSignalDeclaration(self) -> None:
+		with self.assertRaises(AbstractClassError):
+			SinglePortViewSignalDeclaration()
 
 
 class NameClasses(Testcase):

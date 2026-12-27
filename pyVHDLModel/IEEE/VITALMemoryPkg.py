@@ -211,7 +211,7 @@ class VITAL_Memory(PredefinedPackage):
 
 			:param value:       The default value, ``TRUE`` or ``FALSE``.
 			:param identifiers: The identifiers of the parameters, in declaration order.
-			:returns:           The parameters.
+			:returns:           A tuple containing the parameters, in the order of the given identifiers.
 			"""
 			return tuple(parameter(identifier, "BOOLEAN", name(value)) for identifier in identifiers)
 
@@ -228,7 +228,12 @@ class VITAL_Memory(PredefinedPackage):
 			Nested function creating the parameters ``HeaderMsg`` (default ``" "``), ``XOn`` and ``MsgOn`` (default ``TRUE``)
 			and ``MsgSeverity`` (default ``WARNING``) of a timing check.
 
-			:returns: The parameters.
+			:returns: A 4-tuple consisting of:
+
+			          * The parameter ``HeaderMsg``.
+			          * The parameter ``XOn``.
+			          * The parameter ``MsgOn``.
+			          * The parameter ``MsgSeverity``.
 			"""
 			return text("HeaderMsg", " "), *flags("TRUE", "XOn", "MsgOn"), severity()
 
@@ -258,7 +263,11 @@ class VITAL_Memory(PredefinedPackage):
 			:param delayIdentifier: The identifier of the delay, e.g. ``TestDelay``.
 			:param isVector:        ``True`` for a ``std_logic_vector`` signal with delays of type ``VitalDelayArrayType``,
 			                        ``False`` for a ``std_ulogic`` signal with a delay of type ``TIME`` (default ``0 ns``).
-			:returns:               The parameters.
+			:returns:               A 3-tuple consisting of:
+
+			                        * The signal.
+			                        * The signal's name.
+			                        * The signal's delay; without a default value for a ``std_logic_vector`` signal.
 			"""
 			if isVector:
 				return (
@@ -278,7 +287,10 @@ class VITAL_Memory(PredefinedPackage):
 			Nested function creating the parameters ``ArcType`` (default ``CrossArc``) and ``NumBitsPerSubWord`` (default
 			``1``) of a timing check.
 
-			:returns: The parameters.
+			:returns: A 2-tuple consisting of:
+
+			          * The parameter ``ArcType``.
+			          * The parameter ``NumBitsPerSubWord``.
 			"""
 			return (
 				parameter("ArcType", "VitalMemoryArcType", name("CrossArc")),

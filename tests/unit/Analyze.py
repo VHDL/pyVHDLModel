@@ -46,15 +46,15 @@ from pyVHDLModel.Concurrent import EntityInstantiation, ComponentInstantiation, 
                                    ForGenerateStatement, IfGenerateBranch, IfGenerateStatement
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Object import Variable
-from pyVHDLModel.Exception import NotImplementedWarning, BlackboxWarning, DuplicateDeclarationWarning, \
-                                  LibraryNotFoundError, PackageNotFoundError, \
-                                  LibraryNotVisibleError, EntityInstantiationLibraryNotVisibleError, \
-                                  DesignUnitNotFoundError, ComponentEntityNotFoundError, \
-                                  InstantiatedEntityNotFoundError, ArchitectureEntityNotFoundError, \
-                                  PackageBodyPackageNotFoundError, NotLinkedError, UseClauseNotLinkedError, \
-                                  NotComputedError, HierarchyNotComputedError, CompileOrderNotComputedError, \
-                                  UnknownKindError, UnknownSecondaryUnitKindError, ArchitectureExistsInLibraryError, \
-                                  AmbiguousTopLevelError, UnresolvedNameWarning
+from pyVHDLModel.Exception import LibraryNotFoundError, PackageNotFoundError, LibraryNotVisibleError, \
+                                  EntityInstantiationLibraryNotVisibleError, DesignUnitNotFoundError, \
+                                  ComponentEntityNotFoundError, InstantiatedEntityNotFoundError, \
+                                  ArchitectureEntityNotFoundError, PackageBodyPackageNotFoundError, NotLinkedError, \
+                                  UseClauseNotLinkedError, NotComputedError, HierarchyNotComputedError, \
+                                  CompileOrderNotComputedError, UnknownKindError, UnknownSecondaryUnitKindError, \
+                                  ArchitectureExistsInLibraryError, AmbiguousTopLevelError
+from pyVHDLModel.Warning   import NotImplementedWarning, BlackboxWarning, DuplicateDeclarationWarning, \
+                                  UnresolvedNameWarning
 
 from pyTooling.Exceptions      import AmbiguousError, ElementNotFoundError, UnknownKindError as CommonUnknownKindError
 from pyTooling.Warning         import UnhandledCriticalWarningError, WarningCollector
@@ -87,6 +87,17 @@ class VHDLLibrary(Testcase):
 		]
 		context = Context("ctx_1", contextReferences, documentation="My first context.", parent=None)
 		document._AddDesignUnit(context)
+
+		packageReferences = [
+			ContextReference([
+				ContextReferenceSymbol(SelectedName("ctx_1", SimpleName("work"))),
+			]),
+		]
+		package = Package("pack_1", packageReferences, documentation="My first utility package.", parent=None)
+		document._AddDesignUnit(package)
+
+		packageBody = PackageBody(PackageSymbol(SimpleName("pack_1")), parent=None)
+		document._AddDesignUnit(packageBody)
 
 		entityAReferences = [
 			# UseClause([
@@ -132,17 +143,6 @@ class VHDLLibrary(Testcase):
 		architectureB = Architecture("arch_B", EntitySymbol(SimpleName("entity_B")), None, None, architectureBStatements,
 																 documentation="My second entity implementation.", parent=None)
 		document._AddDesignUnit(architectureB)
-
-		packageReferences = [
-			ContextReference([
-				ContextReferenceSymbol(SelectedName("ctx_1", SimpleName("work"))),
-			]),
-		]
-		package = Package("pack_1", packageReferences, documentation="My first utility package.", parent=None)
-		document._AddDesignUnit(package)
-
-		packageBody = PackageBody(PackageSymbol(SimpleName("pack_1")), parent=None)
-		document._AddDesignUnit(packageBody)
 
 		configuration = Configuration(
 			"cfg_1",
@@ -250,6 +250,19 @@ class VHDLLibrary(Testcase):
 		self.assertListEqual(instances, [edge.Value for edge in edges])
 		for edge in edges:
 			self.assertIs(entity.DependencyVertex, edge.Destination)
+
+	def test_CreateCompileOrderGraph(self) -> None:
+		design =   self.CreateDesign()
+		document = design.Documents[0]
+
+		self.assertIsNone(document.DependencyVertex)
+
+		design.CreateDependencyGraph()
+		design.CreateCompileOrderGraph()
+
+		self.assertIs(document, document.DependencyVertex.Value)
+		self.assertIs(design.DependencyGraph, document.DependencyVertex.Graph)
+		self.assertIs(document.CompileOrderVertex, document.DependencyVertex["compileOrderVertex"])
 
 	def test_CreateHierarchyGraph(self) -> None:
 		design = self.CreateDesign()

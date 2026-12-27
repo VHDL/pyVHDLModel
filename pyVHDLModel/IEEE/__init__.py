@@ -219,7 +219,8 @@ class Ieee(PredefinedLibrary):
 		To add them to a design's ``ieee`` library and its virtual document, use
 		:meth:`Design.LoadVITALPackages() <pyVHDLModel.Design.LoadVITALPackages>`.
 
-		:returns:                      Tuple of the added packages and package bodies, each package followed by its body.
+		:returns:                      A tuple containing the added packages and package bodies, each package followed by
+		                               its body.
 		:raises IEEEFlavorChangeError: If the library has the VITAL packages already.
 		"""
 		if IEEEFlavor.WithVITAL in self._flavor:

@@ -1,4 +1,4 @@
-.. _vhdlmodel-expr:
+.. _VHDLMODEL/LiteralsAndExpressions:
 
 Literals and Expressions
 ########################
@@ -23,12 +23,12 @@ Literals and Expressions
                          pyVHDLModel.Expression.HexadecimalBitStringLiteral
    :parts: 1
 
-.. _vhdlmodel-literals:
+.. _VHDLMODEL/LiteralsAndExpressions/Literals:
 
 Literals
 ********
 
-.. _vhdlmodel-enumerationliteral:
+.. _VHDLMODEL/LiteralsAndExpressions/Literals/EnumerationLiteral:
 
 Enumeration Literal
 ===================
@@ -42,7 +42,7 @@ Enumeration Literal
 .. condensed-class:: pyVHDLModel.Expression.EnumerationLiteral
 
 
-.. _vhdlmodel-integerliteral:
+.. _VHDLMODEL/LiteralsAndExpressions/Literals/IntegerLiteral:
 
 Integer Literal
 ===============
@@ -56,7 +56,7 @@ Integer Literal
 .. condensed-class:: pyVHDLModel.Expression.IntegerLiteral
 
 
-.. _vhdlmodel-realliteral:
+.. _VHDLMODEL/LiteralsAndExpressions/Literals/FloatingPointLiteral:
 
 Floating Point Literal
 ======================
@@ -70,7 +70,7 @@ Floating Point Literal
 .. condensed-class:: pyVHDLModel.Expression.FloatingPointLiteral
 
 
-.. _vhdlmodel-physicalliteral:
+.. _VHDLMODEL/LiteralsAndExpressions/Literals/PhysicalLiteral:
 
 Physical Literal
 ================
@@ -84,7 +84,7 @@ Physical Literal
 .. condensed-class:: pyVHDLModel.Expression.PhysicalLiteral
 
 
-.. _vhdlmodel-expressions:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions:
 
 Expressions
 ***********
@@ -112,7 +112,7 @@ Expressions
 
 
 
-.. _vhdlmodel-unary:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions/UnaryExpressions:
 
 Unary Expressions
 =================
@@ -140,7 +140,7 @@ Unary Expressions
 
 
 
-.. _vhdlmodel-binary:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions/BinaryExpressions:
 
 Binary Expressions
 ==================
@@ -161,7 +161,7 @@ Binary Expressions
 
 
 
-.. _vhdlmodel-addingexpression:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions/BinaryExpressions/AddingExpressions:
 
 Adding Expressions
 ------------------
@@ -179,7 +179,7 @@ Adding Expressions
 
 
 
-.. _vhdlmodel-multiplyingexpressions:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions/BinaryExpressions/MultiplyingExpressions:
 
 Multiplying Expressions
 -----------------------
@@ -199,7 +199,7 @@ Multiplying Expressions
 
 
 
-.. _vhdlmodel-logicalexpressions:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions/BinaryExpressions/LogicalExpressions:
 
 Logical Expressions
 -------------------
@@ -220,7 +220,7 @@ Logical Expressions
 
 
 
-.. _vhdlmodel-relationalexpressions:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions/BinaryExpressions/RelationalExpressions:
 
 Relational Expressions
 ----------------------
@@ -247,7 +247,7 @@ Relational Expressions
 
 
 
-.. _vhdlmodel-shiftingexpressions:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions/BinaryExpressions/ShiftingExpressions:
 
 Shifting Expressions
 --------------------
@@ -268,7 +268,7 @@ Shifting Expressions
 
 
 
-.. _vhdlmodel-ternary:
+.. _VHDLMODEL/LiteralsAndExpressions/Expressions/TernaryExpressions:
 
 Ternary Expressions
 ===================

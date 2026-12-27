@@ -47,7 +47,8 @@ from pyVHDLModel.Base        import ModelEntity, ExpressionUnion, Range, BaseCho
                                     IfBranchMixin, ElsifBranchMixin, ElseBranchMixin, ReportStatementMixin, \
                                     AssertStatementMixin, WaveformElement, ChoicesMixin, LabeledEntityMixin, \
                                     DocumentedEntityMixin, ReservedWord, ForceMode as _ForceMode
-from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError, LoopControlWarning
+from pyVHDLModel.Exception   import AlreadyInDesignError, DuplicateLabelError, NotAChildError
+from pyVHDLModel.Warning     import LoopControlWarning
 from pyVHDLModel.Symbol      import Symbol, SignalSymbol, VariableSymbol, AggregateSymbol, LoopSymbol, \
                                     SignalTargetSymbols, VariableTargetSymbols
 from pyVHDLModel.Common      import Statement, ProcedureCallMixin, AssignmentMixin, SignalAssignmentMixin, \
@@ -126,7 +127,7 @@ class SequentialStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_L
 		Every label of a process or subprogram body is declared in the process' or subprogram's declarative region, also
 		a label inside an if branch, a case alternative or a loop.
 
-		:returns: Tuple of labeled statements, depth-first in statement order.
+		:returns: A tuple containing the labeled statements, depth-first in statement order.
 		"""
 		return tuple(label for statement in self._statements for label in self._LabelsOf(statement))
 
@@ -144,7 +145,7 @@ class SequentialStatementsMixin(metaclass=ExtendedType, mixin=True, expects=("_L
 		Return a statement, if it's labeled, and the labeled statements nested in it.
 
 		:param statement: The sequential statement.
-		:returns:         Tuple of labeled statements, depth-first in statement order.
+		:returns:         A tuple containing the labeled statements, depth-first in statement order.
 		"""
 		labels: list[SequentialStatement] = [] if statement._normalizedLabel is None else [statement]
 		if isinstance(statement, SequentialStatementsMixin):
@@ -2747,7 +2748,7 @@ class LoopControlStatement(SequentialStatement, ConditionalMixin):
 		:raises UnhandledCriticalWarningError: If the loop label doesn't denote an enclosing loop statement, or the
 		                                       statement without loop label isn't inside a loop statement, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 		"""
 		label =           None if self._loopReference is None else self._loopReference._name._normalizedIdentifier
 		enclosingLabels = []

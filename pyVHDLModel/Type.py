@@ -47,7 +47,8 @@ from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
                                    CopyMixin, Range, ReservedWord, Mode
-from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning, UnresolvedTypeMarkWarning
+from pyVHDLModel.Exception  import NotAChildError
+from pyVHDLModel.Warning    import IncompleteTypeWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Name       import Name, SimpleName
 from pyVHDLModel.Symbol     import Symbol, SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
                                    ResolutionFunctionSymbol, SimpleObjectOrFunctionCallSymbol
@@ -154,7 +155,6 @@ class Type(BaseType):
 	   * :class:`Generic type interface item <pyVHDLModel.Interface.GenericTypeInterfaceItem>`
 	   * :class:`Anonymous type <pyVHDLModel.Type.AnonymousType>`
 	"""
-	pass
 
 
 @export
@@ -186,7 +186,7 @@ class AnonymousType(Type):
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If no full type declaration follows in the region, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`.
 		"""
 		super().ResolveReferences(designUnit, region)
 
@@ -279,7 +279,7 @@ class FullType(BaseType):
 		analysis indexes them in the namespace of the type's region after the type marks are resolved
 		(:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
 
-		:returns: Tuple of predefined operators, functions and procedures.
+		:returns: A tuple containing the predefined operators, functions and procedures.
 		"""
 		if self._implicitOperations is None:
 			self._implicitOperations = tuple(self._CreateImplicitOperations())
@@ -332,7 +332,7 @@ class FullType(BaseType):
 		:param standard:                       The package ``std.standard``.
 		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare a name, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		for operation in self.ImplicitOperations:
 			signature = operation.Signature
@@ -688,7 +688,8 @@ class Subtype(BaseType):
 		Iterate the type marks of this subtype declaration: the type mark it is derived from.
 
 		:param region: The declarative region declaring this subtype.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the subtype's type mark.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the subtype's type mark.
 		"""
 		if isinstance(self._type, SubtypeSymbol):
 			yield region, self, self._type
@@ -702,7 +703,7 @@ class Subtype(BaseType):
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		super().ResolveReferences(designUnit, region)
 
@@ -877,7 +878,7 @@ class ScalarType(FullType):
 		:param standard:                       The package ``std.standard``.
 		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare ``DIRECTION`` (VHDL-2008), and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		super().ResolveImplicitOperationTypeMarks(standard)
 
@@ -988,7 +989,6 @@ class NumericTypeMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a numeric type.
 		"""
-		pass
 
 
 @export
@@ -1006,7 +1006,6 @@ class DiscreteTypeMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a discrete type.
 		"""
-		pass
 
 
 @export
@@ -1764,7 +1763,8 @@ class ArrayType(CompositeType):
 		Iterate the type marks of this array type: its index subtypes, then its element subtype.
 
 		:param region: The declarative region declaring this type.
-		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: those of the index subtypes, then the one of the element subtype.
 		"""
 		for dimension in self._dimensions:
 			if isinstance(dimension, SubtypeSymbol):
@@ -2053,6 +2053,20 @@ class RecordTypeElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityM
 		"""
 		return self._subtype
 
+	@readonly
+	def EffectiveSubtype(self) -> Symbol:
+		"""
+		Read-only property to access the subtype of this record element: its subtype indication (:attr:`_subtype`).
+
+		.. seealso::
+
+		   :attr:`Obj.EffectiveSubtype <pyVHDLModel.Object.Obj.EffectiveSubtype>`
+		      |rarr| The subtype of an object, also if it isn't given by a subtype indication.
+
+		:returns: The subtype.
+		"""
+		return self._subtype
+
 	def DenoteBy(
 		self,
 		name:   Name,
@@ -2085,7 +2099,8 @@ class RecordTypeElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityM
 		"""
 		Split this element declaration by the mutator of its parent (``SplitElement()``).
 
-		:returns: Tuple of element declarations, one per identifier in list order, starting with this element declaration.
+		:returns: A tuple containing the element declarations, one per identifier in list order, starting with this element
+		          declaration.
 		"""
 		return self._parent.SplitElement(self)
 
@@ -2195,7 +2210,8 @@ class RecordType(CompositeType):
 		identifier is unchanged.
 
 		:param element:         The element to split.
-		:returns:               Tuple of elements, one per identifier in list order, starting with the split element.
+		:returns:               A tuple containing the elements, one per identifier in list order, starting with the split
+		                        element.
 		:raises ValueError:     If parameter 'element' is ``None``.
 		:raises TypeError:      If parameter 'element' is not of type :class:`RecordTypeElement`.
 		:raises NotAChildError: If parameter 'element' is not an element of this record type.
@@ -2245,7 +2261,8 @@ class RecordType(CompositeType):
 		Iterate the type marks of this record type: the element subtypes.
 
 		:param region: The declarative region declaring this type.
-		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: those of the element subtypes, in declaration order.
 		"""
 		for element in self._elements:
 			if isinstance(element._subtype, SubtypeSymbol):
@@ -2447,6 +2464,29 @@ class ProtectedType(FullType, ProtectedTypeDeclarationRegionMixin, WithoutStatem
 		visitor.VisitTerminator(self)
 		visitor.DepartProtectedType(self)
 
+	def RemoveDeclaredItem(self, declaredItem: ModelEntity) -> None:
+		"""
+		Remove a declared item from the protected type declaration.
+
+		A removed method belongs to no protected type anymore
+		(:attr:`MethodMixin.ProtectedType <pyVHDLModel.Subprogram.MethodMixin.ProtectedType>` is ``None``).
+
+		:param declaredItem:         The declared item to remove.
+		:raises ValueError:          If parameter 'declaredItem' is ``None``.
+		:raises TypeError:           If parameter 'declaredItem' is not of type :class:`~pyVHDLModel.Base.ModelEntity`.
+		:raises NotAChildError:      If parameter 'declaredItem' is not a declared item of this protected type.
+		:raises NotInNamespaceError: If the protected type is indexed, and an identifier of the declared item isn't declared
+		                             in its namespace.
+		:raises NotInNamespaceError: If the protected type is indexed, and an identifier of the declared item refers to
+		                             another declaration, e.g. a duplicate declaration.
+		"""
+		from pyVHDLModel.Subprogram import MethodMixin
+
+		ProtectedTypeDeclarationRegionMixin.RemoveDeclaredItem(self, declaredItem)
+
+		if isinstance(declaredItem, MethodMixin):
+			declaredItem._protectedType = None
+
 	@readonly
 	def Methods(self) -> list[Union[Procedure, Function]]:
 		"""
@@ -2612,7 +2652,8 @@ class AccessType(FullType):
 		Iterate the type marks of this access type: the subtype its values designate.
 
 		:param region: The declarative region declaring this type.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the designated subtype.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the designated subtype.
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
@@ -2718,7 +2759,8 @@ class FileType(FullType):
 		Iterate the type marks of this file type: the subtype of its values.
 
 		:param region: The declarative region declaring this type.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the designated subtype.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the values' subtype.
 		"""
 		if isinstance(self._designatedSubtype, SubtypeSymbol):
 			yield region, self, self._designatedSubtype
@@ -2758,7 +2800,10 @@ class FileType(FullType):
 			Nested function creating the parameters ``External_Name: in STRING`` and
 			``Open_Kind: in FILE_OPEN_KIND := READ_MODE`` of ``FILE_OPEN``.
 
-			:returns: The two parameters.
+			:returns: A 2-tuple consisting of:
+
+			          * The parameter ``External_Name``.
+			          * The parameter ``Open_Kind``.
 			"""
 			return (
 				self._Parameter("External_Name", SimpleSubtypeSymbol(SimpleName("string"))),

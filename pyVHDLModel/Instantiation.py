@@ -43,16 +43,17 @@ from pyTooling.Decorators    import export, readonly
 from pyTooling.MetaClasses   import ExtendedType
 from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError, GenericMapWarning, NotImplementedWarning, \
-                                    UnresolvedNameWarning
+from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError
+from pyVHDLModel.Warning     import GenericMapWarning, NotImplementedWarning, UnresolvedNameWarning
 from pyVHDLModel.Base        import ModelEntity
 from pyVHDLModel.Name        import OpenName, SimpleName
 from pyVHDLModel.DesignUnit  import DesignUnit, Package, ContextUnion
 from pyVHDLModel.Association import GenericAssociationItem, GenericMapAspectMixin
 from pyVHDLModel.Interface   import GenericInterfaceItemMixin, GenericSubprogramInterfaceItemMixin, \
                                     GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
-                                    GenericPackageInterfaceItem, SingleGenericConstantDeclaration
-from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram, SubprogramWithoutBodyMixin
+                                    GenericPackageInterfaceItem, SingleGenericConstantDeclaration, ConverseModeView
+from pyVHDLModel.Type        import FullType
+from pyVHDLModel.Subprogram  import Procedure, Function, Subprogram, SubprogramWithoutBodyMixin, PredefinedOperation
 from pyVHDLModel.Regions     import DeclarativePartMixin, DeclarativeRegionMixin
 from pyVHDLModel.Symbol      import Symbol, PackageReferenceSymbol, SubprogramReferenceSymbol, SubtypeSymbol
 
@@ -75,7 +76,6 @@ class GenericInstantiationMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a generic instantiation.
 		"""
-		pass
 
 
 @export
@@ -87,7 +87,6 @@ class GenericEntityInstantiationMixin(GenericInstantiationMixin, mixin=True):
 		"""
 		Initializes a generic entity instantiation.
 		"""
-		pass
 
 
 @export
@@ -316,9 +315,10 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 	      --      ^                                   <- Identifier
 	      --               ^^                         <- PackageReference
 	"""
-	_packageReference: PackageReferenceSymbol          #: Reference to the instantiated generic package.
-	_actuals:          dict[str, ModelEntity]          #: Actuals of generics, indexed by normalized formal identifier.
-	_copies:           dict[ModelEntity, ModelEntity]  #: Copies of generic package declarations, indexed by original.
+	_packageReference:   PackageReferenceSymbol                #: Reference to the instantiated generic package.
+	_actuals:            dict[str, ModelEntity]                #: Actuals of generics, by normalized formal identifier.
+	_copies:             dict[ModelEntity, ModelEntity]        #: Copies of generic package declarations, by original.
+	_implicitOperations: dict[str, list[PredefinedOperation]]  #: Implicit operations of the types, by designator.
 
 	def __init__(
 		self,
@@ -350,6 +350,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		self._packageReference.Parent = self
 		self._actuals =                 {}
 		self._copies =                  {}
+		self._implicitOperations =      {}
 
 	def Copy(self) -> Self:
 		"""
@@ -457,12 +458,14 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		Return the declarations of this package instantiation an expanded name ``p.item`` denotes.
 
 		These are the declarations of :meth:`IterateDeclarations` of the identifier, e.g. the copy of a generic type, and
-		the enumeration literals and physical units of the designator, which their types declare.
+		the enumeration literals, physical units and implicit operations of the designator, which their types declare
+		(:meth:`IndexImplicitOperations`).
 
 		:param normalizedIdentifier:                The normalized (lower case) identifier or designator of the suffix
 		                                            ``item``.
-		:returns:                                   Tuple of declarations in declaration order, enumeration literals and
-		                                            physical units last.
+		:returns:                                   A tuple containing the declarations in declaration order, then the
+		                                            enumeration literals and physical units, then the implicit operations;
+		                                            empty, if there is none.
 		:raises PackageInstantiationNotLinkedError: If this package instantiation isn't linked to its generic package.
 		"""
 		declarations =         []
@@ -475,7 +478,45 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 				if implicitDeclaration.NormalizedDesignator == normalizedIdentifier:
 					implicitDeclarations.append(implicitDeclaration)
 
-		return (*declarations, *implicitDeclarations)
+		return (*declarations, *implicitDeclarations, *self._implicitOperations.get(normalizedIdentifier, ()))
+
+	def IndexImplicitOperations(self) -> None:
+		"""
+		Index the implicit operations of the full types declared in this package instantiation by their designator, so
+		:meth:`FindMemberDeclarations` finds them.
+
+		The full types are those of :meth:`IterateDeclarations`. An implicit operation is hidden by an explicitly declared
+		homograph (IEEE Std 1076-2008, 12.3) like in a package
+		(:meth:`~pyVHDLModel.Namespace.Namespace.AddImplicitOperations`): it isn't indexed, and it's added to the hidden
+		operations of this package instantiation's namespace, so no use clause imports it.
+
+		The analysis calls it, after the implicit operations of all types are created and their type marks are resolved
+		(:meth:`~pyVHDLModel.Design.IndexImplicitOperations`).
+		"""
+		self._implicitOperations.clear()
+		if self._packageReference._reference is None:
+			return
+
+		homographs: dict[str, list[ModelEntity]] = {}
+		fullTypes =  []
+		for declaration in self.IterateDeclarations():
+			for normalizedIdentifier in declaration.NormalizedIdentifiers:
+				homographs.setdefault(normalizedIdentifier, []).append(declaration)
+
+			if isinstance(declaration, FullType):
+				fullTypes.append(declaration)
+
+		for fullType in fullTypes:
+			for operation in fullType.IterateImplicitOperations():
+				normalizedDesignator = operation.NormalizedDesignator
+				for declaration in homographs.get(normalizedDesignator, ()):
+					if not declaration.IsOverloadable or (
+						isinstance(declaration, Subprogram) and declaration.Signature.HasSameTypeProfile(operation.Signature)
+					):
+						self._namespace._hiddenOperations.add(operation)
+						break
+				else:
+					self._implicitOperations.setdefault(normalizedDesignator, []).append(operation)
 
 	def Instantiate(self) -> None:
 		"""
@@ -485,7 +526,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		The analysis calls it, when it links the package instantiation to its generic package
 		(:meth:`~pyVHDLModel.Library.LinkPackageInstances`), after it linked the package bodies and before it links the
 		use clauses. The references of the copies are set, when the generic map aspect is resolved
-		(:meth:`ResolveCopies`). An example is in :ref:`analyze/genericcopies`.
+		(:meth:`ResolveCopies`). An example is in :ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`.
 
 		.. rubric:: Algorithm
 
@@ -530,6 +571,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		self._packageBody = genericPackage._packageBody
 		copies =            self._copies
 		copies.clear()
+		self._implicitOperations.clear()
 		for item in (*genericPackage._genericItems, *genericPackage.FindDependentDeclarations()):
 			copy =           item.Copy()
 			copy._parent =   self
@@ -563,12 +605,13 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		     references the type.
 		   * Generic package: the package instantiation the associated name denotes (``lib.pkg`` or a visible package), an
 		     instance of the uninstantiated package of the generic package. The actual's symbol references it.
-		   * Generic subprogram: not resolved yet, reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+		   * Generic subprogram: not resolved yet, reported as :exc:`~pyVHDLModel.Warning.NotImplementedWarning`.
 
 		4. Resolve the references of the copies (:meth:`ResolveCopies`).
 
 		The analysis calls it, when it resolves the type marks of the design unit
-		(:meth:`~pyVHDLModel.Design.ResolveTypeMarks`). An example is in :ref:`analyze/genericmap`.
+		(:meth:`~pyVHDLModel.Design.ResolveTypeMarks`). An example is in
+		:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps`.
 
 		:param designUnit:                     The design unit containing this package instantiation.
 		:param region:                         The declarative region declaring this package instantiation.
@@ -576,13 +619,13 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		                                       twice, there are more positional associations than generics, an actual
 		                                       doesn't fit the kind of its generic, or a generic without default has no
 		                                       actual, and no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.GenericMapWarning`.
 		:raises UnhandledCriticalWarningError: If the actual of a generic type can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the actual of a generic package isn't a visible package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		self._actuals.clear()
 		if (genericPackage := self._packageReference._reference) is None:
@@ -791,9 +834,12 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		  ``fixed_pkg``.
 		* A copy of this package instantiation denotes, what its original denotes, e.g. the copy of a generic type the
 		  actual type.
+		* A converse of a mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`) denotes a new converse of what its
+		  parent mode view denotes, e.g. a converse of the copy of its mode view declaration: the same depth below it.
 
 		Any other entity denotes itself, e.g. a shared declaration of the uninstantiated package. Examples are in
-		:ref:`analyze/genericmap` and :ref:`analyze/genericcopies`.
+		:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericMaps` and
+		:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks/GenericCopies`.
 
 		:param entity:                              The referenced entity, e.g. the reference of a type mark
 		                                            (:attr:`Symbol.Reference <pyVHDLModel.Symbol.Symbol.Reference>`). A
@@ -833,6 +879,8 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 
 		if entity is genericPackage:
 			return self
+		elif isinstance(entity, ConverseModeView):
+			return self.MapToInstance(entity._parent).Converse()
 		elif isinstance(entity, SingleGenericConstantDeclaration):
 			owner =                entity._parent._parent
 			normalizedIdentifier = entity._normalizedIdentifier

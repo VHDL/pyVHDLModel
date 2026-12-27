@@ -6,8 +6,151 @@ News
 See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail release notes on every release.
 
 
-Version 0.47.0 (2026)
-*********************
+.. _NEWS/2026:
+
+2026
+****
+
+
+.. _NEWS/v0.48.0:
+
+Version 0.48.0
+==============
+
+.. topic:: :gh:`v0.48.0 - 27.12.2026 <VHDL/pyVHDLModel/releases/v0.48.0>`
+
+   .. rubric:: New Features
+
+   * Mode views (VHDL-2019, IEEE Std 1076-2019, 6.5.2 and 16.2.8): a record mode view indication ``view V [of T]``
+     and an array mode view indication ``view (V) of T`` are classes of their own:
+     :class:`~pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem`,
+     :class:`~pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem`,
+     :class:`~pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem` and
+     :class:`~pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem` (new) with their single declarations, an
+     element record mode view indication ``b : view V;`` and an element array mode view indication ``b : view (V);``
+     are :class:`~pyVHDLModel.Interface.RecordModeViewElement` and :class:`~pyVHDLModel.Interface.ArrayModeViewElement`
+     (new). A port or a signal parameter takes the subtype indication after ``of`` (``subtypeIndication``) after
+     ``modeViewIndication``; it is the object's :attr:`~pyVHDLModel.Object.Obj.Subtype` (``None`` without ``of``), so
+     ``p'subtype`` of such a port denotes it. Without ``of``, ``p'subtype`` denotes the subtype of the mode view, and so
+     do :attr:`~pyVHDLModel.Object.Obj.EffectiveSubtype` (new) and the type mark in a
+     :attr:`~pyVHDLModel.Subprogram.Subprogram.Signature` of a subprogram with such a parameter. The mode view name is a
+     field of its own (:class:`~pyVHDLModel.Interface.ModeViewIndicationMixin`, new). The walks enclose the mode view
+     name of an array mode view indication by :meth:`~pyVHDLModel.Visitor.Visitor.VisitLeftParenthesis` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitRightParenthesis` and emit :meth:`~pyVHDLModel.Visitor.Visitor.VisitOf`
+     before the subtype indication, the VHDL writer writes both. The analysis resolves the mode view names of ports,
+     parameters and composite elements (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView`, new):
+     ``V'converse`` denotes a new converse of the mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`,
+     :meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`, new), whose elements have the
+     converse modes; aliases are followed, so a mode view name references the effective mode view; the name of
+     ``alias A is V'converse;`` is resolved to the converse. Mode view declarations and converses share the interface
+     of :class:`~pyVHDLModel.Interface.ModeViewMixin` (new): elements, subtype, the mode view declaration behind the
+     mode view, the depth below it, and equality by the mode view declaration and the direction
+     (``V'converse'converse == V``).
+     New :attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>` and
+     :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`.
+   * :attr:`Symbol.PossibleReferences <pyVHDLModel.Symbol.Symbol.PossibleReferences>` (new): the kinds of language
+     entities a symbol's name may reference.
+   * :attr:`Document.DependencyVertex <pyVHDLModel.Document.DependencyVertex>` (new): the document's vertex in the
+     dependency graph.
+
+   .. rubric:: Breaking Changes
+
+   * ``PortViewSignalInterfaceItem``, ``ParameterViewSignalInterfaceItem``, ``CompositeModeViewElement``,
+     ``SinglePortViewSignalDeclaration`` and ``SingleParameterViewSignalDeclaration`` are abstract: construct the record
+     or array class. Their visitor events (e.g. ``VisitPortViewSignalInterfaceItem``) are replaced by the events of the
+     new classes (e.g. ``VisitPortRecordViewSignalInterfaceItem``). ``Subtype`` of a port or a signal parameter with a
+     mode view is the subtype indication after ``of``, no longer the mode view name: use ``ModeViewIndication``.
+   * :meth:`~pyVHDLModel.Design.IterateDocumentsInCompileOrder` raises
+     :exc:`~pyVHDLModel.Exception.CompileOrderCycleError` (new) for documents depending on each other, before it yields
+     a document, no longer :exc:`pyTooling.Graph.CycleError`. :meth:`~pyVHDLModel.Design.Analyze` reports such a cycle
+     as a critical warning: collect it with a :class:`~pyTooling.Warning.WarningCollector`, otherwise
+     :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised. So is a design unit referencing a primary unit
+     declared after it in the same document.
+   * The warnings moved from :mod:`pyVHDLModel.Exception` to the new module :mod:`pyVHDLModel.Warning`, e.g.
+     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`: import them from there. The errors stay in
+     :mod:`pyVHDLModel.Exception`.
+
+   .. rubric:: Changes
+
+   * pyTooling 10.10 is required.
+   * :class:`~pyVHDLModel.Interface.SimpleModeViewElement` raises :exc:`ValueError` for ``Mode.Default`` and
+     ``Mode.Linkage`` (IEEE Std 1076-2019, 6.5.2), :exc:`TypeError` for another type than
+     :class:`~pyVHDLModel.Base.Mode`; the VHDL writer no longer checks the mode.
+   * An array mode view indication requires the subtype indication after ``of``: ``None`` raises :exc:`ValueError`.
+
+   .. rubric:: Bug Fixes
+
+   * A mode view declaration is indexed in the namespace of its declarative region, so a name can denote it, e.g.
+     imported by ``use work.p.all;``.
+   * Documents depending on each other in a cycle made :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` raise
+     :exc:`pyTooling.Graph.CycleError`, although their design units had an order: the object analysis visited the design
+     units document by document in compile order. :meth:`~pyVHDLModel.Design.ComputeCompileOrder` reports each cycle of
+     documents as :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning` (new, critical) and each cycle of design units
+     as :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning` (new, critical); the object analysis visits the design
+     units in their own order of analysis, also within a document. Design units depending on each other no longer raise
+     ``CycleError`` while linking context references. A design unit referencing primary units declared after it in the
+     same document is reported as :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning` (new, critical): tools analyzing
+     the document in textual order fail (:ref:`STRUCT/CompileOrderGraph/DesignUnitOrder`).
+   * Components had no vertex in the dependency graph, although :class:`~pyVHDLModel.DependencyGraphVertexKind` has a
+     member ``Component``: a component instantiation's edge pointed to the component's entity, a blackbox's
+     instantiation had none. :meth:`~pyVHDLModel.Design.LinkComponents` adds a vertex per component declaration
+     (:attr:`Component.DependencyVertex <pyVHDLModel.DesignUnit.Component.DependencyVertex>`, new), an edge to its
+     declaring design unit (:attr:`DependencyGraphEdgeKind.DeclaringPackage
+     <pyVHDLModel.DependencyGraphEdgeKind.DeclaringPackage>`, :attr:`DependencyGraphEdgeKind.DeclaringArchitecture
+     <pyVHDLModel.DependencyGraphEdgeKind.DeclaringArchitecture>`, new) and an edge to the entity it's bound to
+     (:attr:`DependencyGraphEdgeKind.EntityBinding <pyVHDLModel.DependencyGraphEdgeKind.EntityBinding>`, new); a
+     component instantiation's edge points to the component. The hierarchy graph leads through the component to the
+     entity as before. The compile order no longer orders a document instantiating a component after the entity's
+     document, only after the document declaring the component, as GHDL analyzes them.
+   * Predefined operators and subprograms of a type declared in a generic package weren't found by an expanded name of a
+     package instantiation, e.g. ``work.p."="`` or ``work.p.to_string``. An implicit operation hidden by an explicit
+     declaration isn't imported by a use clause of the instantiation anymore, if its type depends on a generic.
+   * The VHDL writer raised :exc:`NotImplementedError` for a generic package
+     (:class:`~pyVHDLModel.Interface.GenericPackageInterfaceItem`): it writes the package's reference and its generic
+     map aspect. New visitor events:
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitGenericPackageInterfaceItem`,
+     :meth:`~pyVHDLModel.Visitor.Visitor.VisitInterfacePackageGenericMap` and
+     :meth:`~pyVHDLModel.Visitor.Visitor.DepartGenericPackageInterfaceItem`.
+   * A method constructed with its protected type became the parent of the protected type. A protected type now sets
+     itself as :attr:`MethodMixin.ProtectedType <pyVHDLModel.Subprogram.MethodMixin.ProtectedType>` of the methods it
+     declares; the property was ``None`` for these methods.
+   * The type hints of :attr:`DesignUnit.ReferencedPackages <pyVHDLModel.DesignUnit.DesignUnit.ReferencedPackages>` and
+     :attr:`DesignUnit.ReferencedContexts <pyVHDLModel.DesignUnit.DesignUnit.ReferencedContexts>` missed the outer
+     dictionary, indexed by the library; :attr:`Design.TopLevel <pyVHDLModel.Design.TopLevel>` is always an entity.
+
+   .. rubric:: Documentation
+
+   * The documentation labels are hierarchical: an uppercase root per page group (``VHDLMODEL``, ``ANALYZE``,
+     ``STRUCT``, ``WRITER``), then the page title and every heading down to the section, e.g.
+     ``VHDLMODEL/InterfaceItems/PortInterfaceItems/PortSignalInterfaceItem`` (was ``vhdlmodel-portsignal``).
+     Intersphinx references and links to the section anchors need the new names. The code license on the start page
+     links to this project's license page, not to pyTooling's (``CODELICENSE``).
+   * :ref:`ANALYZE` lists the steps of :meth:`~pyVHDLModel.Design.Analyze` in the order of the code and documents each
+     step of the dependency analysis: what it links, which graph vertices and edges it adds, what it reports. The
+     dependency analysis has 18 steps (was 15, in another order), the object analysis 4 (was 1).
+   * The pages of the dependency, hierarchy and compile order graph (:ref:`STRUCT/DependencyGraph`,
+     :ref:`STRUCT/HierarchyGraph`, :ref:`STRUCT/CompileOrderGraph`) describe their vertices, edges and key-value
+     pairs, the analysis steps filling them and how to read them, shown on an example design. The overview
+     (:ref:`STRUCT/Graphs`) refers to :class:`~pyVHDLModel.DependencyGraphVertexKind` and
+     :class:`~pyVHDLModel.DependencyGraphEdgeKind` for the kinds; the hierarchy graph reverses the implementation
+     edges, not the instantiation edges.
+   * Stale statements corrected: the VHDL writer writes the file open information and the loop label of next and exit
+     statements, the type profile of subprogram signatures, the design units of a library, deferred constants. The
+     design units, subtype declarations, interface items, shared variables, files and subprogram instantiations are
+     described; new section :ref:`VHDLMODEL/DesignUnits/PrimaryUnits/PackageInstantiation`.
+   * :ref:`GETTINGSTARTED` describes the installation of pyGHDL from PyPI; the new page :ref:`GETTINGSTARTED/pyGHDL`
+     describes the alternatives on Windows, Linux and macOS from GHDL's current releases. :ref:`INSTALL` describes how
+     to run the unit tests and type checks and how to build the documentation; the section on ``setup.py`` is removed.
+     The landing page lists the :ref:`features <FEATURES>` and the :ref:`known issues <KNOWNISSUES>`. The *ChangeLog*
+     page is removed, its entry is part of this page.
+   * :ref:`GETTINGSTARTED` lists pyVHDLModelTreesitter as a parser and describes which versions of pyVHDLModel it
+     supports (:ref:`GETTINGSTARTED/pyVHDLModelTreesitterAsParser`).
+
+
+.. _NEWS/v0.47.0:
+
+Version 0.47.0
+==============
 
 .. topic:: :gh:`v0.47.0 - 22.12.2026 <VHDL/pyVHDLModel/releases/v0.47.0>`
 
@@ -16,7 +159,7 @@ Version 0.47.0 (2026)
    * A direct entity instantiation without library prefix (``inst: entity counter;``) references the entity directly
      visible at the instantiation, e.g. made visible by ``use work.all;`` or ``use lib.counter;`` (IEEE Std 1076-2008,
      12.4). A name, which isn't visible or doesn't denote an entity, is an
-     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`. Breaking change: ``UnprefixedEntityInstantiationError`` is
+     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`. Breaking change: ``UnprefixedEntityInstantiationError`` is
      removed.
    * The analysis links each next and exit statement to the loop statement it controls (IEEE Std 1076-2008, 10.11 and
      10.12; :meth:`~pyVHDLModel.Design.LinkLoopControlStatements`, new, the first step of the new last step
@@ -24,7 +167,7 @@ Version 0.47.0 (2026)
      :data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>` (new) references the enclosing
      loop statement denoted by the loop label, which the loop symbol references too, or the innermost enclosing loop
      statement. A loop label, which doesn't denote an enclosing loop statement, and a statement without loop label
-     outside of every loop statement are a :exc:`~pyVHDLModel.Exception.LoopControlWarning` (new).
+     outside of every loop statement are a :exc:`~pyVHDLModel.Warning.LoopControlWarning` (new).
    * Postponed concurrent statements (IEEE Std 1076-2008, 11.3 to 11.6): a process, a concurrent procedure call, a
      concurrent assertion and a concurrent signal assignment take ``isPostponed``
      (:data:`PostponableMixin.IsPostponed <pyVHDLModel.Concurrent.PostponableMixin.IsPostponed>`). A block statement
@@ -80,7 +223,7 @@ Version 0.47.0 (2026)
      bodies, physical types (and their units), enumerated types, incomplete types, :class:`~pyVHDLModel.Type.FullType`,
      attribute declarations and specifications, components, mode views, use clauses, local packages, their
      package bodies and package instantiations, PSL declarations. A package instantiation copies them, if they depend on
-     a generic, instead of sharing them and reporting a :exc:`~pyVHDLModel.Exception.NotImplementedWarning`; a copied
+     a generic, instead of sharing them and reporting a :exc:`~pyVHDLModel.Warning.NotImplementedWarning`; a copied
      component is a component of the package instantiation.
 
    .. rubric:: Changes
@@ -112,7 +255,7 @@ Version 0.47.0 (2026)
      implicit declaration of the type's region (:data:`Namespace.ImplicitDeclarations
      <pyVHDLModel.Namespace.Namespace.ImplicitDeclarations>`), imported by a use clause. IEEE Std 1076-2019, 5.3.3.2
      declares it unnamed (``<unnamed_range_record>``), and GHDL and nvc don't know the name. A type mark
-     ``T_range_record`` is now an :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, and a user declaration ``type
+     ``T_range_record`` is now an :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`, and a user declaration ``type
      T_range_record`` beside ``type T`` denotes the user's type. ``T'range'record`` denotes the range record
      (:data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`); its implicit operations are visible
      with the type as before. ``RecordType.NormalizedDesignator`` is removed: use
@@ -122,9 +265,9 @@ Version 0.47.0 (2026)
      which isn't overloadable, e.g. ``constant minimum``, neither was visible (IEEE Std 1076-2008, 12.4 b)).
    * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
      region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
-     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
+     :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
      12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
-     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
+     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`, as
      GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
    * An attribute specification couldn't name ``others`` or ``all`` as entity name list (IEEE Std 1076-2008, 7.2);
      only an empty list of names was possible, and :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote it as
@@ -145,8 +288,10 @@ Version 0.47.0 (2026)
      classes (``condensed-class``).
 
 
-Version 0.46.0 (2026)
-*********************
+.. _NEWS/v0.46.0:
+
+Version 0.46.0
+==============
 
 .. topic:: :gh:`v0.46.0 - 18.12.2026 <VHDL/pyVHDLModel/releases/v0.46.0>`
 
@@ -255,8 +400,10 @@ Version 0.46.0 (2026)
      with a single testcase cover the obvious variants of their feature.
 
 
-Version 0.45.0 (2026)
-*********************
+.. _NEWS/v0.45.0:
+
+Version 0.45.0
+==============
 
 .. topic:: :gh:`v0.45.0 - 29.11.2026 <VHDL/pyVHDLModel/releases/v0.45.0>`
 
@@ -497,7 +644,7 @@ Version 0.45.0 (2026)
      1076-2008, 4.6), also an implicit operation (``maximum integer``) or an alias of a function; a record resolution's
      element symbols reference the record elements. A name without such a function, an element resolution of a type,
      which isn't an array or record type, and an unknown record element are an
-     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
    * The subtypes of the predefined packages carry their resolution indications of IEEE Std 1076-2008: ``resolved``
      for ``std_logic``, ``x01``, ``x01z``, ``ux01`` and ``ux01z`` of ``ieee.std_logic_1164``, ``(resolved)`` for its
      ``std_logic_vector``, for ``unsigned`` and ``signed`` of ``ieee.numeric_std``, ``ufixed`` and ``sfixed`` of
@@ -554,7 +701,7 @@ Version 0.45.0 (2026)
      ``FILE_MODE``, ``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK`` (IEEE Std 1076-2019, 5.5.2);
      :class:`~pyVHDLModel.Subprogram.PredefinedFunction` takes ``isPure``. A type mark of an implicit operation, which
      ``std.standard`` doesn't declare (a VHDL-2019 document analyzed with the VHDL-2008 library ``std``), is an
-     :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+     :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
    * Generic maps of package instantiations (IEEE Std 1076-2008, 4.9, 6.5.6.2, 6.5.7.2): the analysis associates the
      generics of the uninstantiated package with the generic associations, positional or named, when it resolves the
      type marks (:meth:`PackageInstantiation.ResolveReferences
@@ -567,15 +714,15 @@ Version 0.45.0 (2026)
      returns what an entity referenced by a declaration of the uninstantiated package denotes in the instance: a
      generic its actual, a generic of a generic package's uninstantiated package its actual in the actual package
      instantiation. A generic map aspect, which doesn't fit the generics, is a
-     :exc:`~pyVHDLModel.Exception.GenericMapWarning` (new). The actuals of
-     generic subprograms aren't resolved yet (:exc:`~pyVHDLModel.Exception.NotImplementedWarning`).
+     :exc:`~pyVHDLModel.Warning.GenericMapWarning` (new). The actuals of
+     generic subprograms aren't resolved yet (:exc:`~pyVHDLModel.Warning.NotImplementedWarning`).
    * The analysis links each deferred constant to its full declaration in the package body (IEEE Std 1076-2008, 4.8;
      :meth:`~pyVHDLModel.Design.LinkDeferredConstants`, new, after
      :meth:`~pyVHDLModel.Design.IndexPackageBodies`): :data:`DeferredConstant.ConstantReference
      <pyVHDLModel.Object.DeferredConstant.ConstantReference>` references it. An identifier without full declaration,
-     also in a package without package body, is a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` (new).
+     also in a package without package body, is a :exc:`~pyVHDLModel.Warning.DeferredConstantWarning` (new).
    * The analysis reports a document, whose VHDL version differs from the one of the predefined library ``std``, as
-     :exc:`~pyVHDLModel.Exception.VHDLVersionWarning` (new; :meth:`~pyVHDLModel.Design.CheckVHDLVersions`, new, the
+     :exc:`~pyVHDLModel.Warning.VHDLVersionWarning` (new; :meth:`~pyVHDLModel.Design.CheckVHDLVersions`, new, the
      second step of :meth:`~pyVHDLModel.Design.Analyze`): documents of different VHDL versions aren't analyzed
      together.
    * The predefined package bodies declare the full constants of their packages' deferred constants:
@@ -692,8 +839,10 @@ Version 0.45.0 (2026)
      sphinx_design 0.8.
 
 
-Version 0.44.0 (2026)
-*********************
+.. _NEWS/v0.44.0:
+
+Version 0.44.0
+==============
 
 .. topic:: :gh:`v0.44.0 - 10.11.2026 <VHDL/pyVHDLModel/releases/v0.44.0>`
 
@@ -715,8 +864,10 @@ Version 0.44.0 (2026)
      (parameter ``element``, was ``symbol``).
 
 
-Version 0.43.0 (2026)
-*********************
+.. _NEWS/v0.43.0:
+
+Version 0.43.0
+==============
 
 .. topic:: :gh:`v0.43.0 - 10.11.2026 <VHDL/pyVHDLModel/releases/v0.43.0>`
 
@@ -734,7 +885,7 @@ Version 0.43.0 (2026)
      literals or units of a type (``use lib.pkg.item;``), the package (``use lib.pkg;``) or units of a library
      (``use work.all;``); also in declarative parts (architecture, block, process, subprogram, package, generate) and
      through context references, also nested ones. A missing package member or primary unit, a prefix, which isn't a
-     visible package, and an uninstantiated generic package are an :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+     visible package, and an uninstantiated generic package are an :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
      The declarations a use clause takes from a package: :meth:`Package.IterateDeclarations()
      <pyVHDLModel.DesignUnit.Package.IterateDeclarations>`, :meth:`Package.IterateMemberDeclarations()
      <pyVHDLModel.DesignUnit.Package.IterateMemberDeclarations>`; a package instantiation iterates those of its generic
@@ -759,8 +910,8 @@ Version 0.43.0 (2026)
      attributes, aliases, components), incl. the predefined packages and expanded names (``work.pkg.T``), and sets a
      subtype's base type. :meth:`~pyVHDLModel.Design.Analyze` runs it as the first step of
      :meth:`~pyVHDLModel.Design.AnalyzeObjects`. An unresolved type mark is an
-     :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, an incomplete type without a full type declaration an
-     :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`. Expanded names may name an enclosing region (``q.T`` in
+     :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`, an incomplete type without a full type declaration an
+     :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`. Expanded names may name an enclosing region (``q.T`` in
      ``q``); a component's generics are visible to its ports; an incomplete type used by anything else than an access
      type and an unresolvable alias name are reported.
    * Type attributes as type marks: ``x'subtype`` (an object's subtype), ``A'element`` (an array's element subtype) and
@@ -768,7 +919,7 @@ Version 0.43.0 (2026)
      declaration of a package (``p.c``, ``work.p.c``); a port or parameter used in its own interface list is reported.
      Each part of the name resolves to the declaration it references (:meth:`Name.Denote()
      <pyVHDLModel.Name.Name.Denote>`, :meth:`ModelEntity.DenoteBy() <pyVHDLModel.Base.ModelEntity.DenoteBy>`); see
-     :ref:`analyze` for an example.
+     :ref:`ANALYZE` for an example.
    * :class:`~pyVHDLModel.Name.PredefinedAttribute` enumerates the predefined attributes up to VHDL-2019 (IEEE Std
      1076-2019, 16.2); an attribute name references its member (:data:`AttributeName.PredefinedAttribute
      <pyVHDLModel.Name.AttributeName.PredefinedAttribute>`, ``None`` for a user-defined attribute).
@@ -829,7 +980,7 @@ Version 0.43.0 (2026)
      and :class:`~pyVHDLModel.Association.PortAssociationItem`.
    * A component declaration is a declarative region (IEEE Std 1076-2008, 12.1) with its own namespace, nested in the
      enclosing region's namespace: its generics and ports are indexed, also by :meth:`~pyVHDLModel.Design.Analyze`, a
-     duplicate identifier is a :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, the generic and port mutators
+     duplicate identifier is a :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`, the generic and port mutators
      keep the namespace, and generic subprograms of a component overload each other (was
      :exc:`~pyVHDLModel.Exception.DuplicateGenericError`). For it, :class:`~pyVHDLModel.Regions.DeclarationRegionMixin`
      is split into :class:`~pyVHDLModel.Regions.DeclarativeRegionMixin` (namespace and name lookup), which a component
@@ -910,8 +1061,10 @@ Version 0.43.0 (2026)
      rewritten test doc-strings use it, and ``pycode`` for Python fragments.
 
 
-Version 0.42.0 (2026)
-*********************
+.. _NEWS/v0.42.0:
+
+Version 0.42.0
+==============
 
 .. topic:: :gh:`v0.42.0 - 31.10.2026 <VHDL/pyVHDLModel/releases/v0.42.0>`
 
@@ -935,8 +1088,10 @@ Version 0.42.0 (2026)
      the wrong type raises :exc:`TypeError`, where it was accepted before.
 
 
-Version 0.41.0 (2026)
-*********************
+.. _NEWS/v0.41.0:
+
+Version 0.41.0
+==============
 
 .. topic:: :gh:`v0.41.0 - 31.10.2026 <VHDL/pyVHDLModel/releases/v0.41.0>`
 
@@ -967,8 +1122,10 @@ Version 0.41.0 (2026)
    * The language model pages render their classes from the source (``condensed-class``) and name the current modules.
 
 
-Version 0.40.0 (2026)
-*********************
+.. _NEWS/v0.40.0:
+
+Version 0.40.0
+==============
 
 .. topic:: :gh:`v0.40.0 - 29.10.2026 <VHDL/pyVHDLModel/releases/v0.40.0>`
 
@@ -1004,163 +1161,1361 @@ Version 0.40.0 (2026)
    * New page :ref:`VHDL Writer <WRITER>`; the documentation is built with pyTooling.Sphinx.
 
 
-Version 0.7.0 - 0.39.0 (2020 - 2026)
-************************************
+.. _NEWS/v0.39.0:
 
-.. only:: html
+Version 0.39.0
+==============
 
-   April 2026 - Generic, Port, and Parameter Groups
-   ================================================
+.. topic:: :gh:`v0.39.0 - 04.08.2026 <VHDL/pyVHDLModel/releases/v0.39.0>`
 
-.. only:: latex
+   .. rubric:: Breaking Changes
 
-   .. rubric:: Generic, Port, and Parameter Groups
+   * :class:`~pyVHDLModel.Symbol.ConstrainedScalarSubtypeSymbol` requires its parameter ``constraint``. A type mark
+     without a range is a :class:`~pyVHDLModel.Symbol.SimpleSubtypeSymbol`.
 
-* Link components in architectures and components nested in concurrent statements.
-* Added grouping of generics, ports and parameters.
+   .. rubric:: Changes
 
+   * pyTooling 8.19 is required.
 
-.. only:: html
+   .. rubric:: Documentation
 
-   Nov. 2025 - Raise Warnings
-   ==========================
-
-.. only:: latex
-
-   .. rubric:: Raise Warnings
-
-* Handle bit-string literals
-* Raise Warnings instead of Exceptions.
+   * :class:`~pyVHDLModel.Symbol.ConstrainedScalarSubtypeSymbol` has an example with a range attribute:
+     ``subtype index is natural range vector'range;``.
 
 
-.. only:: html
+.. _NEWS/v0.38.0:
 
-   Feb. 2025 - Blackboxes
-   ======================
+Version 0.38.0
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.38.0 - 01.08.2026 <VHDL/pyVHDLModel/releases/v0.38.0>`
 
-   .. rubric:: Blackboxes
+   .. rubric:: New Features
 
-* Support handling of blackboxes for component instantiations.
-* Added dummy packages for Synopsys and Mentor Graphics "IEEE" packages.
+   * VHDL-2019 mode views: :class:`~pyVHDLModel.Interface.ModeViewDeclaration`, their elements and symbols, and port and
+     parameter signal interface items with a mode view.
+   * Instantiation of generic subprograms, and :class:`~pyVHDLModel.Declaration.Alias` for alias declarations with and
+     without a subtype indication (VHDL-2008).
+   * New module :mod:`pyVHDLModel.Configuration`: configuration declarations, block and component configurations,
+     binding indications and entity aspects.
+   * Conditional and selected assignments, concurrent and sequential, plus signal force and release.
+   * Ranges given by a name: :class:`~pyVHDLModel.Base.RangeFromName`, with
+     :class:`~pyVHDLModel.Symbol.RangeAttributeSymbol` for ``'range`` and ``'reverse_range``.
+   * A block statement carries its generic clause, generic map, port clause and port map.
+   * Sequential statements, protected types and protected type bodies are declaration regions. Duplicate declarations in
+     a region are reported as :class:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
+   * A parenthesis name may be a type conversion.
+   * ``str()`` renders the primary base-classes and the interface items; an interface item shows its mode.
+   * Record elements and libraries carry documentation;
+     :attr:`Library.Documentation <pyVHDLModel.Library.Documentation>` is settable.
+
+   .. rubric:: Breaking Changes
+
+   * ``genericAssociations``, ``portAssociations`` and ``parameterMappings`` are renamed to ``genericAssociationItems``,
+     ``portAssociationItems`` and ``parameterAssociationItems``, as constructor parameters and as properties.
+   * :class:`~pyVHDLModel.Base.Range` is the base-class of all ranges: construct a
+     :class:`~pyVHDLModel.Base.SimpleRange` for a range with two bounds.
+
+   .. rubric:: Changes
+
+   * pyTooling 8.18 is required.
+   * Exceptions follow one pattern: low-level exceptions are chained, and a solution is given as an exception note.
+
+   .. rubric:: Bug Fixes
+
+   * Generic subprogram clauses (VHDL-2008) and :attr:`Function.ReturnType <pyVHDLModel.Subprogram.Function.ReturnType>`
+     raised exceptions; the generics and parameters of a subprogram couldn't be set.
+   * The range constraint of a :class:`~pyVHDLModel.Symbol.ConstrainedScalarSubtypeSymbol` was dropped.
+   * A model containing an expression couldn't be unpickled.
+
+   .. rubric:: Documentation
+
+   * Every class has a doc-string with a VHDL example; all fields, initializers and dunder methods are documented.
+
+   .. rubric:: Unit Tests
+
+   * Every class of the model is instantiated and its properties are checked: 464 tests (before: 60).
 
 
-.. only:: html
+.. _NEWS/v0.37.0:
 
-   Sept. 2024 - Unary Operators
-   ============================
+Version 0.37.0
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.37.0 - 05.07.2026 <VHDL/pyVHDLModel/releases/v0.37.0>`
 
-   .. rubric:: Unary Operators
+   .. rubric:: New Features
 
-* Added more unary operators.
-* Added more doc-strings
+   * A :class:`~pyVHDLModel.Document` knows its VHDL version and library:
+     :attr:`Document.VHDLVersion <pyVHDLModel.Document.VHDLVersion>` and
+     :attr:`Document.Library <pyVHDLModel.Document.Library>`.
 
+   .. rubric:: Breaking Changes
 
-.. only:: html
+   * The parameter ``uninstantiatedPackage`` of a package instantiation is renamed to ``genericPackage``.
 
-   Jan. 2023 - Dependency, Hierarchy, Compile Order Analysis
-   =========================================================
+   .. rubric:: Bug Fixes
 
-.. only:: latex
+   * The parent and the parent namespace of nested elements are set correctly, e.g. for block statements.
 
-   .. rubric:: Dependency, Hierarchy, Compile Order Analysis
+   .. rubric:: Documentation
 
-* Enhanced analysis of cross references.
-* Enhanced dependency graphs:
-
-  * Hierarchy graph and toplevel detection
-  * Compile order computation
-
-* Transformation from single module to >15 modules.
-* Improved code coverage and test cases.
+   * The PDF is built with LuaLaTeX and a Unicode font.
 
 
-.. only:: html
+.. _NEWS/v0.36.0:
 
-   Dec. 2022 - Added Documentation Property
-   ========================================
+Version 0.36.0
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.36.0 - 25.06.2026 <VHDL/pyVHDLModel/releases/v0.36.0>`
+
+   .. rubric:: New Features
+
+   * Package instantiations are linked to their generic packages
+     (:meth:`Design.LinkPackageInstances() <pyVHDLModel.Design.LinkPackageInstances>`).
+   * A package instantiation offers the components of its generic package. Other declared items aren't instantiated.
+
+
+.. _NEWS/v0.35.0:
+
+Version 0.35.0
+==============
+
+.. topic:: :gh:`v0.35.0 - 22.06.2026 <VHDL/pyVHDLModel/releases/v0.35.0>`
+
+   .. rubric:: New Features
+
+   * Generics, ports and parameters can be grouped: :class:`~pyVHDLModel.Interface.GenericGroup`,
+     :class:`~pyVHDLModel.Interface.PortGroup` and :class:`~pyVHDLModel.Interface.ParameterGroup` with an optional name
+     and documentation, derived from :class:`~pyVHDLModel.Interface.InterfaceGroup`.
+   * The number of generics, ports and parameters, e.g. :attr:`~pyVHDLModel.Regions.WithGenericsMixin.GenericCount`.
+
+   .. rubric:: Changes
+
+   * Generics, ports and parameters are provided by mixin classes, e.g. :class:`~pyVHDLModel.Regions.WithGenericsMixin`.
+
+   .. rubric:: Bug Fixes
+
+   * A use clause naming only a package (``use lib.pkg;``) is handled in the dependency analysis.
+   * The parameter ``parent`` is typed as optional in all initializers.
+
+   .. rubric:: Documentation
+
+   * Described how library, package and context references are linked; added more adopters.
+
+
+.. _NEWS/v0.34.0:
+
+Version 0.34.0
+==============
+
+.. topic:: :gh:`v0.34.0 - 21.04.2026 <VHDL/pyVHDLModel/releases/v0.34.0>`
+
+   Includes the changes of the tag 0.33.2, which has no release page: bumped dependencies.
+
+   .. rubric:: New Features
+
+   * Link components in architectures and components nested in concurrent statements.
+   * Empty packages for IEEE VITAL, selectable by ``IEEEFlavor.WithVITAL``.
+   * Blackboxes can be allowed per block statement, generate statement and generate branch.
+
+   .. rubric:: Breaking Changes
+
+   * Block statements, generate statements and their branches have a parameter ``allowBlackbox`` before ``parent``: pass
+     ``parent`` by name.
+
+   .. rubric:: Changes
+
+   * pyTooling 8.14 is required.
+   * :class:`~pyVHDLModel.IEEEFlavor` is a flag, so ``WithVITAL`` can be combined with a vendor's flavor.
+   * :attr:`Component.IsBlackbox <pyVHDLModel.DesignUnit.Component.IsBlackbox>` may be ``None``.
+
+   .. rubric:: Bug Fixes
+
+   * The error message for multiple toplevels raised a :exc:`TypeError` (fixed by
+     :gh:`JackCarterSmith <JackCarterSmith>`).
+
+   .. rubric:: Documentation
+
+   * Described how components are linked.
+
+
+.. _NEWS/v0.33.1:
+
+Version 0.33.1
+==============
+
+.. topic:: :gh:`v0.33.1 - 13.01.2026 <VHDL/pyVHDLModel/releases/v0.33.1>`
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+   .. rubric:: Bug Fixes
+
+   * Added missing type hints.
+   * Required versions are written as ``0.X.0``, so the ``~=`` operator works correctly.
+
+
+.. _NEWS/2025:
+
+2025
+****
+
+
+.. _NEWS/v0.33.0:
+
+Version 0.33.0
+==============
+
+.. topic:: :gh:`v0.33.0 - 13.11.2025 <VHDL/pyVHDLModel/releases/v0.33.0>`
+
+   .. rubric:: New Features
+
+   * Warnings are raised instead of exceptions: :class:`~pyVHDLModel.Warning.NotImplementedWarning` for skipped code
+     and :class:`~pyVHDLModel.Warning.BlackboxWarning` (critical) for detected blackboxes.
+   * Bit string literals have a length and a signedness: :attr:`~pyVHDLModel.Expression.BitStringLiteral.Length`,
+     ``Signed``.
+   * A declaration region lists its components.
+   * The types ``real`` and ``line`` in the package ``std.standard``.
+
+   .. rubric:: Breaking Changes
+
+   * The parameter ``bits`` of the bit string literals is replaced by ``length`` and ``signed``.
+
+   .. rubric:: Changes
+
+   * pyTooling 8.8 is required.
+
+
+.. _NEWS/v0.32.0:
+
+Version 0.32.0
+==============
+
+.. topic:: :gh:`v0.32.0 - 29.10.2025 <VHDL/pyVHDLModel/releases/v0.32.0>`
+
+   .. rubric:: New Features
+
+   * Bit string literals per base, e.g. :class:`~pyVHDLModel.Expression.BinaryBitStringLiteral`, and the enumeration
+     :class:`~pyVHDLModel.Expression.BitStringBase`.
+   * Support for Python 3.14.
+
+   .. rubric:: Breaking Changes
+
+   * Python 3.9 and 3.10 are no longer supported.
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+
+.. _NEWS/v0.31.3:
+
+Version 0.31.3
+==============
+
+.. topic:: :gh:`v0.31.3 - 05.10.2025 <VHDL/pyVHDLModel/releases/v0.31.3>`
+
+   Maintenance release: dependency and pipeline updates only.
+
+
+.. _NEWS/v0.31.2:
+
+Version 0.31.2
+==============
+
+.. topic:: :gh:`v0.31.2 - 04.05.2025 <VHDL/pyVHDLModel/releases/v0.31.2>`
+
+   Maintenance release: dependency and pipeline updates only.
+
+
+.. _NEWS/v0.31.1:
+
+Version 0.31.1
+==============
+
+.. topic:: :gh:`v0.31.1 - 21.04.2025 <VHDL/pyVHDLModel/releases/v0.31.1>`
+
+   Maintenance release: bumped dependencies; the pipeline publishes the code coverage and the unit test results.
+
+
+.. _NEWS/v0.31.0:
+
+Version 0.31.0
+==============
+
+.. topic:: :gh:`v0.31.0 - 25.02.2025 <VHDL/pyVHDLModel/releases/v0.31.0>`
+
+   .. rubric:: New Features
+
+   * Component instantiations can be blackboxes. They are allowed per design, library, package and component
+     (``AllowBlackbox``); a component knows if it's a blackbox
+     (:attr:`~pyVHDLModel.DesignUnit.Component.IsBlackbox`).
+   * Array and record constraints for constrained subtypes.
+
+   .. rubric:: Breaking Changes
+
+   * A component without a matching entity raises an exception, unless blackboxes are allowed. Before, a message was
+     printed.
+   * Libraries, packages and components have a parameter ``allowBlackbox`` before ``parent``: pass ``parent`` by name.
+   * The symbols for constrained array and record subtypes require the parameter ``constraints``.
+
+   .. rubric:: Changes
+
+   * pyTooling 8.2 is required.
+
+   .. rubric:: Bug Fixes
+
+   * A generic package interface item has an identifier and documentation
+     (:class:`~pyVHDLModel.Interface.InterfacePackage`).
+
+
+.. _NEWS/v0.30.0:
+
+Version 0.30.0
+==============
+
+.. topic:: :gh:`v0.30.0 - 12.02.2025 <VHDL/pyVHDLModel/releases/v0.30.0>`
+
+   .. rubric:: New Features
+
+   * More dummy packages for the "IEEE" packages of Synopsys (``std_logic_arith``, ``std_logic_signed``,
+     ``std_logic_textio`` and ``std_logic_unsigned``) and Mentor Graphics (``std_logic_arith``).
+   * :class:`~pyVHDLModel.IEEEFlavor` selects the vendor's packages when loading the library ``ieee`` (parameter
+     ``flavor`` of :meth:`Design.LoadIEEELibrary() <pyVHDLModel.Design.LoadIEEELibrary>`).
+
+   .. rubric:: Breaking Changes
+
+   * The package classes are renamed: ``Std_logic_1164`` to ``Std_Logic_1164``, ``Std_logic_misc`` to ``Std_Logic_Misc``
+     (and their bodies), and ``std_logic_textio`` to ``Std_Logic_TextIO``.
+
+
+.. _NEWS/v0.29.4:
+
+Version 0.29.4
+==============
+
+.. topic:: :gh:`v0.29.4 - 09.02.2025 <VHDL/pyVHDLModel/releases/v0.29.4>`
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+   .. rubric:: Bug Fixes
+
+   * The library clause ``library work;`` raised an exception, as the library ``work`` isn't part of the design.
+
+
+.. _NEWS/2024:
+
+2024
+****
+
+
+.. _NEWS/v0.29.3:
+
+Version 0.29.3
+==============
+
+.. topic:: :gh:`v0.29.3 - 11.11.2024 <VHDL/pyVHDLModel/releases/v0.29.3>`
+
+   Maintenance release: a pipeline fix only. The package is unchanged; it is v0.29.2 on PyPI.
+
+
+.. _NEWS/v0.29.2:
+
+Version 0.29.2
+==============
+
+.. topic:: :gh:`v0.29.2 - 10.11.2024 <VHDL/pyVHDLModel/releases/v0.29.2>`
+
+   Maintenance release: bumped dependencies and small corrections in the documentation.
+
+
+.. _NEWS/v0.29.1:
+
+Version 0.29.1
+==============
+
+.. topic:: :gh:`v0.29.1 - 03.11.2024 <VHDL/pyVHDLModel/releases/v0.29.1>`
+
+   .. rubric:: New Features
+
+   * Support for Python 3.13.
+
+   .. rubric:: Breaking Changes
+
+   * Python 3.8 is no longer supported.
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+   .. rubric:: Documentation
+
+   * Fixed an indentation bug.
+
+
+.. _NEWS/v0.29.0:
+
+Version 0.29.0
+==============
+
+.. topic:: :gh:`v0.29.0 - 26.09.2024 <VHDL/pyVHDLModel/releases/v0.29.0>`
+
+   .. rubric:: New Features
+
+   * Unary reduction operators (VHDL-2008), e.g. :class:`~pyVHDLModel.Expression.UnaryAndExpression`.
+   * :class:`~pyVHDLModel.Symbol.RecordElementSymbol`; the subtypes of record elements in packages are resolved.
+
+   .. rubric:: Breaking Changes
+
+   * The parent of a design unit is its library, no longer its document: use
+     :attr:`DesignUnit.Document <pyVHDLModel.DesignUnit.DesignUnit.Document>`.
+   * The property ``Subprograms`` of packages is removed.
+
+   .. rubric:: Changes
+
+   * pyTooling 6.6 is required.
+   * Most initializers have a parameter ``parent``.
+
+   .. rubric:: Bug Fixes
+
+   * Declarations with multiple identifiers or upper-case letters are found in the namespace of their package.
+
+   .. rubric:: Documentation
+
+   * Described the algorithms of the dependency analysis.
+   * Added more doc-strings.
+
+
+.. _NEWS/v0.28.0:
+
+Version 0.28.0
+==============
+
+.. topic:: :gh:`v0.28.0 - 21.01.2024 <VHDL/pyVHDLModel/releases/v0.28.0>`
+
+   .. rubric:: New Features
+
+   * :class:`~pyVHDLModel.VHDLVersion` has the members ``AMS93`` and ``Latest``.
+   * Support for Python 3.12.
+
+   .. rubric:: Breaking Changes
+
+   * Python 3.7 is no longer supported.
+
+   .. rubric:: Changes
+
+   * pyTooling 6.0 is required.
+
+   .. rubric:: Documentation
+
+   * Updated installation instructions.
+   * The documentation shows the documentation coverage, the code coverage and the unit test results.
+
+
+.. _NEWS/2023:
+
+2023
+****
+
+
+.. _NEWS/v0.27.1:
+
+Version 0.27.1
+==============
+
+.. topic:: :gh:`v0.27.1 - 07.07.2023 <VHDL/pyVHDLModel/releases/v0.27.1>`
+
+   .. rubric:: Changes
+
+   * Exceptions support notes (``add_note(...)``) on Python versions before 3.11. The error message for an unknown
+     library lists the known libraries.
+
+   .. rubric:: Bug Fixes
+
+   * ``str()`` and ``repr()`` of an architecture use the entity symbol correctly.
+
+
+.. _NEWS/v0.27.0:
+
+Version 0.27.0
+==============
+
+.. topic:: :gh:`v0.27.0 - 06.07.2023 <VHDL/pyVHDLModel/releases/v0.27.0>`
+
+   .. rubric:: New Features
+
+   * First steps to resolve types and subtypes, and to link symbols in expressions.
+   * Type and subtype definitions in the packages ``ieee.std_logic_1164`` and ``ieee.numeric_std``.
+
+   .. rubric:: Breaking Changes
+
+   * Mixin classes end in ``Mixin``, e.g. ``ConcurrentStatements`` is renamed to ``ConcurrentStatementsMixin`` and
+     ``InterfaceItem`` to ``InterfaceItemMixin``.
+   * The base-classes of predefined libraries and packages moved to the new module :mod:`pyVHDLModel.Predefined`.
+
+   .. rubric:: Changes
+
+   * pyTooling 5.0 is required.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the usage of symbols and names.
+
+
+.. _NEWS/v0.26.0:
+
+Version 0.26.0
+==============
+
+.. topic:: :gh:`v0.26.0 - 16.05.2023 <VHDL/pyVHDLModel/releases/v0.26.0>`
+
+   .. rubric:: New Features
+
+   * Preparations for a graph of types and objects: :attr:`Design.ObjectGraph <pyVHDLModel.Design.ObjectGraph>`.
+   * Type declarations in the package ``std.standard``.
+
+   .. rubric:: Breaking Changes
+
+   * ``ConcurrentDeclarations`` is replaced by :class:`~pyVHDLModel.Regions.ConcurrentDeclarationRegionMixin`.
+
+   .. rubric:: Changes
+
+   * Reworked the indexing of statements.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the usage of symbols.
+
+
+.. _NEWS/v0.25.1:
+
+Version 0.25.1
+==============
+
+.. topic:: :gh:`v0.25.1 - 16.04.2023 <VHDL/pyVHDLModel/releases/v0.25.1>`
+
+   .. rubric:: Breaking Changes
+
+   * ``PackageMembersReferenceSymbol`` is renamed to :class:`~pyVHDLModel.Symbol.PackageMemberReferenceSymbol` (typo).
+
+
+.. _NEWS/v0.25.0:
+
+Version 0.25.0
+==============
+
+.. topic:: :gh:`v0.25.0 - 15.04.2023 <VHDL/pyVHDLModel/releases/v0.25.0>`
+
+   .. rubric:: Breaking Changes
+
+   * Symbols are no longer derived from names: a :class:`~pyVHDLModel.Symbol.Symbol` (semantics) has a name of any style
+     (syntax).
+
+   .. rubric:: Changes
+
+   * :class:`~pyVHDLModel.Name.AllName` is derived from :class:`~pyVHDLModel.Name.SelectedName`.
+   * Bumped dependencies.
+
+
+.. _NEWS/v0.24.1:
+
+Version 0.24.1
+==============
+
+.. topic:: :gh:`v0.24.1 - 02.04.2023 <VHDL/pyVHDLModel/releases/v0.24.1>`
+
+   .. rubric:: New Features
+
+   * The Synopsys package ``std_logic_misc`` can be loaded into library ``ieee``:
+     :meth:`Ieee.LoadSynopsysPackages() <pyVHDLModel.IEEE.Ieee.LoadSynopsysPackages>`.
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
+
+
+.. _NEWS/v0.24.0:
+
+Version 0.24.0
+==============
+
+.. topic:: :gh:`v0.24.0 - 27.03.2023 <VHDL/pyVHDLModel/releases/v0.24.0>`
+
+   .. rubric:: New Features
+
+   * The declared items of a package are available by kind, e.g. its types, constants and functions.
+   * The Python package distributes a :file:`py.typed` file.
+
+   .. rubric:: Breaking Changes
+
+   * ``SubType`` is renamed to ``Subtype`` and ``SubProgramm`` to ``Subprogram``, also in names of parameters and
+     properties.
+
+   .. rubric:: Changes
+
+   * pyTooling 4.0 is required.
+
+
+.. _NEWS/v0.23.0:
+
+Version 0.23.0
+==============
+
+.. topic:: :gh:`v0.23.0 - 05.02.2023 <VHDL/pyVHDLModel/releases/v0.23.0>`
+
+   .. rubric:: New Features
+
+   * A design has a name.
+   * Improved toplevel detection; the hierarchy graph has a key ``toplevel``.
+
+   .. rubric:: Documentation
+
+   * Instructions how to use pyVHDLModel with pyGHDL as a parser; first description of the analysis.
+
+
+.. _NEWS/v0.22.1:
+
+Version 0.22.1
+==============
+
+.. topic:: :gh:`v0.22.1 - 11.01.2023 <VHDL/pyVHDLModel/releases/v0.22.1>`
+
+   .. rubric:: Bug Fixes
+
+   * The required version of pyTooling is 2.11.0.
+
+
+.. _NEWS/v0.22.0:
+
+Version 0.22.0
+==============
+
+.. topic:: :gh:`v0.22.0 - 11.01.2023 <VHDL/pyVHDLModel/releases/v0.22.0>`
+
+   .. rubric:: New Features
+
+   * Component instantiations are linked to component declarations and entities, and are part of the dependency graph.
+   * Hierarchy graph with toplevel detection (:attr:`Design.TopLevel <pyVHDLModel.Design.TopLevel>`), and compile order
+     computation (:meth:`Design.IterateDocumentsInCompileOrder() <pyVHDLModel.Design.IterateDocumentsInCompileOrder>`).
+   * Design units with declarations have a :class:`~pyVHDLModel.Namespace.Namespace`.
+   * Exceptions with context information, e.g. :exc:`~pyVHDLModel.Exception.LibraryExistsInDesignError`.
+
+   .. rubric:: Breaking Changes
+
+   * The module ``pyVHDLModel.SyntaxModel`` is split into modules like :mod:`pyVHDLModel.DesignUnit` and
+     :mod:`pyVHDLModel.Expression` (more than 15): adjust the imports. The modules ``std`` and ``ieee`` are renamed to
+     ``STD`` and ``IEEE``.
+   * ``NewSymbol`` replaces the old ``Symbol`` and is renamed to ``Symbol``.
+   * Mixin classes end in ``Mixin``, e.g. ``MixinBranch`` is renamed to ``BranchMixin``.
+   * ``Name.Has_Prefix`` is renamed to ``HasPrefix``.
+
+   .. rubric:: Changes
+
+   * A :exc:`~pyVHDLModel.Exception.VHDLModelException` is raised instead of an :exc:`Exception`.
+
+   .. rubric:: Bug Fixes
+
+   * A name without a prefix is initialized correctly.
+
+
+.. _NEWS/v0.21.0:
+
+Version 0.21.0
+==============
+
+.. topic:: :gh:`v0.21.0 - 05.01.2023 <VHDL/pyVHDLModel/releases/v0.21.0>`
+
+   .. rubric:: New Features
+
+   * Entity instantiations are linked to their entities and are part of the dependency graph.
+   * The design offers its graphs, e.g. :attr:`Design.DependencyGraph <pyVHDLModel.Design.DependencyGraph>`, and
+     :meth:`Design.AddLibrary() <pyVHDLModel.Design.AddLibrary>`.
+   * :meth:`ModelEntity.GetAncestor() <pyVHDLModel.Base.ModelEntity.GetAncestor>` searches the parents for an element of
+     a type.
+
+   .. rubric:: Breaking Changes
+
+   * ``Entity.Architectures`` is a dictionary instead of a list.
+   * Instantiations take symbols instead of names, e.g. ``entitySymbol`` instead of ``entityName``.
+   * The parameter ``range`` is renamed to ``rng``; ``_leftOperand`` and ``_rightOperand`` to ``leftOperand`` and
+     ``rightOperand``.
+
+   .. rubric:: Bug Fixes
+
+   * The parent of nested elements was missing in the entire model.
+
+   .. rubric:: Unit Tests
+
+   * Improved code coverage and test cases.
+
+
+.. _NEWS/2022:
+
+2022
+****
+
+
+.. _NEWS/v0.20.2:
+
+Version 0.20.2
+==============
+
+.. topic:: :gh:`v0.20.2 - 30.12.2022 <VHDL/pyVHDLModel/releases/v0.20.2>`
+
+   .. rubric:: Breaking Changes
+
+   * Removed the unused ``...OrSymbol`` union types.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the indexing of architectures and case generate statements.
+
+
+.. _NEWS/v0.20.1:
+
+Version 0.20.1
+==============
+
+.. topic:: :gh:`v0.20.1 - 30.12.2022 <VHDL/pyVHDLModel/releases/v0.20.1>`
+
+   .. rubric:: New Features
+
+   * Generate branches have the properties :attr:`~pyVHDLModel.Concurrent.GenerateBranch.AlternativeLabel` and
+     :attr:`~pyVHDLModel.Concurrent.GenerateBranch.NormalizedAlternativeLabel`.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed wrong or missing parameters in the initializers of block statements, for loops and while loops.
+
+
+.. _NEWS/v0.20.0:
+
+Version 0.20.0
+==============
+
+.. topic:: :gh:`v0.20.0 - 30.12.2022 <VHDL/pyVHDLModel/releases/v0.20.0>`
+
+   .. rubric:: New Features
+
+   * Dependency graph for packages, contexts, and entities.
+
+     * Package graph.
+
+   * Symbols for instantiated entities, components and configurations, e.g.
+     :class:`~pyVHDLModel.Symbol.EntityInstantiationSymbol`.
+   * The fixed-point and floating-point packages and ``std_logic_textio`` in the library ``ieee``.
+   * Normalized labels and identifiers, and the libraries, packages and contexts referenced by a design unit.
+
+   .. rubric:: Breaking Changes
+
+   * ``DesignUnits`` is renamed to ``DesignUnitKind``, ``ComponentSymbol`` to ``ComponentInstantiationSymbol`` and
+     ``ConfigurationSymbol`` to ``ConfigurationInstantiationSymbol``.
+   * Removed union types like ``EntityOrSymbol``.
+
+   .. rubric:: Bug Fixes
+
+   * References to contexts are handled; the package ``std.standard`` doesn't reference itself.
+
+
+.. _NEWS/v0.19.0:
+
+Version 0.19.0
+==============
+
+.. topic:: :gh:`v0.19.0 - 26.12.2022 <VHDL/pyVHDLModel/releases/v0.19.0>`
+
+   .. rubric:: New Features
+
+   * New -style of symbols merging a ``Name`` and a ``Symbol`` class.
+   * References to libraries, packages and contexts.
+   * :meth:`~pyVHDLModel.Design.IterateDesignUnits` filters by the kind of design unit.
+   * Named entities have a normalized identifier.
+
+   .. rubric:: Breaking Changes
+
+   * ``PossibleReference`` is a flag instead of an integer enumeration: combine values by ``|``.
+   * A context takes ``references`` instead of ``libraryReferences`` and ``packageReferences``; a package body takes a
+     package symbol instead of an identifier.
+   * Symbols of design units and references, e.g. ``EntitySymbol``, are created from an identifier (and a prefix)
+     instead of a name.
+
+   .. rubric:: Bug Fixes
+
+   * The initializer of indexed names was missing.
+
+
+.. _NEWS/v0.18.0:
+
+Version 0.18.0
+==============
+
+.. topic:: :gh:`v0.18.0 - 23.12.2022 <VHDL/pyVHDLModel/releases/v0.18.0>`
+
+   .. rubric:: New Features
+
+   * Finding relations between packages and its bodies, entities and its architectures.
+   * The predefined libraries ``std`` and ``ieee`` with their packages:
+     :meth:`Design.LoadStdLibrary() <pyVHDLModel.Design.LoadStdLibrary>` and
+     :meth:`Design.LoadIEEELibrary() <pyVHDLModel.Design.LoadIEEELibrary>`.
+   * Iterate all design units of a design or library; a design unit knows its document.
+   * A document lists its design units and PSL verification units, modes and properties.
+
+   .. rubric:: Breaking Changes
+
+   * Design units of libraries and documents are dictionaries instead of lists, e.g. ``Library.Entities``.
+   * Names, symbols and context items moved from ``pyVHDLModel.SyntaxModel`` to ``pyVHDLModel``.
+   * An architecture takes an entity symbol instead of a name. ``LibrarySymbol`` is replaced by
+     ``LibraryReferenceSymbol``.
+
+
+.. _NEWS/v0.17.1:
+
+Version 0.17.1
+==============
+
+.. topic:: :gh:`v0.17.1 - 05.12.2022 <VHDL/pyVHDLModel/releases/v0.17.1>`
+
+   .. rubric:: Bug Fixes
+
+   * All parameters ``documentation`` are optional.
+
+
+.. _NEWS/v0.17.0:
+
+Version 0.17.0
+==============
+
+.. topic:: :gh:`v0.17.0 - 03.12.2022 <VHDL/pyVHDLModel/releases/v0.17.0>`
+
+   .. rubric:: Breaking Changes
+
+   * The property ``Identifiers`` returns a tuple instead of a list.
+   * Mixin classes end in ``Mixin``: e.g. ``NamedEntity`` is renamed to ``NamedEntityMixin`` and ``LabeledEntity`` to
+     ``LabeledEntityMixin``.
+
+   .. rubric:: Documentation
+
+   * New page about subtypes, split from the page about types; new navigation bar; fixed broken references.
+
+
+.. _NEWS/v0.16.0:
+
+Version 0.16.0
+==============
+
+.. topic:: :gh:`v0.16.0 - 29.11.2022 <VHDL/pyVHDLModel/releases/v0.16.0>`
 
    .. rubric:: Added Documentation Property
 
-* `GHDL's <https://GitHub.com/ghdl/ghdl>`__ is now able to collect and associate (documentation) comments to language
-  constructs. This enhancement adds a ``Documentation`` property to many classes similar to a *doc-string* in Python.
-* New -style of symbols merging a ``Name`` and a ``Symbol`` class.
-* Finding relations between packages and its bodies, entities and its architectures.
-* References to libraries, packages and contexts.
-* Dependency graph for packages, contexts, and entities.
+   * :gh:`GHDL's <ghdl/ghdl>` is now able to collect and associate (documentation) comments to language
+     constructs. This enhancement adds a ``Documentation`` property to many classes similar to a *doc-string* in Python.
 
-  * Package graph.
-  * Hierarchy graph.
-  * Compile order.
+   .. rubric:: New Features
+
+   * VHDL-2000 in :class:`~pyVHDLModel.VHDLVersion`.
+   * Support for Python 3.11.
+
+   .. rubric:: Changes
+
+   * Bumped dependencies.
 
 
-.. only:: html
+.. _NEWS/v0.15.0:
 
-   Jul. 2021 - First adoption and enhancements
-   ===========================================
+Version 0.15.0
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.15.0 - 22.06.2022 <VHDL/pyVHDLModel/releases/v0.15.0>`
+
+   .. rubric:: New Features
+
+   * Added :class:`~pyVHDLModel.Symbol.VariableSymbol`.
+   * VHDL-AMS versions 1999 and 2017 in :class:`~pyVHDLModel.VHDLVersion`, with the properties
+     :attr:`~pyVHDLModel.VHDLVersion.IsVHDL` and :attr:`~pyVHDLModel.VHDLVersion.IsAMS`.
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the initialization of design units with a context.
+
+
+.. _NEWS/v0.14.4:
+
+Version 0.14.4
+==============
+
+.. topic:: :gh:`v0.14.4 - 18.06.2022 <VHDL/pyVHDLModel/releases/v0.14.4>`
+
+   .. rubric:: Breaking Changes
+
+   * Python 3.6 is no longer supported.
+
+   .. rubric:: Changes
+
+   * pyTooling 2.1 is required.
+
+   .. rubric:: Documentation
+
+   * Fixed the Python module index.
+
+
+.. _NEWS/v0.14.3:
+
+Version 0.14.3
+==============
+
+.. topic:: :gh:`v0.14.3 - 16.01.2022 <VHDL/pyVHDLModel/releases/v0.14.3>`
+
+   .. rubric:: Changes
+
+   * The comparison operators of :class:`~pyVHDLModel.VHDLVersion` check the type of their operand.
+   * Bumped dependencies.
+
+
+.. _NEWS/2021:
+
+2021
+****
+
+
+.. _NEWS/v0.14.2:
+
+Version 0.14.2
+==============
+
+.. topic:: :gh:`v0.14.2 - 26.12.2021 <VHDL/pyVHDLModel/releases/v0.14.2>`
+
+   Maintenance release: pipeline and project settings only.
+
+
+.. _NEWS/v0.14.1:
+
+Version 0.14.1
+==============
+
+.. topic:: :gh:`v0.14.1 - 16.12.2021 <VHDL/pyVHDLModel/releases/v0.14.1>`
+
+   Maintenance release: updated dependencies; the package is built with ``build``.
+
+
+.. _NEWS/v0.14.0:
+
+Version 0.14.0
+==============
+
+.. topic:: :gh:`v0.14.0 - 07.12.2021 <VHDL/pyVHDLModel/releases/v0.14.0>`
+
+   .. rubric:: New Features
+
+   * Support for Python 3.10.
+
+   .. rubric:: Changes
+
+   * :pypi:`pyTooling <pyTooling>` is required; it replaces ``pydecor`` for ``@export`` and provides the packaging
+     information.
+   * The pipeline is based on :gh:`pyTooling/Actions <pyTooling/Actions>`.
+
+   .. rubric:: Bug Fixes
+
+   * The properties for the generic and port associations of an instantiation weren't implemented.
+
+   .. rubric:: Documentation
+
+   * The coverage report and the static type checking report are part of the documentation; new logo.
+
+
+.. _NEWS/v0.13.2:
+
+Version 0.13.2
+==============
+
+.. topic:: :gh:`v0.13.2 - 29.09.2021 <VHDL/pyVHDLModel/releases/v0.13.2>`
+
+   .. rubric:: Bug Fixes
+
+   * Fixed the value ``Any`` of :class:`~pyVHDLModel.VHDLVersion`.
+
+   .. rubric:: Documentation
+
+   * Logo and banner.
+
+
+.. _NEWS/v0.13.0:
+
+Version 0.13.0
+==============
+
+.. topic:: :gh:`v0.13.0 - 19.09.2021 <VHDL/pyVHDLModel/releases/v0.13.0>`
+
+   .. rubric:: New Features
+
+   * The enumeration :class:`~pyVHDLModel.VHDLVersion` moved from
+     :gh:`pyEDAA.ProjectModel <edaa-org/pyEDAA.ProjectModel>` to pyVHDLModel.
+
+
+.. _NEWS/v0.12.0:
+
+Version 0.12.0
+==============
+
+.. topic:: :gh:`v0.12.0 - 27.08.2021 <VHDL/pyVHDLModel/releases/v0.12.0>`
+
+   .. rubric:: New Features
+
+   * Added :class:`~pyVHDLModel.Sequential.NullStatement`.
+
+   .. rubric:: Breaking Changes
+
+   * ``Choises`` is renamed to ``Choices`` (typo).
+
+
+.. _NEWS/v0.11.5:
+
+Version 0.11.5
+==============
+
+.. topic:: :gh:`v0.11.5 - 23.08.2021 <VHDL/pyVHDLModel/releases/v0.11.5>`
+
+   .. rubric:: Bug Fixes
+
+   * The name ``Context`` was used for a class and a type variable; circular dependencies are resolved.
+
+
+.. _NEWS/v0.11.4:
+
+Version 0.11.4
+==============
+
+.. topic:: :gh:`v0.11.4 - 22.08.2021 <VHDL/pyVHDLModel/releases/v0.11.4>`
+
+   The release notes are empty; this entry is derived from the changes.
+
+   .. rubric:: New Features
+
+   * Simple sequential signal assignments, the cases and choices of case statements, and
+     :class:`~pyVHDLModel.Name.OpenName`.
+   * The message of an assert statement is optional.
+
+   .. rubric:: Breaking Changes
+
+   * ``LibraryStatement`` is renamed to ``LibraryClause`` and ``ContextStatement`` to ``ContextReference``. The context
+     items take a list of names.
+
+   .. rubric:: Changes
+
+   * Reworked associations, contexts, wait, report and assert statements.
+
+
+.. _NEWS/v0.11.3:
+
+Version 0.11.3
+==============
+
+.. topic:: :gh:`v0.11.3 - 12.08.2021 <VHDL/pyVHDLModel/releases/v0.11.3>`
+
+   .. rubric:: New Features
+
+   * Selected and conditional signal assignments, waveform elements, and the choices of case generate statements.
+   * A library lists its architectures and package bodies, an entity its architectures, and a primary unit knows its
+     library.
+
+   .. rubric:: Breaking Changes
+
+   * Declarations with multiple identifiers have a property ``Identifiers`` instead of ``Identifier``.
+   * ``BodyItems`` is renamed to ``Statements``. Case generate statements use ``GenerateCase`` instead of
+     ``ConcurrentCase``.
+   * The base-classes and enumerations moved to ``pyVHDLModel``.
+
+   .. rubric:: Changes
+
+   * Reworked concurrent statements, instantiations, procedure calls and generate statements.
+
+
+.. _NEWS/v0.11.2:
+
+Version 0.11.2
+==============
+
+.. topic:: :gh:`v0.11.2 - 16.07.2021 <VHDL/pyVHDLModel/releases/v0.11.2>`
 
    .. rubric:: First adoption and enhancements
 
-* `GHDL's <https://GitHub.com/ghdl/ghdl>`__ is the first big adopter with `pyGHDL.dom <https://ghdl.github.io/ghdl/pyGHDL/pyGHDL.dom.html>`__
-  to generate a network of instantiated classes derived from ``pyVHDLModel``. |br|
-  It uses `pyGHDL <https://ghdl.github.io/ghdl/using/pyGHDL/index.html>`__ as a backend (GHDL build as shared object and
-  loaded into CPython via C-binding API (``ctypes``).
+   * :gh:`GHDL's <ghdl/ghdl>` is the first big adopter with
+     `pyGHDL.dom <https://ghdl.github.io/ghdl/pyGHDL/pyGHDL.dom.html>`__
+     to generate a network of instantiated classes derived from ``pyVHDLModel``. |br|
+     It uses `pyGHDL <https://ghdl.github.io/ghdl/using/pyGHDL/index.html>`__ as a backend (GHDL build as shared object
+     and loaded into CPython via C-binding API (``ctypes``).
+
+   .. rubric:: Bug Fixes
+
+   * The direction of a :class:`~pyVHDLModel.Expression.DescendingRangeExpression` was ``to``.
+
+   .. rubric:: Documentation
+
+   * Fixed the example in the README. It's checked with pyGHDL.dom in the pipeline.
 
 
-.. only:: html
+.. _NEWS/v0.11.1:
 
-   Jun. 2021 - Model and documentation enhancements
-   ================================================
+Version 0.11.1
+==============
 
-.. only:: latex
+.. topic:: :gh:`v0.11.1 - 30.06.2021 <VHDL/pyVHDLModel/releases/v0.11.1>`
+
+   .. rubric:: New Features
+
+   * Matching relational operators (``?=``, ...) and allocations (``new``).
+   * PSL verification units, modes and properties, and the default clock.
+
+   .. rubric:: Breaking Changes
+
+   * ``SubType`` is renamed to ``Subtype``, also in names of symbols, parameters and properties.
+
+
+.. _NEWS/v0.11.0:
+
+Version 0.11.0
+==============
+
+.. topic:: :gh:`v0.11.0 - 29.06.2021 <VHDL/pyVHDLModel/releases/v0.11.0>`
+
+   .. rubric:: New Features
+
+   * Added the enumerations :class:`~pyVHDLModel.Declaration.EntityClass` and
+     :class:`~pyVHDLModel.Symbol.PossibleReference`, and :class:`~pyVHDLModel.Type.AnonymousType`.
+
+   .. rubric:: Breaking Changes
+
+   * The enumeration ``Class`` is renamed to ``ObjectClass``, parameters and properties called ``name`` to
+     ``identifier``, and ``WithDefaultExpression`` to ``WithDefaultExpressionMixin``.
+
+   .. rubric:: Changes
+
+   * Reworked symbols and the class hierarchy of types.
+
+
+.. _NEWS/v0.10.5:
+
+Version 0.10.5
+==============
+
+.. topic:: :gh:`v0.10.5 - 26.06.2021 <VHDL/pyVHDLModel/releases/v0.10.5>`
+
+   .. rubric:: Breaking Changes
+
+   * ``Object`` is renamed to ``Obj``.
+
+   .. rubric:: Bug Fixes
+
+   * Removed the duplicate class ``RangeExpression``.
+
+
+.. _NEWS/v0.10.4:
+
+Version 0.10.4
+==============
+
+.. topic:: :gh:`v0.10.4 - 25.06.2021 <VHDL/pyVHDLModel/releases/v0.10.4>`
+
+   .. rubric:: New Features
+
+   * Names: simple, indexed, sliced, selected, parenthesis and attribute names, and ``all``.
+   * Null literals, attributes and attribute specifications, protected types and their bodies.
+
+   .. rubric:: Breaking Changes
+
+   * ``UseStatement`` is renamed to ``UseClause``.
+
+   .. rubric:: Changes
+
+   * Ranges are binary expressions, split into ascending and descending ranges.
+
+
+.. _NEWS/v0.10.3:
+
+Version 0.10.3
+==============
+
+.. topic:: :gh:`v0.10.3 - 23.06.2021 <VHDL/pyVHDLModel/releases/v0.10.3>`
+
+   .. rubric:: New Features
+
+   * Shared variables; ``Design`` has the methods :meth:`~pyVHDLModel.Design.GetLibrary` and
+     :meth:`~pyVHDLModel.Design.AddDocument`.
+
+   .. rubric:: Breaking Changes
+
+   * ``RecordTypeMember`` is renamed to ``RecordTypeElement``, and ``Elements`` of an enumerated type to ``Literals``.
+   * ``Design.Libraries`` is a dictionary instead of a list.
+
+   .. rubric:: Bug Fixes
+
+   * Scalar, composite and protected types are derived from ``Type``.
+
+
+.. _NEWS/v0.10.2:
+
+Version 0.10.2
+==============
+
+.. topic:: :gh:`v0.10.2 - 21.06.2021 <VHDL/pyVHDLModel/releases/v0.10.2>`
+
+   .. rubric:: New Features
+
+   * Aliases, components, physical literals, and symbols for indexed objects or function calls.
+
+   .. rubric:: Bug Fixes
+
+   * Negation (``-``) and inverse (``not``) expressions were swapped.
+
+
+.. _NEWS/v0.10.1:
+
+Version 0.10.1
+==============
+
+.. topic:: :gh:`v0.10.1 - 19.06.2021 <VHDL/pyVHDLModel/releases/v0.10.1>`
+
+   .. rubric:: New Features
+
+   * Aggregates and their elements, parenthesis expressions, and symbols for enumeration literals.
+   * ``str()`` renders expressions, literals, aggregates and ranges.
+
+
+.. _NEWS/v0.10.0:
+
+Version 0.10.0
+==============
+
+.. topic:: :gh:`v0.10.0 - 17.06.2021 <VHDL/pyVHDLModel/releases/v0.10.0>`
+
+   .. rubric:: New Features
+
+   * Symbols: unresolved names referring to existing model entities.
+
+   .. rubric:: Breaking Changes
+
+   * ``LibraryReference``, ``PackageReference`` and ``ContextReference`` are renamed to ``LibraryStatement``,
+     ``UseStatement`` and ``ContextStatement``, ``Expression`` to ``BaseExpression``.
+
+
+.. _NEWS/v0.9.0:
+
+Version 0.9.0
+=============
+
+.. topic:: :gh:`v0.9.0 - 13.06.2021 <VHDL/pyVHDLModel/releases/v0.9.0>`
 
    .. rubric:: Model and documentation enhancements
 
-* Made generic, port, and parameter items a subclass of the matching object classes.
-* Added missing object representations for language features.
+   * Made generic, port, and parameter items a subclass of the matching object classes.
+   * Added missing object representations for language features.
 
-  * Finalized literals, expressions and types.
-  * Added properties to empty placeholder classes.
+     * Finalized literals, expressions and types.
+     * Added properties to empty placeholder classes.
 
-* Corrected class hierarchy according to LRM.
-* Enhanced class documentation and cross references.
-* New documentation chapter for literals and expressions.
-* Added inheritance diagrams as overviews to documentation sections.
-* Added condensed code snippets outlining the main interface of a model's object.
-* New Single-File GitHub Action workflow (pipeline) including tests, documentation, packaging and publishing.
-* Added Dependabot configuration file.
-* Removed 2 dependencies to patched Sphinx extensions (now fixed in Sphinx).
-* ...
+   * Corrected class hierarchy according to LRM.
+   * Enhanced class documentation and cross references.
+   * New documentation chapter for literals and expressions.
+   * Added inheritance diagrams as overviews to documentation sections.
+   * Added condensed code snippets outlining the main interface of a model's object.
+   * New Single-File GitHub Action workflow (pipeline) including tests, documentation, packaging and publishing.
+   * Added Dependabot configuration file.
+   * Removed 2 dependencies to patched Sphinx extensions (now fixed in Sphinx).
+   * ...
 
-.. only:: html
+   .. rubric:: Breaking Changes
 
-   Jan. 2021 - Documentation enhancements
-   ======================================
-
-.. only:: latex
-
-   .. rubric:: Documentation enhancements
-
-* Enhanced class documentation.
-* Changed test runner to ``pytest``.
-* Dependency check and license clearance. |br|
-  See :ref:`DEP` for details.
+   * The mixin classes for statements are renamed, e.g. ``BaseBranch`` to ``MixinBranch`` and ``AssertStatement`` to
+     ``MixinAssertStatement``.
 
 
-.. only:: html
+.. _NEWS/v0.8.1:
 
-   Dec. 2020 - Split from pyVHDLParser
-   ===================================
+Version 0.8.1
+=============
 
-.. only:: latex
+.. topic:: :gh:`v0.8.1 - 09.06.2021 <VHDL/pyVHDLModel/releases/v0.8.1>`
+
+   .. rubric:: Breaking Changes
+
+   * ``Use`` is renamed to ``PackageReference``, and the property ``Uses`` of design units to ``PackageReferences``.
+
+   .. rubric:: Documentation
+
+   * Extended the documentation of design units and enumerations.
+
+
+.. _NEWS/v0.8.0:
+
+Version 0.8.0
+=============
+
+.. topic:: :gh:`v0.8.0 - 03.01.2021 <VHDL/pyVHDLModel/releases/v0.8.0>`
+
+   Includes the changes of the tags v0.7.4 - v0.7.7, which have no release page.
+
+   .. rubric:: New Features
+
+   * Python 3.6 is supported.
+
+   .. rubric:: Breaking Changes
+
+   * The enumeration ``Modes`` is renamed to ``Mode``.
+
+   .. rubric:: Documentation
+
+   * Enhanced class documentation.
+   * Dependency check and license clearance. |br|
+     See :ref:`DEP` for details.
+   * The documentation is licensed under Creative Commons Attribution 4.0 (CC-BY 4.0).
+
+   .. rubric:: Unit Tests
+
+   * Changed test runner to ``pytest``.
+
+
+.. _NEWS/2020:
+
+2020
+****
+
+
+.. _NEWS/v0.7.3:
+
+Version 0.7.3
+=============
+
+.. topic:: :gh:`v0.7.3 - 29.12.2020 <VHDL/pyVHDLModel/releases/v0.7.3>`
+
+   Includes the changes of the tag v0.7.2, which has no release page.
+
+   .. rubric:: New Features
+
+   * Python 3.7 is supported.
+
+   .. rubric:: Breaking Changes
+
+   * ``LabledEntity`` is renamed to ``LabeledEntity`` (typo). A library has a name.
+
+   .. rubric:: Unit Tests
+
+   * Improved unit tests and code coverage.
+
+
+.. _NEWS/v0.7.1:
+
+Version 0.7.1
+=============
+
+.. topic:: :gh:`v0.7.1 - 27.12.2020 <VHDL/pyVHDLModel/releases/v0.7.1>`
+
+   Includes the tag v0.7.0, which has no release page.
 
    .. rubric:: Split from pyVHDLParser
 
-* `pyVHDLModel` was split from `pyVHDLParser <https://GitHub.com/Paebbels/pyVHDLParser>`__ (v0.6.0) as an independent Python package.
+   * `pyVHDLModel` was split from :gh:`pyVHDLParser <Paebbels/pyVHDLParser>` (v0.6.0) as an independent Python package.

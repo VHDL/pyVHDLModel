@@ -1,4 +1,4 @@
-.. _vhdlmodel-obj:
+.. _VHDLMODEL/ObjectDeclarations:
 
 Object Declarations
 ###################
@@ -17,16 +17,18 @@ Object Declarations
                          pyVHDLModel.Interface.ParameterVariableInterfaceItem
                          pyVHDLModel.Object.Signal
                          pyVHDLModel.Interface.PortSimpleSignalInterfaceItem
-                         pyVHDLModel.Interface.PortViewSignalInterfaceItem
+                         pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem
+                         pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem
                          pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem
-                         pyVHDLModel.Interface.ParameterViewSignalInterfaceItem
+                         pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem
+                         pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem
                          pyVHDLModel.Object.File
                          pyVHDLModel.Interface.ParameterFileInterfaceItem
    :parts: 1
 
 
 
-.. _vhdlmodel-constants:
+.. _VHDLMODEL/ObjectDeclarations/Constants:
 
 Constants
 *********
@@ -43,14 +45,14 @@ are constants. Also most *in* parameters to subprograms are constants.
 
 
 
-.. _vhdlmodel-constant:
+.. _VHDLMODEL/ObjectDeclarations/Constants/Constant:
 
 Constant
 ========
 
-A constant represents immutable data. This data (value) must be assigned via a
-default expression. If a constant's value is delayed in calculation, it's called
-a deferred constant. See :ref:`vhdlmodel-deferredconstant` in next section.
+A constant represents immutable data. Its value is assigned by a default expression. A constant declared in a package
+without value is a deferred constant, see :ref:`VHDLMODEL/ObjectDeclarations/Constants/DeferredConstant` in next
+section.
 
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.Constant`:
@@ -58,20 +60,22 @@ a deferred constant. See :ref:`vhdlmodel-deferredconstant` in next section.
 .. condensed-class:: pyVHDLModel.Object.Constant
 
 
-.. _vhdlmodel-deferredconstant:
+.. _VHDLMODEL/ObjectDeclarations/Constants/DeferredConstant:
 
 Deferred Constant
 =================
 
-If a constant's value is delayed in calculation, it's a deferred constant. Such
-a deferred constant has a reference to the *regular* constant of the same name.
+A deferred constant (``constant BITS : positive;``, IEEE Std 1076-2008, 4.8) is declared in a package without value;
+the full constant declaration of the same name in the package body completes it. The analysis links it to the full
+declaration (:attr:`~pyVHDLModel.Object.DeferredConstant.ConstantReference`, by
+:meth:`~pyVHDLModel.Library.LinkDeferredConstants`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.DeferredConstant`:
 
 .. condensed-class:: pyVHDLModel.Object.DeferredConstant
 
 
-.. _vhdlmodel-obj-genericconstant:
+.. _VHDLMODEL/ObjectDeclarations/Constants/GenericConstant:
 
 Generic Constant
 ================
@@ -80,9 +84,9 @@ A generic without object class or a generic constant is a *regular* constant.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-genericconstant` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericConstantInterfaceItem` for details.
 
-.. _vhdlmodel-obj-parameterconstant:
+.. _VHDLMODEL/ObjectDeclarations/Constants/ConstantAsParameter:
 
 Constant as Parameter
 =====================
@@ -91,11 +95,11 @@ A subprogram parameter without object class of mode *in* or a parameter constant
 
 .. seealso::
 
-   See :ref:`vhdlmodel-parameterconstant` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterConstantInterfaceItem` for details.
 
 
 
-.. _vhdlmodel-variables:
+.. _VHDLMODEL/ObjectDeclarations/Variables:
 
 Variables
 *********
@@ -105,7 +109,7 @@ Variables
                          pyVHDLModel.Interface.ParameterVariableInterfaceItem
    :parts: 1
 
-.. _vhdlmodel-variable:
+.. _VHDLMODEL/ObjectDeclarations/Variables/Variable:
 
 Variable
 ========
@@ -119,7 +123,7 @@ expression.
 .. condensed-class:: pyVHDLModel.Object.Variable
 
 
-.. _vhdlmodel-obj-parametervariable:
+.. _VHDLMODEL/ObjectDeclarations/Variables/VariableAsParameter:
 
 Variable as Parameter
 =====================
@@ -128,36 +132,38 @@ A subprogram parameter without object class of mode *out* or a parameter variabl
 
 .. seealso::
 
-   See :ref:`vhdlmodel-parametervariable` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterVariableInterfaceItem` for details.
 
 
-.. _vhdlmodel-sharedvariable:
+.. _VHDLMODEL/ObjectDeclarations/SharedVariable:
 
 Shared Variable
 ***************
 
-.. todo::
-
-   Write documentation.
+A shared variable (``shared variable counter : counter_t;``, IEEE Std 1076-2008, 6.4.2.4) is a variable declared in a
+concurrent region, e.g. an architecture or a package; VHDL requires a protected type as its subtype. Unlike
+:class:`~pyVHDLModel.Object.Variable`, it has no default expression.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.SharedVariable`:
 
 .. condensed-class:: pyVHDLModel.Object.SharedVariable
 
 
-.. _vhdlmodel-signals:
+.. _VHDLMODEL/ObjectDeclarations/Signals:
 
 Signals
 *******
 
 .. inheritance-diagram:: pyVHDLModel.Object.Signal
                          pyVHDLModel.Interface.PortSimpleSignalInterfaceItem
-                         pyVHDLModel.Interface.PortViewSignalInterfaceItem
+                         pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem
+                         pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem
                          pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem
-                         pyVHDLModel.Interface.ParameterViewSignalInterfaceItem
+                         pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem
+                         pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem
    :parts: 1
 
-.. _vhdlmodel-signal:
+.. _VHDLMODEL/ObjectDeclarations/Signals/Signal:
 
 Signal
 ======
@@ -171,7 +177,7 @@ assigned via a default expression.
 .. condensed-class:: pyVHDLModel.Object.Signal
 
 
-.. _vhdlmodel-obj-portsignal:
+.. _VHDLMODEL/ObjectDeclarations/Signals/SignalAsPort:
 
 Signal as Port
 ==============
@@ -180,9 +186,9 @@ A port signal is a *regular* signal.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-portsignal` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/PortInterfaceItems/PortSignalInterfaceItem` for details.
 
-.. _vhdlmodel-obj-parametersignal:
+.. _VHDLMODEL/ObjectDeclarations/Signals/SignalAsParameter:
 
 Signal as Parameter
 ===================
@@ -191,9 +197,9 @@ A parameter signal is a *regular* signal.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-parametersignal` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterSignalInterfaceItem` for details.
 
-.. _vhdlmodel-files:
+.. _VHDLMODEL/ObjectDeclarations/Files:
 
 Files
 *****
@@ -202,21 +208,25 @@ Files
                          pyVHDLModel.Interface.ParameterFileInterfaceItem
    :parts: 1
 
-.. _vhdlmodel-file:
+.. _VHDLMODEL/ObjectDeclarations/Files/File:
 
 File
 ====
 
-.. todo::
+A file declaration (IEEE Std 1076-2008, 6.4.2.5) declares a file object of a file type. It may open the file: the
+file open information names the file open kind (:attr:`~pyVHDLModel.Object.File.OpenKind`, optional) and the logical
+name (:attr:`~pyVHDLModel.Object.File.LogicalName`); both are ``None`` without file open information.
 
-   Write documentation.
+.. code-block:: VHDL
+
+   file input : text open read_mode is "STD_INPUT";
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.File`:
 
 .. condensed-class:: pyVHDLModel.Object.File
 
 
-.. _vhdlmodel-obj-parameterfile:
+.. _VHDLMODEL/ObjectDeclarations/Files/FileAsParameter:
 
 File as Parameter
 =================
@@ -225,4 +235,4 @@ A parameter file is a *regular* file.
 
 .. seealso::
 
-   See :ref:`vhdlmodel-parameterfile` for details.
+   See :ref:`VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterFileInterfaceItem` for details.

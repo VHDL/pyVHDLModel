@@ -37,7 +37,7 @@ from pyTooling.Warning       import WarningCollector
 from pyVHDLModel.Base        import Mode, ModelEntity
 from pyVHDLModel.Concurrent  import ProcessStatement
 from pyVHDLModel.Declaration import Alias
-from pyVHDLModel.Exception   import UnresolvedTypeMarkWarning
+from pyVHDLModel.Warning     import UnresolvedTypeMarkWarning
 from pyVHDLModel.DesignUnit  import Architecture, Entity, Package
 from pyVHDLModel.Interface   import PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name        import Name, SelectedName, SimpleName

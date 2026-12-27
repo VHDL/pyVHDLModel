@@ -293,7 +293,7 @@ class MethodMixinHosts(Testcase):
 	"""
 	Procedure and function methods with and without a protected type.
 
-	Regression test: ``MethodMixin.__init__`` set :pycode:`protectedType.Parent = self` unconditionally,
+	Regression test: ``MethodMixin.__init__`` once set :pycode:`protectedType.Parent = self` unconditionally,
 	but ``protectedType`` genuinely defaults to ``None`` at both call sites (a subprogram declared
 	directly in a protected type body still goes through the same constructor) - so the common,
 	no-argument case crashed immediately with ``AttributeError: 'NoneType' object has no attribute
@@ -311,7 +311,7 @@ class MethodMixinHosts(Testcase):
 		method = ProcedureMethod("proc", protectedType=protectedType)
 
 		self.assertIs(protectedType, method.ProtectedType)
-		self.assertIs(method, protectedType.Parent)
+		self.assertIsNone(protectedType.Parent)
 
 	def test_FunctionMethod_WithoutProtectedType(self) -> None:
 		method = FunctionMethod("func", _returnType())
@@ -324,7 +324,33 @@ class MethodMixinHosts(Testcase):
 		method = FunctionMethod("func", _returnType(), protectedType=protectedType)
 
 		self.assertIs(protectedType, method.ProtectedType)
-		self.assertIs(method, protectedType.Parent)
+		self.assertIsNone(protectedType.Parent)
+
+	def test_Methods_Parent(self) -> None:
+		protectedType = ProtectedType("pt")
+		procedure =     ProcedureMethod("proc", parent=protectedType)
+		function =      FunctionMethod("func", _returnType(), parent=protectedType)
+
+		self.assertIs(protectedType, procedure.ProtectedType)
+		self.assertIs(protectedType, function.ProtectedType)
+
+	def test_Methods_DeclaredItems(self) -> None:
+		procedure =     ProcedureMethod("proc")
+		function =      FunctionMethod("func", _returnType())
+		protectedType = ProtectedType("pt", [procedure, function])
+
+		self.assertIs(protectedType, procedure.ProtectedType)
+		self.assertIs(protectedType, function.ProtectedType)
+		self.assertIs(protectedType, procedure.Parent)
+		self.assertIs(protectedType, function.Parent)
+		self.assertIsNone(protectedType.Parent)
+
+	def test_Methods_Copy(self) -> None:
+		protectedType = ProtectedType("pt", [ProcedureMethod("proc")])
+		copy =          protectedType.Copy()
+
+		self.assertIs(copy, copy.Methods[0].ProtectedType)
+		self.assertIs(protectedType, protectedType.Methods[0].ProtectedType)
 
 	def test_ProcedureMethodBody(self) -> None:
 		statement = NullStatement()

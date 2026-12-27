@@ -45,7 +45,7 @@ from pyTooling.Warning     import WarningCollector
 
 from pyVHDLModel.Base      import ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixin, \
                                   ExpressionUnion, ReservedWord
-from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+from pyVHDLModel.Warning   import UnresolvedTypeMarkWarning
 from pyVHDLModel.Name      import Name
 from pyVHDLModel.Symbol    import Symbol, SubtypeSymbol
 
@@ -82,7 +82,7 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 	_OBJECT_KEYWORD:               ClassVar[tuple[ReservedWord, ...]]         #: The reserved words introducing this object class.
 	_USABLE_IN_OWN_INTERFACE_LIST: ClassVar[bool] =                     True  #: Usable by a name in its own interface list.
 
-	_subtype:      Symbol            #: Reference to the object's subtype.
+	_subtype:      Nullable[Symbol]  #: Reference to the object's subtype, or ``None`` if none was given.
 	_objectVertex: Nullable[Vertex]  #: The vertex representing this object in the design's object graph.
 
 	def __init__(self, identifiers: Iterable[str], subtype: Symbol, documentation: Nullable[str] = None, parent: Nullable[ModelEntity] = None) -> None:
@@ -90,7 +90,8 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		Initializes an object.
 
 		:param identifiers:   A list of identifiers.
-		:param subtype:       Reference to the object's subtype.
+		:param subtype:       Reference to the object's subtype, or ``None`` if none was given (a port or a signal
+		                      parameter declared with a mode view without subtype indication).
 		:param documentation: Optional, the documentation comment associated with this declaration.
 		                      Default: ``None``, no documentation.
 		:param parent:        Optional, the parent model entity of this entity. Default: ``None``, no parent.
@@ -101,16 +102,31 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		CopyMixin.__init__(self)
 
 		self._subtype = subtype
-		subtype.Parent = self
+		if subtype is not None:
+			subtype.Parent = self
 
 		self._objectVertex = None
 
 	@readonly
-	def Subtype(self) -> Symbol:
+	def Subtype(self) -> Nullable[Symbol]:
 		"""
 		Read-only property to access the subtype (:attr:`_subtype`).
 
-		:returns: The subtype.
+		:returns: The subtype, or ``None`` if not set (a port or a signal parameter declared with a mode view without
+		          subtype indication).
+		"""
+		return self._subtype
+
+	@readonly
+	def EffectiveSubtype(self) -> Nullable[Symbol]:
+		"""
+		Read-only property to access the effective subtype of this object (:attr:`_subtype`).
+
+		It's the subtype indication (:attr:`Subtype`), if there is one. An interface signal declared with a mode view, but
+		without a subtype indication, has the subtype of the mode view (IEEE Std 1076-2019, 6.5.2), which is known, once
+		the analysis resolved the mode view name.
+
+		:returns: The subtype, or ``None`` if there is no subtype indication, and the mode view name isn't resolved.
 		"""
 		return self._subtype
 
@@ -139,7 +155,8 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		"""
 		Split this object declaration by the mutator of its parent (``SplitDeclaredItem()``).
 
-		:returns: Tuple of declarations, one per identifier in list order, starting with this object declaration.
+		:returns: A tuple containing the declarations, one per identifier in list order, starting with this object
+		          declaration.
 		"""
 		return self._parent.SplitDeclaredItem(self)
 
@@ -151,7 +168,8 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		Iterate the type marks of this object: the type mark of its subtype indication.
 
 		:param region: The declarative region declaring this object.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the object's subtype indication.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the object's subtype indication.
 		"""
 		if isinstance(self._subtype, SubtypeSymbol):
 			yield region, self, self._subtype
@@ -177,7 +195,7 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		                                       warning).
 		:raises UnhandledCriticalWarningError: If the object is a port or parameter used in its own interface list, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel.Interface import InterfaceItemMixin
 

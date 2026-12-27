@@ -49,7 +49,7 @@ from pyVHDLModel            import Design, Document, Library, VHDLVersion
 from pyVHDLModel.Base       import Mode
 from pyVHDLModel.Concurrent import ProcessStatement
 from pyVHDLModel.DesignUnit import Architecture, Component, DesignUnit, Entity, Package, PackageBody
-from pyVHDLModel.Exception  import DuplicateDeclarationWarning, VHDLModelCriticalWarning
+from pyVHDLModel.Warning    import DuplicateDeclarationWarning, VHDLModelCriticalWarning
 from pyVHDLModel.Interface  import GenericConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name       import SimpleName
 from pyVHDLModel.Object     import Constant, Signal, Variable

@@ -93,17 +93,17 @@ class SubprogramSignature(ModelEntity):
 	      --                        ^^^^^^^^              ^^^^^^^^         ^^^^^^^  <- ParameterTypes and ReturnType
 	      --                                              (twice)
 	"""
-	_parameterTypes:               tuple[SubtypeSymbol, ...]  #: Type marks of the parameters, one per identifier.
-	_returnType:                   Nullable[SubtypeSymbol]    #: Type mark of a function's return value, if a function.
-	_parameterTypeNames:           tuple[str, ...]            #: Names of the parameters' type marks, as written.
-	_returnTypeName:               Nullable[str]              #: Name of the return type mark, as written.
-	_normalizedParameterTypeNames: tuple[str, ...]            #: Normalized names of the parameters' type marks.
-	_normalizedReturnTypeName:     Nullable[str]              #: Normalized name of the return type mark.
-	_hash:                         int                        #: Hash value of the parameter and result type profile.
+	_parameterTypes:               tuple[Nullable[SubtypeSymbol], ...]  #: Type marks of the parameters, one per identifier.
+	_returnType:                   Nullable[SubtypeSymbol]              #: Type mark of a function's return value, if a function.
+	_parameterTypeNames:           tuple[str, ...]                      #: Names of the parameters' type marks, as written.
+	_returnTypeName:               Nullable[str]                        #: Name of the return type mark, as written.
+	_normalizedParameterTypeNames: tuple[str, ...]                      #: Normalized names of the parameters' type marks.
+	_normalizedReturnTypeName:     Nullable[str]                        #: Normalized name of the return type mark.
+	_hash:                         int                                  #: Hash value of the parameter and result type profile.
 
 	def __init__(
 		self,
-		parameterTypes: Iterable[SubtypeSymbol],
+		parameterTypes: Iterable[Nullable[SubtypeSymbol]],
 		returnType:     Nullable[SubtypeSymbol] =                      None,
 		*,
 		parent:         Nullable[Subprogram | Alias | AttributeName] = None
@@ -111,7 +111,8 @@ class SubprogramSignature(ModelEntity):
 		"""
 		Initializes a subprogram signature.
 
-		:param parameterTypes: The type marks of the parameters, one per parameter identifier.
+		:param parameterTypes: The type marks of the parameters, one per parameter identifier. A type mark is ``None``, if
+		                       it's the one of an unresolved mode view.
 		:param returnType:     Optional, the type mark of a function's return value. Default: ``None``, a procedure.
 		:param parent:         Optional, the subprogram, the alias or the attribute name declaring this signature.
 		                       Default: ``None``.
@@ -144,7 +145,12 @@ class SubprogramSignature(ModelEntity):
 		names =           []
 		normalizedNames = []
 		for parameterType in parameterTypes:
-			if not isinstance(parameterType, SubtypeSymbol):
+			if parameterType is None:
+				types.append(None)
+				names.append("?")
+				normalizedNames.append("?")
+				continue
+			elif not isinstance(parameterType, SubtypeSymbol):
 				ex = TypeError("Element of parameter 'parameterTypes' is not of type 'SubtypeSymbol'.")
 				ex.add_note(f"Got type '{getFullyQualifiedName(parameterType)}'.")
 				raise ex
@@ -182,7 +188,10 @@ class SubprogramSignature(ModelEntity):
 		:returns: The new signature.
 		"""
 		returnType = None if self._returnType is None else self._returnType.Copy()
-		return self._ModelClass()([typeMark.Copy() for typeMark in self._parameterTypes], returnType)
+		return self._ModelClass()(
+			[None if typeMark is None else typeMark.Copy() for typeMark in self._parameterTypes],
+			returnType
+		)
 
 	def Visit(self, visitor: Visitor) -> None:
 		"""
@@ -195,7 +204,8 @@ class SubprogramSignature(ModelEntity):
 			if index > 0:
 				visitor.VisitElementSeparator(self)
 
-			parameterType.Visit(visitor)
+			if parameterType is not None:
+				parameterType.Visit(visitor)
 
 		if self._returnType is not None:
 			visitor.VisitReturn(self)
@@ -204,11 +214,12 @@ class SubprogramSignature(ModelEntity):
 		visitor.DepartSubprogramSignature(self)
 
 	@readonly
-	def ParameterTypes(self) -> tuple[SubtypeSymbol, ...]:
+	def ParameterTypes(self) -> tuple[Nullable[SubtypeSymbol], ...]:
 		"""
 		Read-only property to access the type marks of the parameters (:attr:`_parameterTypes`).
 
-		:returns: Tuple of the parameters' type marks, one per parameter identifier, in declaration order.
+		:returns: A tuple containing the parameters' type marks, one per parameter identifier, in declaration order. A type
+		          mark is ``None``, if it's the one of an unresolved mode view.
 		"""
 		return self._parameterTypes
 
@@ -226,9 +237,10 @@ class SubprogramSignature(ModelEntity):
 		"""
 		Read-only property to access the names of the parameters' type marks, as written (:attr:`_parameterTypeNames`).
 
-		Each name is a type mark's :data:`~pyVHDLModel.Symbol.SubtypeSymbol.TypeMark`.
+		Each name is a type mark's :data:`~pyVHDLModel.Symbol.SubtypeSymbol.TypeMark`, or ``?`` for the type mark of an
+		unresolved mode view.
 
-		:returns: Tuple of the type marks' names, one per parameter identifier, in declaration order.
+		:returns: A tuple containing the type marks' names, one per parameter identifier, in declaration order.
 		"""
 		return self._parameterTypeNames
 
@@ -253,7 +265,7 @@ class SubprogramSignature(ModelEntity):
 
 		   * :term:`Normalized`
 
-		:returns: Tuple of the type marks' normalized names, one per parameter identifier, in declaration order.
+		:returns: A tuple containing the type marks' normalized names, one per parameter identifier, in declaration order.
 		"""
 		return self._normalizedParameterTypeNames
 
@@ -355,7 +367,8 @@ class SubprogramSignature(ModelEntity):
 
 		The base types are the ones the resolved type marks reference (:meth:`~pyVHDLModel.Design.ResolveTypeMarks`).
 
-		:returns: Tuple of base types, or ``None``, if a type mark is unresolved.
+		:returns: A tuple containing the base type of the return value (``None`` for a procedure), then the base types of
+		          the parameters. Or ``None``, if a type mark is unresolved.
 		"""
 		if self._returnType is None:
 			typeMarks =   self._parameterTypes
@@ -365,7 +378,10 @@ class SubprogramSignature(ModelEntity):
 			typeProfile = []
 
 		for typeMark in typeMarks:
-			if (reference := typeMark._reference) is None or (baseType := reference.BaseType) is None:
+			if (
+				typeMark is None or (reference := typeMark._reference) is None
+				or (baseType := reference.BaseType) is None
+			):
 				return None
 
 			typeProfile.append(baseType)
@@ -471,7 +487,12 @@ class Subprogram(
 
 		Each group of the copies has the name and the documentation of its group.
 
-		:returns: Tuple of the copied generics, their generic groups, the copied parameters and their parameter groups.
+		:returns: A 4-tuple consisting of:
+
+		          * A list of the copied generics, in the order of the generics.
+		          * A list of the generic groups of the copies, in the order of the generic groups.
+		          * A list of the copied parameters, in the order of the parameters.
+		          * A list of the parameter groups of the copies, in the order of the parameter groups.
 		"""
 		return (*self._CopyGenericItems(), *self._CopyParameterItems())
 
@@ -511,20 +532,26 @@ class Subprogram(
 	@readonly
 	def Signature(self) -> SubprogramSignature:
 		"""
-		Read-only property to access the subprogram's signature (:attr:`_signature`): the type marks of its parameters,
+		Read-only property to return the subprogram's signature (:attr:`_signature`): the type marks of its parameters,
 		and of a function's return value.
 
 		The signature is computed on the first access and kept, until a parameter is added, inserted, removed or moved.
+		A parameter with a mode view, but without a subtype indication, has the type mark of the mode view (IEEE Std
+		1076-2019, 6.5.2), which is known once the analysis resolved the mode view: such a signature isn't kept.
 
 		:returns: The signature.
 		"""
-		if self._signature is None:
-			self._signature = SubprogramSignature(
-				(item._subtype for item in self._parameterItems for _ in item.Identifiers),
-				parent=self
-			)
+		if self._signature is not None:
+			return self._signature
 
-		return self._signature
+		signature = SubprogramSignature(
+			(item.EffectiveSubtype for item in self._parameterItems for _ in item.Identifiers),
+			parent=self
+		)
+		if all(item._subtype is not None for item in self._parameterItems):
+			self._signature = signature
+
+		return signature
 
 	def _ParameterItemsChanged(self) -> None:
 		"""Clear the kept signature (:attr:`_signature`), because the parameter list changed."""
@@ -536,7 +563,7 @@ class Subprogram(
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._IndexGenericItems()
 		self._IndexParameterItems()
@@ -547,7 +574,7 @@ class Subprogram(
 		"""
 		Return the interface items of this subprogram: its generics and parameters share the declarative region.
 
-		:returns: Tuple of the generics, then the parameters.
+		:returns: A tuple containing the generics, then the parameters.
 		"""
 		return (*self._genericItems, *self._parameterItems)
 
@@ -623,7 +650,7 @@ class SubprogramWithoutBodyMixin(DeclarativeRegionMixin, WithoutStatementsMixin,
 		"""
 		Return all declarations of this subprogram.
 
-		:returns: Tuple of declarations: the generics, then the parameters.
+		:returns: A tuple containing the declarations: the generics, then the parameters.
 		"""
 		return self._InterfaceDeclarations()
 
@@ -1047,7 +1074,8 @@ class Function(Subprogram):
 		declared item, or at the function itself. The function's parameters are declarations of its own region.
 
 		:param region: The declarative region declaring this function.
-		:returns:      A generator to iterate (region, place, type mark) tuples: the return type.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: the one of the return type.
 		"""
 		yield self, self._SpecificationPlace(), self._returnType
 
@@ -1063,21 +1091,27 @@ class Function(Subprogram):
 	@readonly
 	def Signature(self) -> SubprogramSignature:
 		"""
-		Read-only property to access the function's signature (:attr:`_signature`): the type marks of its parameters and
+		Read-only property to return the function's signature (:attr:`_signature`): the type marks of its parameters and
 		of its return value.
 
 		The signature is computed on the first access and kept, until a parameter is added, inserted, removed or moved.
+		A parameter with a mode view, but without a subtype indication, has the type mark of the mode view (IEEE Std
+		1076-2019, 6.5.2), which is known once the analysis resolved the mode view: such a signature isn't kept.
 
 		:returns: The signature.
 		"""
-		if self._signature is None:
-			self._signature = SubprogramSignature(
-				(item._subtype for item in self._parameterItems for _ in item.Identifiers),
-				self._returnType,
-				parent=self
-			)
+		if self._signature is not None:
+			return self._signature
 
-		return self._signature
+		signature = SubprogramSignature(
+			(item.EffectiveSubtype for item in self._parameterItems for _ in item.Identifiers),
+			self._returnType,
+			parent=self
+		)
+		if all(item._subtype is not None for item in self._parameterItems):
+			self._signature = signature
+
+		return signature
 
 	def IsResolutionFunctionOf(self, resolvedType: BaseType) -> bool:
 		"""
@@ -1104,7 +1138,7 @@ class Function(Subprogram):
 			return False
 		elif (returnType := self._returnType._reference) is None or returnType.BaseType is not resolvedType:
 			return False
-		elif (parameterType := signature._parameterTypes[0]._reference) is None:
+		elif (typeMark := signature._parameterTypes[0]) is None or (parameterType := typeMark._reference) is None:
 			return False
 
 		arrayType = parameterType.BaseType
@@ -1674,7 +1708,7 @@ class MethodMixin(metaclass=ExtendedType, mixin=True):
 	   * :class:`Function method body <pyVHDLModel.Subprogram.FunctionMethodBody>`
 	"""
 
-	_protectedType: ProtectedType  #: Reference to the protected type this method belongs to.
+	_protectedType: Nullable[ProtectedType]  #: Reference to the protected type this method belongs to.
 
 	def __init__(self, protectedType: Nullable[ProtectedType] = None) -> None:
 		"""
@@ -1683,17 +1717,26 @@ class MethodMixin(metaclass=ExtendedType, mixin=True):
 		:param protectedType: Optional, reference to the protected type this method belongs to. Default: ``None``.
 		"""
 		self._protectedType = protectedType
-		if protectedType is not None:
-			protectedType.Parent = self
 
 	@readonly
-	def ProtectedType(self) -> ProtectedType:
+	def ProtectedType(self) -> Nullable[ProtectedType]:
 		"""
 		Read-only property to access the protected type (:attr:`_protectedType`).
 
-		:returns: The protected type.
+		A protected type declaring a method is set as the method's protected type; removing the method clears it.
+
+		:returns: The protected type, or ``None`` if not set.
 		"""
 		return self._protectedType
+
+	def _ConnectProtectedType(self, parent: Nullable[ModelEntity]) -> None:
+		"""
+		Set the protected type of this method to the method's parent, if it's a protected type.
+
+		:param parent: The parent of this method.
+		"""
+		if isinstance(parent, ProtectedType):
+			self._protectedType = parent
 
 
 @export
@@ -1744,6 +1787,12 @@ class ProcedureMethod(ProcedureDeclaration, MethodMixin):
 			parameterGroups
 		)
 		MethodMixin.__init__(self, protectedType)
+		self._ConnectProtectedType(parent)
+
+	@ProcedureDeclaration.Parent.setter
+	def Parent(self, parent: ModelEntity) -> None:
+		ProcedureDeclaration.Parent.fset(self, parent)
+		self._ConnectProtectedType(parent)
 
 
 @export
@@ -1800,6 +1849,12 @@ class FunctionMethod(FunctionDeclaration, MethodMixin):
 			parameterGroups
 		)
 		MethodMixin.__init__(self, protectedType)
+		self._ConnectProtectedType(parent)
+
+	@FunctionDeclaration.Parent.setter
+	def Parent(self, parent: ModelEntity) -> None:
+		FunctionDeclaration.Parent.fset(self, parent)
+		self._ConnectProtectedType(parent)
 
 
 @export

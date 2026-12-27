@@ -35,7 +35,7 @@ Each expression becomes the value of a constant declaration in a package. Skippe
 """
 from pathlib                     import Path
 from textwrap                    import dedent
-from typing                      import Iterable
+from typing                      import Iterable, Optional as Nullable
 from unittest                    import skipIf
 
 from pyTooling.Testing           import Testcase
@@ -75,12 +75,14 @@ from pyVHDLModel.Expression      import EnumerationLiteral, IntegerLiteral, Floa
 from pyVHDLModel.Formatting.VHDL import KeywordCase, IndentStyle, VHDLStyle, VHDLWriter
 from pyVHDLModel.Instantiation   import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
-                                        PortSimpleSignalInterfaceItem, PortViewSignalInterfaceItem, \
+                                        PortSimpleSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
                                         ParameterConstantInterfaceItem, ParameterVariableInterfaceItem, \
-                                        ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
-                                        ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
-                                        CompositeModeViewElement, GenericProcedureInterfaceItem, \
-                                        GenericFunctionInterfaceItem
+                                        ParameterSimpleSignalInterfaceItem, ParameterRecordViewSignalInterfaceItem, \
+                                        ParameterArrayViewSignalInterfaceItem, ParameterFileInterfaceItem, \
+                                        ModeViewDeclaration, SimpleModeViewElement, RecordModeViewElement, \
+                                        ArrayModeViewElement, GenericProcedureInterfaceItem, \
+                                        GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
+                                        InterfacePackageGenericMap
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, AttributeName, SelectedName, AllName, OpenName
 from pyVHDLModel.Object          import Constant, DeferredConstant, Variable, SharedVariable, Signal, File
 from pyVHDLModel.Sequential      import IndexedChoice, RangedChoice, SequentialProcedureCall, \
@@ -500,6 +502,39 @@ class GHDLOracleDeclarations(Testcase):
 
 				self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
 
+	def test_GenericPackages(self) -> None:
+		"""Not checked: ``generic map (default)`` (IEEE Std 1076-2008, 6.5.5), which GHDL's parser doesn't accept."""
+		def genericPackage(
+			identifier:   str,
+			genericMap:   InterfacePackageGenericMap,
+			associations: Nullable[list[GenericAssociationItem]] = None
+		) -> GenericPackageInterfaceItem:
+			return GenericPackageInterfaceItem(
+				identifier,
+				genericPackage=PackageReferenceSymbol(SelectedName("gp", SimpleName("work"))),
+				genericMap=genericMap,
+				genericAssociationItems=associations
+			)
+
+		package = Package("top", genericItems=[
+			genericPackage("p1", InterfacePackageGenericMap.Box),
+			genericPackage("p2", InterfacePackageGenericMap.Associations, [
+				GenericAssociationItem(SimpleName("N"), IntegerLiteral(1)),
+				GenericAssociationItem(SimpleName("M"), IntegerLiteral(2))
+			])
+		])
+		source =  dedent("""\
+			package gp is
+				generic (N : natural := 4; M : natural := 5);
+				constant C : natural := N + M;
+			end package;
+
+			""") + VHDLWriter().Format(package)
+
+		result = _analyze(source)
+
+		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
+
 	def test_Parameters(self) -> None:
 		writer =     VHDLWriter()
 		parameters = "; ".join(writer.Format(item) for item in (
@@ -526,10 +561,10 @@ class GHDLOracleDeclarations(Testcase):
 		declaration = ModeViewDeclaration("master", _integer("bus_t"), [
 			SimpleModeViewElement(["valid", "data"], Mode.Out),
 			SimpleModeViewElement(["ready"], Mode.In),
-			CompositeModeViewElement(["request"], ModeViewSymbol(SimpleName("request_master")))
+			RecordModeViewElement(["request"], ModeViewSymbol(SimpleName("request_master")))
 		])
-		port =        writer.Format(PortViewSignalInterfaceItem(["link"], ModeViewSymbol(SimpleName("master"))))
-		parameter =   writer.Format(ParameterViewSignalInterfaceItem(["link"], ModeViewSymbol(SimpleName("master"))))
+		port =        writer.Format(PortRecordViewSignalInterfaceItem(["link"], ModeViewSymbol(SimpleName("master"))))
+		parameter =   writer.Format(ParameterRecordViewSignalInterfaceItem(["link"], ModeViewSymbol(SimpleName("master"))))
 		source =      dedent("""\
 			package views is
 				type request_t is record
@@ -551,6 +586,41 @@ class GHDLOracleDeclarations(Testcase):
 				port ({port});
 			end entity;
 			""").format(declaration=writer.Format(declaration), parameter=parameter, port=port)
+
+		result = _analyze(source, std="19")
+
+		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
+
+	def test_ModeView_ArrayAndConverse(self) -> None:
+		"""Array mode view indications, subtype indications and ``'converse`` are VHDL-2019."""
+		writer =      VHDLWriter()
+		declaration = ModeViewDeclaration("lanes_master", _integer("lanes_t"), [
+			RecordModeViewElement(["single"], ModeViewSymbol(SimpleName("master"))),
+			ArrayModeViewElement(["multiple"], ModeViewSymbol(SimpleName("master")))
+		])
+		master =      ModeViewSymbol(SimpleName("master"))
+		converse =    ModeViewSymbol(AttributeName("converse", SimpleName("master")))
+		parameters =  "; ".join(writer.Format(parameter) for parameter in (
+			ParameterArrayViewSignalInterfaceItem(["s"], master, _integer("lane_vector")),
+			ParameterRecordViewSignalInterfaceItem(["t"], converse, _integer("lane_t"))
+		))
+		source =      dedent("""\
+			package views is
+				type lane_t is record
+					valid, ready : bit;
+				end record;
+				type lane_vector is array (natural range <>) of lane_t;
+				view master of lane_t is
+					valid : out;
+					ready : in;
+				end view;
+				type lanes_t is record
+					single   : lane_t;
+					multiple : lane_vector(1 downto 0);
+				end record;
+			{declaration}	procedure p({parameters});
+			end package;
+			""").format(declaration=writer.Format(declaration), parameters=parameters)
 
 		result = _analyze(source, std="19")
 

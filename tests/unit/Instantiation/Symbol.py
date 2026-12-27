@@ -163,6 +163,7 @@ class SimpleReferenceSymbols(Testcase):
 
 				self.assertIs(name, symbol.Name)
 				self.assertIs(possibleReference, symbol._possibleReferences)
+				self.assertIs(possibleReference, symbol.PossibleReferences)
 				self.assertIsNone(getattr(symbol, propertyName))
 				self.assertFalse(symbol.IsResolved)
 

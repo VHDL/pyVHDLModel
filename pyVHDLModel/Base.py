@@ -291,6 +291,29 @@ class Mode(Enum):
 		"""
 		return self._reservedWord
 
+	@readonly
+	def Converse(self) -> Mode:
+		"""
+		Read-only property to return the converse mode, which the attribute ``'converse`` of a mode view assigns to an
+		element of this mode (IEEE Std 1076-2019, 16.2.8).
+
+		Mode ``in`` and ``out`` are converse to each other, ``inout`` is converse to itself, ``buffer`` has the converse
+		mode ``in``.
+
+		:returns:           The converse mode.
+		:raises ValueError: If the mode is ``Default`` or ``Linkage``, which an element of a mode view can't have.
+		"""
+		if self is Mode.In:
+			return Mode.Out
+		elif self is Mode.Out or self is Mode.Buffer:
+			return Mode.In
+		elif self is Mode.InOut:
+			return Mode.InOut
+
+		ex = ValueError(f"Mode '{self.name}' has no converse mode.")
+		ex.add_note("Only an element of a mode view has a converse mode: in, out, inout or buffer.")
+		raise ex
+
 	def __str__(self) -> str:
 		"""
 		Formats the mode.
@@ -471,7 +494,8 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		e.g. an object yields the type mark of its subtype indication, an array type its index and element subtypes.
 
 		:param region: The declarative region declaring this declaration.
-		:returns:      A generator to iterate (region, place, type mark) tuples, in declaration order: none.
+		:returns:      A generator to iterate the type marks, each as a 3-tuple of the region and the place to look it up,
+		               and the type mark itself: none in this base-class.
 		"""
 		yield from ()
 
@@ -487,7 +511,7 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		for typeMarkRegion, place, typeMark in self.IterateTypeMarks(region):
 			typeMarkRegion.ResolveTypeMark(place, typeMark)
@@ -548,9 +572,9 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		:returns:                              ``None``, as a name in a type mark can't denote this declaration (reported
 		                                       as a warning).
 		:raises UnhandledCriticalWarningError: Always, if no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning   import UnresolvedTypeMarkWarning
 
 		WarningCollector.Raise(UnresolvedTypeMarkWarning(
 			f"Prefix '{name!s}' of type mark '{symbol._name!s}' is neither an object, a type nor a package: "
@@ -641,7 +665,7 @@ class NamedEntityMixin(metaclass=ExtendedType, mixin=True):
 		   :data:`~pyVHDLModel.Base.MultipleNamedEntityMixin.Identifiers`
 		      |rarr| The identifiers of a plurally named entity.
 
-		:returns: Tuple of the identifier.
+		:returns: A 1-tuple consisting of the identifier.
 		"""
 		return (self._identifier, )
 
@@ -658,7 +682,7 @@ class NamedEntityMixin(metaclass=ExtendedType, mixin=True):
 		   :term:`Normalized`
 		      |rarr| Glossary entry of normalized identifiers.
 
-		:returns: Tuple of the normalized identifier.
+		:returns: A 1-tuple consisting of the normalized identifier.
 		"""
 		return (self._normalizedIdentifier, )
 
@@ -763,7 +787,7 @@ class MultipleNamedEntityMixin(
 		"""
 		Read-only property to access the model entity's identifiers (:attr:`_identifiers`).
 
-		:returns: Tuple of identifiers.
+		:returns: A tuple containing the identifiers, in list order.
 		"""
 		return self._identifiers
 
@@ -776,7 +800,7 @@ class MultipleNamedEntityMixin(
 
 		   * :term:`Normalized`
 
-		:returns: Tuple of normalized identifiers.
+		:returns: A tuple containing the normalized identifiers, in list order.
 		"""
 		return self._normalizedIdentifiers
 
@@ -805,8 +829,8 @@ class MultipleNamedEntityMixin(
 
 		A declaration with one identifier is unchanged.
 
-		:returns:                    Tuple of declarations, one per identifier in list order, starting with this
-		                             declaration.
+		:returns:                    A tuple containing the declarations, one per identifier in list order, starting with
+		                             this declaration.
 		:raises NotAChildError:      If this declaration's parent doesn't list it.
 		:raises NotInNamespaceError: If the parent is an indexed declarative region, and an identifier of this declaration
 		                             refers to another element, e.g. a duplicate declaration.
@@ -854,8 +878,8 @@ def normalizedDeclaredNamesOf(item: ModelEntity) -> tuple[str, ...]:
 	the statement, so a labeled statement declares its label.
 
 	:param item: A model entity.
-	:returns:    The normalized identifiers of a singularly or plurally named entity, the normalized label of a labeled
-	             entity, or an empty tuple.
+	:returns:    A tuple containing the normalized identifiers of a singularly or plurally named entity, or the normalized
+	             label of a labeled entity; empty for any other entity.
 
 	.. seealso::
 
@@ -1044,7 +1068,6 @@ class BranchMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a branch.
 		"""
-		pass
 
 
 @export
@@ -1210,7 +1233,6 @@ class BlockStatementMixin(metaclass=ExtendedType, mixin=True):
 		"""
 		Initializes a block statement.
 		"""
-		pass
 
 
 @export

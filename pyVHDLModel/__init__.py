@@ -50,7 +50,7 @@ __author__ =            "Patrick Lehmann"
 __email__ =             "Paebbels@gmail.com"
 __copyright__ =         "2016-2026, Patrick Lehmann"
 __license__ =           "Apache License, Version 2.0"
-__version__ =           "0.47.0"
+__version__ =           "0.48.0"
 # __keywords__ =          []
 __project_url__ =       "https://github.com/VHDL/pyVHDLModel"
 __documentation_url__ = "https://vhdl.github.io/pyVHDLModel"
@@ -67,27 +67,30 @@ from pyTooling.Decorators      import export, readonly
 from pyTooling.Graph           import Graph, Vertex, Edge
 from pyTooling.Warning         import WarningCollector
 
-from pyVHDLModel.Exception     import VHDLModelException, NotImplementedWarning, BlackboxWarning, \
-                                      DuplicateDeclarationWarning, UnresolvedNameWarning, LibraryExistsInDesignError, \
+from pyVHDLModel.Exception     import VHDLModelException, LibraryExistsInDesignError, \
                                       LibraryRegisteredToForeignDesignError, LibraryNotRegisteredError, \
-                                      EntityExistsInLibraryError, VHDLVersionWarning, LoopControlWarning, \
-                                      ArchitectureExistsInLibraryError, PackageExistsInLibraryError, \
-                                      PackageBodyExistsError, ConfigurationExistsInLibraryError, \
-                                      ContextExistsInLibraryError, ReferencedLibraryNotExistingError, \
-                                      LibraryNotFoundError, EntityNotFoundError, PackageNotFoundError, \
-                                      ConfigurationNotFoundError, ContextNotFoundError, AlreadyInDesignError, \
-                                      NotAChildError, DuplicateDocumentError, DuplicateDesignUnitError, \
-                                      LibraryInUseError, PackageInstantiationNotLinkedError, \
+                                      EntityExistsInLibraryError, ArchitectureExistsInLibraryError, \
+                                      PackageExistsInLibraryError, PackageBodyExistsError, \
+                                      ConfigurationExistsInLibraryError, ContextExistsInLibraryError, \
+                                      ReferencedLibraryNotExistingError, LibraryNotFoundError, EntityNotFoundError, \
+                                      PackageNotFoundError, ConfigurationNotFoundError, ContextNotFoundError, \
+                                      AlreadyInDesignError, NotAChildError, DuplicateDocumentError, \
+                                      DuplicateDesignUnitError, LibraryInUseError, PackageInstantiationNotLinkedError, \
                                       UseClauseLibraryNotVisibleError, ContextReferenceLibraryNotVisibleError, \
                                       PackageInstantiationLibraryNotVisibleError, \
                                       EntityInstantiationLibraryNotVisibleError, LibraryClauseLibraryNotFoundError, \
-                                      PackageInstantiationLibraryNotFoundError, DeferredConstantWarning, \
+                                      PackageInstantiationLibraryNotFoundError, \
                                       EntityInstantiationLibraryNotFoundError, ComponentEntityNotFoundError, \
                                       InstantiatedEntityNotFoundError, ArchitectureEntityNotFoundError, \
                                       PackageBodyPackageNotFoundError, LibraryReferenceNotLinkedError, \
                                       UseClauseNotLinkedError, HierarchyNotComputedError, \
                                       CompileOrderNotComputedError, UnknownSymbolKindError, \
-                                      UnknownSecondaryUnitKindError, AmbiguousTopLevelError, NotAGenericPackageError
+                                      UnknownSecondaryUnitKindError, AmbiguousTopLevelError, NotAGenericPackageError, \
+                                      CompileOrderCycleError
+from pyVHDLModel.Warning       import NotImplementedWarning, BlackboxWarning, DuplicateDeclarationWarning, \
+                                      UnresolvedNameWarning, VHDLVersionWarning, LoopControlWarning, \
+                                      DeferredConstantWarning, CompileOrderCycleWarning, DesignUnitCycleWarning, \
+                                      DesignUnitOrderWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin
 from pyVHDLModel.Name          import AllName
 from pyVHDLModel.Namespace     import Namespace
@@ -476,37 +479,45 @@ class DependencyGraphVertexKind(Flag):
 class DependencyGraphEdgeKind(Flag):
 	"""
 	A ``DependencyGraphEdgeKind`` is an enumeration and represents the kind of edge in the dependency graph.
+
+	An edge kind combines the kind of the edge's destination with the relation between source and destination, e.g.
+	:attr:`UseClause` is ``Package | Reference``.
 	"""
-	Document =                   1
-	Library =                    2
-	Context =                    4
-	Package =                    8
-	Entity =                     16
-	# Architecture = auto()
-	Configuration =              32
-	Component =                  64
+	Document =                   1                                #: The destination is a document.
+	Library =                    2                                #: The destination is a library.
+	Context =                    4                                #: The destination is a context.
+	Package =                    8                                #: The destination is a package.
+	Entity =                     16                               #: The destination is an entity.
+	Architecture =               32                               #: The destination is an architecture.
+	Configuration =              64                               #: The destination is a configuration.
+	Component =                  128                              #: The destination is a component.
 
-	DeclaredIn =                 128
-	Order =                      256
-	Reference =                  512
-	Implementation =             1024
-	Instantiation =              2048
+	DeclaredIn =                 256                              #: The source is declared in the destination.
+	Order =                      512                              #: The source is compiled after the destination.
+	Reference =                  1024                             #: The source references the destination by a clause.
+	Implementation =             2048                             #: The source implements the destination.
+	Instantiation =              4096                             #: The source instantiates the destination.
+	Binding =                    8192                             #: The source is bound to the destination.
 
-	SourceFile =                 Document | DeclaredIn
-	CompileOrder =               Document | Order
+	SourceFile =                 Document | DeclaredIn            #: A design unit is declared in a document.
+	CompileOrder =               Document | Order                 #: A document is compiled after another document.
 
-	LibraryClause =              Library | Reference
-	UseClause =                  Package | Reference
-	ContextReference =           Context | Reference
+	LibraryClause =              Library | Reference              #: A library clause references a library.
+	UseClause =                  Package | Reference              #: A use clause references a package.
+	ContextReference =           Context | Reference              #: A context reference references a context.
 
-	EntityImplementation =       Entity | Implementation
-	PackageImplementation =      Package | Implementation
+	EntityImplementation =       Entity | Implementation          #: An architecture implements an entity.
+	PackageImplementation =      Package | Implementation         #: A package body implements a package.
 
-	EntityInstantiation =        Entity | Instantiation
-	ComponentInstantiation =     Component | Instantiation
-	ConfigurationInstantiation = Configuration | Instantiation
+	EntityInstantiation =        Entity | Instantiation           #: An architecture instantiates an entity.
+	ComponentInstantiation =     Component | Instantiation        #: An architecture instantiates a component.
+	ConfigurationInstantiation = Configuration | Instantiation    #: An architecture instantiates a configuration.
 
-	PackageInstantiation =       Package | Instantiation
+	DeclaringPackage =           Package | DeclaredIn             #: A component is declared in a package.
+	DeclaringArchitecture =      Architecture | DeclaredIn        #: A component is declared in an architecture.
+	EntityBinding =              Entity | Binding                 #: A component is bound to an entity.
+
+	PackageInstantiation =       Package | Instantiation          #: A design unit instantiates a generic package.
 
 
 @export
@@ -563,7 +574,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 	_compileOrderGraph: Graph                 #: A graph derived from dependency graph containing the order of documents for compilation.
 	_hierarchyGraph:    Graph                 #: A graph derived from dependency graph containing the design hierarchy.
 	_objectGraph:       Graph                 #: The graph of all types and objects in the design.
-	_toplevel:          Union[Entity, Configuration]  #: When computed, the toplevel design unit is cached in this field.
+	_toplevel:          Nullable[Entity]      #: When computed, the toplevel design unit is cached in this field.
+	_analysisOrder:     list[DesignUnit]      #: Design units of the documents with declared items, in order of analysis.
 
 
 	def __init__(
@@ -587,10 +599,11 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		self._documentsByPath = {}
 
 		self._compileOrderGraph = Graph()
-		self._dependencyGraph = Graph()
-		self._hierarchyGraph = Graph()
-		self._objectGraph = Graph()
-		self._toplevel = None
+		self._dependencyGraph =   Graph()
+		self._hierarchyGraph =    Graph()
+		self._objectGraph =       Graph()
+		self._toplevel =          None
+		self._analysisOrder =     []
 
 	@readonly
 	def Name(self) -> Nullable[str]:
@@ -666,7 +679,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		return self._objectGraph
 
 	@readonly
-	def TopLevel(self) -> Union[Entity, Configuration]:
+	def TopLevel(self) -> Entity:
 		"""
 		Read-only property to return the design's *top-level* (:attr:`_toplevel`).
 
@@ -930,7 +943,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:attr:`~pyVHDLModel.DesignUnit.DesignUnit.Library`.
 
 		:param entityName:  Name of the searched entity.
-		:returns:           Tuple of entities in the order of the design's libraries, empty if no library contains one.
+		:returns:           A tuple containing the entities, in the order of the design's libraries; empty, if no library
+		                    contains one.
 		:raises ValueError: If parameter 'entityName' is None or empty.
 		:raises TypeError:  If parameter 'entityName' is not of type :class:`str`.
 		"""
@@ -1007,7 +1021,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:attr:`~pyVHDLModel.DesignUnit.DesignUnit.Library`.
 
 		:param packageName: Name of the searched package.
-		:returns:           Tuple of packages in the order of the design's libraries, empty if no library contains one.
+		:returns:           A tuple containing the packages, in the order of the design's libraries; empty, if no library
+		                    contains one.
 		:raises ValueError: If parameter 'packageName' is None or empty.
 		:raises TypeError:  If parameter 'packageName' is not of type :class:`str`.
 		"""
@@ -1084,8 +1099,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:attr:`~pyVHDLModel.DesignUnit.DesignUnit.Library`.
 
 		:param configurationName: Name of the searched configuration.
-		:returns:                 Tuple of configurations in the order of the design's libraries, empty if no library
-		                          contains one.
+		:returns:                 A tuple containing the configurations, in the order of the design's libraries; empty, if
+		                          no library contains one.
 		:raises ValueError:       If parameter 'configurationName' is None or empty.
 		:raises TypeError:        If parameter 'configurationName' is not of type :class:`str`.
 		"""
@@ -1162,7 +1177,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:attr:`~pyVHDLModel.DesignUnit.DesignUnit.Library`.
 
 		:param contextName: Name of the searched context.
-		:returns:           Tuple of contexts in the order of the design's libraries, empty if no library contains one.
+		:returns:           A tuple containing the contexts, in the order of the design's libraries; empty, if no library
+		                    contains one.
 		:raises ValueError: If parameter 'contextName' is None or empty.
 		:raises TypeError:  If parameter 'contextName' is not of type :class:`str`.
 		"""
@@ -1480,33 +1496,42 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If an incomplete type has no full type declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`.
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element of a record resolution
 		                                       can't be resolved, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
 		                                       of its uninstantiated package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.GenericMapWarning`.
 		:raises UnhandledCriticalWarningError: If a document's VHDL version differs from the one of the predefined
 		                                       library ``std``, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.VHDLVersionWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.VHDLVersionWarning`.
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
+		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`.
+		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
+		:raises UnhandledCriticalWarningError: If a design unit references a primary unit declared after it in the same
+		                                       document, and no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`.
 		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
 		                                       loop statement, or a next or exit statement without loop label isn't
 		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 		"""
 		self.ResetAnalysis()
 		self.CheckVHDLVersions()
@@ -1525,7 +1550,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If a document's VHDL version differs from the one of the predefined
 		                                       library ``std``, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.VHDLVersionWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.VHDLVersionWarning`.
 		"""
 		if (std := self._libraries.get("std")) is None or not std.IsPredefined:
 			return
@@ -1552,7 +1577,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		.. rubric:: Algorithm
 
 		1. Delete the dependency, compile-order, hierarchy and object graph (:meth:`~pyTooling.Graph.Graph.Delete`), so
-		   their vertices and edges are freed at once, replace them by empty graphs, and forget the top-level.
+		   their vertices and edges are freed at once, replace them by empty graphs, and forget the top-level and the
+		   order of analysis of the design units.
 		2. Clear the references to vertices of all libraries, documents and design units.
 		3. Clear the references of all design units: referenced libraries, packages and contexts, the symbols of library
 		   clauses, use clauses and context references, and the items imported into namespaces. Use clauses in declarative
@@ -1582,6 +1608,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		self._hierarchyGraph =    Graph()
 		self._objectGraph =       Graph()
 		self._toplevel =          None
+		self._analysisOrder =     []
 
 		for library in self._libraries.values():
 			library._dependencyVertex = None
@@ -1653,9 +1680,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			packageBody._package._reference = None
 			packageBody._namespace.ParentNamespace = None
 
-		for _, component in self._IterateComponents():
-			component._entity =     None
-			component._isBlackbox = None
+		for _, _, component in self._IterateComponents():
+			component._entity =           None
+			component._isBlackbox =       None
+			component._dependencyVertex = None
 
 	def AnalyzeDependencies(self) -> None:
 		"""
@@ -1702,10 +1730,19 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
+		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`.
+		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
+		:raises UnhandledCriticalWarningError: If a design unit references a primary unit declared after it in the same
+		                                       document, and no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`.
 		"""
 		self.CreateDependencyGraph()
 		self.CreateCompileOrderGraph()
@@ -1734,7 +1771,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		Create all vertices of the dependency graph by iterating all design units in all libraries.
 
 		This method will purely create a sea of vertices without any linking between vertices. The edges will be created later by other methods. |br|
-		See :meth:`AnalyzeDependencies` for these methods and their algorithmic order.
+		See :meth:`AnalyzeDependencies` for these methods and their algorithmic order. Documents get their vertices from
+		:meth:`CreateCompileOrderGraph`, components from :meth:`LinkComponents`.
 
 		Each vertex has the following properties:
 
@@ -1947,7 +1985,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                            declare, a primary unit, which the library doesn't contain, a prefix,
 		                                            which isn't a visible package, or an uninstantiated generic package, and
 		                                            no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                            :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                            :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		for context in self.IterateDesignUnits(DesignUnitKind.Context):  # type: Context
 			# Create entries in _referenced*** for the current working library under its real name.
@@ -2273,7 +2311,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                         generic package, or if the uninstantiated package of an interface package
 		                                         isn't found or isn't a generic package, and no
 		                                         :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                         :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                         :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		DEFAULT_PACKAGES = (
 			("std", ("standard",)),
@@ -2356,14 +2394,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		2. If the package is an uninstantiated generic package, update the package symbol's reference with it and add an
 		   edge in the dependency graph from the design unit to the package.
 
-		Otherwise raise an :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		Otherwise raise an :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 
 		:param designUnit:                     The design unit, whose generic clause declares the interface package.
 		:param interfacePackage:               The interface package.
 		:raises UnhandledCriticalWarningError: If the library name isn't visible, the package isn't found or isn't an
 		                                       uninstantiated generic package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		packageSymbol =     interfacePackage._packageReference
 		packageName =       packageSymbol._name
@@ -2452,14 +2490,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		   * ``.all``: import all primary units of the library (entities, packages, configurations, contexts).
 		   * ``.unit``: import the primary unit of that name; if there is none, raise an
-		     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 
 		   Continue with the next symbol.
 		3. Resolve the package:
 
 		   * Without a library name (``use pkg.all;``): lookup the directly visible package at the use clause
 		     (:meth:`~pyVHDLModel.Namespace.Namespace.Lookup`), e.g. made visible by ``use lib.pkg;`` or declared in an
-		     enclosing region. If there is none, raise an :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning` and continue
+		     enclosing region. If there is none, raise an :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning` and continue
 		     with the next symbol.
 		   * With a library name: if library name is ``work``, get the library of the design unit; if library name isn't
 		     visible (:meth:`~pyVHDLModel.DesignUnit.DesignUnit.IsLibraryVisible`), raise an exception; otherwise lookup
@@ -2474,7 +2512,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   * If the package was named with its library, add an edge in the dependency graph from design unit to the package.
 
 		5. If the package is an uninstantiated generic package, raise an
-		   :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning` and continue with the next symbol.
+		   :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning` and continue with the next symbol.
 		6. Import the public package members into the namespace (:meth:`~pyVHDLModel.Namespace.Namespace.AddImport`), each
 		   with the use clause as origin:
 
@@ -2487,7 +2525,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     (:meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberDeclarations`), and the enumeration literals and physical
 		     units of a type or of a subtype's base type
 		     (:meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberImplicitDeclarations`). If there is none, raise an
-		     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		   * ``PackageReferenceSymbol`` (``use lib.pkg;``): the package itself.
 
 		:param designUnit:                          The design unit containing the use clause.
@@ -2506,7 +2544,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                            declare, a primary unit, which the library doesn't contain, a prefix,
 		                                            which isn't a visible package, or an uninstantiated generic package, and
 		                                            no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                            :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                            :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		# A use clause can have multiple comma-separated references
 		for packageMemberSymbol in useClause._symbols:
@@ -2723,10 +2761,11 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		          * Add an entry in the design unit's ``_referencedContexts`` dictionary referencing the referenced context.
 		          * Add an edge in the dependency graph from design unit to the referenced context.
 
-		2. Iterate all context vertices in the dependency graph (``_dependencyGraph``) in topological order:
+		2. Iterate all contexts, a context after the contexts it references
+		   (:meth:`~pyTooling.Graph.BaseGraph.IterateStronglyConnectedComponents`, so contexts may reference each other in a
+		   cycle):
 
-		   * Get the context from the context vertex.
-		   * Iterate all predecessor vertices (design unit vertices) of the context vertex:
+		   * Iterate all predecessor vertices (design unit vertices) of the context's vertex:
 
 		     1. Get the design unit from design unit vertex.
 		     2. Iterate referenced libraries of the context:
@@ -2805,21 +2844,26 @@ class Design(ModelEntity, AllowBlackboxMixin):
 					dependency = designUnit._dependencyVertex.EdgeToVertex(referencedContext._dependencyVertex, edgeValue=contextReference)
 					dependency["kind"] = DependencyGraphEdgeKind.ContextReference
 
-		for vertex in self._dependencyGraph.IterateTopologically(predicate=lambda v: v["kind"] is DependencyGraphVertexKind.Context):
-			context: Context = vertex.Value
-			for designUnitVertex in vertex.IteratePredecessorVertices():
-				designUnit: DesignUnit = designUnitVertex.Value
-				for libraryIdentifier, library in context._referencedLibraries.items():
-					# if libraryIdentifier in designUnit._referencedLibraries:
-					# 	raise VHDLModelException(f"Referenced library '{library.Identifier}' already exists in references for design unit '{designUnit.Identifier}'.")
+		components = self._dependencyGraph.IterateStronglyConnectedComponents(
+			vertexPredicate=lambda v: v["kind"] is DependencyGraphVertexKind.Context,
+			edgePredicate=lambda e: e["kind"] is DependencyGraphEdgeKind.ContextReference
+		)
+		for component in components:
+			for vertex in component:
+				context: Context = vertex.Value
+				for designUnitVertex in vertex.IteratePredecessorVertices():
+					designUnit: DesignUnit = designUnitVertex.Value
+					for libraryIdentifier, library in context._referencedLibraries.items():
+						# if libraryIdentifier in designUnit._referencedLibraries:
+						# 	raise VHDLModelException(f"Referenced library '{library.Identifier}' already exists in references for design unit '{designUnit.Identifier}'.")
 
-					designUnit._referencedLibraries[libraryIdentifier] = library
-					if libraryIdentifier not in designUnit._referencedPackages:
-						designUnit._referencedPackages[libraryIdentifier] = {}
+						designUnit._referencedLibraries[libraryIdentifier] = library
+						if libraryIdentifier not in designUnit._referencedPackages:
+							designUnit._referencedPackages[libraryIdentifier] = {}
 
-				for libraryIdentifier, packages in context._referencedPackages.items():
-					for packageIdentifier, package in packages.items():
-						designUnit._referencedPackages[libraryIdentifier][packageIdentifier] = package
+					for libraryIdentifier, packages in context._referencedPackages.items():
+						for packageIdentifier, package in packages.items():
+							designUnit._referencedPackages[libraryIdentifier][packageIdentifier] = package
 
 		for designUnit in self.IterateDesignUnits(DesignUnitKind.WithContext):
 			# Walk the referenced contexts and the contexts they reference.
@@ -2848,35 +2892,38 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 	def LinkComponents(self) -> None:
 		"""
-		Link components to matching entities found in same VHDL library.
+		Add a vertex per component declaration to the dependency graph and link each component to the entity of the
+		same name in the library of the design unit declaring it.
+
+		The default binding indication (IEEE Std 1076-2008, 7.3.3) binds a component instance to the entity of the
+		component's name in the library of the design unit declaring the component (rule c). The entities directly visible
+		at a component instantiation (rules a and b) aren't considered.
 
 		.. rubric:: Algorithm
 
-		1. Iterate all design units with component declarations (packages and architectures):
+		1. Iterate all component declarations of packages and architectures, also the ones declared in block and generate
+		   statements nested in an architecture: |br|
+		   |rarr| :meth:`_IterateComponents`
 
-		   1. Iterate all component declarations in a package or architecture:
+		   * Create a vertex for that component and reference the component by the vertex' value field. Its ID is the ID
+		     of the declaring design unit's vertex, the labels of the nested regions and the component's identifier,
+		     separated by ``:``. A branch of an if-generate statement and an alternative of a case-generate statement are
+		     named by the generate statement's label, followed by the alternative label in parenthesis, or the position
+		     of the alternative (starting at 1) if it has no alternative label. |br|
+		     In return, set the component's :attr:`~pyVHDLModel.DesignUnit.Component._dependencyVertex` field to
+		     reference the created vertex.
+		   * Add an edge from the component to the declaring design unit, of kind
+		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringPackage` for a package (also a package instantiation)
+		     or :attr:`~pyVHDLModel.DependencyGraphEdgeKind.DeclaringArchitecture` for an architecture.
+		   * Look up an entity of the component's name in the library of the declaring design unit:
 
-		      * Check if an entity with matching name can be found in the VHDL library the package is declared within. If
-		        found, set the component's entity reference to that entity, otherwise check if blackboxes are allowed for
-		        that component. If so, mark the component as a blackbox, otherwise, raise an exception.
-
-		   2. Iterate concurrent statements with declaration regions (block statements, generate statements) if the design
-		      unit is an architecture:
-
-		      * If the statement is an :class:`~pyVHDLModel.Concurrent.IfGenerateStatement`:
-
-		        1. Iterate declared components in the :class:`~pyVHDLModel.Concurrent.IfGenerateBranch`.
-		        2. Iterate declared components in each :class:`~pyVHDLModel.Concurrent.ElsifGenerateBranch`.
-		        3. Iterate declared components in the :class:`~pyVHDLModel.Concurrent.ElseGenerateBranch` if it exists.
-
-		      * If the statement is an :class:`~pyVHDLModel.Concurrent.ForGenerateStatement`:
-
-		        1. Iterate declared components.
-
-		      * If the statement is an :class:`~pyVHDLModel.Concurrent.CaseGenerateStatement`:
-
-		        1. Iterate declared components.
-		        2. Iterate
+		     * If found, set the component's entity to that entity and add an edge of kind
+		       :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityBinding` from the component to the entity.
+		     * Otherwise, if the component allows blackboxes (:attr:`~pyVHDLModel.Common.AllowBlackboxMixin.AllowBlackbox`,
+		       set on it or inherited, e.g. from its design unit, library or design), mark the component as a blackbox:
+		       it has no binding edge, and :meth:`LinkInstantiations` reports each of its instantiations as
+		       :exc:`~pyVHDLModel.Warning.BlackboxWarning`. Else raise an exception, also for a component, which isn't
+		       instantiated.
 
 		:raises ComponentEntityNotFoundError: If no entity is found for a component, which doesn't allow blackboxes.
 
@@ -2887,9 +2934,25 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   :meth:`AnalyzeDependencies`
 		     Analyze dependencies in a design (calls this method).
 		"""
-		for library, component in self._IterateComponents():
-			# QUESTION: Add link in dependency graph as dashed line from component to entity?
-			#           Currently, component has no _dependencyVertex field
+		for designUnit, regionPath, component in self._IterateComponents():
+			library =         designUnit._parent
+			declaringVertex = designUnit._dependencyVertex
+
+			dependencyVertex = Vertex(
+				vertexID=f"{declaringVertex.ID}{regionPath}:{component._normalizedIdentifier}",
+				value=component,
+				graph=self._dependencyGraph
+			)
+			dependencyVertex["kind"] =       DependencyGraphVertexKind.Component
+			dependencyVertex["predefined"] = declaringVertex["predefined"]
+			component._dependencyVertex =    dependencyVertex
+
+			declaration = dependencyVertex.EdgeToVertex(declaringVertex)
+			if isinstance(designUnit, Package):
+				declaration["kind"] = DependencyGraphEdgeKind.DeclaringPackage
+			else:
+				declaration["kind"] = DependencyGraphEdgeKind.DeclaringArchitecture
+
 			try:
 				entity = library._entities[component.NormalizedIdentifier]
 			except KeyError:
@@ -2906,61 +2969,86 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 			component.Entity = entity
 
-	def _IterateComponents(self) -> Generator[tuple[Library, Component], None, None]:
+			binding =         dependencyVertex.EdgeToVertex(entity._dependencyVertex)
+			binding["kind"] = DependencyGraphEdgeKind.EntityBinding
+
+	def _IterateComponents(self) -> Generator[tuple[DesignUnit, str, Component], None, None]:
 		"""
 		Iterate all components of packages and architectures, including the components declared in blocks and generate
 		statements nested in architectures.
 
-		:returns: A generator to iterate tuples of the library of the design unit and a component.
+		A component of a package instantiation, which isn't a copy, is a component of the generic package: it's iterated
+		once, with the generic package.
+
+		The region path names the regions nested in the design unit, which enclose the component, e.g. ``:gen(2):blk``
+		for a block statement ``blk`` in the second branch of an if-generate statement ``gen``; it's empty for a
+		component declared in the design unit itself.
+
+		:returns: A generator to iterate the components, each as a 3-tuple of the declaring design unit, the region path and
+		          the component.
 		"""
-		def iterateStatements(concurrent: ConcurrentStatementsMixin) -> Generator[Component, None, None]:
+		def iterateStatements(
+			concurrent: ConcurrentStatementsMixin,
+			regionPath: str
+		) -> Generator[tuple[str, Component], None, None]:
 			"""
 			Nested function for recursion.
 
 			:param concurrent: The language construct containing concurrent statements.
-			:returns:          A generator to iterate the components declared in the nested statements.
+			:param regionPath: The region path of the language construct.
+			:returns:          A generator to iterate the components declared in the nested statements, each as a 2-tuple of
+			                   its region path and the component.
 			"""
 			for statement in concurrent._statements:
 				if isinstance(statement, IfGenerateStatement):
-					yield from iterateDeclaredItems(statement._ifBranch)
-					yield from iterateStatements(statement._ifBranch)
-					for branch in statement._elsifBranches:
-						yield from iterateDeclaredItems(branch)
-						yield from iterateStatements(branch)
+					branches = [statement._ifBranch, *statement._elsifBranches]
+					if statement._elseBranch is not None:
+						branches.append(statement._elseBranch)
 
-					if (branch := statement._elseBranch) is not None:
-						yield from iterateDeclaredItems(branch)
-						yield from iterateStatements(branch)
-				elif isinstance(statement, ForGenerateStatement):
-					yield from iterateDeclaredItems(statement)
-					yield from iterateStatements(statement)
+					for position, branch in enumerate(branches, start=1):
+						if (specification := branch._normalizedAlternativeLabel) is None:
+							specification = position
+
+						branchPath = f"{regionPath}:{statement._normalizedLabel}({specification})"
+						yield from iterateDeclaredItems(branch, branchPath)
+						yield from iterateStatements(branch, branchPath)
 				elif isinstance(statement, CaseGenerateStatement):
-					for case in statement._cases:
-						yield from iterateDeclaredItems(case)
-						yield from iterateStatements(case)
-				elif isinstance(statement, ConcurrentBlockStatement):
-					yield from iterateDeclaredItems(statement)
-					yield from iterateStatements(statement)
+					for position, case in enumerate(statement._cases, start=1):
+						if (specification := case._normalizedLabel) is None:
+							specification = position
 
-		def iterateDeclaredItems(declarationRegion: ConcurrentDeclarationRegionMixin) -> Generator[Component, None, None]:
+						casePath = f"{regionPath}:{statement._normalizedLabel}({specification})"
+						yield from iterateDeclaredItems(case, casePath)
+						yield from iterateStatements(case, casePath)
+				elif isinstance(statement, (ForGenerateStatement, ConcurrentBlockStatement)):
+					statementPath = f"{regionPath}:{statement._normalizedLabel}"
+					yield from iterateDeclaredItems(statement, statementPath)
+					yield from iterateStatements(statement, statementPath)
+
+		def iterateDeclaredItems(
+			declarationRegion: ConcurrentDeclarationRegionMixin,
+			regionPath: str
+		) -> Generator[tuple[str, Component], None, None]:
 			"""
 			Nested function iterating the components declared in a declaration region.
 
 			:param declarationRegion: The declaration region.
-			:returns:                 A generator to iterate the declared components.
+			:param regionPath:        The region path of the declaration region.
+			:returns:                 A generator to iterate the declared components, each as a 2-tuple of the region path and
+			                          the component.
 			"""
 			for item in declarationRegion._declaredItems:
 				if isinstance(item, Component):
-					yield item
+					yield regionPath, item
 
 		for designUnit in self.IterateDesignUnits(DesignUnitKind.Package | DesignUnitKind.Architecture):  # type: Union[Package, Architecture]
-			library = designUnit._parent
 			for component in designUnit._components.values():
-				yield library, component
+				if component._parent is designUnit:
+					yield designUnit, "", component
 
 			if isinstance(designUnit, Architecture):
-				for component in iterateStatements(designUnit):
-					yield library, component
+				for regionPath, component in iterateStatements(designUnit, ""):
+					yield designUnit, regionPath, component
 
 	def LinkInstantiations(self) -> None:
 		"""
@@ -2977,22 +3065,22 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     entity symbol's reference and add an edge of kind
 		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation` from the architecture to the entity in the
 		     dependency graph. A name, which isn't visible or doesn't denote an entity, is reported as
-		     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		   * Entity instantiation with library prefix: resolve the library prefix of the entity name (``work`` is the
 		     architecture's library, another library must be visible), look up the entity in that library, set the entity
 		     symbol's reference and add an edge of kind :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation`
 		     from the architecture to the entity in the dependency graph.
 		   * Component instantiation: look up the component in the namespace of the instantiation's parent, set the
-		     component symbol's reference and, unless the component is a blackbox, add an edge of kind
-		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` from the architecture to the component's
-		     entity. A blackbox is reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`.
+		     component symbol's reference and add an edge of kind
+		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` from the architecture to the component.
+		     The instantiation of a blackbox is reported as :exc:`~pyVHDLModel.Warning.BlackboxWarning`.
 		   * Configuration instantiation: not supported yet, reported as
-		     :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+		     :exc:`~pyVHDLModel.Warning.NotImplementedWarning`.
 
 		:raises UnhandledCriticalWarningError:             If the entity name of an entity instantiation without library
 		                                                   prefix isn't visible or doesn't denote an entity, and no
 		                                                   :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                                   :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                                   :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises EntityInstantiationLibraryNotVisibleError: If the library of an instantiated entity isn't visible in the
 		                                                   architecture.
 		:raises EntityInstantiationLibraryNotFoundError:   If the library of an instantiated entity isn't in the design.
@@ -3083,10 +3171,12 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 					instance.Component.Component = component
 
-					if not component.IsBlackbox:
-						dependency = architecture._dependencyVertex.EdgeToVertex(component.Entity._dependencyVertex, edgeValue=instance)
-						dependency["kind"] = DependencyGraphEdgeKind.ComponentInstantiation
-					else:
+					dependency = architecture._dependencyVertex.EdgeToVertex(
+						component._dependencyVertex,
+						edgeValue=instance
+					)
+					dependency["kind"] = DependencyGraphEdgeKind.ComponentInstantiation
+					if component.IsBlackbox:
 						WarningCollector.Raise(BlackboxWarning(
 							f"Blackbox caused by '{instance.Label}: {instance.Component.Name}'.",
 							instance=instance,
@@ -3124,7 +3214,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for library in self._libraries.values():
 			library.IndexPackages()
@@ -3154,7 +3244,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for library in self._libraries.values():
 			library.IndexPackageBodies()
@@ -3170,14 +3260,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   1. Iterate all packages declaring deferred constants |br|
 		      |rarr| :meth:`pyVHDLModel.Library.LinkDeferredConstants`
 
-		      * Report a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` per deferred constant, if the package has no
+		      * Report a :exc:`~pyVHDLModel.Warning.DeferredConstantWarning` per deferred constant, if the package has no
 		        package body.
 		      * Link the deferred constants to the constant declarations of the package body. |br|
 		        |rarr| :meth:`pyVHDLModel.DesignUnit.PackageBody.LinkDeclaredItemsToPackage`
 
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
 		"""
 		for library in self._libraries.values():
 			library.LinkDeferredConstants()
@@ -3207,7 +3297,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for library in self._libraries.values():
 			library.IndexEntities()
@@ -3237,7 +3327,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for library in self._libraries.values():
 			library.IndexArchitectures()
@@ -3257,13 +3347,15 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     * Add a key-value-pair called ``hierarchyVertex`` to the dependency graph's vertex.
 		     * Add a key-value-pair called ``dependencyVertex`` to the hierarchy graph's vertex.
 
-		2. Iterate all architectures ...
+		2. Iterate all architecture vertices of the hierarchy graph and the outbound edges of their dependency vertices:
 
-		   .. todo:: Design::CreateHierarchyGraph describe algorithm
+		   * Copy an implementation edge in reverse direction: from the entity to the architecture.
+		   * Copy an entity or component instantiation edge in the same direction, from the architecture to the
+		     instantiated entity; a component instantiation leads to the entities the component is bound to
+		     (:attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityBinding`), a blackbox component to none. An edge to an
+		     entity, which the architecture already has, isn't copied.
 
-		   1. Iterate all outbound edges
-
-		      .. todo:: Design::CreateHierarchyGraph describe algorithm
+		   The copied edge has the key-value-pair ``kind`` of the dependency edge.
 		"""
 		# Copy all entity and architecture vertices from dependency graph to hierarchy graph and double-link them
 		entityArchitectureFilter = lambda v: v["kind"] in DependencyGraphVertexKind.Entity | DependencyGraphVertexKind.Architecture
@@ -3271,68 +3363,109 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			hierarchyVertex = vertex.Copy(self._hierarchyGraph, copyDict=True, linkingKeyToOriginalVertex="dependencyVertex", linkingKeyFromOriginalVertex="hierarchyVertex")
 			vertex.Value._hierarchyVertex = hierarchyVertex
 
+		bindingFilter = lambda e: e["kind"] is DependencyGraphEdgeKind.EntityBinding
+
 		# Copy implementation edges from
 		for hierarchyArchitectureVertex in self._hierarchyGraph.IterateVertices(predicate=lambda v: v["kind"] is DependencyGraphVertexKind.Architecture):
 			for dependencyEdge in hierarchyArchitectureVertex["dependencyVertex"].IterateOutboundEdges():
 				kind: DependencyGraphEdgeKind = dependencyEdge["kind"]
 				if DependencyGraphEdgeKind.Implementation in kind:
 					hierarchyDestinationVertex = dependencyEdge.Destination["hierarchyVertex"]
-					newEdge = hierarchyArchitectureVertex.EdgeFromVertex(hierarchyDestinationVertex)
+					newEdge =                    hierarchyArchitectureVertex.EdgeFromVertex(hierarchyDestinationVertex)
+					newEdge["kind"] =            kind
 				elif DependencyGraphEdgeKind.Instantiation in kind and DependencyGraphEdgeKind.Package not in kind:
-					hierarchyDestinationVertex = dependencyEdge.Destination["hierarchyVertex"]
+					if kind is DependencyGraphEdgeKind.ComponentInstantiation:
+						entityVertices = dependencyEdge.Destination.IterateSuccessorVertices(predicate=bindingFilter)
+					else:
+						entityVertices = (dependencyEdge.Destination, )
 
-					# FIXME: avoid parallel edges, to graph can be converted to a tree until "real" hierarchy is computed (unrole generics and blocks)
-					if hierarchyArchitectureVertex.HasEdgeToDestination(hierarchyDestinationVertex):
-						continue
+					for entityVertex in entityVertices:
+						hierarchyDestinationVertex = entityVertex["hierarchyVertex"]
 
-					newEdge = hierarchyArchitectureVertex.EdgeToVertex(hierarchyDestinationVertex)
-				else:
-					continue
+						# FIXME: avoid parallel edges, to graph can be converted to a tree until "real" hierarchy is computed
+						#        (unrole generics and blocks)
+						if hierarchyArchitectureVertex.HasEdgeToDestination(hierarchyDestinationVertex):
+							continue
 
-				newEdge["kind"] = kind
+						newEdge =         hierarchyArchitectureVertex.EdgeToVertex(hierarchyDestinationVertex)
+						newEdge["kind"] = kind
 
 	def ComputeCompileOrder(self) -> None:
 		"""
-		Compute the compile order of the design's documents from the dependency graph.
+		Compute the compile order of the design's documents and the order of analysis of their design units from the
+		dependency graph.
 
 		.. rubric:: Algorithm
 
 		1. Iterate the edges of the dependency graph, which make a design unit depend on another one: an implementation,
-		   an instantiation, a use clause or a context reference, whose destination isn't part of a predefined library
-		   built by pyVHDLModel (:attr:`Library.IsPredefined`): such a design unit has no document to compile. A library
-		   ``std`` or ``ieee`` read from source files is ordered like any other library, although its vertices are
-		   ``predefined``.
-		2. Add an edge from the document of the source design unit to the document of the destination design unit in the
+		   an instantiation, a use clause or a context reference. The destination of a component instantiation is the
+		   design unit declaring the component, not the entity the component is bound to.
+		2. Skip the edge, if the destination is part of a predefined library built by pyVHDLModel
+		   (:attr:`Library.IsPredefined`): such a design unit has no document to compile. A library ``std`` or ``ieee``
+		   read from source files is ordered like any other library, although its vertices are ``predefined``.
+		3. Add an edge from the document of the source design unit to the document of the destination design unit in the
 		   compile-order graph (:data:`CompileOrderGraph`), unless both are the same document or the edge exists.
-		3. Add the same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of
+		4. Add the same edge, of kind :data:`DependencyGraphEdgeKind.CompileOrder`, between the two document vertices of
 		   the dependency graph (:data:`DependencyGraph`).
-		4. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
+		5. Iterate the strongly connected components of the compile-order graph
+		   (:meth:`~pyTooling.Graph.BaseGraph.IterateStronglyConnectedComponents`): documents depending on each other in a
+		   cycle are one component. Store the cycles as key-value-pair ``cycles`` of the compile-order graph, each a tuple
+		   of documents in the order of the design.
+		6. Iterate the strongly connected components of the design units in the dependency graph: a component follows the
+		   components it depends on. The design units of a cycle are sorted in the order of their documents. The design
+		   units with declared items are the order of analysis of the object analysis (:meth:`AnalyzeObjects`).
+		7. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
 		   them have no edges; they may be compiled in any order.
+		8. Report each cycle of documents as :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`, each cycle of design
+		   units as :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
+		9. Report each design unit referencing primary units declared after it in the same document as
+		   :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`, unless they depend on each other in a cycle.
+
+		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`.
+		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
+		:raises UnhandledCriticalWarningError: If a design unit references a primary unit declared after it in the same
+		                                       document, and no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`.
 		"""
 		def predicate(edge: Edge) -> bool:
 			"""
-			Select the dependency edges, which make a design unit depend on a design unit with a document.
+			Select the dependency edges, which make a design unit depend on another design unit.
 
 			:param edge: The edge of the dependency graph.
-			:returns:    ``True``, if the edge is an implementation, an instantiation, a use clause or a context reference,
-			             whose destination isn't part of a predefined library built by pyVHDLModel.
+			:returns:    ``True``, if the edge is an implementation, an instantiation, a use clause or a context reference.
 			"""
 			return (
 				DependencyGraphEdgeKind.Implementation in edge["kind"] or
 				DependencyGraphEdgeKind.Instantiation in edge["kind"] or
 				DependencyGraphEdgeKind.UseClause in edge["kind"] or
 				DependencyGraphEdgeKind.ContextReference in edge["kind"]
-			) and not edge.Destination.Value._parent.IsPredefined
+			)
 
+		sameDocument = []
 		for edge in self._dependencyGraph.IterateEdges(predicate=predicate):
-			sourceDocument:      Document = edge.Source.Value.Document
-			destinationDocument: Document = edge.Destination.Value.Document
+			sourceUnit =      edge.Source.Value
+			destinationUnit = edge.Destination.Value
+			if isinstance(destinationUnit, Component):
+				destinationUnit = destinationUnit.GetAncestor(DesignUnit)
+
+			if destinationUnit._parent.IsPredefined:
+				continue
+
+			sourceDocument:      Document = sourceUnit.Document
+			destinationDocument: Document = destinationUnit.Document
 
 			sourceVertex =      sourceDocument._compileOrderVertex
 			destinationVertex = destinationDocument._compileOrderVertex
 
 			# Don't add self-edges
 			if sourceVertex is destinationVertex:
+				if isinstance(destinationUnit, PrimaryUnit):
+					sameDocument.append((sourceUnit, destinationUnit))
+
 				continue
 			# Don't add parallel edges
 			elif sourceVertex.HasEdgeToDestination(destinationVertex):
@@ -3344,7 +3477,86 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			e = sourceVertex["dependencyVertex"].EdgeToVertex(destinationVertex["dependencyVertex"])
 			e["kind"] = DependencyGraphEdgeKind.CompileOrder
 
+		documentCycles = tuple(
+			tuple(vertex.Value for vertex in component)
+			for component in self._compileOrderGraph.IterateStronglyConnectedComponents() if len(component) > 1
+		)
+
+		def isAnalyzed(vertex: Vertex) -> bool:
+			"""
+			Select the design units to analyze, which aren't in a predefined library, and the components connecting them.
+
+			:param vertex: The vertex of the dependency graph.
+			:returns:      ``True``, if the vertex is such a design unit or a component.
+			"""
+			value = vertex.Value
+			return isinstance(value, Component) or (isinstance(value, DesignUnit) and not value._parent.IsPredefined)
+
+		# An instantiated component leads to the design unit declaring it.
+		components = self._dependencyGraph.IterateStronglyConnectedComponents(
+			vertexPredicate=isAnalyzed,
+			edgePredicate=lambda e: predicate(e) or DependencyGraphEdgeKind.DeclaredIn in e["kind"]
+		)
+		designUnitCycles =    []
+		self._analysisOrder = analysisOrder = []
+		for component in components:
+			designUnits = [vertex.Value for vertex in component if isinstance(vertex.Value, DesignUnit)]
+			if len(designUnits) > 1:
+				designUnits.sort(key=lambda u: (self._documents.index(u._document), u._document._designUnits.index(u)))
+				designUnitCycles.append(tuple(designUnits))
+
+			for designUnit in designUnits:
+				if isinstance(designUnit, (Package, PackageBody, Entity, Architecture)):
+					analysisOrder.append(designUnit)
+
+		self._compileOrderGraph["cycles"] =   documentCycles
 		self._compileOrderGraph["computed"] = True
+
+		for documents in documentCycles:
+			names = ", ".join(f"'{document._path}'" for document in documents)
+			warning = CompileOrderCycleWarning(
+				f"Documents {names} depend on each other in a cycle: they have no compile order.",
+				documents=documents
+			)
+			warning.add_note("Move design units between the documents, so they don't depend on each other.")
+			WarningCollector.Raise(warning)
+
+		for cycle in designUnitCycles:
+			names = ", ".join(f"'{designUnit!r}'" for designUnit in cycle)
+			warning = DesignUnitCycleWarning(
+				f"Design units {names} depend on each other in a cycle: they have no order of analysis.",
+				designUnits=cycle
+			)
+			warning.add_note("A design unit is analyzed after the primary units it references (IEEE Std 1076-2008, 13.5).")
+			WarningCollector.Raise(warning)
+
+		cycleIndices = {designUnit: index for index, cycle in enumerate(designUnitCycles) for designUnit in cycle}
+		positions =    {}
+		for document in self._documents:
+			for designUnit in document._designUnits:
+				positions[designUnit] = len(positions)
+
+		laterUnits = {}
+		for designUnit, primaryUnit in sameDocument:
+			if positions[primaryUnit] <= positions[designUnit]:
+				continue
+			elif designUnit in cycleIndices and cycleIndices[designUnit] == cycleIndices.get(primaryUnit):
+				continue
+
+			laterUnits.setdefault(designUnit, set()).add(primaryUnit)
+
+		for designUnit in sorted(laterUnits, key=positions.__getitem__):
+			primaryUnits = tuple(sorted(laterUnits[designUnit], key=positions.__getitem__))
+			names =        ", ".join(f"{getTypeName(unit)} '{unit._identifier}'" for unit in primaryUnits)
+			warning =      DesignUnitOrderWarning(
+				f"{getTypeName(designUnit)} '{designUnit._identifier}' references {names} declared after it in document "
+				f"'{designUnit._document._path}'.",
+				designUnit=designUnit,
+				primaryUnits=primaryUnits
+			)
+			warning.add_note("Design units are analyzed in the order of their declaration (IEEE Std 1076-2008, 13.1, 13.5).")
+			warning.add_note("Declare the design unit after the design units it references.")
+			WarningCollector.Raise(warning)
 
 	def AnalyzeObjects(self) -> None:
 		"""
@@ -3372,23 +3584,23 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If an incomplete type has no full type declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`.
 		:raises UnhandledCriticalWarningError: If no overload matches the signature of an alias, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element of a record resolution
 		                                       can't be resolved, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
 		                                       of its uninstantiated package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.GenericMapWarning`.
 		"""
 		self.ResolveTypeMarks()
 		self.IndexImplicitOperations()
@@ -3409,8 +3621,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		.. rubric:: Algorithm
 
 		1. Iterate the design units of the predefined libraries (:attr:`Library.IsPredefined`), then the design units of all
-		   documents in compile order (the compile-order graph, :meth:`ComputeCompileOrder`), so a package is resolved
-		   before its users.
+		   documents in their order of analysis (:meth:`ComputeCompileOrder`), so a package is resolved before its users.
 		2. Resolve the references of each design unit itself (:meth:`~pyVHDLModel.Base.ModelEntity.ResolveReferences`):
 		   a package instantiation associates the generics of its uninstantiated package with their actuals and resolves
 		   the references of its copies (:meth:`PackageInstantiation.ResolveReferences
@@ -3439,20 +3650,20 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If an incomplete type has no full type declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`.
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
 		                                       of its uninstantiated package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.GenericMapWarning`.
 		"""
 		for designUnit in self._DesignUnitsInAnalysisOrder():
 			designUnit.ResolveReferences(designUnit, designUnit)
@@ -3466,7 +3677,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 	def _DesignUnitsInAnalysisOrder(self) -> list[DesignUnit]:
 		"""
 		Return the design units with declared items in the order the object analysis visits them: the design units of the
-		predefined libraries (:attr:`Library.IsPredefined`), then those of all documents in compile order.
+		predefined libraries (:attr:`Library.IsPredefined`), then those of all documents in the order of analysis computed
+		by :meth:`ComputeCompileOrder`.
 
 		:returns: List of design units.
 		"""
@@ -3475,12 +3687,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			if library.IsPredefined:
 				designUnits.extend(library.IterateDesignUnits(DesignUnitKind.WithDeclaredItems))
 
-		if self._compileOrderGraph.VertexCount > 0:
-			for vertex in self._compileOrderGraph.IterateTopologically():
-				for designUnit in vertex.Value.IterateDesignUnits(DesignUnitKind.WithDeclaredItems):
-					if designUnit not in designUnits:
-						designUnits.append(designUnit)
-
+		designUnits.extend(self._analysisOrder)
 		return designUnits
 
 	def IndexImplicitOperations(self) -> None:
@@ -3505,7 +3712,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   operations are added with those of the type. A package instantiation resolves those of its copied full types
 		   (:attr:`PackageInstantiation.Copies <pyVHDLModel.Instantiation.PackageInstantiation.Copies>`); a use clause
 		   imports their implicit operations.
-		3. Iterate them again: import the implicit operations of the full types imported into each region's namespace by
+		3. Index the implicit operations of the full types declared in each package instantiation
+		   (:meth:`~pyVHDLModel.Instantiation.PackageInstantiation.IndexImplicitOperations`), so an expanded name like
+		   ``work.p."="`` denotes them.
+		4. Iterate them again: import the implicit operations of the full types imported into each region's namespace by
 		   a use clause (:meth:`~pyVHDLModel.Namespace.Namespace.ImportImplicitOperations`), those of a scalar type's range
 		   record with the type.
 
@@ -3519,7 +3729,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If a range record names ``DIRECTION``, which ``std.standard`` of
 		                                       VHDL-2008 doesn't declare, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		if (std := self._libraries.get("std")) is None:
 			ex = LibraryNotFoundError("Library 'std' not found in design.", libraryName="std")
@@ -3545,6 +3755,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 						region._namespace.AddImplicitOperations(item)
 
 		for designUnit in designUnits:
+			if isinstance(designUnit, PackageInstantiation):
+				designUnit.IndexImplicitOperations()
+
+		for designUnit in designUnits:
 			for region in designUnit.IterateDeclarationRegions():
 				region._namespace.ImportImplicitOperations()
 
@@ -3568,10 +3782,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If no overload matches the signature of an alias, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		for designUnit in self._DesignUnitsInAnalysisOrder():
 			if isinstance(designUnit, PackageInstantiation):
@@ -3614,7 +3828,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element of a record resolution
 		                                       can't be resolved, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		for designUnit in self._DesignUnitsInAnalysisOrder():
 			for region in designUnit.IterateDeclarationRegions():
@@ -3640,7 +3854,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
 		                                       loop statement, or a next or exit statement without loop label isn't
 		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 		"""
 		self.LinkLoopControlStatements()
 
@@ -3672,7 +3886,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
 		                                       loop statement, or a next or exit statement without loop label isn't
 		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 		"""
 		for designUnit in self.IterateDesignUnits(DesignUnitKind.WithDeclaredItems):
 			for region in designUnit.IterateDeclarationRegions():
@@ -3686,7 +3900,8 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		.. rubric:: Algorithm
 
-		* Check if the compile order was computed (:meth:`ComputeCompileOrder`).
+		* Check if the compile order was computed (:meth:`ComputeCompileOrder`) and has no cycle (key-value-pair
+		  ``cycles`` of the compile-order graph).
 
 		1. Iterate compile-order graph in topological order. |br|
 		   :meth:`pyTooling.Graph.Graph.IterateTopologically`
@@ -3696,6 +3911,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:returns:                             A generator to iterate all documents in compile-order in the design.
 		:raises CompileOrderNotComputedError: If compile-order was not computed. |br|
 		                                      Call :meth:`Analyze` or :meth:`AnalyzeDependencies` before.
+		:raises CompileOrderCycleError:       If documents depend on each other in a cycle, so no compile order exists.
 
 		.. seealso::
 
@@ -3707,6 +3923,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 			ex = CompileOrderNotComputedError("Compile order is not yet computed from dependency graph.")
 			ex.add_note("Call 'Analyze()' or 'AnalyzeDependencies()' before 'IterateDocumentsInCompileOrder()'.")
 			raise ex
+		elif len(cycles := self._compileOrderGraph["cycles"]) > 0:
+			ex = CompileOrderCycleError(
+				f"Compile order has {len(cycles)} cycle(s): documents depend on each other.",
+				cycles=cycles
+			)
+			for documents in cycles:
+				ex.add_note(f"Cycle: {', '.join(str(document._path) for document in documents)}")
+			raise ex
 
 		for compileOrderNode in self._compileOrderGraph.IterateTopologically():
 			yield compileOrderNode.Value
@@ -3717,7 +3941,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		.. attention::
 
-		   Not implemented yet: it reports a :exc:`~pyVHDLModel.Exception.NotImplementedWarning` and returns ``None``.
+		   Not implemented yet: it reports a :exc:`~pyVHDLModel.Warning.NotImplementedWarning` and returns ``None``.
 
 		:returns: ``None``, not implemented yet.
 		"""
@@ -4010,7 +4234,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 		1. Iterate all package bodies.
 
 		   * Check if package body symbol's name exists as a package in this library.
-		   * Report a :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, if the package has another package body.
+		   * Report a :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`, if the package has another package body.
 		   * Add package body to package :attr:`pyVHDLModel.DesignUnit.Package._packageBody`.
 		   * Assign found package to package body's package symbol :attr:`pyVHDLModel.DesignUnit.PackageBody._package`
 		   * Set parent namespace of package body's namespace to the package's namespace.
@@ -4019,7 +4243,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 		:raises PackageBodyPackageNotFoundError: If package name doesn't exist.
 		:raises UnhandledCriticalWarningError:   If a package has another package body, which is replaced, and no
 		                                         :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                         :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                         :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 
 		.. seealso::
 
@@ -4185,7 +4409,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for package in self._packages.values():
 			if isinstance(package, Package):
@@ -4213,7 +4437,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for packageBody in self._packageBodies.values():
 			packageBody.IndexDeclaredItems()
@@ -4226,14 +4450,14 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		1. Iterate all packages declaring deferred constants:
 
-		   * Report a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` per deferred constant, if the package has no
+		   * Report a :exc:`~pyVHDLModel.Warning.DeferredConstantWarning` per deferred constant, if the package has no
 		     package body (IEEE Std 1076-2008, 4.8).
 		   * Link the deferred constants to the constant declarations of the package body. |br|
 		     |rarr| :meth:`pyVHDLModel.DesignUnit.PackageBody.LinkDeclaredItemsToPackage`
 
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
 		"""
 		for package in self._packages.values():
 			if len(package._deferredConstants) == 0:
@@ -4273,7 +4497,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for entity in self._entities.values():
 			entity.IndexDeclaredItems()
@@ -4307,7 +4531,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for architectures in self._architectures.values():
 			for architecture in architectures.values():
@@ -5105,6 +5329,17 @@ class Document(ModelEntity, DocumentedEntityMixin):
 		:returns: Dictionary of all verification mode declarations, indexed by normalized identifier.
 		"""
 		return self._verificationModes
+
+	@readonly
+	def DependencyVertex(self) -> Nullable[Vertex]:
+		"""
+		Read-only property to access the corresponding dependency vertex (:attr:`_dependencyVertex`).
+
+		The dependency vertex references this document by its value field.
+
+		:returns: The vertex in the dependency graph, or ``None`` if the compile-order graph wasn't created yet.
+		"""
+		return self._dependencyVertex
 
 	@readonly
 	def CompileOrderVertex(self) -> Vertex:

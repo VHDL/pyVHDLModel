@@ -1,4 +1,4 @@
-.. _vhdlmodel-misc:
+.. _VHDLMODEL/ConceptsNotDefinedByVHDL:
 
 Concepts not defined by VHDL
 ############################
@@ -18,7 +18,7 @@ specific to the implementer. This chapter will cover these parts.
    :parts: 1
 
 
-.. _vhdlmodel-design:
+.. _VHDLMODEL/ConceptsNotDefinedByVHDL/Design:
 
 Design
 ******
@@ -46,22 +46,24 @@ that kind and name from all libraries as a :class:`tuple`. Each design unit refe
 .. condensed-class:: pyVHDLModel.Design
 
 
-.. _vhdlmodel-library:
+.. _VHDLMODEL/ConceptsNotDefinedByVHDL/Library:
 
 Library
 *******
 
-A library contains multiple *design units*. Each design unit listed in a library
-is a *primary* design unit like: :class:`~pyVHDLModel.DesignUnit.Configuration`,
-:class:`~pyVHDLModel.DesignUnit.Entity`, :class:`~pyVHDLModel.DesignUnit.Package` or
-:class:`~pyVHDLModel.DesignUnit.Context`.
+A library contains multiple *design units*, indexed by kind and normalized identifier: the primary units
+(:attr:`~pyVHDLModel.Library.Contexts`, :attr:`~pyVHDLModel.Library.Configurations`,
+:attr:`~pyVHDLModel.Library.Entities`, :attr:`~pyVHDLModel.Library.Packages`, which includes package instantiations)
+and the secondary units (:attr:`~pyVHDLModel.Library.Architectures`, indexed by entity, then by architecture, and
+:attr:`~pyVHDLModel.Library.PackageBodies`). :meth:`~pyVHDLModel.Library.IterateDesignUnits` iterates them, optionally
+filtered by :class:`~pyVHDLModel.DesignUnitKind`.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Library`:
 
 .. condensed-class:: pyVHDLModel.Library
 
 
-.. _vhdlmodel-document:
+.. _VHDLMODEL/ConceptsNotDefinedByVHDL/Document:
 
 Document
 ********

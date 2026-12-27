@@ -37,7 +37,7 @@ from pyVHDLModel.Base        import Direction, Mode, SimpleRange
 from pyVHDLModel.Declaration import Alias
 from pyVHDLModel.DesignUnit  import Architecture, Entity, Package
 from pyVHDLModel.Expression  import IntegerLiteral
-from pyVHDLModel.Exception   import UnresolvedNameWarning
+from pyVHDLModel.Warning     import UnresolvedNameWarning
 from pyVHDLModel.Interface   import ParameterConstantInterfaceItem, PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name        import SelectedName, SimpleName
 from pyVHDLModel.Object      import Signal

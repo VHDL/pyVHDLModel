@@ -45,16 +45,18 @@ from pyTooling.MetaClasses    import ExtendedType, expects
 from pyTooling.Warning        import WarningCollector
 
 from pyVHDLModel.Base         import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, normalizedDeclaredNamesOf
-from pyVHDLModel.Exception    import NotImplementedWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning, \
-                                     AlreadyInDesignError, NotAChildError, \
-                                     DuplicateGenericError, DuplicatePortError, DuplicateParameterError, \
-                                     DuplicateDeclarationError, DuplicateTypeError, DuplicateSubtypeError, \
-                                     DuplicateConstantError, DuplicateSignalError, DuplicateVariableError, \
-                                     DuplicateFileError, DuplicateComponentError, DuplicateSubprogramError
-from pyVHDLModel.Name         import Name, AttributeName
+from pyVHDLModel.Exception    import AlreadyInDesignError, NotAChildError, DuplicateGenericError, DuplicatePortError, \
+                                     DuplicateParameterError, DuplicateDeclarationError, DuplicateTypeError, \
+                                     DuplicateSubtypeError, DuplicateConstantError, DuplicateSignalError, \
+                                     DuplicateVariableError, DuplicateFileError, DuplicateComponentError, \
+                                     DuplicateSubprogramError
+from pyVHDLModel.Warning      import NotImplementedWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning, \
+                                     UnresolvedModeViewWarning
+from pyVHDLModel.Name         import Name, AttributeKind, AttributeName, PredefinedAttribute, SelectedName, \
+                                     SimpleName
 from pyVHDLModel.Namespace    import Namespace
 from pyVHDLModel.Object       import BaseConstant, Constant, DeferredConstant, SharedVariable, File, Variable, Signal
-from pyVHDLModel.Symbol       import Symbol, SubtypeSymbol
+from pyVHDLModel.Symbol       import Symbol, SubtypeSymbol, ModeViewSymbol
 if TYPE_CHECKING:
 	from pyVHDLModel.Interface import GenericInterfaceItemMixin, PortInterfaceItemMixin, ParameterInterfaceItemMixin, \
 	                                  PortSignalInterfaceItem, SingleGenericDeclarationMixin, \
@@ -592,8 +594,8 @@ class WithGenericsMixin(
 		identifiers refer to the new generics. A generic declaring one identifier is unchanged.
 
 		:param genericItem:          The generic to split.
-		:returns:                    Tuple of generics, one per identifier in list order, starting with the split
-		                             generic.
+		:returns:                    A tuple containing the generics, one per identifier in list order, starting with the
+		                             split generic.
 		:raises ValueError:          If parameter 'genericItem' is ``None``.
 		:raises TypeError:           If parameter 'genericItem' is not of type
 		                             :class:`~pyVHDLModel.Interface.GenericInterfaceItemMixin`.
@@ -656,7 +658,10 @@ class WithGenericsMixin(
 
 		Each group of the copies has the name and the documentation of its group.
 
-		:returns: Tuple of the copied generics and their generic groups.
+		:returns: A 2-tuple consisting of:
+
+		          * A list of the copied generics, in the order of the generics.
+		          * A list of the generic groups of the copies, in the order of the generic groups.
 		"""
 		from pyVHDLModel.Interface import GenericGroup
 
@@ -1194,7 +1199,7 @@ class WithPortsMixin(
 		refer to the new ports. A port declaring one identifier is unchanged.
 
 		:param portItem:             The port to split.
-		:returns:                    Tuple of ports, one per identifier in list order, starting with the split
+		:returns:                    A tuple containing the ports, one per identifier in list order, starting with the split
 		                             port.
 		:raises ValueError:          If parameter 'portItem' is ``None``.
 		:raises TypeError:           If parameter 'portItem' is not of type
@@ -1258,7 +1263,10 @@ class WithPortsMixin(
 
 		Each group of the copies has the name and the documentation of its group.
 
-		:returns: Tuple of the copied ports and their port groups.
+		:returns: A 2-tuple consisting of:
+
+		          * A list of the copied ports, in the order of the ports.
+		          * A list of the port groups of the copies, in the order of the port groups.
 		"""
 		from pyVHDLModel.Interface import PortGroup
 
@@ -1815,8 +1823,8 @@ class WithParametersMixin(
 		other identifiers refer to the new parameters. A parameter declaring one identifier is unchanged.
 
 		:param parameterItem:        The parameter to split.
-		:returns:                    Tuple of parameters, one per identifier in list order, starting with the split
-		                             parameter.
+		:returns:                    A tuple containing the parameters, one per identifier in list order, starting with the
+		                             split parameter.
 		:raises ValueError:          If parameter 'parameterItem' is ``None``.
 		:raises TypeError:           If parameter 'parameterItem' is not of type
 		                             :class:`~pyVHDLModel.Interface.ParameterInterfaceItemMixin`.
@@ -1880,7 +1888,10 @@ class WithParametersMixin(
 
 		Each group of the copies has the name and the documentation of its group.
 
-		:returns: Tuple of the copied parameters and their parameter groups.
+		:returns: A 2-tuple consisting of:
+
+		          * A list of the copied parameters, in the order of the parameters.
+		          * A list of the parameter groups of the copies, in the order of the parameter groups.
 		"""
 		from pyVHDLModel.Interface import ParameterGroup
 
@@ -2045,7 +2056,8 @@ class DeclarativeRegionMixin(
 		:param symbol:                         The symbol containing the name.
 		:param name:                           The simple name or expanded name: the symbol's name or a part of it.
 		:param warningType:                    The warning class reporting a failure.
-		:returns:                              Tuple of the directly visible declarations, empty if none is.
+		:returns:                              A tuple containing the declarations the name denotes; empty, if a failure is
+		                                       reported.
 		:raises UnhandledCriticalWarningError: If the name isn't visible, is ambiguous, or has a prefix, which isn't a
 		                                       visible package or an enclosing region, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the warning.
@@ -2166,7 +2178,7 @@ class DeclarativeRegionMixin(
 		:raises UnhandledCriticalWarningError: If the type mark isn't visible, is ambiguous, has a prefix, which isn't a
 		                                       visible package, denotes no type, or denotes an incomplete type outside of an
 		                                       access type, and no :class:`~pyTooling.Warning.WarningCollector` collects
-		                                       the :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       the :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel.Declaration import Alias
 		from pyVHDLModel.Interface   import GenericTypeInterfaceItem
@@ -2203,17 +2215,105 @@ class DeclarativeRegionMixin(
 			and declaration._parent is (region := place._parent)
 		):
 			if isinstance(region, DeclarativeRegionMixin):
-				declarationsOfRegion = region._Declarations()
-				if declarationsOfRegion.index(declaration) > declarationsOfRegion.index(place):
-					WarningCollector.Raise(UnresolvedTypeMarkWarning(
-						f"Type mark '{name!s}' denotes an incomplete type, which only an access type may use.",
-						symbol=symbol,
-						place=place,
-						namespaces=(self._namespace, )
-					))
-					return
+				for item in region._Declarations():
+					if item is declaration:
+						break
+					elif item is place:
+						WarningCollector.Raise(UnresolvedTypeMarkWarning(
+							f"Type mark '{name!s}' denotes an incomplete type, which only an access type may use.",
+							symbol=symbol,
+							place=place,
+							namespaces=(self._namespace, )
+						))
+						return
 
 		symbol._reference = declaration
+
+	def ResolveModeView(
+		self,
+		place:  ModelEntity,
+		symbol: ModeViewSymbol
+	) -> None:
+		"""
+		Resolve a mode view name at its place in this region and set the symbol's reference (VHDL-2019).
+
+		.. rubric:: Algorithm
+
+		1. Clear the symbol's reference.
+		2. An attribute name ``V'converse`` (IEEE Std 1076-2019, 16.2.8) denotes the converse of the mode view its prefix
+		   denotes: the attribute name's kind becomes :attr:`~pyVHDLModel.Name.AttributeKind.ModeView`, its prefix is looked
+		   up.
+		3. Look up the simple name or selected name, e.g. ``work.pkg.V`` (:meth:`LookupName`).
+		4. An alias is replaced by what its name references, until it is no alias: the mode view of ``alias A is V;``, the
+		   converse of a mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`) of ``alias A is V'converse;``
+		   (:meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`), or another alias.
+		5. If it is a mode view (:class:`~pyVHDLModel.Interface.ModeViewMixin`), a mode view declaration or a converse of a
+		   mode view, it becomes the symbol's reference; for ``'converse``, a new converse of it
+		   (:meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`) does.
+
+		:param place:                          The declaration containing the mode view name, e.g. a port.
+		:param symbol:                         The mode view name.
+		:raises UnhandledCriticalWarningError: If the mode view name is an attribute name of another attribute than
+		                                       ``'converse``, isn't a simple or a selected name, isn't visible, is
+		                                       ambiguous, has a prefix, which isn't a visible package, denotes an alias,
+		                                       whose name isn't resolved, or denotes no mode view, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`.
+		"""
+		from pyVHDLModel.Declaration import Alias
+		from pyVHDLModel.Interface   import ModeViewMixin
+
+		symbol._reference = None
+		name =              symbol._name
+		isConverse =        False
+		if isinstance(name, AttributeName):
+			if name._predefinedAttribute is not PredefinedAttribute.Converse:
+				WarningCollector.Raise(UnresolvedModeViewWarning(
+					f"Mode view '{name!s}' isn't a mode view name or its attribute 'converse.",
+					symbol=symbol,
+					place=place,
+					namespaces=(self._namespace, )
+				))
+				return
+
+			name._kind = AttributeKind.ModeView
+			isConverse = True
+			name =       name._prefix
+
+		if not isinstance(name, (SimpleName, SelectedName)):
+			WarningCollector.Raise(UnresolvedModeViewWarning(
+				f"Mode view '{symbol._name!s}' isn't a simple name or a selected name.",
+				symbol=symbol,
+				place=place,
+				namespaces=(self._namespace, )
+			))
+			return
+		elif len(declarations := self.LookupName(place, symbol, name, UnresolvedModeViewWarning)) == 0:
+			return
+
+		declaration = declarations[0]
+		while isinstance(declaration, Alias):
+			if (aliased := declaration._name._reference) is None:
+				WarningCollector.Raise(UnresolvedModeViewWarning(
+					f"Name of alias '{declaration._identifier}' of mode view '{symbol._name!s}' isn't resolved.",
+					symbol=symbol,
+					place=place,
+					namespaces=(self._namespace, )
+				))
+				return
+
+			declaration = aliased
+
+		if not isinstance(declaration, ModeViewMixin):
+			WarningCollector.Raise(UnresolvedModeViewWarning(
+				f"Mode view '{symbol._name!s}' doesn't denote a mode view (found: {declaration.__class__.__name__}).",
+				symbol=symbol,
+				place=place,
+				namespaces=(self._namespace, )
+			))
+			return
+
+		symbol._reference = declaration.Converse() if isConverse else declaration
 
 	def _ConnectParentNamespace(self, parent: ModelEntity) -> None:
 		"""
@@ -2337,7 +2437,7 @@ class DeclarativeRegionMixin(
 		An entity and each of its architectures form one declarative region, as do a package and its body. Derived classes
 		override it.
 
-		:returns: Tuple of declarative regions.
+		:returns: An empty tuple.
 		"""
 		return ()
 
@@ -2380,8 +2480,9 @@ class DeclarativeRegionMixin(
 		implicitly. Items imported into the namespace (e.g. by a use clause) are no declarations.
 
 		:param item: The new declaration, or the new labeled statement.
-		:returns:    Tuple of clashing declarations, interface items first, then declared items in declaration order, then
-		             labeled statements.
+		:returns:    A tuple containing the clashing declarations of this region, then those of the regions sharing it; of
+		             each region the interface items first, then the declared items in declaration order, then the labeled
+		             statements.
 		"""
 		if len(names := set(normalizedDeclaredNamesOf(item))) == 0:
 			return ()
@@ -2499,31 +2600,33 @@ class DeclarativePartMixin(
 		"""
 		Hook for declared items the region doesn't handle itself. Derived classes may override it.
 
-		An alias, an attribute declaration and a package (also a package instantiation) declared in the region are added to
-		the namespace, without a lookup table.
+		An alias, an attribute declaration, a mode view declaration and a package (also a package instantiation) declared in
+		the region are added to the namespace, without a lookup table.
 
 		:param item: The declared item.
 		"""
 		from pyVHDLModel.Declaration import Alias, Attribute
 		from pyVHDLModel.DesignUnit  import Package
+		from pyVHDLModel.Interface   import ModeViewDeclaration
 
-		if isinstance(item, (Alias, Attribute, Package)):
+		if isinstance(item, (Alias, Attribute, ModeViewDeclaration, Package)):
 			self._namespace.AddElement(item._normalizedIdentifier, item, overloadable=item.IsOverloadable)
 
 	def _UnindexOtherDeclaredItem(self, item: ModelEntity) -> None:
 		"""
 		Hook to remove declared items the region doesn't handle itself. Derived classes may override it.
 
-		An alias, an attribute declaration and a package are removed from the namespace.
+		An alias, an attribute declaration, a mode view declaration and a package are removed from the namespace.
 
 		:param item:                 The declared item.
-		:raises NotInNamespaceError: If the item is an alias, an attribute declaration or a package, which isn't declared
-		                             in the namespace.
+		:raises NotInNamespaceError: If the item is an alias, an attribute declaration, a mode view declaration or a
+		                             package, which isn't declared in the namespace.
 		"""
 		from pyVHDLModel.Declaration import Alias, Attribute
 		from pyVHDLModel.DesignUnit  import Package
+		from pyVHDLModel.Interface   import ModeViewDeclaration
 
-		if isinstance(item, (Alias, Attribute, Package)):
+		if isinstance(item, (Alias, Attribute, ModeViewDeclaration, Package)):
 			self._namespace.RemoveElement(item._normalizedIdentifier, item)
 
 	def _RemoveDeclaredItemsFromNamespace(self) -> None:
@@ -3132,8 +3235,8 @@ class DeclarativePartMixin(
 		are checked before anything is changed. A declared item declaring one identifier is unchanged.
 
 		:param declaredItem:         The declared item to split.
-		:returns:                    Tuple of declarations, one per identifier in list order, starting with the split
-		                             declared item.
+		:returns:                    A tuple containing the declarations, one per identifier in list order, starting with
+		                             the split declared item.
 		:raises ValueError:          If parameter 'declaredItem' is ``None``.
 		:raises TypeError:           If parameter 'declaredItem' is not of type :class:`~pyVHDLModel.Base.ModelEntity`.
 		:raises NotAChildError:      If parameter 'declaredItem' is not a declared item of this declarative region.
@@ -3470,7 +3573,7 @@ class ConcurrentDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		A host class with interface items provides them (:meth:`~DeclarativePartMixin._InterfaceDeclarations`); they are
 		listed first.
 
-		:returns: Tuple of declarations: the interface items, then the declared items in declaration order.
+		:returns: A tuple containing the declarations: the interface items, then the declared items in declaration order.
 		"""
 		return (*self._InterfaceDeclarations(), *self._declaredItems)
 
@@ -3512,7 +3615,7 @@ class ConcurrentDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._types.clear()
 		self._subtypes.clear()
@@ -3778,7 +3881,7 @@ class SequentialDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		A host class with interface items provides them (:meth:`~DeclarativePartMixin._InterfaceDeclarations`); they are
 		listed first.
 
-		:returns: Tuple of declarations: the interface items, then the declared items in declaration order.
+		:returns: A tuple containing the declarations: the interface items, then the declared items in declaration order.
 		"""
 		return (*self._InterfaceDeclarations(), *self._declaredItems)
 
@@ -3798,7 +3901,7 @@ class SequentialDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._types.clear()
 		self._subtypes.clear()
@@ -3971,7 +4074,7 @@ class ProtectedTypeDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 		A host class with interface items provides them (:meth:`~DeclarativePartMixin._InterfaceDeclarations`); they are
 		listed first.
 
-		:returns: Tuple of declarations: the interface items, then the declared items in declaration order.
+		:returns: A tuple containing the declarations: the interface items, then the declared items in declaration order.
 		"""
 		return (*self._InterfaceDeclarations(), *self._declaredItems)
 
@@ -3990,7 +4093,7 @@ class ProtectedTypeDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._functions.clear()
 		self._procedures.clear()

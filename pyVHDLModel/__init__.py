@@ -67,28 +67,29 @@ from pyTooling.Decorators      import export, readonly
 from pyTooling.Graph           import Graph, Vertex, Edge
 from pyTooling.Warning         import WarningCollector
 
-from pyVHDLModel.Exception     import VHDLModelException, NotImplementedWarning, BlackboxWarning, \
-                                      DuplicateDeclarationWarning, UnresolvedNameWarning, LibraryExistsInDesignError, \
+from pyVHDLModel.Exception     import VHDLModelException, LibraryExistsInDesignError, \
                                       LibraryRegisteredToForeignDesignError, LibraryNotRegisteredError, \
-                                      EntityExistsInLibraryError, VHDLVersionWarning, LoopControlWarning, \
-                                      ArchitectureExistsInLibraryError, PackageExistsInLibraryError, \
-                                      PackageBodyExistsError, ConfigurationExistsInLibraryError, \
-                                      ContextExistsInLibraryError, ReferencedLibraryNotExistingError, \
-                                      LibraryNotFoundError, EntityNotFoundError, PackageNotFoundError, \
-                                      ConfigurationNotFoundError, ContextNotFoundError, AlreadyInDesignError, \
-                                      NotAChildError, DuplicateDocumentError, DuplicateDesignUnitError, \
-                                      LibraryInUseError, PackageInstantiationNotLinkedError, \
+                                      EntityExistsInLibraryError, ArchitectureExistsInLibraryError, \
+                                      PackageExistsInLibraryError, PackageBodyExistsError, \
+                                      ConfigurationExistsInLibraryError, ContextExistsInLibraryError, \
+                                      ReferencedLibraryNotExistingError, LibraryNotFoundError, EntityNotFoundError, \
+                                      PackageNotFoundError, ConfigurationNotFoundError, ContextNotFoundError, \
+                                      AlreadyInDesignError, NotAChildError, DuplicateDocumentError, \
+                                      DuplicateDesignUnitError, LibraryInUseError, PackageInstantiationNotLinkedError, \
                                       UseClauseLibraryNotVisibleError, ContextReferenceLibraryNotVisibleError, \
                                       PackageInstantiationLibraryNotVisibleError, \
                                       EntityInstantiationLibraryNotVisibleError, LibraryClauseLibraryNotFoundError, \
-                                      PackageInstantiationLibraryNotFoundError, DeferredConstantWarning, \
+                                      PackageInstantiationLibraryNotFoundError, \
                                       EntityInstantiationLibraryNotFoundError, ComponentEntityNotFoundError, \
                                       InstantiatedEntityNotFoundError, ArchitectureEntityNotFoundError, \
                                       PackageBodyPackageNotFoundError, LibraryReferenceNotLinkedError, \
                                       UseClauseNotLinkedError, HierarchyNotComputedError, \
                                       CompileOrderNotComputedError, UnknownSymbolKindError, \
                                       UnknownSecondaryUnitKindError, AmbiguousTopLevelError, NotAGenericPackageError, \
-                                      CompileOrderCycleWarning, DesignUnitCycleWarning, CompileOrderCycleError
+                                      CompileOrderCycleError
+from pyVHDLModel.Warning       import NotImplementedWarning, BlackboxWarning, DuplicateDeclarationWarning, \
+                                      UnresolvedNameWarning, VHDLVersionWarning, LoopControlWarning, \
+                                      DeferredConstantWarning, CompileOrderCycleWarning, DesignUnitCycleWarning
 from pyVHDLModel.Base          import ModelEntity, NamedEntityMixin, DocumentedEntityMixin
 from pyVHDLModel.Name          import AllName
 from pyVHDLModel.Namespace     import Namespace
@@ -1494,39 +1495,39 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If an incomplete type has no full type declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`.
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element of a record resolution
 		                                       can't be resolved, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
 		                                       of its uninstantiated package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.GenericMapWarning`.
 		:raises UnhandledCriticalWarningError: If a document's VHDL version differs from the one of the predefined
 		                                       library ``std``, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.VHDLVersionWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.VHDLVersionWarning`.
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
 		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`.
 		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
 		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
 		                                       loop statement, or a next or exit statement without loop label isn't
 		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 		"""
 		self.ResetAnalysis()
 		self.CheckVHDLVersions()
@@ -1545,7 +1546,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If a document's VHDL version differs from the one of the predefined
 		                                       library ``std``, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.VHDLVersionWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.VHDLVersionWarning`.
 		"""
 		if (std := self._libraries.get("std")) is None or not std.IsPredefined:
 			return
@@ -1725,16 +1726,16 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
 		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`.
 		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
 		"""
 		self.CreateDependencyGraph()
 		self.CreateCompileOrderGraph()
@@ -1977,7 +1978,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                            declare, a primary unit, which the library doesn't contain, a prefix,
 		                                            which isn't a visible package, or an uninstantiated generic package, and
 		                                            no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                            :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                            :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		for context in self.IterateDesignUnits(DesignUnitKind.Context):  # type: Context
 			# Create entries in _referenced*** for the current working library under its real name.
@@ -2303,7 +2304,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                         generic package, or if the uninstantiated package of an interface package
 		                                         isn't found or isn't a generic package, and no
 		                                         :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                         :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                         :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		DEFAULT_PACKAGES = (
 			("std", ("standard",)),
@@ -2386,14 +2387,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		2. If the package is an uninstantiated generic package, update the package symbol's reference with it and add an
 		   edge in the dependency graph from the design unit to the package.
 
-		Otherwise raise an :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		Otherwise raise an :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 
 		:param designUnit:                     The design unit, whose generic clause declares the interface package.
 		:param interfacePackage:               The interface package.
 		:raises UnhandledCriticalWarningError: If the library name isn't visible, the package isn't found or isn't an
 		                                       uninstantiated generic package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		packageSymbol =     interfacePackage._packageReference
 		packageName =       packageSymbol._name
@@ -2482,14 +2483,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		   * ``.all``: import all primary units of the library (entities, packages, configurations, contexts).
 		   * ``.unit``: import the primary unit of that name; if there is none, raise an
-		     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 
 		   Continue with the next symbol.
 		3. Resolve the package:
 
 		   * Without a library name (``use pkg.all;``): lookup the directly visible package at the use clause
 		     (:meth:`~pyVHDLModel.Namespace.Namespace.Lookup`), e.g. made visible by ``use lib.pkg;`` or declared in an
-		     enclosing region. If there is none, raise an :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning` and continue
+		     enclosing region. If there is none, raise an :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning` and continue
 		     with the next symbol.
 		   * With a library name: if library name is ``work``, get the library of the design unit; if library name isn't
 		     visible (:meth:`~pyVHDLModel.DesignUnit.DesignUnit.IsLibraryVisible`), raise an exception; otherwise lookup
@@ -2504,7 +2505,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   * If the package was named with its library, add an edge in the dependency graph from design unit to the package.
 
 		5. If the package is an uninstantiated generic package, raise an
-		   :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning` and continue with the next symbol.
+		   :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning` and continue with the next symbol.
 		6. Import the public package members into the namespace (:meth:`~pyVHDLModel.Namespace.Namespace.AddImport`), each
 		   with the use clause as origin:
 
@@ -2517,7 +2518,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     (:meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberDeclarations`), and the enumeration literals and physical
 		     units of a type or of a subtype's base type
 		     (:meth:`~pyVHDLModel.DesignUnit.Package.IterateMemberImplicitDeclarations`). If there is none, raise an
-		     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		   * ``PackageReferenceSymbol`` (``use lib.pkg;``): the package itself.
 
 		:param designUnit:                          The design unit containing the use clause.
@@ -2536,7 +2537,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		                                            declare, a primary unit, which the library doesn't contain, a prefix,
 		                                            which isn't a visible package, or an uninstantiated generic package, and
 		                                            no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                            :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                            :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		# A use clause can have multiple comma-separated references
 		for packageMemberSymbol in useClause._symbols:
@@ -2914,7 +2915,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     * Otherwise, if the component allows blackboxes (:attr:`~pyVHDLModel.Common.AllowBlackboxMixin.AllowBlackbox`,
 		       set on it or inherited, e.g. from its design unit, library or design), mark the component as a blackbox:
 		       it has no binding edge, and :meth:`LinkInstantiations` reports each of its instantiations as
-		       :exc:`~pyVHDLModel.Exception.BlackboxWarning`. Else raise an exception, also for a component, which isn't
+		       :exc:`~pyVHDLModel.Warning.BlackboxWarning`. Else raise an exception, also for a component, which isn't
 		       instantiated.
 
 		:raises ComponentEntityNotFoundError: If no entity is found for a component, which doesn't allow blackboxes.
@@ -3057,7 +3058,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		     entity symbol's reference and add an edge of kind
 		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation` from the architecture to the entity in the
 		     dependency graph. A name, which isn't visible or doesn't denote an entity, is reported as
-		     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		   * Entity instantiation with library prefix: resolve the library prefix of the entity name (``work`` is the
 		     architecture's library, another library must be visible), look up the entity in that library, set the entity
 		     symbol's reference and add an edge of kind :attr:`~pyVHDLModel.DependencyGraphEdgeKind.EntityInstantiation`
@@ -3065,14 +3066,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   * Component instantiation: look up the component in the namespace of the instantiation's parent, set the
 		     component symbol's reference and add an edge of kind
 		     :attr:`~pyVHDLModel.DependencyGraphEdgeKind.ComponentInstantiation` from the architecture to the component.
-		     The instantiation of a blackbox is reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`.
+		     The instantiation of a blackbox is reported as :exc:`~pyVHDLModel.Warning.BlackboxWarning`.
 		   * Configuration instantiation: not supported yet, reported as
-		     :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+		     :exc:`~pyVHDLModel.Warning.NotImplementedWarning`.
 
 		:raises UnhandledCriticalWarningError:             If the entity name of an entity instantiation without library
 		                                                   prefix isn't visible or doesn't denote an entity, and no
 		                                                   :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                                   :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                                   :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises EntityInstantiationLibraryNotVisibleError: If the library of an instantiated entity isn't visible in the
 		                                                   architecture.
 		:raises EntityInstantiationLibraryNotFoundError:   If the library of an instantiated entity isn't in the design.
@@ -3206,7 +3207,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for library in self._libraries.values():
 			library.IndexPackages()
@@ -3236,7 +3237,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for library in self._libraries.values():
 			library.IndexPackageBodies()
@@ -3252,14 +3253,14 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   1. Iterate all packages declaring deferred constants |br|
 		      |rarr| :meth:`pyVHDLModel.Library.LinkDeferredConstants`
 
-		      * Report a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` per deferred constant, if the package has no
+		      * Report a :exc:`~pyVHDLModel.Warning.DeferredConstantWarning` per deferred constant, if the package has no
 		        package body.
 		      * Link the deferred constants to the constant declarations of the package body. |br|
 		        |rarr| :meth:`pyVHDLModel.DesignUnit.PackageBody.LinkDeclaredItemsToPackage`
 
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
 		"""
 		for library in self._libraries.values():
 			library.LinkDeferredConstants()
@@ -3289,7 +3290,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for library in self._libraries.values():
 			library.IndexEntities()
@@ -3319,7 +3320,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for library in self._libraries.values():
 			library.IndexArchitectures()
@@ -3408,15 +3409,15 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		   units with declared items are the order of analysis of the object analysis (:meth:`AnalyzeObjects`).
 		7. Mark the compile-order graph as computed (key-value-pair ``computed``). Documents without dependencies between
 		   them have no edges; they may be compiled in any order.
-		8. Report each cycle of documents as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`, each cycle of design
-		   units as :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
+		8. Report each cycle of documents as :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`, each cycle of design
+		   units as :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
 
 		:raises UnhandledCriticalWarningError: If documents depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning`.
 		:raises UnhandledCriticalWarningError: If design units depend on each other in a cycle, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`.
 		"""
 		def predicate(edge: Edge) -> bool:
 			"""
@@ -3538,23 +3539,23 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If an incomplete type has no full type declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`.
 		:raises UnhandledCriticalWarningError: If no overload matches the signature of an alias, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element of a record resolution
 		                                       can't be resolved, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
 		                                       of its uninstantiated package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.GenericMapWarning`.
 		"""
 		self.ResolveTypeMarks()
 		self.IndexImplicitOperations()
@@ -3604,20 +3605,20 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If an incomplete type has no full type declaration, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`.
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		:raises UnhandledCriticalWarningError: If the generic map aspect of a package instantiation doesn't fit the generics
 		                                       of its uninstantiated package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.GenericMapWarning`.
 		"""
 		for designUnit in self._DesignUnitsInAnalysisOrder():
 			designUnit.ResolveReferences(designUnit, designUnit)
@@ -3683,7 +3684,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If a range record names ``DIRECTION``, which ``std.standard`` of
 		                                       VHDL-2008 doesn't declare, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		if (std := self._libraries.get("std")) is None:
 			ex = LibraryNotFoundError("Library 'std' not found in design.", libraryName="std")
@@ -3736,10 +3737,10 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If the name of an alias can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		:raises UnhandledCriticalWarningError: If no overload matches the signature of an alias, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		for designUnit in self._DesignUnitsInAnalysisOrder():
 			if isinstance(designUnit, PackageInstantiation):
@@ -3782,7 +3783,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		:raises UnhandledCriticalWarningError: If a resolution function name or a record element of a record resolution
 		                                       can't be resolved, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		for designUnit in self._DesignUnitsInAnalysisOrder():
 			for region in designUnit.IterateDeclarationRegions():
@@ -3808,7 +3809,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
 		                                       loop statement, or a next or exit statement without loop label isn't
 		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 		"""
 		self.LinkLoopControlStatements()
 
@@ -3840,7 +3841,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 		:raises UnhandledCriticalWarningError: If the loop label of a next or exit statement doesn't denote an enclosing
 		                                       loop statement, or a next or exit statement without loop label isn't
 		                                       inside a loop statement, and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.LoopControlWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 		"""
 		for designUnit in self.IterateDesignUnits(DesignUnitKind.WithDeclaredItems):
 			for region in designUnit.IterateDeclarationRegions():
@@ -3895,7 +3896,7 @@ class Design(ModelEntity, AllowBlackboxMixin):
 
 		.. attention::
 
-		   Not implemented yet: it reports a :exc:`~pyVHDLModel.Exception.NotImplementedWarning` and returns ``None``.
+		   Not implemented yet: it reports a :exc:`~pyVHDLModel.Warning.NotImplementedWarning` and returns ``None``.
 
 		:returns: ``None``, not implemented yet.
 		"""
@@ -4188,7 +4189,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 		1. Iterate all package bodies.
 
 		   * Check if package body symbol's name exists as a package in this library.
-		   * Report a :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, if the package has another package body.
+		   * Report a :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`, if the package has another package body.
 		   * Add package body to package :attr:`pyVHDLModel.DesignUnit.Package._packageBody`.
 		   * Assign found package to package body's package symbol :attr:`pyVHDLModel.DesignUnit.PackageBody._package`
 		   * Set parent namespace of package body's namespace to the package's namespace.
@@ -4197,7 +4198,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 		:raises PackageBodyPackageNotFoundError: If package name doesn't exist.
 		:raises UnhandledCriticalWarningError:   If a package has another package body, which is replaced, and no
 		                                         :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                         :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                         :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 
 		.. seealso::
 
@@ -4363,7 +4364,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for package in self._packages.values():
 			if isinstance(package, Package):
@@ -4391,7 +4392,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for packageBody in self._packageBodies.values():
 			packageBody.IndexDeclaredItems()
@@ -4404,14 +4405,14 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		1. Iterate all packages declaring deferred constants:
 
-		   * Report a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` per deferred constant, if the package has no
+		   * Report a :exc:`~pyVHDLModel.Warning.DeferredConstantWarning` per deferred constant, if the package has no
 		     package body (IEEE Std 1076-2008, 4.8).
 		   * Link the deferred constants to the constant declarations of the package body. |br|
 		     |rarr| :meth:`pyVHDLModel.DesignUnit.PackageBody.LinkDeclaredItemsToPackage`
 
 		:raises UnhandledCriticalWarningError: If a deferred constant has no full declaration and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DeferredConstantWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DeferredConstantWarning`.
 		"""
 		for package in self._packages.values():
 			if len(package._deferredConstants) == 0:
@@ -4451,7 +4452,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for entity in self._entities.values():
 			entity.IndexDeclaredItems()
@@ -4485,7 +4486,7 @@ class Library(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, AllowBlackbo
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for architectures in self._architectures.values():
 			for architecture in architectures.values():

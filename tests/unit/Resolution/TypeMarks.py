@@ -41,7 +41,7 @@ from pyVHDLModel.Base        import Mode
 from pyVHDLModel.Concurrent  import ProcessStatement
 from pyVHDLModel.Declaration import Alias, Attribute
 from pyVHDLModel.DesignUnit  import Architecture, Component, Entity, LibraryClause, Package, PackageBody
-from pyVHDLModel.Exception   import DuplicateDeclarationWarning, IncompleteTypeWarning, UnresolvedNameWarning, \
+from pyVHDLModel.Warning     import DuplicateDeclarationWarning, IncompleteTypeWarning, UnresolvedNameWarning, \
                                     UnresolvedTypeMarkWarning
 from pyVHDLModel.Interface   import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
                                     ParameterConstantInterfaceItem, PortSimpleSignalInterfaceItem
@@ -397,7 +397,7 @@ class IncompleteTypes(Testcase):
 
 
 class Diagnostics(Testcase):
-	"""An unresolved type mark is an :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`."""
+	"""An unresolved type mark is an :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`."""
 
 	def test_NotFound(self) -> None:
 		signal =       _signal("s", "U")

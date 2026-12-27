@@ -43,8 +43,8 @@ from pyTooling.Decorators    import export, readonly
 from pyTooling.MetaClasses   import ExtendedType
 from pyTooling.Warning       import WarningCollector
 
-from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError, GenericMapWarning, NotImplementedWarning, \
-                                    UnresolvedNameWarning
+from pyVHDLModel.Exception   import PackageInstantiationNotLinkedError
+from pyVHDLModel.Warning     import GenericMapWarning, NotImplementedWarning, UnresolvedNameWarning
 from pyVHDLModel.Base        import ModelEntity
 from pyVHDLModel.Name        import OpenName, SimpleName
 from pyVHDLModel.DesignUnit  import DesignUnit, Package, ContextUnion
@@ -607,7 +607,7 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		     references the type.
 		   * Generic package: the package instantiation the associated name denotes (``lib.pkg`` or a visible package), an
 		     instance of the uninstantiated package of the generic package. The actual's symbol references it.
-		   * Generic subprogram: not resolved yet, reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`.
+		   * Generic subprogram: not resolved yet, reported as :exc:`~pyVHDLModel.Warning.NotImplementedWarning`.
 
 		4. Resolve the references of the copies (:meth:`ResolveCopies`).
 
@@ -621,13 +621,13 @@ class PackageInstantiation(Package, GenericInstantiationMixin, GenericMapAspectM
 		                                       twice, there are more positional associations than generics, an actual
 		                                       doesn't fit the kind of its generic, or a generic without default has no
 		                                       actual, and no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.GenericMapWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.GenericMapWarning`.
 		:raises UnhandledCriticalWarningError: If the actual of a generic type can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		:raises UnhandledCriticalWarningError: If the actual of a generic package isn't a visible package, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
 		"""
 		self._actuals.clear()
 		if (genericPackage := self._packageReference._reference) is None:

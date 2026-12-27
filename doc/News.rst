@@ -45,7 +45,7 @@ Version 0.48.0
      mode view, the depth below it, and equality by the mode view declaration and the direction
      (``V'converse'converse == V``).
      New :attr:`Mode.Converse <pyVHDLModel.Base.Mode.Converse>` and
-     :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+     :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`.
    * :attr:`Symbol.PossibleReferences <pyVHDLModel.Symbol.Symbol.PossibleReferences>` (new): the kinds of language
      entities a symbol's name may reference.
 
@@ -61,6 +61,9 @@ Version 0.48.0
      a document, no longer :exc:`pyTooling.Graph.CycleError`. :meth:`~pyVHDLModel.Design.Analyze` reports such a cycle
      as a critical warning: collect it with a :class:`~pyTooling.Warning.WarningCollector`, otherwise
      :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+   * The warnings moved from :mod:`pyVHDLModel.Exception` to the new module :mod:`pyVHDLModel.Warning`, e.g.
+     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`: import them from there. The errors stay in
+     :mod:`pyVHDLModel.Exception`.
 
    .. rubric:: Changes
 
@@ -77,8 +80,8 @@ Version 0.48.0
    * Documents depending on each other in a cycle made :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>` raise
      :exc:`pyTooling.Graph.CycleError`, although their design units had an order: the object analysis visited the design
      units document by document in compile order. :meth:`~pyVHDLModel.Design.ComputeCompileOrder` reports each cycle of
-     documents as :exc:`~pyVHDLModel.Exception.CompileOrderCycleWarning` (new, critical) and each cycle of design units
-     as :exc:`~pyVHDLModel.Exception.DesignUnitCycleWarning` (new, critical); the object analysis visits the design
+     documents as :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning` (new, critical) and each cycle of design units
+     as :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning` (new, critical); the object analysis visits the design
      units in their own order of analysis, also within a document. Design units depending on each other no longer raise
      ``CycleError`` while linking context references.
    * Components had no vertex in the dependency graph, although :class:`~pyVHDLModel.DependencyGraphVertexKind` has a
@@ -137,7 +140,7 @@ Version 0.47.0
    * A direct entity instantiation without library prefix (``inst: entity counter;``) references the entity directly
      visible at the instantiation, e.g. made visible by ``use work.all;`` or ``use lib.counter;`` (IEEE Std 1076-2008,
      12.4). A name, which isn't visible or doesn't denote an entity, is an
-     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`. Breaking change: ``UnprefixedEntityInstantiationError`` is
+     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`. Breaking change: ``UnprefixedEntityInstantiationError`` is
      removed.
    * The analysis links each next and exit statement to the loop statement it controls (IEEE Std 1076-2008, 10.11 and
      10.12; :meth:`~pyVHDLModel.Design.LinkLoopControlStatements`, new, the first step of the new last step
@@ -145,7 +148,7 @@ Version 0.47.0
      :data:`LoopControlStatement.Loop <pyVHDLModel.Sequential.LoopControlStatement.Loop>` (new) references the enclosing
      loop statement denoted by the loop label, which the loop symbol references too, or the innermost enclosing loop
      statement. A loop label, which doesn't denote an enclosing loop statement, and a statement without loop label
-     outside of every loop statement are a :exc:`~pyVHDLModel.Exception.LoopControlWarning` (new).
+     outside of every loop statement are a :exc:`~pyVHDLModel.Warning.LoopControlWarning` (new).
    * Postponed concurrent statements (IEEE Std 1076-2008, 11.3 to 11.6): a process, a concurrent procedure call, a
      concurrent assertion and a concurrent signal assignment take ``isPostponed``
      (:data:`PostponableMixin.IsPostponed <pyVHDLModel.Concurrent.PostponableMixin.IsPostponed>`). A block statement
@@ -201,7 +204,7 @@ Version 0.47.0
      bodies, physical types (and their units), enumerated types, incomplete types, :class:`~pyVHDLModel.Type.FullType`,
      attribute declarations and specifications, components, mode views, use clauses, local packages, their
      package bodies and package instantiations, PSL declarations. A package instantiation copies them, if they depend on
-     a generic, instead of sharing them and reporting a :exc:`~pyVHDLModel.Exception.NotImplementedWarning`; a copied
+     a generic, instead of sharing them and reporting a :exc:`~pyVHDLModel.Warning.NotImplementedWarning`; a copied
      component is a component of the package instantiation.
 
    .. rubric:: Changes
@@ -233,7 +236,7 @@ Version 0.47.0
      implicit declaration of the type's region (:data:`Namespace.ImplicitDeclarations
      <pyVHDLModel.Namespace.Namespace.ImplicitDeclarations>`), imported by a use clause. IEEE Std 1076-2019, 5.3.3.2
      declares it unnamed (``<unnamed_range_record>``), and GHDL and nvc don't know the name. A type mark
-     ``T_range_record`` is now an :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, and a user declaration ``type
+     ``T_range_record`` is now an :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`, and a user declaration ``type
      T_range_record`` beside ``type T`` denotes the user's type. ``T'range'record`` denotes the range record
      (:data:`ScalarType.RangeRecord <pyVHDLModel.Type.ScalarType.RangeRecord>`); its implicit operations are visible
      with the type as before. ``RecordType.NormalizedDesignator`` is removed: use
@@ -243,9 +246,9 @@ Version 0.47.0
      which isn't overloadable, e.g. ``constant minimum``, neither was visible (IEEE Std 1076-2008, 12.4 b)).
    * An enumeration literal or a physical unit sharing its designator with another declaration of its declarative
      region, e.g. ``type T is (a, b); constant a : integer := 1;``, in either order, wasn't reported as
-     :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
+     :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`, unless both are overloadable (IEEE Std 1076-2008,
      12.3). An implicit operation wasn't hidden by an explicit homograph, which isn't overloadable, e.g.
-     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, as
+     ``constant minimum``; it's hidden and reported as :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`, as
      GHDL and nvc reject it. Removing a type indexed before its document became VHDL-2019 raised a ``KeyError``.
    * An attribute specification couldn't name ``others`` or ``all`` as entity name list (IEEE Std 1076-2008, 7.2);
      only an empty list of names was possible, and :class:`~pyVHDLModel.Formatting.VHDL.VHDLWriter` wrote it as
@@ -622,7 +625,7 @@ Version 0.45.0
      1076-2008, 4.6), also an implicit operation (``maximum integer``) or an alias of a function; a record resolution's
      element symbols reference the record elements. A name without such a function, an element resolution of a type,
      which isn't an array or record type, and an unknown record element are an
-     :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
    * The subtypes of the predefined packages carry their resolution indications of IEEE Std 1076-2008: ``resolved``
      for ``std_logic``, ``x01``, ``x01z``, ``ux01`` and ``ux01z`` of ``ieee.std_logic_1164``, ``(resolved)`` for its
      ``std_logic_vector``, for ``unsigned`` and ``signed`` of ``ieee.numeric_std``, ``ufixed`` and ``sfixed`` of
@@ -679,7 +682,7 @@ Version 0.45.0
      ``FILE_MODE``, ``FILE_POSITION``, ``FILE_SIZE`` and ``FILE_CANSEEK`` (IEEE Std 1076-2019, 5.5.2);
      :class:`~pyVHDLModel.Subprogram.PredefinedFunction` takes ``isPure``. A type mark of an implicit operation, which
      ``std.standard`` doesn't declare (a VHDL-2019 document analyzed with the VHDL-2008 library ``std``), is an
-     :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+     :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
    * Generic maps of package instantiations (IEEE Std 1076-2008, 4.9, 6.5.6.2, 6.5.7.2): the analysis associates the
      generics of the uninstantiated package with the generic associations, positional or named, when it resolves the
      type marks (:meth:`PackageInstantiation.ResolveReferences
@@ -692,15 +695,15 @@ Version 0.45.0
      returns what an entity referenced by a declaration of the uninstantiated package denotes in the instance: a
      generic its actual, a generic of a generic package's uninstantiated package its actual in the actual package
      instantiation. A generic map aspect, which doesn't fit the generics, is a
-     :exc:`~pyVHDLModel.Exception.GenericMapWarning` (new). The actuals of
-     generic subprograms aren't resolved yet (:exc:`~pyVHDLModel.Exception.NotImplementedWarning`).
+     :exc:`~pyVHDLModel.Warning.GenericMapWarning` (new). The actuals of
+     generic subprograms aren't resolved yet (:exc:`~pyVHDLModel.Warning.NotImplementedWarning`).
    * The analysis links each deferred constant to its full declaration in the package body (IEEE Std 1076-2008, 4.8;
      :meth:`~pyVHDLModel.Design.LinkDeferredConstants`, new, after
      :meth:`~pyVHDLModel.Design.IndexPackageBodies`): :data:`DeferredConstant.ConstantReference
      <pyVHDLModel.Object.DeferredConstant.ConstantReference>` references it. An identifier without full declaration,
-     also in a package without package body, is a :exc:`~pyVHDLModel.Exception.DeferredConstantWarning` (new).
+     also in a package without package body, is a :exc:`~pyVHDLModel.Warning.DeferredConstantWarning` (new).
    * The analysis reports a document, whose VHDL version differs from the one of the predefined library ``std``, as
-     :exc:`~pyVHDLModel.Exception.VHDLVersionWarning` (new; :meth:`~pyVHDLModel.Design.CheckVHDLVersions`, new, the
+     :exc:`~pyVHDLModel.Warning.VHDLVersionWarning` (new; :meth:`~pyVHDLModel.Design.CheckVHDLVersions`, new, the
      second step of :meth:`~pyVHDLModel.Design.Analyze`): documents of different VHDL versions aren't analyzed
      together.
    * The predefined package bodies declare the full constants of their packages' deferred constants:
@@ -863,7 +866,7 @@ Version 0.43.0
      literals or units of a type (``use lib.pkg.item;``), the package (``use lib.pkg;``) or units of a library
      (``use work.all;``); also in declarative parts (architecture, block, process, subprogram, package, generate) and
      through context references, also nested ones. A missing package member or primary unit, a prefix, which isn't a
-     visible package, and an uninstantiated generic package are an :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`.
+     visible package, and an uninstantiated generic package are an :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`.
      The declarations a use clause takes from a package: :meth:`Package.IterateDeclarations()
      <pyVHDLModel.DesignUnit.Package.IterateDeclarations>`, :meth:`Package.IterateMemberDeclarations()
      <pyVHDLModel.DesignUnit.Package.IterateMemberDeclarations>`; a package instantiation iterates those of its generic
@@ -888,8 +891,8 @@ Version 0.43.0
      attributes, aliases, components), incl. the predefined packages and expanded names (``work.pkg.T``), and sets a
      subtype's base type. :meth:`~pyVHDLModel.Design.Analyze` runs it as the first step of
      :meth:`~pyVHDLModel.Design.AnalyzeObjects`. An unresolved type mark is an
-     :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`, an incomplete type without a full type declaration an
-     :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`. Expanded names may name an enclosing region (``q.T`` in
+     :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`, an incomplete type without a full type declaration an
+     :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`. Expanded names may name an enclosing region (``q.T`` in
      ``q``); a component's generics are visible to its ports; an incomplete type used by anything else than an access
      type and an unresolvable alias name are reported.
    * Type attributes as type marks: ``x'subtype`` (an object's subtype), ``A'element`` (an array's element subtype) and
@@ -958,7 +961,7 @@ Version 0.43.0
      and :class:`~pyVHDLModel.Association.PortAssociationItem`.
    * A component declaration is a declarative region (IEEE Std 1076-2008, 12.1) with its own namespace, nested in the
      enclosing region's namespace: its generics and ports are indexed, also by :meth:`~pyVHDLModel.Design.Analyze`, a
-     duplicate identifier is a :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`, the generic and port mutators
+     duplicate identifier is a :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`, the generic and port mutators
      keep the namespace, and generic subprograms of a component overload each other (was
      :exc:`~pyVHDLModel.Exception.DuplicateGenericError`). For it, :class:`~pyVHDLModel.Regions.DeclarationRegionMixin`
      is split into :class:`~pyVHDLModel.Regions.DeclarativeRegionMixin` (namespace and name lookup), which a component
@@ -1181,7 +1184,7 @@ Version 0.38.0
      :class:`~pyVHDLModel.Symbol.RangeAttributeSymbol` for ``'range`` and ``'reverse_range``.
    * A block statement carries its generic clause, generic map, port clause and port map.
    * Sequential statements, protected types and protected type bodies are declaration regions. Duplicate declarations in
-     a region are reported as :class:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+     a region are reported as :class:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
    * A parenthesis name may be a type conversion.
    * ``str()`` renders the primary base-classes and the interface items; an interface item shows its mode.
    * Record elements and libraries carry documentation;
@@ -1351,8 +1354,8 @@ Version 0.33.0
 
    .. rubric:: New Features
 
-   * Warnings are raised instead of exceptions: :class:`~pyVHDLModel.Exception.NotImplementedWarning` for skipped code
-     and :class:`~pyVHDLModel.Exception.BlackboxWarning` (critical) for detected blackboxes.
+   * Warnings are raised instead of exceptions: :class:`~pyVHDLModel.Warning.NotImplementedWarning` for skipped code
+     and :class:`~pyVHDLModel.Warning.BlackboxWarning` (critical) for detected blackboxes.
    * Bit string literals have a length and a signedness: :attr:`~pyVHDLModel.Expression.BitStringLiteral.Length`,
      ``Signed``.
    * A declaration region lists its components.

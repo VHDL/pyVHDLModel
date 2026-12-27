@@ -542,7 +542,7 @@ class Subprogram(
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._IndexGenericItems()
 		self._IndexParameterItems()

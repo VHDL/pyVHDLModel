@@ -43,7 +43,8 @@ from pyTooling.Warning      import UnhandledCriticalWarningError, WarningCollect
 
 from pyVHDLModel            import Design, Document, VHDLModelException
 from pyVHDLModel.DesignUnit import Context, ContextReference, DesignUnit, Entity, Package, UseClause
-from pyVHDLModel.Exception  import CompileOrderCycleError, CompileOrderCycleWarning, DesignUnitCycleWarning
+from pyVHDLModel.Exception  import CompileOrderCycleError
+from pyVHDLModel.Warning    import CompileOrderCycleWarning, DesignUnitCycleWarning
 from pyVHDLModel.Name       import AllName, SelectedName, SimpleName
 from pyVHDLModel.Symbol     import AllPackageMembersReferenceSymbol, ContextReferenceSymbol
 

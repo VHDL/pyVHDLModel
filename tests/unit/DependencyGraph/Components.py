@@ -50,7 +50,8 @@ from pyVHDLModel.Concurrent    import CaseGenerateStatement, ComponentInstantiat
                                       ElseGenerateBranch, EntityInstantiation, ForGenerateStatement, GenerateCase, \
                                       IfGenerateBranch, IfGenerateStatement, IndexedGenerateChoice, OthersGenerateCase
 from pyVHDLModel.DesignUnit    import Architecture, Component, Entity, Package, UseClause
-from pyVHDLModel.Exception     import BlackboxWarning, ComponentEntityNotFoundError
+from pyVHDLModel.Exception     import ComponentEntityNotFoundError
+from pyVHDLModel.Warning       import BlackboxWarning
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \

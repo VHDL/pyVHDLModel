@@ -45,7 +45,7 @@ from pyTooling.Warning     import WarningCollector
 
 from pyVHDLModel.Base      import ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixin, \
                                   ExpressionUnion, ReservedWord
-from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+from pyVHDLModel.Warning   import UnresolvedTypeMarkWarning
 from pyVHDLModel.Name      import Name
 from pyVHDLModel.Symbol    import Symbol, SubtypeSymbol
 
@@ -182,7 +182,7 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		                                       warning).
 		:raises UnhandledCriticalWarningError: If the object is a port or parameter used in its own interface list, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel.Interface import InterfaceItemMixin
 

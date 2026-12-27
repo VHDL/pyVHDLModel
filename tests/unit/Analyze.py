@@ -46,15 +46,15 @@ from pyVHDLModel.Concurrent import EntityInstantiation, ComponentInstantiation, 
                                    ForGenerateStatement, IfGenerateBranch, IfGenerateStatement
 from pyVHDLModel.Expression import IntegerLiteral
 from pyVHDLModel.Object import Variable
-from pyVHDLModel.Exception import NotImplementedWarning, BlackboxWarning, DuplicateDeclarationWarning, \
-                                  LibraryNotFoundError, PackageNotFoundError, \
-                                  LibraryNotVisibleError, EntityInstantiationLibraryNotVisibleError, \
-                                  DesignUnitNotFoundError, ComponentEntityNotFoundError, \
-                                  InstantiatedEntityNotFoundError, ArchitectureEntityNotFoundError, \
-                                  PackageBodyPackageNotFoundError, NotLinkedError, UseClauseNotLinkedError, \
-                                  NotComputedError, HierarchyNotComputedError, CompileOrderNotComputedError, \
-                                  UnknownKindError, UnknownSecondaryUnitKindError, ArchitectureExistsInLibraryError, \
-                                  AmbiguousTopLevelError, UnresolvedNameWarning
+from pyVHDLModel.Exception import LibraryNotFoundError, PackageNotFoundError, LibraryNotVisibleError, \
+                                  EntityInstantiationLibraryNotVisibleError, DesignUnitNotFoundError, \
+                                  ComponentEntityNotFoundError, InstantiatedEntityNotFoundError, \
+                                  ArchitectureEntityNotFoundError, PackageBodyPackageNotFoundError, NotLinkedError, \
+                                  UseClauseNotLinkedError, NotComputedError, HierarchyNotComputedError, \
+                                  CompileOrderNotComputedError, UnknownKindError, UnknownSecondaryUnitKindError, \
+                                  ArchitectureExistsInLibraryError, AmbiguousTopLevelError
+from pyVHDLModel.Warning   import NotImplementedWarning, BlackboxWarning, DuplicateDeclarationWarning, \
+                                  UnresolvedNameWarning
 
 from pyTooling.Exceptions      import AmbiguousError, ElementNotFoundError, UnknownKindError as CommonUnknownKindError
 from pyTooling.Warning         import UnhandledCriticalWarningError, WarningCollector

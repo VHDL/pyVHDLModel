@@ -46,7 +46,8 @@ from pyTooling.Warning     import WarningCollector
 from pyVHDLModel.Base      import ModelEntity
 from pyVHDLModel.Object    import Obj, Signal, Constant, Variable
 from pyVHDLModel.Symbol    import ComponentInstantiationSymbol, Symbol, PossibleReference
-from pyVHDLModel.Exception import DuplicateDeclarationWarning, NotInNamespaceError
+from pyVHDLModel.Exception import NotInNamespaceError
+from pyVHDLModel.Warning   import DuplicateDeclarationWarning
 if TYPE_CHECKING:
 	from pyVHDLModel.DesignUnit import Component, UseClause as _UseClause
 	from pyVHDLModel.Subprogram import PredefinedOperation
@@ -417,7 +418,7 @@ class Namespace(Generic[K, O]):
 		                                       Default: ``False``.
 		:raises UnhandledCriticalWarningError: If the identifier is already declared in the declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		namespace = self
 		while namespace is not None:
@@ -463,7 +464,7 @@ class Namespace(Generic[K, O]):
 		:raises UnhandledCriticalWarningError: If the designator of an implied declaration is already used for a
 		                                       declaration in the declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		for declaration in element.IterateImplicitDeclarations():
 			normalizedDesignator = declaration.NormalizedDesignator
@@ -657,7 +658,7 @@ class Namespace(Generic[K, O]):
 		                                       (:attr:`~pyVHDLModel.Type.FullType.ImplicitOperations`).
 		:raises UnhandledCriticalWarningError: If a declaration, which isn't overloadable, uses the designator of an
 		                                       implicit operation and no :class:`~pyTooling.Warning.WarningCollector`
-		                                       collects the :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       collects the :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		from pyVHDLModel.Subprogram import Subprogram
 

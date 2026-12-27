@@ -44,10 +44,8 @@ from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Concurrent    import ConcurrentBlockStatement, EntityInstantiation, ProcessStatement
 from pyVHDLModel.DesignUnit    import Architecture, Component, Context, ContextReference, Entity, LibraryClause, \
                                       Package, PackageBody, UseClause
-from pyVHDLModel.Exception     import InstantiationNotLinkedError, \
-                                      PackageInstantiationNotLinkedError, UnresolvedNameWarning, \
-                                      UnresolvedTypeMarkWarning, VHDLModelException, \
-                                      LibraryNotVisibleError, UseClauseLibraryNotVisibleError, \
+from pyVHDLModel.Exception     import InstantiationNotLinkedError, PackageInstantiationNotLinkedError, \
+                                      VHDLModelException, LibraryNotVisibleError, UseClauseLibraryNotVisibleError, \
                                       ContextReferenceLibraryNotVisibleError, \
                                       PackageInstantiationLibraryNotVisibleError, \
                                       EntityInstantiationLibraryNotVisibleError, LibraryNotInDesignError, \
@@ -57,6 +55,7 @@ from pyVHDLModel.Exception     import InstantiationNotLinkedError, \
                                       PackageNotFoundError, ContextNotFoundError, NotLinkedError, \
                                       LibraryReferenceNotLinkedError, UnknownKindError, UnknownSymbolKindError, \
                                       NotAGenericPackageError
+from pyVHDLModel.Warning       import UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import GenericTypeInterfaceItem, ParameterConstantInterfaceItem
@@ -1070,7 +1069,7 @@ class LibraryNames(Testcase):
 
 
 class UseClauseDiagnostics(Testcase):
-	"""Use clauses, which name nothing usable, are an :exc:`~pyVHDLModel.Exception.UnresolvedNameWarning`."""
+	"""Use clauses, which name nothing usable, are an :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`."""
 
 	def test_PrefixNotAPackage(self) -> None:
 		"""``use K.all;`` with a constant ``K``."""

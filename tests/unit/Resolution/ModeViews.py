@@ -42,7 +42,7 @@ from pyVHDLModel.Association   import GenericAssociationItem
 from pyVHDLModel.Base          import Mode
 from pyVHDLModel.Declaration   import Alias
 from pyVHDLModel.DesignUnit    import Architecture, Component, Entity, Package
-from pyVHDLModel.Exception     import UnresolvedModeViewWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning
+from pyVHDLModel.Warning       import UnresolvedModeViewWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import ArrayModeViewElement, ConverseModeView, GenericTypeInterfaceItem, \
                                       ModeViewDeclaration, ModeViewMixin, ParameterArrayViewSignalInterfaceItem, \

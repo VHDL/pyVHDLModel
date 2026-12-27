@@ -40,8 +40,8 @@ from pyVHDLModel               import Design, Document, VHDLVersion
 from pyVHDLModel.Base          import Direction, Mode, ModelEntity, SimpleRange
 from pyVHDLModel.Association   import GenericAssociationItem
 from pyVHDLModel.DesignUnit    import DesignUnit, Entity, LibraryClause, Package
-from pyVHDLModel.Exception     import DuplicateDeclarationWarning, LibraryNotFoundError, UnresolvedNameWarning, \
-                                      UnresolvedTypeMarkWarning
+from pyVHDLModel.Exception     import LibraryNotFoundError
+from pyVHDLModel.Warning       import DuplicateDeclarationWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Expression    import IntegerLiteral
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import GenericTypeInterfaceItem, ParameterConstantInterfaceItem, \

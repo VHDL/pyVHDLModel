@@ -183,8 +183,8 @@ A secondary unit has no library edges: it inherits the libraries of its primary 
 block or generate statement is an edge of the architecture; a component declared there is declared in the architecture
 (``DeclaringArchitecture``). A component is bound to the entity
 of its name in the library of its declaring design unit; a blackbox component has no ``EntityBinding`` edge, its
-instantiations are reported as :exc:`~pyVHDLModel.Exception.BlackboxWarning`. ``ConfigurationInstantiation`` isn't
-added yet: a configuration instantiation is reported as :exc:`~pyVHDLModel.Exception.NotImplementedWarning`, and a
+instantiations are reported as :exc:`~pyVHDLModel.Warning.BlackboxWarning`. ``ConfigurationInstantiation`` isn't
+added yet: a configuration instantiation is reported as :exc:`~pyVHDLModel.Warning.NotImplementedWarning`, and a
 configuration has no edge to its entity.
 
 

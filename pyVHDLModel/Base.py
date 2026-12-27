@@ -511,7 +511,7 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		for typeMarkRegion, place, typeMark in self.IterateTypeMarks(region):
 			typeMarkRegion.ResolveTypeMark(place, typeMark)
@@ -572,9 +572,9 @@ class ModelEntity(metaclass=ExtendedType, slots=True):
 		:returns:                              ``None``, as a name in a type mark can't denote this declaration (reported
 		                                       as a warning).
 		:raises UnhandledCriticalWarningError: Always, if no :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		from pyVHDLModel.Exception import UnresolvedTypeMarkWarning
+		from pyVHDLModel.Warning   import UnresolvedTypeMarkWarning
 
 		WarningCollector.Raise(UnresolvedTypeMarkWarning(
 			f"Prefix '{name!s}' of type mark '{symbol._name!s}' is neither an object, a type nor a package: "

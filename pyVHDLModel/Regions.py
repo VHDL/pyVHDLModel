@@ -45,12 +45,13 @@ from pyTooling.MetaClasses    import ExtendedType, expects
 from pyTooling.Warning        import WarningCollector
 
 from pyVHDLModel.Base         import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, normalizedDeclaredNamesOf
-from pyVHDLModel.Exception    import NotImplementedWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning, \
-                                     UnresolvedModeViewWarning, AlreadyInDesignError, NotAChildError, \
-                                     DuplicateGenericError, DuplicatePortError, DuplicateParameterError, \
-                                     DuplicateDeclarationError, DuplicateTypeError, DuplicateSubtypeError, \
-                                     DuplicateConstantError, DuplicateSignalError, DuplicateVariableError, \
-                                     DuplicateFileError, DuplicateComponentError, DuplicateSubprogramError
+from pyVHDLModel.Exception    import AlreadyInDesignError, NotAChildError, DuplicateGenericError, DuplicatePortError, \
+                                     DuplicateParameterError, DuplicateDeclarationError, DuplicateTypeError, \
+                                     DuplicateSubtypeError, DuplicateConstantError, DuplicateSignalError, \
+                                     DuplicateVariableError, DuplicateFileError, DuplicateComponentError, \
+                                     DuplicateSubprogramError
+from pyVHDLModel.Warning      import NotImplementedWarning, UnresolvedNameWarning, UnresolvedTypeMarkWarning, \
+                                     UnresolvedModeViewWarning
 from pyVHDLModel.Name         import Name, AttributeKind, AttributeName, PredefinedAttribute, SelectedName, \
                                      SimpleName
 from pyVHDLModel.Namespace    import Namespace
@@ -2177,7 +2178,7 @@ class DeclarativeRegionMixin(
 		:raises UnhandledCriticalWarningError: If the type mark isn't visible, is ambiguous, has a prefix, which isn't a
 		                                       visible package, denotes no type, or denotes an incomplete type outside of an
 		                                       access type, and no :class:`~pyTooling.Warning.WarningCollector` collects
-		                                       the :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       the :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		from pyVHDLModel.Declaration import Alias
 		from pyVHDLModel.Interface   import GenericTypeInterfaceItem
@@ -2257,7 +2258,7 @@ class DeclarativeRegionMixin(
 		                                       ambiguous, has a prefix, which isn't a visible package, denotes an alias,
 		                                       whose name isn't resolved, or denotes no mode view, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedModeViewWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`.
 		"""
 		from pyVHDLModel.Declaration import Alias
 		from pyVHDLModel.Interface   import ModeViewMixin
@@ -3614,7 +3615,7 @@ class ConcurrentDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._types.clear()
 		self._subtypes.clear()
@@ -3900,7 +3901,7 @@ class SequentialDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._types.clear()
 		self._subtypes.clear()
@@ -4092,7 +4093,7 @@ class ProtectedTypeDeclarationRegionMixin(DeclarationRegionMixin, mixin=True):
 
 		:raises UnhandledCriticalWarningError: If an identifier is declared twice in a declarative region and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.DuplicateDeclarationWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.DuplicateDeclarationWarning`.
 		"""
 		self._functions.clear()
 		self._procedures.clear()

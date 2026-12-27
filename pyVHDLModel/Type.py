@@ -47,7 +47,8 @@ from pyTooling.Warning      import WarningCollector
 
 from pyVHDLModel.Base       import ModelEntity, NamedEntityMixin, MultipleNamedEntityMixin, DocumentedEntityMixin, \
                                    CopyMixin, Range, ReservedWord, Mode
-from pyVHDLModel.Exception  import NotAChildError, IncompleteTypeWarning, UnresolvedTypeMarkWarning
+from pyVHDLModel.Exception  import NotAChildError
+from pyVHDLModel.Warning    import IncompleteTypeWarning, UnresolvedTypeMarkWarning
 from pyVHDLModel.Name       import Name, SimpleName
 from pyVHDLModel.Symbol     import Symbol, SubtypeSymbol, SimpleSubtypeSymbol, ConstrainedScalarSubtypeSymbol, \
                                    ResolutionFunctionSymbol, SimpleObjectOrFunctionCallSymbol
@@ -186,7 +187,7 @@ class AnonymousType(Type):
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If no full type declaration follows in the region, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.IncompleteTypeWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.IncompleteTypeWarning`.
 		"""
 		super().ResolveReferences(designUnit, region)
 
@@ -332,7 +333,7 @@ class FullType(BaseType):
 		:param standard:                       The package ``std.standard``.
 		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare a name, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		for operation in self.ImplicitOperations:
 			signature = operation.Signature
@@ -703,7 +704,7 @@ class Subtype(BaseType):
 		:param region:                         The declarative region declaring this declaration.
 		:raises UnhandledCriticalWarningError: If a type mark can't be resolved, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		super().ResolveReferences(designUnit, region)
 
@@ -878,7 +879,7 @@ class ScalarType(FullType):
 		:param standard:                       The package ``std.standard``.
 		:raises UnhandledCriticalWarningError: If ``std.standard`` doesn't declare ``DIRECTION`` (VHDL-2008), and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
-		                                       :exc:`~pyVHDLModel.Exception.UnresolvedTypeMarkWarning`.
+		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
 		super().ResolveImplicitOperationTypeMarks(standard)
 

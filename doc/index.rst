@@ -76,9 +76,9 @@ Known Issues
 * The analysis stops with an exception at the first library or design unit, which is referenced but isn't part of the
   design. Only missing entities of components can be allowed
   (:attr:`~pyVHDLModel.Common.AllowBlackboxMixin.AllowBlackbox`) (:gh:`#83 <VHDL/pyVHDLModel/issues/83>`).
-* ``pyVHDLModel.DesignUnit``, ``pyVHDLModel.Configuration``, ``pyVHDLModel.Namespace`` and ``pyVHDLModel.Subprogram`` are
-  the classes of these names, not the modules, after ``import pyVHDLModel``. Import the needed classes from the module:
-  ``from pyVHDLModel.DesignUnit import LibraryClause`` (:gh:`#100 <VHDL/pyVHDLModel/issues/100>`).
+* ``pyVHDLModel.DesignUnit``, ``pyVHDLModel.Configuration``, ``pyVHDLModel.Namespace`` and ``pyVHDLModel.Subprogram``
+  are the classes of these names, not the modules, after ``import pyVHDLModel``. Import the needed classes from the
+  module: ``from pyVHDLModel.DesignUnit import LibraryClause`` (:gh:`#100 <VHDL/pyVHDLModel/issues/100>`).
 
 
 .. _USECASES:

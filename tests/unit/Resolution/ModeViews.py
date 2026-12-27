@@ -46,11 +46,12 @@ from pyVHDLModel.Warning       import UnresolvedModeViewWarning, UnresolvedNameW
 from pyVHDLModel.Instantiation import PackageInstantiation
 from pyVHDLModel.Interface     import ArrayModeViewElement, ConverseModeView, GenericTypeInterfaceItem, \
                                       ModeViewDeclaration, ModeViewMixin, ParameterArrayViewSignalInterfaceItem, \
-                                      PortArrayViewSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
+                                      ParameterRecordViewSignalInterfaceItem, PortArrayViewSignalInterfaceItem, \
+                                      PortRecordViewSignalInterfaceItem, \
                                       PortViewSignalInterfaceItem, RecordModeViewElement, SimpleModeViewElement
 from pyVHDLModel.Name          import AttributeKind, AttributeName, Name, SelectedName, SimpleName
-from pyVHDLModel.Object        import Signal
-from pyVHDLModel.Subprogram    import ProcedureDeclaration
+from pyVHDLModel.Object        import Signal, Variable
+from pyVHDLModel.Subprogram    import FunctionDeclaration, ProcedureBody, ProcedureDeclaration, SubprogramSignature
 from pyVHDLModel.Symbol        import ModeViewSymbol, PackageReferenceSymbol, PossibleReference, SimpleSubtypeSymbol, \
                                       Symbol
 from pyVHDLModel.Type          import ArrayType, RecordType, RecordTypeElement
@@ -403,23 +404,22 @@ class Diagnostics(Testcase):
 		self.assertIsInstance(warnings[1], UnresolvedModeViewWarning)
 		self.assertEqual("Name of alias 'X' of mode view 'X' isn't resolved.", str(warnings[1]))
 
-	def test_TypeMark_PrefixWithModeView(self) -> None:
-		"""``signal s : p'subtype;`` of a port ``p : view V``: the subtype of the mode view isn't supported yet."""
-		port =         _port("V")
+	def test_TypeMark_PrefixWithUnresolvedModeView(self) -> None:
+		"""``signal s : p'subtype;`` of a port ``p : view W``: without the mode view, the port has no known subtype."""
+		port =         _port("W")
 		signal =       Signal(("s", ), SimpleSubtypeSymbol(AttributeName("subtype", SimpleName("p"))))
 		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[signal])
 		entity =       Entity("e", [_use("work.views.all")], portItems=[port])
 		warnings =     _analyze(self._package, entity, architecture)
 
-		self.assertEqual(1, len(warnings))
-		self.assertIsInstance(warnings[0], UnresolvedTypeMarkWarning)
+		self.assertEqual(2, len(warnings))
+		self.assertIsInstance(warnings[0], UnresolvedModeViewWarning)
+		self.assertIsInstance(warnings[1], UnresolvedTypeMarkWarning)
 		self.assertEqual(
-			"Prefix 'p' of type mark 'p'subtype' is declared with a mode view without a subtype indication, whose "
-			"subtype isn't supported.",
-			str(warnings[0])
+			"Prefix 'p' of type mark 'p'subtype' is declared with mode view 'W', which isn't resolved.",
+			str(warnings[1])
 		)
 		self.assertIsNone(signal.Subtype.Reference)
-		self.assertIs(self._items["V"], port.ModeViewIndication.ModeView)
 
 	def test_TypeMark_PrefixWithSubtypeIndication(self) -> None:
 		"""``signal s : p'subtype;`` of a port ``p : view V of R``: the subtype indication is the port's subtype."""
@@ -449,6 +449,117 @@ class Diagnostics(Testcase):
 
 		with self.assertRaises(UnhandledCriticalWarningError):
 			design.Analyze()
+
+
+class Subtypes(ModeViewTestcase):
+	"""
+	Without a subtype indication after ``of``, an interface signal has the subtype of its mode view (IEEE Std 1076-2019,
+	6.5.2).
+	"""
+
+	def setUp(self) -> None:
+		self._package, self._items = _views()
+
+	def _signal(self, typeMark: Name) -> Signal:
+		"""A signal ``s : <type mark>``."""
+		return Signal(("s", ), SimpleSubtypeSymbol(typeMark))
+
+	def test_Port(self) -> None:
+		"""``signal s : p'subtype;`` of a port with a mode view, a converse, or an alias of one."""
+		for name in ("V", "V'converse", "C", "A"):
+			with self.subTest(name=name):
+				package, items = _views()
+				port =         _port(name)
+				signal =       self._signal(AttributeName("subtype", SimpleName("p")))
+				architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[signal])
+				entity =       Entity("e", [_use("work.views.all")], portItems=[port])
+
+				self.assertListEqual([], _analyze(package, entity, architecture))
+				self.assertIs(items["R"], signal.Subtype.Reference)
+				self.assertIs(AttributeKind.Subtype, signal.Subtype.Name.Kind)
+				self.assertIsNone(port.Subtype)
+
+	def test_Port_Element(self) -> None:
+		"""``signal s : p.y'element;`` of a port ``p : view LV``: element ``y`` of record ``L`` is an array of ``R``."""
+		signal =       self._signal(AttributeName("element", SelectedName("y", SimpleName("p"))))
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[signal])
+		entity =       Entity("e", [_use("work.views.all")], portItems=[_port("LV")])
+
+		self.assertListEqual([], _analyze(self._package, entity, architecture))
+		self.assertIs(self._items["R"], signal.Subtype.Reference)
+
+	def test_Parameter(self) -> None:
+		"""``variable v : s'subtype;`` in the body of a procedure with a parameter ``signal s : view V``."""
+		parameter =    ParameterRecordViewSignalInterfaceItem(("s", ), _view("V"))
+		variable =     Variable(("v", ), SimpleSubtypeSymbol(AttributeName("subtype", SimpleName("s"))))
+		procedure =    ProcedureBody("q", parameterItems=[parameter], declaredItems=[variable])
+		architecture = Architecture("rtl", _entitySymbol("e"), [_use("work.views.all")], declaredItems=[procedure])
+
+		self.assertListEqual([], _analyze(self._package, Entity("e"), architecture))
+		self.assertIs(self._items["R"], variable.Subtype.Reference)
+
+	def test_Signature(self) -> None:
+		"""The type mark of a parameter without a subtype indication is the one of the mode view."""
+		parameters = [
+			ParameterRecordViewSignalInterfaceItem(("s", "t"), _view("V")),
+			ParameterRecordViewSignalInterfaceItem(("u", ), _view("V"), _subtypeSymbol("R"))
+		]
+		procedure = ProcedureDeclaration("q", parameterItems=parameters)
+		package =   Package("p", [_use("work.views.all")], declaredItems=[procedure])
+
+		self.assertEqual("[?, ?, R]", str(procedure.Signature))
+		self.assertListEqual([], _analyze(self._package, package))
+		self.assertEqual("[R, R, R]", str(procedure.Signature))
+		self.assertIs(self._items["V"].Subtype, procedure.Signature.ParameterTypes[0])
+
+	def test_Signature_Alias(self) -> None:
+		"""``alias a is q [R];`` selects the overload with a parameter ``signal s : view V``."""
+		withView =  ProcedureDeclaration("q", parameterItems=[ParameterRecordViewSignalInterfaceItem(("s", ), _view("V"))])
+		withArray = ProcedureDeclaration("q", parameterItems=[
+			ParameterArrayViewSignalInterfaceItem(("s", ), _view("V"), _subtypeSymbol("RV"))
+		])
+		alias =     Alias(
+			"a",
+			Symbol(SimpleName("q"), PossibleReference.SubProgram),
+			signature=SubprogramSignature([_subtypeSymbol("R")])
+		)
+		package =   Package("p", [_use("work.views.all")], declaredItems=[withView, withArray, alias])
+
+		self.assertListEqual([], _analyze(self._package, package))
+		self.assertIs(withView, alias.Name.Reference)
+
+	def test_Signature_UnresolvedModeView(self) -> None:
+		"""A signature with an unknown type mark has no type profile: it equals no other type profile."""
+		procedure = ProcedureDeclaration("q", parameterItems=[
+			ParameterRecordViewSignalInterfaceItem(("s", ), _view("W"))
+		])
+		function =  FunctionDeclaration("f", _subtypeSymbol("R"), parameterItems=[
+			ParameterRecordViewSignalInterfaceItem(("s", ), _view("W"))
+		])
+		package =  Package("p", [_use("work.views.all")], declaredItems=[procedure, function])
+		warnings = _analyze(self._package, package)
+
+		self.assertListEqual(
+			[UnresolvedModeViewWarning, UnresolvedModeViewWarning],
+			[warning.__class__ for warning in warnings]
+		)
+		self.assertEqual("[?]", str(procedure.Signature))
+		self.assertEqual("[? return R]", str(function.Signature))
+		self.assertTupleEqual((None, ), procedure.Signature.ParameterTypes)
+		self.assertTupleEqual((None, ), procedure.Signature.Copy().ParameterTypes)
+		self.assertFalse(procedure.Signature.HasSameTypeProfile(procedure.Signature))
+		self.assertFalse(function.IsResolutionFunctionOf(self._items["R"]))
+
+	def test_Signature_Kept(self) -> None:
+		"""A signature is kept, unless a type mark is the one of a mode view: it changes with the analysis."""
+		kept =    ProcedureDeclaration("q", parameterItems=[
+			ParameterRecordViewSignalInterfaceItem(("s", ), _view("V"), _subtypeSymbol("R"))
+		])
+		notKept = ProcedureDeclaration("q", parameterItems=[ParameterRecordViewSignalInterfaceItem(("s", ), _view("V"))])
+
+		self.assertIs(kept.Signature, kept.Signature)
+		self.assertIsNot(notKept.Signature, notKept.Signature)
+		self.assertEqual(notKept.Signature, notKept.Signature)
 
 
 class Reanalysis(ModeViewTestcase):

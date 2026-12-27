@@ -2053,6 +2053,14 @@ class RecordTypeElement(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityM
 		"""
 		return self._subtype
 
+	def _EffectiveSubtype(self) -> Symbol:
+		"""
+		Return the subtype of this record element, like :meth:`~pyVHDLModel.Object.Obj._EffectiveSubtype` of an object.
+
+		:returns: The subtype.
+		"""
+		return self._subtype
+
 	def DenoteBy(
 		self,
 		name:   Name,

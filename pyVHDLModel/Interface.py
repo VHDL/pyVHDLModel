@@ -898,6 +898,21 @@ class ModeViewIndicationMixin(metaclass=ExtendedType, mixin=True):
 		return self._modeViewIndication
 
 	@expects("_subtype")
+	def _SubtypeOfModeView(self) -> Nullable[Symbol]:
+		"""
+		Return the subtype of this interface signal: its subtype indication, or without one, the subtype of the mode view
+		(IEEE Std 1076-2019, 6.5.2).
+
+		:returns: The subtype, or ``None`` if there is no subtype indication, and the mode view name isn't resolved.
+		"""
+		if self._subtype is not None:
+			return self._subtype
+		elif (modeView := self._modeViewIndication._reference) is None:
+			return None
+
+		return modeView.Subtype
+
+	@expects("_subtype")
 	def _VisitSubtypeIndication(self, visitor: Visitor) -> None:
 		"""
 		Walk the subtype indication after ``of`` of this interface signal, if given, with a visitor.
@@ -1850,6 +1865,14 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		else:
 			symbol._reference = instance.MapToInstance(reference)
 
+	def _EffectiveSubtype(self) -> Nullable[Symbol]:
+		"""
+		Return the subtype of this port: its subtype indication, or without one, the subtype of the mode view.
+
+		:returns: The subtype, or ``None`` if there is no subtype indication, and the mode view name isn't resolved.
+		"""
+		return self._SubtypeOfModeView()
+
 	def DenoteBy(
 		self,
 		name:   Name,
@@ -1858,29 +1881,28 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		symbol: Symbol
 	) -> Nullable[ModelEntity]:
 		"""
-		Determine the model entity a name denoting this port denotes, as a part of a type mark: this port, if it has a
-		subtype indication.
+		Determine the model entity a name denoting this port denotes, as a part of a type mark: this port.
 
-		Without a subtype indication after ``of``, the subtype of the port, e.g. of ``p'subtype``, is the subtype of the
-		mode view, which isn't supported as a part of a type mark.
+		Without a subtype indication after ``of``, the subtype of the port, e.g. of ``p'subtype``, is the
+		subtype of the mode view (IEEE Std 1076-2019, 6.5.2).
 
 		:param name:                           The name denoting this declaration, a part of the type mark.
 		:param region:                         The declarative region containing the type mark.
 		:param place:                          The declaration containing the type mark.
 		:param symbol:                         The type mark.
-		:returns:                              This port, or ``None`` if a name can't denote it here, or it has no subtype
-		                                       indication (reported as a warning).
+		:returns:                              This port, or ``None`` if a name can't denote it here, or its subtype is the
+		                                       one of an unresolved mode view (reported as a warning).
 		:raises UnhandledCriticalWarningError: If the port is used in its own interface list, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
-		:raises UnhandledCriticalWarningError: If the port has no subtype indication, and no
-		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		:raises UnhandledCriticalWarningError: If the port has no subtype indication, the mode view name isn't resolved,
+		                                       and no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._subtype is None:
+		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._EffectiveSubtype() is None:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
-				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with a mode view without a subtype "
-				"indication, whose subtype isn't supported.",
+				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with mode view "
+				f"'{self._modeViewIndication._name!s}', which isn't resolved.",
 				symbol=symbol,
 				place=place,
 				namespaces=(region._namespace, )
@@ -2453,6 +2475,14 @@ class ParameterViewSignalInterfaceItem(
 		else:
 			symbol._reference = instance.MapToInstance(reference)
 
+	def _EffectiveSubtype(self) -> Nullable[Symbol]:
+		"""
+		Return the subtype of this parameter: its subtype indication, or without one, the subtype of the mode view.
+
+		:returns: The subtype, or ``None`` if there is no subtype indication, and the mode view name isn't resolved.
+		"""
+		return self._SubtypeOfModeView()
+
 	def DenoteBy(
 		self,
 		name:   Name,
@@ -2461,29 +2491,28 @@ class ParameterViewSignalInterfaceItem(
 		symbol: Symbol
 	) -> Nullable[ModelEntity]:
 		"""
-		Determine the model entity a name denoting this parameter denotes, as a part of a type mark: this parameter, if it
-		has a subtype indication.
+		Determine the model entity a name denoting this parameter denotes, as a part of a type mark: this parameter.
 
-		Without a subtype indication after ``of``, the subtype of the parameter, e.g. of ``s'subtype``, is the subtype of
-		the mode view, which isn't supported as a part of a type mark.
+		Without a subtype indication after ``of``, the subtype of the parameter, e.g. of ``s'subtype``, is the
+		subtype of the mode view (IEEE Std 1076-2019, 6.5.2).
 
 		:param name:                           The name denoting this declaration, a part of the type mark.
 		:param region:                         The declarative region containing the type mark.
 		:param place:                          The declaration containing the type mark.
 		:param symbol:                         The type mark.
-		:returns:                              This parameter, or ``None`` if a name can't denote it here, or it has no
-		                                       subtype indication (reported as a warning).
+		:returns:                              This parameter, or ``None`` if a name can't denote it here, or its subtype is
+		                                       the one of an unresolved mode view (reported as a warning).
 		:raises UnhandledCriticalWarningError: If the parameter is used in its own interface list, and no
 		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
-		:raises UnhandledCriticalWarningError: If the parameter has no subtype indication, and no
-		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		:raises UnhandledCriticalWarningError: If the parameter has no subtype indication, the mode view name isn't
+		                                       resolved, and no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._subtype is None:
+		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._EffectiveSubtype() is None:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
-				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with a mode view without a subtype "
-				"indication, whose subtype isn't supported.",
+				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with mode view "
+				f"'{self._modeViewIndication._name!s}', which isn't resolved.",
 				symbol=symbol,
 				place=place,
 				namespaces=(region._namespace, )

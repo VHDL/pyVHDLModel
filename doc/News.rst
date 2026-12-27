@@ -60,7 +60,8 @@ Version 0.48.0
      :exc:`~pyVHDLModel.Exception.CompileOrderCycleError` (new) for documents depending on each other, before it yields
      a document, no longer :exc:`pyTooling.Graph.CycleError`. :meth:`~pyVHDLModel.Design.Analyze` reports such a cycle
      as a critical warning: collect it with a :class:`~pyTooling.Warning.WarningCollector`, otherwise
-     :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+     :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised. So is a design unit referencing a primary unit
+     declared after it in the same document.
    * The warnings moved from :mod:`pyVHDLModel.Exception` to the new module :mod:`pyVHDLModel.Warning`, e.g.
      :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning`: import them from there. The errors stay in
      :mod:`pyVHDLModel.Exception`.
@@ -83,7 +84,9 @@ Version 0.48.0
      documents as :exc:`~pyVHDLModel.Warning.CompileOrderCycleWarning` (new, critical) and each cycle of design units
      as :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning` (new, critical); the object analysis visits the design
      units in their own order of analysis, also within a document. Design units depending on each other no longer raise
-     ``CycleError`` while linking context references.
+     ``CycleError`` while linking context references. A design unit referencing primary units declared after it in the
+     same document is reported as :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning` (new, critical): tools analyzing
+     the document in textual order fail (:ref:`STRUCT/CompileOrderGraph/DesignUnitOrder`).
    * Components had no vertex in the dependency graph, although :class:`~pyVHDLModel.DependencyGraphVertexKind` has a
      member ``Component``: a component instantiation's edge pointed to the component's entity, a blackbox's
      instantiation had none. :meth:`~pyVHDLModel.Design.LinkComponents` adds a vertex per component declaration

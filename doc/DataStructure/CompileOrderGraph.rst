@@ -148,6 +148,45 @@ analysis at all (IEEE Std 1076-2008, 13.5); GHDL reports "recursive dependency o
 different documents.
 
 
+.. _STRUCT/CompileOrderGraph/DesignUnitOrder:
+
+Order of Design Units in a Document
+***********************************
+
+The design units of a document are analyzed in textual order (IEEE Std 1076-2008, 13.1), and a design unit is analyzed
+after the primary units it references (IEEE Std 1076-2008, 13.5). The compile order graph has no edge within a document,
+so a design unit declared too early isn't visible in the graph. :meth:`~pyVHDLModel.Design.ComputeCompileOrder` reports
+it as :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`, a critical warning naming the design unit
+(:attr:`~pyVHDLModel.Warning.DesignUnitOrderWarning.DesignUnit`) and the primary units declared after it
+(:attr:`~pyVHDLModel.Warning.DesignUnitOrderWarning.PrimaryUnits`):
+
+.. code-block:: python
+
+   c = Document(Path("c.vhdl"))
+   c.AddDesignUnit(Entity("E", usePackage("P")))
+   c.AddDesignUnit(Package("P"))
+
+   orderDesign = Design("order")
+   orderDesign.LoadStdLibrary()
+   orderDesign.AddDocument(c, orderDesign.GetLibrary("lib"))
+
+   with WarningCollector() as collector:
+     orderDesign.Analyze()
+
+   for warning in collector.Warnings:
+     print(warning)
+
+   # Entity 'E' references Package 'P' declared after it in document 'c.vhdl'.
+
+* An architecture and a package body reference their entity and package.
+* A component instantiation references the package declaring the component, not the entity it's bound to.
+* A package body isn't a primary unit: the body of a generic package may follow the package's instantiation. GHDL
+  requires the body before the instantiation.
+* Design units depending on each other in a cycle are reported as a cycle only (:ref:`STRUCT/CompileOrderGraph/Cycles`).
+
+The object analysis visits the design units in their order of analysis, so the model is complete.
+
+
 .. _STRUCT/CompileOrderGraph/Example:
 
 Example

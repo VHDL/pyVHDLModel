@@ -117,14 +117,16 @@ class Obj(ModelEntity, MultipleNamedEntityMixin, DocumentedEntityMixin, CopyMixi
 		"""
 		return self._subtype
 
-	def _EffectiveSubtype(self) -> Nullable[Symbol]:
+	@readonly
+	def EffectiveSubtype(self) -> Nullable[Symbol]:
 		"""
-		Return the subtype of this object, also if it isn't given by a subtype indication.
+		Read-only property to access the effective subtype of this object (:attr:`_subtype`).
 
-		An interface signal declared with a mode view, but without a subtype indication, has the subtype of the mode view
-		(IEEE Std 1076-2019, 6.5.2).
+		It's the subtype indication (:attr:`Subtype`), if there is one. An interface signal declared with a mode view, but
+		without a subtype indication, has the subtype of the mode view (IEEE Std 1076-2019, 6.5.2), which is known, once
+		the analysis resolved the mode view name.
 
-		:returns: The subtype, or ``None`` if there is none, or it isn't resolved.
+		:returns: The subtype, or ``None`` if there is no subtype indication, and the mode view name isn't resolved.
 		"""
 		return self._subtype
 

@@ -153,7 +153,7 @@ indication is shared with signal parameters (:class:`~pyVHDLModel.Interface.Mode
 
 The subtype indication after ``of`` is the port's subtype (:data:`~pyVHDLModel.Object.Obj.Subtype`). It's required for
 an array mode view indication and optional for a record mode view indication: without, it is ``None`` and the subtype is
-the one of the mode view.
+the one of the mode view (:attr:`~pyVHDLModel.Object.Obj.EffectiveSubtype`).
 
 .. code-block:: VHDL
 

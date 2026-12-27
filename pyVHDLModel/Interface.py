@@ -1865,9 +1865,11 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		else:
 			symbol._reference = instance.MapToInstance(reference)
 
-	def _EffectiveSubtype(self) -> Nullable[Symbol]:
+	@readonly
+	def EffectiveSubtype(self) -> Nullable[Symbol]:
 		"""
-		Return the subtype of this port: its subtype indication, or without one, the subtype of the mode view.
+		Read-only property to return the subtype of this port: its subtype indication, or without one, the subtype of the
+		mode view.
 
 		:returns: The subtype, or ``None`` if there is no subtype indication, and the mode view name isn't resolved.
 		"""
@@ -1899,7 +1901,7 @@ class PortViewSignalInterfaceItem(PortSignalInterfaceItem, ModeViewIndicationMix
 		                                       and no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._EffectiveSubtype() is None:
+		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self.EffectiveSubtype is None:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
 				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with mode view "
 				f"'{self._modeViewIndication._name!s}', which isn't resolved.",
@@ -2475,9 +2477,11 @@ class ParameterViewSignalInterfaceItem(
 		else:
 			symbol._reference = instance.MapToInstance(reference)
 
-	def _EffectiveSubtype(self) -> Nullable[Symbol]:
+	@readonly
+	def EffectiveSubtype(self) -> Nullable[Symbol]:
 		"""
-		Return the subtype of this parameter: its subtype indication, or without one, the subtype of the mode view.
+		Read-only property to return the subtype of this parameter: its subtype indication, or without one, the subtype of
+		the mode view.
 
 		:returns: The subtype, or ``None`` if there is no subtype indication, and the mode view name isn't resolved.
 		"""
@@ -2509,7 +2513,7 @@ class ParameterViewSignalInterfaceItem(
 		                                       resolved, and no :class:`~pyTooling.Warning.WarningCollector` collects the
 		                                       :exc:`~pyVHDLModel.Warning.UnresolvedTypeMarkWarning`.
 		"""
-		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self._EffectiveSubtype() is None:
+		if (entity := super().DenoteBy(name, region, place, symbol)) is not None and self.EffectiveSubtype is None:
 			WarningCollector.Raise(UnresolvedTypeMarkWarning(
 				f"Prefix '{name!s}' of type mark '{symbol._name!s}' is declared with mode view "
 				f"'{self._modeViewIndication._name!s}', which isn't resolved.",
@@ -2838,6 +2842,21 @@ class SingleDeclarationMixin(metaclass=ExtendedType, mixin=True, expects=("_pare
 		          indication).
 		"""
 		return self._parent._subtype
+
+	@readonly
+	def EffectiveSubtype(self) -> Nullable[Symbol]:
+		"""
+		Read-only property to access the effective subtype of the declaration.
+
+		.. seealso::
+
+		   :attr:`Obj.EffectiveSubtype <pyVHDLModel.Object.Obj.EffectiveSubtype>`
+		      |rarr| The subtype of an object.
+
+		:returns: The declaration's subtype, or ``None`` if there is no subtype indication, and the mode view name isn't
+		          resolved.
+		"""
+		return self._parent.EffectiveSubtype
 
 	@readonly
 	def Documentation(self) -> Nullable[str]:

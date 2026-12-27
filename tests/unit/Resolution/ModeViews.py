@@ -478,6 +478,8 @@ class Subtypes(ModeViewTestcase):
 				self.assertIs(items["R"], signal.Subtype.Reference)
 				self.assertIs(AttributeKind.Subtype, signal.Subtype.Name.Kind)
 				self.assertIsNone(port.Subtype)
+				self.assertIs(items["V"].Subtype, port.EffectiveSubtype)
+				self.assertIs(items["V"].Subtype, port.SingleDeclarations[0].EffectiveSubtype)
 
 	def test_Port_Element(self) -> None:
 		"""``signal s : p.y'element;`` of a port ``p : view LV``: element ``y`` of record ``L`` is an array of ``R``."""
@@ -497,6 +499,21 @@ class Subtypes(ModeViewTestcase):
 
 		self.assertListEqual([], _analyze(self._package, Entity("e"), architecture))
 		self.assertIs(self._items["R"], variable.Subtype.Reference)
+
+	def test_EffectiveSubtype(self) -> None:
+		"""The subtype indication, if there is one; the subtype of a mode view is unknown before the analysis."""
+		portWithSubtype =    _port("V", "R")
+		portWithoutSubtype = _port("V")
+		signal =             Signal(("s", ), _subtypeSymbol("R"))
+		element =            RecordTypeElement(("e", ), _subtypeSymbol("R"))
+		alias =              Alias("a", Symbol(SimpleName("s"), PossibleReference.Signal), _subtypeSymbol("R"))
+
+		self.assertIs(portWithSubtype.Subtype, portWithSubtype.EffectiveSubtype)
+		self.assertIs(signal.Subtype, signal.EffectiveSubtype)
+		self.assertIs(element.Subtype, element.EffectiveSubtype)
+		self.assertIs(alias.Subtype, alias.EffectiveSubtype)
+		self.assertIsNone(portWithoutSubtype.EffectiveSubtype)
+		self.assertIsNone(Alias("b", Symbol(SimpleName("s"), PossibleReference.Signal)).EffectiveSubtype)
 
 	def test_Signature(self) -> None:
 		"""The type mark of a parameter without a subtype indication is the one of the mode view."""

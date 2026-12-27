@@ -32,10 +32,10 @@ Version 0.48.0
      (new). A port or a signal parameter takes the subtype indication after ``of`` (``subtypeIndication``) after
      ``modeViewIndication``; it is the object's :attr:`~pyVHDLModel.Object.Obj.Subtype` (``None`` without ``of``), so
      ``p'subtype`` of such a port denotes it. Without ``of``, ``p'subtype`` denotes the subtype of the mode view, and so
-     does the type mark in a :attr:`~pyVHDLModel.Subprogram.Subprogram.Signature` of a subprogram with such a
-     parameter. The mode view name is a field of its own (:class:`~pyVHDLModel.Interface.ModeViewIndicationMixin`,
-     new). The walks enclose the mode view name of an array mode view indication by
-     :meth:`~pyVHDLModel.Visitor.Visitor.VisitLeftParenthesis` and
+     do :attr:`~pyVHDLModel.Object.Obj.EffectiveSubtype` (new) and the type mark in a
+     :attr:`~pyVHDLModel.Subprogram.Subprogram.Signature` of a subprogram with such a parameter. The mode view name is a
+     field of its own (:class:`~pyVHDLModel.Interface.ModeViewIndicationMixin`, new). The walks enclose the mode view
+     name of an array mode view indication by :meth:`~pyVHDLModel.Visitor.Visitor.VisitLeftParenthesis` and
      :meth:`~pyVHDLModel.Visitor.Visitor.VisitRightParenthesis` and emit :meth:`~pyVHDLModel.Visitor.Visitor.VisitOf`
      before the subtype indication, the VHDL writer writes both. The analysis resolves the mode view names of ports,
      parameters and composite elements (:meth:`~pyVHDLModel.Regions.DeclarativeRegionMixin.ResolveModeView`, new):

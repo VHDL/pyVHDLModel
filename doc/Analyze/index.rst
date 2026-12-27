@@ -825,11 +825,11 @@ mode view:
      );
    end entity;
 
-A port or a parameter without a subtype indication after ``of`` has the subtype of its mode view (6.5.2):
-``Output'subtype`` denotes ``StreamingIf``, and the signature of a subprogram with a parameter
-``signal s : view InView`` is ``[StreamingIf]`` (:attr:`Subprogram.Signature
-<pyVHDLModel.Subprogram.Subprogram.Signature>`). Before the mode view name is resolved, the type mark in the signature
-is unknown (``[?]``).
+A port or a parameter without a subtype indication after ``of`` has the subtype of its mode view (6.5.2,
+:attr:`Obj.EffectiveSubtype <pyVHDLModel.Object.Obj.EffectiveSubtype>`): ``Output'subtype`` denotes ``StreamingIf``, and
+the signature of a subprogram with a parameter ``signal s : view InView`` is ``[StreamingIf]``
+(:attr:`Subprogram.Signature <pyVHDLModel.Subprogram.Subprogram.Signature>`). Before the mode view name is resolved, the
+type mark in the signature is unknown (``[?]``).
 
 A mode view name, which doesn't denote a mode view or an alias of one, is an
 :exc:`~pyVHDLModel.Warning.UnresolvedModeViewWarning`, e.g. ``Mode view 'R' doesn't denote a mode view (found:

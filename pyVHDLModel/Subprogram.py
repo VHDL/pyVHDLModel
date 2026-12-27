@@ -545,7 +545,7 @@ class Subprogram(
 			return self._signature
 
 		signature = SubprogramSignature(
-			(item._EffectiveSubtype() for item in self._parameterItems for _ in item.Identifiers),
+			(item.EffectiveSubtype for item in self._parameterItems for _ in item.Identifiers),
 			parent=self
 		)
 		if all(item._subtype is not None for item in self._parameterItems):
@@ -1104,7 +1104,7 @@ class Function(Subprogram):
 			return self._signature
 
 		signature = SubprogramSignature(
-			(item._EffectiveSubtype() for item in self._parameterItems for _ in item.Identifiers),
+			(item.EffectiveSubtype for item in self._parameterItems for _ in item.Identifiers),
 			self._returnType,
 			parent=self
 		)

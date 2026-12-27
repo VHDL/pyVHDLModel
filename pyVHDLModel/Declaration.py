@@ -636,9 +636,15 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		"""
 		return self._subtype
 
-	def _EffectiveSubtype(self) -> Nullable[SubtypeSymbol]:
+	@readonly
+	def EffectiveSubtype(self) -> Nullable[SubtypeSymbol]:
 		"""
-		Return the subtype of this alias, like :meth:`~pyVHDLModel.Object.Obj._EffectiveSubtype` of an object.
+		Read-only property to access the subtype of this alias: its subtype indication (:attr:`_subtype`).
+
+		.. seealso::
+
+		   :attr:`Obj.EffectiveSubtype <pyVHDLModel.Object.Obj.EffectiveSubtype>`
+		      |rarr| The subtype of an object, also if it isn't given by a subtype indication.
 
 		:returns: The subtype, or ``None`` if not set.
 		"""

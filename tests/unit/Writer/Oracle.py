@@ -35,7 +35,7 @@ Each expression becomes the value of a constant declaration in a package. Skippe
 """
 from pathlib                     import Path
 from textwrap                    import dedent
-from typing                      import Iterable
+from typing                      import Iterable, Optional as Nullable
 from unittest                    import skipIf
 
 from pyTooling.Testing           import Testcase
@@ -81,7 +81,8 @@ from pyVHDLModel.Interface       import GenericConstantInterfaceItem, GenericTyp
                                         ParameterArrayViewSignalInterfaceItem, ParameterFileInterfaceItem, \
                                         ModeViewDeclaration, SimpleModeViewElement, RecordModeViewElement, \
                                         ArrayModeViewElement, GenericProcedureInterfaceItem, \
-                                        GenericFunctionInterfaceItem
+                                        GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
+                                        InterfacePackageGenericMap
 from pyVHDLModel.Name            import SimpleName, ParenthesisName, AttributeName, SelectedName, AllName, OpenName
 from pyVHDLModel.Object          import Constant, DeferredConstant, Variable, SharedVariable, Signal, File
 from pyVHDLModel.Sequential      import IndexedChoice, RangedChoice, SequentialProcedureCall, \
@@ -500,6 +501,39 @@ class GHDLOracleDeclarations(Testcase):
 				result = _analyze(source)
 
 				self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
+
+	def test_GenericPackages(self) -> None:
+		"""Not checked: ``generic map (default)`` (IEEE Std 1076-2008, 6.5.5), which GHDL's parser doesn't accept."""
+		def genericPackage(
+			identifier:   str,
+			genericMap:   InterfacePackageGenericMap,
+			associations: Nullable[list[GenericAssociationItem]] = None
+		) -> GenericPackageInterfaceItem:
+			return GenericPackageInterfaceItem(
+				identifier,
+				genericPackage=PackageReferenceSymbol(SelectedName("gp", SimpleName("work"))),
+				genericMap=genericMap,
+				genericAssociationItems=associations
+			)
+
+		package = Package("top", genericItems=[
+			genericPackage("p1", InterfacePackageGenericMap.Box),
+			genericPackage("p2", InterfacePackageGenericMap.Associations, [
+				GenericAssociationItem(SimpleName("N"), IntegerLiteral(1)),
+				GenericAssociationItem(SimpleName("M"), IntegerLiteral(2))
+			])
+		])
+		source =  dedent("""\
+			package gp is
+				generic (N : natural := 4; M : natural := 5);
+				constant C : natural := N + M;
+			end package;
+
+			""") + VHDLWriter().Format(package)
+
+		result = _analyze(source)
+
+		self.assertEqual(0, result.returncode, msg=source + result.stdout + result.stderr)
 
 	def test_Parameters(self) -> None:
 		writer =     VHDLWriter()

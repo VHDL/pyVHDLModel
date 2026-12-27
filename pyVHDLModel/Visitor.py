@@ -112,7 +112,8 @@ if TYPE_CHECKING:
 	                                      ParameterSimpleSignalInterfaceItem, ParameterViewSignalInterfaceItem, \
 	                                      ParameterRecordViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
 	                                      ParameterFileInterfaceItem, GenericProcedureInterfaceItem, \
-	                                      GenericFunctionInterfaceItem, GenericSubprogramInterfaceItemMixin
+	                                      GenericFunctionInterfaceItem, GenericPackageInterfaceItem, \
+	                                      GenericSubprogramInterfaceItemMixin
 	from pyVHDLModel.Instantiation import ProcedureInstantiation, FunctionInstantiation, PackageInstantiation
 	from pyVHDLModel.Name          import SimpleName, ParenthesisName, IndexedName, SlicedName, SelectedName, \
 	                                      AttributeName, AllName, OpenName, DesignRootPathName, LibraryRootPathName, \
@@ -1625,6 +1626,29 @@ class Visitor(metaclass=ExtendedType, slots=True):
 		Depart from a generic type.
 
 		:param item: The generic type.
+		"""
+
+	def VisitGenericPackageInterfaceItem(self, item: GenericPackageInterfaceItem) -> None:
+		"""
+		Visit a generic package, before its uninstantiated package.
+
+		:param item: The generic package.
+		"""
+
+	def VisitInterfacePackageGenericMap(self, item: GenericPackageInterfaceItem) -> None:
+		"""
+		Visit the generic map aspect of a generic package, which is a box (``<>``) or ``default``.
+
+		A list of generic associations is visited by :meth:`VisitGenericMapAspect`.
+
+		:param item: The generic package.
+		"""
+
+	def DepartGenericPackageInterfaceItem(self, item: GenericPackageInterfaceItem) -> None:
+		"""
+		Depart from a generic package, after its generic map aspect.
+
+		:param item: The generic package.
 		"""
 
 	def VisitPortSimpleSignalInterfaceItem(self, item: PortSimpleSignalInterfaceItem) -> None:

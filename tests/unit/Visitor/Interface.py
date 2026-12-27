@@ -29,20 +29,22 @@
 # ==================================================================================================================== #
 #
 """Tests for the walk of interface items, components and mode views (:mod:`pyVHDLModel.Visitor`)."""
-from pyTooling.Testing      import Testcase
+from pyTooling.Testing       import Testcase
 
-from pyVHDLModel.Base       import Mode
-from pyVHDLModel.DesignUnit import Component
-from pyVHDLModel.Expression import IntegerLiteral
-from pyVHDLModel.Interface  import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
-                                   PortSimpleSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
-                                   PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
-                                   ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
-                                   RecordModeViewElement, ArrayModeViewElement
-from pyVHDLModel.Name       import SimpleName
-from pyVHDLModel.Symbol     import SimpleSubtypeSymbol, ModeViewSymbol
+from pyVHDLModel.Association import GenericAssociationItem
+from pyVHDLModel.Base        import Mode
+from pyVHDLModel.DesignUnit  import Component
+from pyVHDLModel.Expression  import IntegerLiteral
+from pyVHDLModel.Interface   import GenericConstantInterfaceItem, GenericTypeInterfaceItem, \
+                                    GenericPackageInterfaceItem, InterfacePackageGenericMap, \
+                                    PortSimpleSignalInterfaceItem, PortRecordViewSignalInterfaceItem, \
+                                    PortArrayViewSignalInterfaceItem, ParameterArrayViewSignalInterfaceItem, \
+                                    ParameterFileInterfaceItem, ModeViewDeclaration, SimpleModeViewElement, \
+                                    RecordModeViewElement, ArrayModeViewElement
+from pyVHDLModel.Name        import SimpleName
+from pyVHDLModel.Symbol      import SimpleSubtypeSymbol, ModeViewSymbol, PackageReferenceSymbol
 
-from tests.unit.Visitor     import FullRecorder
+from tests.unit.Visitor      import FullRecorder
 
 
 if __name__ == "__main__":  # pragma: no cover
@@ -81,6 +83,56 @@ class InterfaceItems(Testcase):
 		self.assertEqual([
 			("VisitGenericTypeInterfaceItem",  item),
 			("DepartGenericTypeInterfaceItem", item),
+		], recorder.Events)
+
+	def test_GenericPackage(self) -> None:
+		for genericMap in (InterfacePackageGenericMap.Box, InterfacePackageGenericMap.Default):
+			with self.subTest(genericMap=genericMap.name):
+				package =  PackageReferenceSymbol(SimpleName("gp"))
+				item =     GenericPackageInterfaceItem("p", genericPackage=package, genericMap=genericMap)
+				recorder = FullRecorder()
+
+				item.Visit(recorder)
+
+				self.assertEqual([
+					("VisitGenericPackageInterfaceItem",  item),
+					("VisitSymbol",                       package),
+					("VisitSimpleName",                   package.Name),
+					("DepartSimpleName",                  package.Name),
+					("DepartSymbol",                      package),
+					("VisitInterfacePackageGenericMap",   item),
+					("DepartGenericPackageInterfaceItem", item),
+				], recorder.Events)
+
+	def test_GenericPackage_Associations(self) -> None:
+		package =     PackageReferenceSymbol(SimpleName("gp"))
+		association = GenericAssociationItem(None, IntegerLiteral(1))
+		item =        GenericPackageInterfaceItem(
+			"p",
+			genericPackage=package,
+			genericMap=InterfacePackageGenericMap.Associations,
+			genericAssociationItems=[association]
+		)
+		recorder =    FullRecorder()
+
+		item.Visit(recorder)
+
+		events = [name for name, _ in recorder.Events]
+		self.assertNotIn("VisitInterfacePackageGenericMap", events)
+		self.assertLess(events.index("DepartSymbol"), events.index("VisitGenericMapAspect"))
+		self.assertEqual(("DepartGenericMapAspect", item), recorder.Events[-2])
+		self.assertEqual(("DepartGenericPackageInterfaceItem", item), recorder.Events[-1])
+
+	def test_GenericPackage_WithoutPackageReference(self) -> None:
+		item =     GenericPackageInterfaceItem("p")
+		recorder = FullRecorder()
+
+		item.Visit(recorder)
+
+		self.assertEqual([
+			("VisitGenericPackageInterfaceItem",  item),
+			("VisitInterfacePackageGenericMap",   item),
+			("DepartGenericPackageInterfaceItem", item),
 		], recorder.Events)
 
 	def test_PortView(self) -> None:

@@ -594,8 +594,12 @@ other in a cycle are one component.
 * Each cycle of design units, e.g. package ``U`` using ``V``, which uses ``U``, is reported as
   :exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning`. The object analysis visits the design units of a cycle in the
   order of their documents.
+* Each design unit referencing primary units declared after it in the same document, e.g. an entity using a package
+  declared below the entity, is reported as :exc:`~pyVHDLModel.Warning.DesignUnitOrderWarning`: the order of analysis
+  is right, but a tool analyzing the document in textual order (IEEE Std 1076-2008, 13.1) fails
+  (:ref:`STRUCT/CompileOrderGraph/DesignUnitOrder`).
 
-Both are critical warnings: without a :class:`~pyTooling.Warning.WarningCollector`, the first one raises an
+These are critical warnings: without a :class:`~pyTooling.Warning.WarningCollector`, the first one raises an
 :exc:`~pyTooling.Warning.UnhandledCriticalWarningError`, and the analysis stops after the dependency analysis, as for
 the other critical warnings of the analysis. The graphs and the orders are complete then.
 

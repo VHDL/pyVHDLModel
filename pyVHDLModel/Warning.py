@@ -53,7 +53,7 @@ if TYPE_CHECKING:  # pragma: no cover
 	from pyVHDLModel.Association   import GenericAssociationItem
 	from pyVHDLModel.Base          import ModelEntity
 	from pyVHDLModel.Concurrent    import ComponentInstantiation
-	from pyVHDLModel.DesignUnit    import Component as _Component, DesignUnit as _DesignUnit
+	from pyVHDLModel.DesignUnit    import Component as _Component, DesignUnit as _DesignUnit, PrimaryUnit as _PrimaryUnit
 	from pyVHDLModel.Instantiation import PackageInstantiation as _PackageInstantiation
 	from pyVHDLModel.Namespace     import Namespace as _Namespace, Import as _Import
 	from pyVHDLModel.Object        import DeferredConstant as _DeferredConstant
@@ -670,6 +670,61 @@ class DesignUnitCycleWarning(VHDLModelCriticalWarning):
 		:returns: A tuple containing the design units, in the order of their documents.
 		"""
 		return self._designUnits
+
+
+@export
+class DesignUnitOrderWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when a design unit references primary units declared after it in the same document.
+
+	The design units of a document are analyzed in textual order (IEEE Std 1076-2008, 13.1), and a primary unit is
+	analyzed before the design units referencing it (IEEE Std 1076-2008, 13.5): a tool analyzing the document as it is
+	written fails, e.g. ``ghdl -a``. The analysis reports it once per design unit
+	(:meth:`Design.ComputeCompileOrder <pyVHDLModel.Design.ComputeCompileOrder>`), e.g. for an entity using a package
+	declared below the entity. The object analysis visits the design units in their order of analysis, so the model is
+	complete.
+
+	Design units depending on each other in a cycle are reported as
+	:exc:`~pyVHDLModel.Warning.DesignUnitCycleWarning` instead.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_designUnit:   _DesignUnit               #: The design unit declared too early.
+	_primaryUnits: tuple[_PrimaryUnit, ...]  #: The referenced primary units declared after the design unit.
+
+	def __init__(self, message: str, /, *, designUnit: _DesignUnit, primaryUnits: tuple[_PrimaryUnit, ...]) -> None:
+		"""
+		Initializes the warning with the design unit and the primary units declared after it.
+
+		:param message:      The warning's message.
+		:param designUnit:   The design unit declared too early.
+		:param primaryUnits: The referenced primary units declared after the design unit, in the order of the document.
+		"""
+		super().__init__(message)
+		self._designUnit =   designUnit
+		self._primaryUnits = primaryUnits
+
+	@readonly
+	def DesignUnit(self) -> _DesignUnit:
+		"""
+		Read-only property to access the design unit declared too early (:attr:`_designUnit`).
+
+		:returns: The design unit.
+		"""
+		return self._designUnit
+
+	@readonly
+	def PrimaryUnits(self) -> tuple[_PrimaryUnit, ...]:
+		"""
+		Read-only property to access the primary units declared after the design unit (:attr:`_primaryUnits`).
+
+		:returns: A tuple containing the primary units, in the order of the document.
+		"""
+		return self._primaryUnits
 
 
 @export

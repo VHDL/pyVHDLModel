@@ -225,12 +225,12 @@ class Vertices(Testcase):
 		design =    _design(
 			_document(
 				"pkg.vhdl",
+				Package("gpkg", genericItems=[generic], declaredItems=[component]),
 				PackageInstantiation(
 					"ipkg",
 					PackageReferenceSymbol(SelectedName("gpkg", SimpleName("work"))),
 					genericAssociationItems=[GenericAssociationItem(SimpleName("W"), IntegerLiteral(8))]
-				),
-				Package("gpkg", genericItems=[generic], declaredItems=[component])
+				)
 			),
 			_adder()
 		)
@@ -246,12 +246,12 @@ class Vertices(Testcase):
 		design =    _design(
 			_document(
 				"pkg.vhdl",
+				Package("gpkg", genericItems=[GenericTypeInterfaceItem("T")], declaredItems=[component]),
 				PackageInstantiation(
 					"ipkg",
 					PackageReferenceSymbol(SelectedName("gpkg", SimpleName("work"))),
 					genericAssociationItems=[GenericAssociationItem(SimpleName("T"), _subtypeSymbol("bit"))]
-				),
-				Package("gpkg", genericItems=[GenericTypeInterfaceItem("T")], declaredItems=[component])
+				)
 			),
 			_adder()
 		)

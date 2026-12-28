@@ -663,6 +663,54 @@ class ReviewFindings(Testcase):
 		self.assertNotIsInstance(warnings[0], UnresolvedTypeMarkWarning)
 		self.assertEqual("Name 'nothere' not found in: q.", str(warnings[0]))
 
+	def _aliasWarnings(self, *identifiers: str) -> list[str]:
+		"""
+		Analyze an alias of a selected name in an architecture; return the collected warnings' messages.
+
+		.. code-block:: VHDL
+
+		   package p is
+		     type R is record v : integer; end record;
+		     type B is record w : R; end record;
+		   end package;
+
+		   use work.p.all;
+		   entity e is port (bus1 : in B); end entity;
+		   architecture rtl of e is
+		     alias A is <name>;
+		   begin
+		   end architecture;
+		"""
+		package = Package("p", declaredItems=[
+			RecordType("R", [RecordTypeElement(("v", ), _subtypeSymbol("integer"))]),
+			RecordType("B", [RecordTypeElement(("w", ), _subtypeSymbol("R"))])
+		])
+		port =         PortSimpleSignalInterfaceItem(("bus1", ), Mode.In, _subtypeSymbol("B"))
+		entity =       Entity("e", [_use("work.p.all")], portItems=[port])
+		alias =        Alias("A", SimpleObjectOrFunctionCallSymbol(_selectedSubtypeSymbol(*identifiers).Name))
+		architecture = Architecture("rtl", _entitySymbol("e"), declaredItems=[alias])
+		warnings =     _resolve(_design(package, entity, architecture, analyze=False))
+		self.assertIsNone(alias.Name.Reference)
+
+		return [str(warning) for warning in warnings]
+
+	def test_AliasName_RecordElement(self) -> None:
+		"""``alias A is bus1.w.v;``, ``alias A is e.bus1.w;``: an element of an object isn't resolved, nor reported."""
+		self.assertListEqual([], self._aliasWarnings("bus1", "w"))
+		self.assertListEqual([], self._aliasWarnings("bus1", "w", "v"))
+		self.assertListEqual([], self._aliasWarnings("e", "bus1", "w"))
+
+	def test_AliasName_UnknownPrefix(self) -> None:
+		"""``alias A is nolib.pkg.c;``, ``alias A is work.nopkg.c;``: neither a library, nor an object."""
+		self.assertListEqual(
+			["Prefix 'nolib.pkg' of name 'nolib.pkg.c' isn't a visible package or an enclosing region."],
+			self._aliasWarnings("nolib", "pkg", "c")
+		)
+		self.assertListEqual(
+			["Prefix 'work.nopkg' of name 'work.nopkg.c' isn't a visible package or an enclosing region."],
+			self._aliasWarnings("work", "nopkg", "c")
+		)
+
 	def test_PackageAndBody_SearchedOnce(self) -> None:
 		"""A package body and its package share a name; the message names it once."""
 		constant = _constant("c", "U")

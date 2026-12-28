@@ -19,6 +19,14 @@ Version 0.49.0
 
 .. topic:: :gh:`v0.49.0 - unreleased <VHDL/pyVHDLModel/releases/v0.49.0>`
 
+   .. rubric:: Bug Fixes
+
+   * The analysis resolves a mode view name with several ``'converse`` attributes, e.g. ``V'converse'converse``, in
+     ports, parameters, elements of mode views and aliases (VHDL-2019). It reported the mode view as unresolved.
+   * An alias of an element of an object, e.g. ``alias valid is axiBus.writeAddress.valid;``, isn't reported by an
+     :exc:`~pyVHDLModel.Warning.UnresolvedNameWarning` any more. The name was taken for an expanded name
+     ``library.package.item``.
+
    .. rubric:: Documentation
 
    * The documentation is built with pyTooling.Sphinx 1.4 and its common style.

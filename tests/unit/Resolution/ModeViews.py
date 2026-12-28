@@ -236,6 +236,33 @@ class Ports(ModeViewTestcase):
 		self.assertEqual(self._items["V"], symbol.ModeView)
 		self.assertListEqual([Mode.Out, Mode.In], [element.Mode for element in symbol.ModeView.Elements])
 
+	def test_ConverseOfConverse(self) -> None:
+		"""``p : view V'converse'converse``: a converse two levels below ``V``, equal to ``V``."""
+		symbol = self._resolvePort(_port("V'converse'converse"))
+
+		self.assertConverse(self._items["V"], 2, symbol.ModeView)
+		self.assertEqual(self._items["V"], symbol.ModeView)
+		self.assertIs(AttributeKind.ModeView, symbol.Name.Kind)
+		self.assertIs(AttributeKind.ModeView, symbol.Name.Prefix.Kind)
+
+	def test_ConverseOfConverseOfConverse(self) -> None:
+		"""``p : view V'converse'converse'converse``: equal to ``V'converse``."""
+		symbol = self._resolvePort(_port("V'converse'converse'converse"))
+
+		self.assertConverse(self._items["V"], 3, symbol.ModeView)
+		self.assertEqual(self._items["V"].Converse(), symbol.ModeView)
+
+	def test_AliasOfConverseOfConverse(self) -> None:
+		"""``p : view X`` with ``alias X is V'converse'converse;``"""
+		alias = _alias("X", "V'converse'converse")
+		self._package.AddDeclaredItem(alias)
+		symbol = self._resolvePort(_port("X"))
+
+		self.assertIs(alias.Name.Reference, symbol.ModeView)
+		self.assertConverse(self._items["V"], 2, symbol.ModeView)
+		self.assertIs(AttributeKind.ModeView, alias.Name.Name.Kind)
+		self.assertIs(AttributeKind.ModeView, alias.Name.Name.Prefix.Kind)
+
 	def test_AliasOfConverseOfAliasOfConverse(self) -> None:
 		"""``p : view D`` with ``alias D is A'converse;``: the converse, which the alias references."""
 		symbol = self._resolvePort(_port("D"))
@@ -387,6 +414,16 @@ class Diagnostics(Testcase):
 		self.assertEqual(1, len(warnings))
 		self.assertIsInstance(warnings[0], UnresolvedModeViewWarning)
 		self.assertEqual("Mode view 'V'base' isn't a mode view name or its attribute 'converse.", str(warnings[0]))
+
+	def test_OtherAttribute_Converse(self) -> None:
+		"""``p : view V'base'converse``: the prefix of ``'converse`` is another attribute name."""
+		name =     AttributeName("converse", AttributeName("base", SimpleName("V")))
+		warnings = self._warnings(PortRecordViewSignalInterfaceItem(("p", ), ModeViewSymbol(name)))
+
+		self.assertEqual(1, len(warnings))
+		self.assertEqual(
+			"Mode view 'V'base'converse' isn't a mode view name or its attribute 'converse.", str(warnings[0])
+		)
 
 	def test_AliasOfConverse_NotAModeView(self) -> None:
 		"""``alias X is R'converse;``: the prefix of ``'converse`` isn't a mode view."""

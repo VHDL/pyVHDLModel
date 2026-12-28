@@ -712,13 +712,13 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 		(:attr:`IsOverloadable`). The name of an implicitly declared operation (:attr:`_IMPLICIT_OPERATIONS`, an operator
 		symbol) isn't looked up, as the analysis indexes these after the type marks are resolved
 		(:meth:`~pyVHDLModel.Design.IndexImplicitOperations`). The name of an alias with a signature is resolved after them
-		(:meth:`ResolveSignature`).
+		(:meth:`ResolveSignature`). A name selecting an element of an object, e.g. ``port.record.element``, isn't resolved.
 
 		The name of an alias of the converse of a mode view ``V'converse`` (VHDL-2019, IEEE Std 1076-2019, 16.2.8) is
 		resolved to a new converse of the mode view its prefix denotes, aliases followed (:meth:`ModeViewMixin.Converse
 		<pyVHDLModel.Interface.ModeViewMixin.Converse>`): one level below a mode view declaration, or one level below a
-		converse, e.g. two levels for the converse of an alias of ``V'converse``, which equals ``V``. The attribute name's
-		kind becomes :attr:`~pyVHDLModel.Name.AttributeKind.ModeView`.
+		converse, e.g. two levels for the converse of an alias of ``V'converse``, which equals ``V``, and for
+		``V'converse'converse``. The attribute names' kind becomes :attr:`~pyVHDLModel.Name.AttributeKind.ModeView`.
 
 		:param designUnit:                     The design unit containing this declaration.
 		:param region:                         The declarative region declaring this declaration.
@@ -741,8 +741,15 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 			name = self._name._name
 			if isinstance(name, AttributeName) and name._predefinedAttribute is PredefinedAttribute.Converse:
 				self._name._reference = None
-				name._kind =            None
-				if not isinstance(prefix := name._prefix, (SimpleName, SelectedName)):
+				name.ResetKinds()
+				converseNames = [name]
+				while (
+					isinstance(prefix := converseNames[-1]._prefix, AttributeName)
+					and prefix._predefinedAttribute is PredefinedAttribute.Converse
+				):
+					converseNames.append(prefix)
+
+				if not isinstance(prefix, (SimpleName, SelectedName)):
 					WarningCollector.Raise(UnresolvedNameWarning(
 						f"Prefix '{prefix!s}' of name '{name!s}' of alias '{self._identifier}' isn't a simple name or a "
 						"selected name.",
@@ -768,16 +775,48 @@ class Alias(ModelEntity, NamedEntityMixin, DocumentedEntityMixin, CopyMixin):
 					))
 					return
 
-				name._kind =            AttributeKind.ModeView
-				self._name._reference = modeView.Converse()
+				for converseName in converseNames:
+					converseName._kind = AttributeKind.ModeView
+					modeView =           modeView.Converse()
+
+				self._name._reference = modeView
 				return
 
 			isImplicit = name._normalizedIdentifier in self._IMPLICIT_OPERATIONS or name.IsOperatorSymbol
 			if (isinstance(name, SimpleName) or name.IsExpandedName) and not isImplicit:
 				self._name._reference = None
+				if name.IsExpandedName and self._SelectsElement(name, designUnit, region):
+					return
+
 				aliased =               region.LookupName(self, self._name, name, UnresolvedNameWarning)
 				if len(aliased) > 0 and not aliased[0].IsOverloadable:
 					self._name._reference = aliased[0]
+
+	def _SelectsElement(self, name: SelectedName, designUnit: DesignUnit, region: DeclarativeRegionMixin) -> bool:
+		"""
+		Check if a name ``a.b.c`` selects an element of an object and isn't an expanded name ``lib.pkg.item``.
+
+		:param name:       The aliased name.
+		:param designUnit: The design unit containing this alias.
+		:param region:     The declarative region declaring this alias.
+		:returns:          ``True``, if its first identifier isn't the name of a visible library, but denotes a visible
+		                   declaration or an enclosing region.
+		"""
+		normalizedIdentifier = name._prefix._prefix._normalizedIdentifier
+		if designUnit.IsLibraryVisible(normalizedIdentifier):
+			return False
+
+		namespace = region._namespace
+		if len(namespace.Lookup(normalizedIdentifier, self)._declarations) > 0:
+			return True
+
+		while namespace is not None:
+			if namespace._name is not None and namespace._name.lower() == normalizedIdentifier:
+				return True
+
+			namespace = namespace._parentNamespace
+
+		return False
 
 	def ResolveSignature(self, region: DeclarativeRegionMixin) -> None:
 		"""

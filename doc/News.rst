@@ -12,6 +12,18 @@ See :gh:`pyVHDLModel Release Pages <VHDL/pyVHDLModel/releases>` for detail relea
 ****
 
 
+.. _NEWS/v0.49.0:
+
+Version 0.49.0
+==============
+
+.. topic:: :gh:`v0.49.0 - unreleased <VHDL/pyVHDLModel/releases/v0.49.0>`
+
+   .. rubric:: Documentation
+
+   * The documentation is built with pyTooling.Sphinx 1.4 and its common style.
+
+
 .. _NEWS/v0.48.0:
 
 Version 0.48.0

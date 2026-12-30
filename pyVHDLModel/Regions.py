@@ -2242,14 +2242,15 @@ class DeclarativeRegionMixin(
 		1. Clear the symbol's reference.
 		2. An attribute name ``V'converse`` (IEEE Std 1076-2019, 16.2.8) denotes the converse of the mode view its prefix
 		   denotes: the attribute name's kind becomes :attr:`~pyVHDLModel.Name.AttributeKind.ModeView`, its prefix is looked
-		   up.
+		   up. The prefix can be such an attribute name itself, e.g. ``V'converse'converse``.
 		3. Look up the simple name or selected name, e.g. ``work.pkg.V`` (:meth:`LookupName`).
 		4. An alias is replaced by what its name references, until it is no alias: the mode view of ``alias A is V;``, the
 		   converse of a mode view (:class:`~pyVHDLModel.Interface.ConverseModeView`) of ``alias A is V'converse;``
 		   (:meth:`Alias.ResolveReferences <pyVHDLModel.Declaration.Alias.ResolveReferences>`), or another alias.
 		5. If it is a mode view (:class:`~pyVHDLModel.Interface.ModeViewMixin`), a mode view declaration or a converse of a
 		   mode view, it becomes the symbol's reference; for ``'converse``, a new converse of it
-		   (:meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`) does.
+		   (:meth:`ModeViewMixin.Converse <pyVHDLModel.Interface.ModeViewMixin.Converse>`) does, one level per
+		   ``'converse``.
 
 		:param place:                          The declaration containing the mode view name, e.g. a port.
 		:param symbol:                         The mode view name.
@@ -2265,20 +2266,20 @@ class DeclarativeRegionMixin(
 
 		symbol._reference = None
 		name =              symbol._name
-		isConverse =        False
-		if isinstance(name, AttributeName):
+		converseCount =     0
+		while isinstance(name, AttributeName):
 			if name._predefinedAttribute is not PredefinedAttribute.Converse:
 				WarningCollector.Raise(UnresolvedModeViewWarning(
-					f"Mode view '{name!s}' isn't a mode view name or its attribute 'converse.",
+					f"Mode view '{symbol._name!s}' isn't a mode view name or its attribute 'converse.",
 					symbol=symbol,
 					place=place,
 					namespaces=(self._namespace, )
 				))
 				return
 
-			name._kind = AttributeKind.ModeView
-			isConverse = True
-			name =       name._prefix
+			name._kind =     AttributeKind.ModeView
+			converseCount += 1
+			name =           name._prefix
 
 		if not isinstance(name, (SimpleName, SelectedName)):
 			WarningCollector.Raise(UnresolvedModeViewWarning(
@@ -2313,7 +2314,10 @@ class DeclarativeRegionMixin(
 			))
 			return
 
-		symbol._reference = declaration.Converse() if isConverse else declaration
+		for _ in range(converseCount):
+			declaration = declaration.Converse()
+
+		symbol._reference = declaration
 
 	def _ConnectParentNamespace(self, parent: ModelEntity) -> None:
 		"""

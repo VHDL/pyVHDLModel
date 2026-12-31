@@ -39,27 +39,28 @@ message in english, each warning object contains one or multiple references to t
    :mod:`pyVHDLModel.Exception`
       |rarr| The errors raised by pyVHDLModel.
 """
-from __future__                   import annotations
+from __future__                        import annotations
 
-from typing                       import TYPE_CHECKING, ClassVar, Optional as Nullable
+from typing                            import TYPE_CHECKING, ClassVar, Optional as Nullable
 
-from pyTooling.Decorators         import export, readonly
-from pyTooling.Warning            import Warning, CriticalWarning
+from pyTooling.Decorators              import export, readonly
+from pyTooling.Warning                 import Warning, CriticalWarning
 
-from pyVHDLModel.Symbol           import Symbol
+from pyVHDLModel.Symbol                import Symbol
 
 if TYPE_CHECKING:  # pragma: no cover
-	from pyVHDLModel                import Document, Library
-	from pyVHDLModel.Analysis.Paths import PathAssignment
-	from pyVHDLModel.Association    import GenericAssociationItem
-	from pyVHDLModel.Base           import ModelEntity
-	from pyVHDLModel.Concurrent     import ComponentInstantiation, ProcessStatement
-	from pyVHDLModel.DesignUnit     import Architecture, Component as _Component, DesignUnit as _DesignUnit, \
-	                                        PrimaryUnit as _PrimaryUnit
-	from pyVHDLModel.Instantiation  import PackageInstantiation as _PackageInstantiation
-	from pyVHDLModel.Namespace      import Namespace as _Namespace, Import as _Import
-	from pyVHDLModel.Object         import DeferredConstant as _DeferredConstant
-	from pyVHDLModel.Sequential     import LoopControlStatement, SequentialStatement
+	from pyVHDLModel                     import Document, Library
+	from pyVHDLModel.Analysis.Attributes import AttributeValue
+	from pyVHDLModel.Analysis.Paths      import PathAssignment
+	from pyVHDLModel.Association         import GenericAssociationItem
+	from pyVHDLModel.Base                import ModelEntity
+	from pyVHDLModel.Concurrent          import ComponentInstantiation, ProcessStatement
+	from pyVHDLModel.DesignUnit          import Architecture, Component as _Component, DesignUnit as _DesignUnit, \
+	                                             PrimaryUnit as _PrimaryUnit
+	from pyVHDLModel.Instantiation       import PackageInstantiation as _PackageInstantiation
+	from pyVHDLModel.Namespace           import Namespace as _Namespace, Import as _Import
+	from pyVHDLModel.Object              import DeferredConstant as _DeferredConstant
+	from pyVHDLModel.Sequential          import LoopControlStatement, SequentialStatement
 
 
 _Symbol = Symbol  # A field annotation of class Symbol, where the class has a property 'Symbol'.
@@ -829,6 +830,7 @@ class StateMachineWarning(VHDLModelCriticalWarning):
 
 	.. seealso::
 
+	   * :class:`State machine not found warning <pyVHDLModel.Warning.StateMachineNotFoundWarning>`
 	   * :class:`Not a state value warning <pyVHDLModel.Warning.NotAStateValueWarning>`
 	   * :class:`Unsupported state machine warning <pyVHDLModel.Warning.UnsupportedStateMachineWarning>`
 	"""
@@ -853,6 +855,40 @@ class StateMachineWarning(VHDLModelCriticalWarning):
 		:returns: The architecture.
 		"""
 		return self._architecture
+
+
+@export
+class StateMachineNotFoundWarning(StateMachineWarning):
+	"""
+	Raised when an attribute marks a signal as a state register, but no state machine is found for the signal.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_marker: AttributeValue  #: The attribute value marking the signal.
+
+	def __init__(self, message: str, /, *, marker: AttributeValue, architecture: Architecture) -> None:
+		"""
+		Initializes the warning with the attribute value marking the signal.
+
+		:param message:      The warning's message.
+		:param marker:       The attribute value marking the signal.
+		:param architecture: The architecture searched for the state machine.
+		"""
+		super().__init__(message, architecture=architecture)
+		self._marker = marker
+
+	@readonly
+	def Marker(self) -> AttributeValue:
+		"""
+		Read-only property to access the attribute value marking the signal (:attr:`_marker`).
+
+		:returns: The attribute value.
+		"""
+		return self._marker
 
 
 @export

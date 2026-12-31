@@ -5,7 +5,7 @@ State Machines
 
 :class:`~pyVHDLModel.Analysis.StateMachines.VHDLStateMachineExtractor` finds state machines in the processes of an
 architecture. Each result is a :class:`~pyVHDLModel.Analysis.StateMachineModel.VHDLStateMachine`: a
-:class:`pyTooling.StateMachine.StateMachine` with states and transitions, and with the state register, the
+:class:`pyTooling.StateMachine.StateMachine` with states, transitions and actions, and with the state register, the
 clock and the reset. So all features of :mod:`pyTooling.StateMachine` can be used, e.g. finding unreachable states.
 
 Names, conditions and values are kept as written in the VHDL source file. The extraction reads the language model. It
@@ -93,52 +93,65 @@ The transitions of this state machine:
 
 .. list-table::
    :header-rows: 1
-   :widths: 20 20 45 15
+   :widths: 15 15 35 20 15
 
    * - Source
      - Destination
      - Condition
+     - Mealy actions
      - Implicit
    * - ``idle``
      - ``transfer``
      - ``start = '1'``
+     -
      - no
    * - ``idle``
      - ``idle``
      - ``start /= '1'``
+     -
      - yes
    * - ``transfer``
      - ``wait_ack``
      - always
+     -
      - no
    * - ``wait_ack``
      - ``done``
      - ``ack = '1' and last = '1'``
+     - ``irq <= '1'``
      - no
    * - ``wait_ack``
      - ``transfer``
      - ``ack = '1' and last /= '1'``
+     -
      - no
    * - ``wait_ack``
      - ``wait_ack``
      - ``ack /= '1'``
+     -
      - yes
    * - ``done``
      - ``idle``
      - always
+     -
      - no
 
 An implicit transition keeps the state, because no other state is assigned. The next diagram shows the state machine
-without them:
+without them, and with the Moore actions in the states:
 
 .. mermaid::
 
    stateDiagram-v2
      direction LR
+     idle:     idle<br/>busy <= '0'
+     transfer: transfer<br/>req <= '1'
+     wait_ack: wait_ack
+     done:     done
+
      [*] --> idle:          rst_n = '0'
      idle --> transfer:     start = '1'
      transfer --> wait_ack
-     wait_ack --> done:     ack = '1' and last = '1'
+     wait_ack --> done:     ack = '1' and last = '1'<br/>/ irq <= '1'
      wait_ack --> transfer: ack = '1' and last /= '1'
      done --> idle
 
@@ -171,6 +184,12 @@ The constructor has these options:
    * - ``pathLimit``
      - ``20000``
      - Maximum number of execution paths of a process (:ref:`ANALYZE/Paths/Limit`).
+   * - ``markers``
+     - ``MARKERS``
+     - Attributes marking state registers (:ref:`ANALYZE/StateMachines/Markers`).
+   * - ``heuristics``
+     - ``True``
+     - ``False``: only marked signals are examined.
 
 
 .. _ANALYZE/StateMachines/Detection:
@@ -187,7 +206,14 @@ A signal or variable is a state register, if:
 3. every value assigned to it is a state, the signal itself, or a next-state signal. |br|
    A next-state signal is assigned states in a process with a case statement on the state register.
 
-States are the literals of an enumerated type. Any other value rejects the signal. A port is no state register either.
+States are:
+
+* the literals of an enumerated type, or
+* the constants, bit patterns and integers, which the processes compare with or assign to the state register. The value
+  of a constant is the encoding of the state (:attr:`State.Value <pyTooling.StateMachine.State.Value>`).
+
+Any other value rejects the signal: a counter ``count <= count + 1`` or a registered input isn't a state register. A
+port is no state register either, unless it's marked.
 
 These coding styles are supported:
 
@@ -206,12 +232,12 @@ Transitions
 
 Each execution path (:ref:`ANALYZE/Paths`) selecting a state is a transition from this state. The value assigned to the
 state register or to the next-state signal is the destination. The other conditions of the path are the condition of the
-transition, without the clock edge. Paths with the same source and destination are merged into one transition.
+transition, without the clock edge. Paths with the same source, destination and actions are merged into one transition.
 In the merged condition, a condition without influence is left out.
 
 * The condition is ``None``, if the transition is always taken.
 * Assigning no state, or the state register itself, keeps the state. This is an implicit transition
-  (:attr:`Transition.IsImplicit <pyTooling.StateMachine.Transition.IsImplicit>`).
+  (:attr:`Transition.IsImplicit <pyTooling.StateMachine.Transition.IsImplicit>`), unless it has actions.
 * A state assigned outside of the case statement, e.g. for an error, is a transition from every state.
 * :attr:`VHDLTransition.Statements <pyVHDLModel.Analysis.StateMachineModel.VHDLTransition.Statements>` are the
   assignments of the destination. If the parser stores positions, they have the positions in the source file.
@@ -226,6 +252,80 @@ The initial state is the state assigned by the reset. Without a reset, it's the 
 the first literal of its enumerated type.
 
 
+.. _ANALYZE/StateMachines/Actions:
+
+Actions
+*******
+
+Actions are the assignments to other signals in the alternative of a state. Default values assigned before the case
+statement are no actions.
+
+Moore actions
+   If a combinational process assigns an output the same value on all paths of a state, it's an action of the state.
+Mealy actions
+   Otherwise, it's an action of the transitions assigning it.
+
+The outputs of a clocked process are registered. They change with the next clock edge, so they are actions of the
+transitions.
+
+
+.. _ANALYZE/StateMachines/Markers:
+
+Markers
+*******
+
+An attribute can mark a state register. Then no guess is needed:
+
+.. code-block:: VHDL
+
+   attribute fsm_state : boolean;
+   attribute fsm_state of phase : signal is true;     -- a state register
+   attribute fsm_encoding : string;
+   attribute fsm_encoding of mode : signal is "none"; -- not a state register
+
+The default markers are in :data:`~pyVHDLModel.Analysis.StateMachines.MARKERS`:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 40 40
+
+   * - Attribute
+     - Used by
+     - Not a state register
+   * - ``fsm_state``
+     - your own attribute of type ``boolean``
+     - ``false``
+   * - ``fsm_encoding``
+     - Vivado, Yosys
+     - ``"none"``
+   * - ``syn_encoding``
+     - Synplify
+     - ``"none"``
+
+The rules for a marked signal are more relaxed:
+
+* It can be a port.
+* It can be selected by if statements, e.g. ``if state = idle then``.
+* A value, which isn't a state, is reported as a warning. It doesn't reject the state register.
+
+``others`` and ``all`` in an attribute specification are supported, too (:ref:`ANALYZE/Attributes/Rules`).
+
+The attribute is available as :attr:`VHDLStateMachine.Marker
+<pyVHDLModel.Analysis.StateMachineModel.VHDLStateMachine.Marker>`, and all attributes specified for the state register
+as :attr:`VHDLStateMachine.Attributes <pyVHDLModel.Analysis.StateMachineModel.VHDLStateMachine.Attributes>`.
+
+Other markers are passed as a dictionary. Each function gets the value as VHDL text. It returns ``True`` for a state
+register, ``False`` for another signal, and ``None`` for no decision:
+
+.. code-block:: Python
+
+   from pyVHDLModel.Analysis.StateMachines import MARKERS
+
+   markers = MARKERS.copy()
+   markers["is_fsm"] = lambda value: value == "true"
+   extractor = VHDLStateMachineExtractor(markers=markers, heuristics=False)
+
+
 .. _ANALYZE/StateMachines/Warnings:
 
 Warnings
@@ -235,11 +335,14 @@ What is missing in a found state machine is reported as a critical warning. Coll
 :class:`~pyTooling.Warning.WarningCollector`, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is
 raised.
 
+:exc:`~pyVHDLModel.Warning.StateMachineNotFoundWarning`
+   A signal is marked as a state register, but no state machine is found.
 :exc:`~pyVHDLModel.Warning.NotAStateValueWarning`
    A value assigned to the state register or the next-state signal isn't a state, e.g. a signal storing a return state.
    The transition is missing.
 :exc:`~pyVHDLModel.Warning.UnsupportedStateMachineWarning`
-   A part of the state machine isn't supported. The message says what is missing.
+   A part of the state machine isn't supported. The message says what is missing, e.g. an output of a separate process,
+   which also depends on an input.
 :exc:`~pyVHDLModel.Warning.PathLimitWarning`
    A process has too many execution paths (:ref:`ANALYZE/Paths/Limit`).
 :exc:`~pyVHDLModel.Warning.UninterpretedStatementWarning`
@@ -263,12 +366,10 @@ Limits
 
 These state machines aren't found:
 
-* with constants or literals as states,
-* selected by if statements, e.g. ``if state = idle then``,
-* selected by a matching case statement ``case? state is``,
-* with the state in an element of a record or an array, and
+* selected by if statements, e.g. ``if state = idle then``, unless the state register is marked,
+* with the state in an element of a record or an array; for a record element, a warning is reported,
+* selected by a matching case statement ``case? state is``; a warning is reported,
+* one-hot encoded with a test per bit, e.g. ``if state(0) = '1' then``, and
 * described by concurrent signal assignments.
-
-The outputs assigned by the processes are not part of the state machine.
 
 The conditions are simplified only, if a condition has no influence. Other Boolean simplifications aren't made.

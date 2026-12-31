@@ -37,11 +37,12 @@ from typing                                 import Iterable, Mapping, Optional a
 
 from pyTooling.Decorators                   import export, readonly
 from pyTooling.MetaClasses                  import ExtendedType
-from pyTooling.StateMachine                 import State
+from pyTooling.StateMachine                 import AssignmentAction, State
 from pyTooling.Warning                      import WarningCollector
 
+from pyVHDLModel.Analysis.Attributes        import AttributeValue
 from pyVHDLModel.Analysis.Conditions        import ConditionLiteral, ConditionSplitter
-from pyVHDLModel.Analysis.Names             import NameResolver
+from pyVHDLModel.Analysis.Names             import NameResolver, enclosingRegionOf
 from pyVHDLModel.Analysis.Paths             import ChoiceCondition, ExecutionPath, ObjectKey, PathAssignment, \
                                                    PathCondition, ProcessScan, SimpleNameCollector
 from pyVHDLModel.Analysis.StateMachineModel import VHDLStateMachine, VHDLTransition
@@ -49,8 +50,10 @@ from pyVHDLModel.Base                       import ExpressionUnion, ModelEntity
 from pyVHDLModel.DesignUnit                 import Architecture
 from pyVHDLModel.Expression                 import EqualExpression, InverseExpression, SubExpression, UnequalExpression
 from pyVHDLModel.Interface                  import PortSignalInterfaceItem
-from pyVHDLModel.Object                     import Signal, Variable, WithDefaultExpressionMixin
-from pyVHDLModel.Sequential                 import CaseStatement, SequentialStatement, WaitStatement
+from pyVHDLModel.Name                       import SimpleName
+from pyVHDLModel.Object                     import BaseConstant, Signal, Variable, WithDefaultExpressionMixin
+from pyVHDLModel.Sequential                 import CaseStatement, IndexedChoice, SequentialStatement, WaitStatement
+from pyVHDLModel.Symbol                     import Symbol
 from pyVHDLModel.Type                       import EnumeratedType
 from pyVHDLModel.Warning                    import NotAStateValueWarning, StateMachineWarning, \
                                                    UnsupportedStateMachineWarning
@@ -66,13 +69,14 @@ Reset of a state machine: a 4-tuple consisting of:
 * ``True``, if the reset is asynchronous.
 """
 
-_TransitionKey = tuple[str, str, bool]
+_TransitionKey = tuple[str, str, bool, tuple[tuple[str, str], ...]]
 """
-Properties of a transition: a 3-tuple consisting of:
+Properties of a transition: a 4-tuple consisting of:
 
 * The normalized value of the source state.
 * The normalized value of the destination state.
 * ``True``, if the state is kept, because no other state is assigned.
+* The Mealy actions, each a 2-tuple of target and value as VHDL text.
 """
 
 _TransitionPath = tuple[ProcessScan, ExecutionPath, Nullable[PathAssignment]]
@@ -93,12 +97,16 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 
 	_architecture: Architecture                        #: The architecture.
 	_register:     ObjectKey                           #: The candidate.
+	_marker:       Nullable[AttributeValue]            #: The attribute marking the candidate.
+	_attributes:   tuple[AttributeValue, ...]          #: The attributes specified for the candidate by name.
+	_readers:      dict[ObjectKey, list[ProcessScan]]  #: Processes by selector of a case statement.
 	_writers:      dict[ObjectKey, list[ProcessScan]]  #: Processes by assigned signal or variable.
 	_pathLimit:    int                                 #: Maximum number of execution paths of a process.
 	_resolver:     NameResolver                        #: Resolver for names in processes.
 	_splitter:     ConditionSplitter                   #: Splits conditions into the clock edge and literals.
 	_enumeration:  Nullable[EnumeratedType]            #: The candidate's enumerated type.
 	_states:       dict[str, str]                      #: Names of the states by normalized value.
+	_encodings:    dict[str, str]                      #: Encodings of the states by normalized value.
 	_nextState:    Nullable[ObjectKey]                 #: The next-state signal.
 	_warnings:     list[StateMachineWarning]           #: Warnings to raise for a found state machine.
 	_reported:     set[int]                            #: Identities of model elements reported by a warning.
@@ -107,6 +115,9 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 		self,
 		architecture: Architecture,
 		register:     ObjectKey,
+		marker:       Nullable[AttributeValue],
+		attributes:   Iterable[AttributeValue],
+		readers:      Mapping[ObjectKey, list[ProcessScan]],
 		writers:      Mapping[ObjectKey, list[ProcessScan]],
 		pathLimit:    int,
 		resolver:     NameResolver
@@ -116,6 +127,9 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 
 		:param architecture: The architecture.
 		:param register:     The candidate for a state register.
+		:param marker:       The attribute marking the candidate, or ``None`` for the heuristics.
+		:param attributes:   The attributes specified for the candidate by name.
+		:param readers:      The scans of the processes, by selector of a case statement.
 		:param writers:      The scans of the processes, by assigned signal or variable.
 		:param pathLimit:    Maximum number of execution paths of a process.
 		:param resolver:     The resolver for names in processes.
@@ -124,17 +138,19 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 
 		self._architecture = architecture
 		self._register =     register
+		self._marker =       marker
+		self._attributes =   tuple(attributes)
+		self._readers =      dict(readers)
 		self._writers =      dict(writers)
 		self._pathLimit =    pathLimit
 		self._resolver =     resolver
 		self._splitter =     ConditionSplitter(resolver)
 		self._enumeration =  resolver.EnumeratedTypeOf(register[0])
+		self._states =       {}
+		self._encodings =    {}
 		self._nextState =    None
 		self._warnings =     []
 		self._reported =     set()
-		self._states =       {}
-		if self._enumeration is not None:
-			self._states = {literal.NormalizedDesignator: literal._value for literal in self._enumeration._literals}
 
 	def Build(self) -> Nullable[VHDLStateMachine]:
 		"""
@@ -151,7 +167,9 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 
 		registerScans =   self._writers[register]
 		transitionScans = [scan for scan in self._writers[target] if nextState is None or self._Reads(scan)]
-		allScans =        dict.fromkeys((*registerScans, *transitionScans))
+		outputScans =     [scan for scan in self._readers.get(register, ()) if scan not in transitionScans]
+
+		allScans =        dict.fromkeys((*registerScans, *transitionScans, *outputScans))
 		for scan in allScans:
 			scan.EnumeratePaths(self._pathLimit, self._resolver)
 
@@ -169,6 +187,8 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 			self._WarnUnsupported(
 				f"State register '{self._Name}' has several clocks: {', '.join(clocks)}. The first one is used."
 			)
+
+		self._CollectStates(allScans)
 
 		resets = self._FindResets(registerScans, register)
 		if len(resets) == 0 and nextState is not None:
@@ -195,17 +215,23 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 			nextStateSignal=None if nextState is None else nextState[0].GetIdentifier(nextState[1]),
 			clock=next(iter(clocks)),
 			reset=resetText,
-			isAsyncReset=reset is not None and reset[3]
+			isAsyncReset=reset is not None and reset[3],
+			marker=self._marker,
+			attributes=self._attributes
 		)
-		for name in self._states.values():
-			machine.AddState(State(name))
+		for key, name in self._states.items():
+			machine.AddState(State(name, value=self._encodings.get(key)))
 
-		edges = self._FindTransitions(transitionScans, target, reset)
-		if all(isKept for _, _, isKept in edges):
+		outputs = {}
+		edges =   self._FindTransitions(machine, transitionScans, target, reset, outputs)
+		if len(edges) == 0 or (self._marker is None and all(isKept for _, _, isKept, _ in edges)):
 			return None
 
 		enable = () if nextState is None else self._FindEnable(registerScans, resetLiterals)
 		self._AddTransitions(machine, edges, resetLiterals, enable)
+		self._AddOutputActions(machine, outputScans, outputs)
+		for output in outputs:
+			machine.AddOutput(output)
 
 		initial = self._InitialState() if reset is None else reset[1]
 		if initial is not None:
@@ -253,10 +279,19 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 		"""
 		Check if a process selects by the state register.
 
+		For a marked state register, a condition of an if statement counts, too.
+
 		:param scan: The scan of the process.
 		:returns:    ``True``, if the process selects by the state register.
 		"""
-		return self._register in scan._selectors
+		if self._register in scan._selectors:
+			return True
+
+		return self._marker is not None and any(
+			self._HasStateDecision(condition)
+			for path in scan.EnumeratePaths(self._pathLimit, self._resolver)
+			for condition in path._conditions
+		)
 
 	def _HasStateDecision(self, condition: PathCondition) -> bool:
 		"""
@@ -287,7 +322,8 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 
 	def _StateOf(self, expression: Nullable[ExpressionUnion], place: ModelEntity) -> Nullable[str]:
 		"""
-		Return the state an expression denotes: an enumeration literal of the state register's type.
+		Return the state an expression denotes: an enumeration literal of the state register's type, otherwise a literal, a
+		constant, or a name, which isn't declared in the design.
 
 		:param expression: The expression, or ``None`` if it isn't known.
 		:param place:      The process using the expression.
@@ -297,7 +333,19 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 			return None
 
 		value = self._resolver.ValueOf(expression, place)
-		return value._key if value._key in self._states else None
+		if self._enumeration is not None:
+			if any(literal.NormalizedDesignator == value._key for literal in self._enumeration._literals):
+				return value._key
+
+			return None
+		elif value._isKnown:
+			return value._key
+		elif isinstance(expression, Symbol) and isinstance(expression._name, SimpleName):
+			declaration = self._resolver.FindDeclaration(expression, place)
+			if declaration is None or isinstance(declaration, BaseConstant):
+				return value._key
+
+		return None
 
 	def _AcceptValues(self) -> bool:
 		"""
@@ -305,9 +353,6 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 
 		:returns: ``False``, if the candidate isn't a state register.
 		"""
-		if self._enumeration is None:
-			return False
-
 		nextStates: dict[ObjectKey, None] = {}
 		isAssigned = False
 		for scan in self._writers.get(self._register, ()):
@@ -322,10 +367,12 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 				elif source is not None and not isinstance(source[0], PortSignalInterfaceItem):
 					if not self._IsInsideCase(statement, scan):
 						nextStates[source] = None
+						continue
+					elif self._enumeration is not None:
+						continue
 
-					continue
-
-				return False
+				if self._marker is None:
+					return False
 
 		candidates = []
 		for nextState in nextStates:
@@ -344,7 +391,7 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 				self._WarnUnsupported(
 					f"State register '{self._Name}' has several next-state signals: {names}. The first one is used."
 				)
-		elif len(nextStates) > 0:
+		elif len(nextStates) > 0 and self._marker is None:
 			return False
 
 		return isAssigned
@@ -366,6 +413,73 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 			enclosing = enclosing._parent
 
 		return False
+
+	def _CollectStates(self, scans: Iterable[ProcessScan]) -> None:
+		"""
+		Collect the states: all literals of the enumerated type, otherwise the values used by the processes.
+
+		States without an enumerated type are the choices of the case statements and the assigned values. Constants are
+		sorted in the order of their declaration, followed by the other values in source order.
+
+		:param scans: The scans of the processes reading or assigning the state.
+		"""
+		if self._enumeration is not None:
+			self._states = {literal.NormalizedDesignator: literal._value for literal in self._enumeration._literals}
+			return
+
+		states: dict[str, tuple[int, int, str]] = {}
+
+		def addState(expression: ExpressionUnion, place: ModelEntity) -> None:
+			"""
+			Nested function adding a state, if it isn't known yet. The name of a constant replaces the text of a literal.
+
+			:param expression: The expression denoting the state.
+			:param place:      The process using the expression.
+			"""
+			if (key := self._StateOf(expression, place)) is None:
+				return
+
+			declaration = self._resolver.FindDeclaration(expression, place) if isinstance(expression, Symbol) else None
+			if isinstance(declaration, BaseConstant):
+				region =       enclosingRegionOf(declaration)
+				declarations = () if region is None else region._Declarations()
+				position =     next((i for i, item in enumerate(declarations) if item is declaration), len(declarations))
+				if key not in states or states[key][0] == 1:
+					states[key] = (0, position, declaration.GetIdentifier(expression._name._normalizedIdentifier))
+					value =       self._resolver.ValueOf(expression, place)
+					if value._isKnown:
+						self._encodings[key] = value._key
+			elif key not in states:
+				states[key] = (1, len(states), self._resolver.Format(expression))
+
+		for scan in scans:
+			for path in scan.Paths:
+				for condition in path._conditions:
+					if not self._HasStateDecision(condition):
+						continue
+					elif isinstance(condition, ChoiceCondition):
+						for choice in condition._choices:
+							if isinstance(choice, IndexedChoice):
+								addState(choice._expression, scan._process)
+							else:
+								for value in self._resolver.ValuesOf(choice, scan._process):
+									states.setdefault(value._key, (1, len(states), value._key))
+					else:
+						for operand in self._splitter.OperandsOf(condition._expression):
+							if isinstance(operand, (EqualExpression, UnequalExpression)):
+								for side in (operand._leftOperand, operand._rightOperand):
+									if scan.ObjectOf(side, self._resolver) is None:
+										addState(side, scan._process)
+
+			for register in (self._register, self._nextState):
+				if register is not None:
+					for value, _ in scan._values.get(register, ()):
+						if value is not None:
+							addState(value, scan._process)
+
+		self._states = {
+			key: name for key, (_, _, name) in sorted(states.items(), key=lambda state: state[1][:2])
+		}
 
 	def _KnownPathsOf(self, scan: ProcessScan) -> list[ExecutionPath]:
 		"""
@@ -509,20 +623,27 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 
 	def _FindTransitions(
 		self,
-		scans:  Iterable[ProcessScan],
-		target: ObjectKey,
-		reset:  Nullable[_Reset]
+		machine: VHDLStateMachine,
+		scans:   Iterable[ProcessScan],
+		target:  ObjectKey,
+		reset:   Nullable[_Reset],
+		outputs: dict[str, None]
 	) -> dict[_TransitionKey, list[_TransitionPath]]:
 		"""
-		Find the transitions.
+		Find the transitions, and add the Moore actions of the processes assigning the next state.
 
-		:param scans:  The scans of the processes assigning the next state.
-		:param target: The state register or the next-state signal.
-		:param reset:  The reset, or ``None`` if there is none.
-		:returns:      Dictionary of the execution paths, indexed by the properties of the transition.
+		:param machine: The state machine.
+		:param scans:   The scans of the processes assigning the next state.
+		:param target:  The state register or the next-state signal.
+		:param reset:   The reset, or ``None`` if there is none.
+		:param outputs: The outputs of the state machine as keys. New ones are added.
+		:returns:       Dictionary of the execution paths, indexed by the properties of the transition.
 		"""
 		edges = {}
 		for scan in scans:
+			perState:   dict[str, list[ExecutionPath]] = {}
+			candidates: list[tuple[str, str, bool, ExecutionPath, Nullable[PathAssignment]]] = []
+			isRegistered = False
 			for path in self._KnownPathsOf(scan):
 				assignment = path._assignments.get(target[1])
 				isClocked =  any(self._splitter.Split(condition)[0] is not None for condition in path._conditions)
@@ -531,8 +652,9 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 				elif assignment is not None and reset is not None and assignment._value is reset[0]:
 					continue
 
-				isSelected =  any(self._HasStateDecision(condition) for condition in path._conditions)
-				destination = None
+				isRegistered = isRegistered or isClocked
+				isSelected =   any(self._HasStateDecision(condition) for condition in path._conditions)
+				destination =  None
 				if assignment is not None:
 					source = None if assignment._value is None else scan.ObjectOf(assignment._value, self._resolver)
 					if source is None or source not in (self._register, target):
@@ -544,8 +666,21 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 					continue
 
 				for state in self._SourcesOf(path):
-					key = (state, destination or state, destination is None)
-					edges.setdefault(key, []).append((scan, path, assignment))
+					perState.setdefault(state, []).append(path)
+					candidates.append((state, destination or state, destination is None, path, assignment))
+
+			mooreOutputs = {} if isRegistered else self._AddMooreActions(machine, perState, outputs)
+			for state, destination, isKept, path, assignment in candidates:
+				actions = tuple(
+					(self._resolver.Format(output._target), self._resolver.Format(output._value))
+					for key, output in path._assignments.items()
+					if self._IsAction(key, output) and key not in mooreOutputs.get(state, ())
+				)
+				for output, _ in actions:
+					outputs[output] = None
+
+				key = (state, destination, isKept, actions)
+				edges.setdefault(key, []).append((scan, path, assignment))
 
 		return edges
 
@@ -585,6 +720,85 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 			)
 		]
 
+	def _IsAction(self, key: str, assignment: PathAssignment) -> bool:
+		"""
+		Check if an assignment is an action of a state or transition: it depends on the state and assigns an output.
+
+		:param key:        The normalized target.
+		:param assignment: The assignment.
+		:returns:          ``True``, if the assignment is an action.
+		"""
+		return (
+			key != self._register[1] and (self._nextState is None or key != self._nextState[1])
+			and assignment._value is not None
+			and any(self._HasStateDecision(condition) for condition in assignment._conditions)
+		)
+
+	def _AddMooreActions(
+		self,
+		machine:  VHDLStateMachine,
+		perState: Mapping[str, list[ExecutionPath]],
+		outputs:  dict[str, None]
+	) -> dict[str, dict[str, None]]:
+		"""
+		Add an action to each state, in which an output has the same value on all execution paths.
+
+		:param machine:  The state machine.
+		:param perState: The execution paths by state.
+		:param outputs:  The outputs of the state machine as keys. New ones are added.
+		:returns:        Dictionary of the normalized targets, which have a Moore action, by state.
+		"""
+		mooreOutputs = {}
+		for state, paths in perState.items():
+			for key, assignment in paths[0]._assignments.items():
+				if self._IsAction(key, assignment):
+					value = self._resolver.Format(assignment._value)
+					if all(
+						(other := path._assignments.get(key)) is not None and self._IsAction(key, other)
+						and self._resolver.Format(other._value) == value
+						for path in paths
+					):
+						output = self._resolver.Format(assignment._target)
+						AssignmentAction(output, value, parent=machine.GetState(self._states[state]))
+						outputs[output] = None
+						mooreOutputs.setdefault(state, {})[key] = None
+
+		return mooreOutputs
+
+	def _AddOutputActions(
+		self,
+		machine: VHDLStateMachine,
+		scans:   Iterable[ProcessScan],
+		outputs: dict[str, None]
+	) -> None:
+		"""
+		Add the Moore actions of the processes, which select by the state, but don't assign the next state.
+
+		An output of such a process, which also depends on another condition, is reported: it isn't an action of a single
+		transition.
+
+		:param machine: The state machine.
+		:param scans:   The scans of the processes.
+		:param outputs: The outputs of the state machine as keys. New ones are added.
+		"""
+		for scan in scans:
+			perState: dict[str, list[ExecutionPath]] = {}
+			for path in self._KnownPathsOf(scan):
+				if any(self._HasStateDecision(condition) for condition in path._conditions):
+					for state in self._SourcesOf(path):
+						perState.setdefault(state, []).append(path)
+
+			mooreOutputs = self._AddMooreActions(machine, perState, outputs)
+			for state, statePaths in perState.items():
+				for path in statePaths:
+					for key, assignment in path._assignments.items():
+						if self._IsAction(key, assignment) and key not in mooreOutputs.get(state, ()):
+							self._WarnUnsupported(
+								f"State register '{self._Name}': output '{self._resolver.Format(assignment._target)}' in process "
+								f"'{self._ProcessName(scan)}' depends on more than the state '{self._states[state]}'.",
+								assignment._statement
+							)
+
 	def _AddTransitions(
 		self,
 		machine:       VHDLStateMachine,
@@ -603,7 +817,7 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 		order =  list(self._states)
 		inputs = {}
 		for transition, paths in sorted(edges.items(), key=lambda edge: order.index(edge[0][0])):
-			source, destination, isKept = transition
+			source, destination, isKept, actions = transition
 
 			terms =      []
 			statements = {}
@@ -631,7 +845,8 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 				machine.GetState(self._states[destination]),
 				condition,
 				statements=statements.values(),
-				implicit=isKept
+				actions=[AssignmentAction(output, value) for output, value in actions],
+				implicit=isKept and len(actions) == 0
 			)
 
 		for input in inputs:
@@ -677,6 +892,9 @@ class StateMachineBuilder(metaclass=ExtendedType, slots=True):
 		"""
 		declaration = self._register[0]
 		if isinstance(declaration, WithDefaultExpressionMixin) and declaration._defaultExpression is not None:
-			return self._StateOf(declaration._defaultExpression, declaration)
+			state = self._StateOf(declaration._defaultExpression, declaration)
+			return state if state in self._states else None
+		elif self._enumeration is not None:
+			return next(iter(self._states))
 
-		return next(iter(self._states))
+		return None

@@ -97,9 +97,7 @@ html_theme_options = {
 	"vcs_pageview_mode": 'blob',
 	"navigation_depth": 5,
 }
-html_css_files = [
-	'css/override.css',
-]
+pyTooling_ReadTheDocsStyle = True
 
 # GoatCounter counts the page views of the published documentation, which is built on GitHub Actions.
 if environ.get("GITHUB_ACTIONS") == "true":
@@ -186,7 +184,6 @@ extensions = [
 	"sphinxcontrib.mermaid",
 # Other extensions
 	"sphinx_design",
-	"sphinx_copybutton",
 	"sphinx_autodoc_typehints",
 	"autoapi.sphinx",
 # User defined extensions

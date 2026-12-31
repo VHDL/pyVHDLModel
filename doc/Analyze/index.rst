@@ -1230,9 +1230,12 @@ doesn't run. They are called when their result is needed:
    Find attribute specifications, and the value of an attribute of a named entity.
 :ref:`Execution paths <ANALYZE/Paths>`
    Enumerate the execution paths of a process: their conditions, and the values they assign.
+:ref:`State machines <ANALYZE/StateMachines>`
+   Extract state machines from processes: states, transitions, clock and reset.
 
 .. toctree::
    :hidden:
 
    Attributes
    Paths
+   StateMachines

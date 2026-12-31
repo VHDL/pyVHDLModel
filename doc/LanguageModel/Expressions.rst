@@ -39,7 +39,7 @@ Enumeration Literal
 
 **Condensed definition of class** :class:`~pyVHDLModel.Expression.EnumerationLiteral`:
 
-.. condensed-class:: pyVHDLModel.Expression.EnumerationLiteral
+.. class-diagram:: pyVHDLModel.Expression.EnumerationLiteral
 
 
 .. _VHDLMODEL/LiteralsAndExpressions/Literals/IntegerLiteral:
@@ -53,7 +53,7 @@ Integer Literal
 
 **Condensed definition of class** :class:`~pyVHDLModel.Expression.IntegerLiteral`:
 
-.. condensed-class:: pyVHDLModel.Expression.IntegerLiteral
+.. class-diagram:: pyVHDLModel.Expression.IntegerLiteral
 
 
 .. _VHDLMODEL/LiteralsAndExpressions/Literals/FloatingPointLiteral:
@@ -67,7 +67,7 @@ Floating Point Literal
 
 **Condensed definition of class** :class:`~pyVHDLModel.Expression.FloatingPointLiteral`:
 
-.. condensed-class:: pyVHDLModel.Expression.FloatingPointLiteral
+.. class-diagram:: pyVHDLModel.Expression.FloatingPointLiteral
 
 
 .. _VHDLMODEL/LiteralsAndExpressions/Literals/PhysicalLiteral:
@@ -81,7 +81,7 @@ Physical Literal
 
 **Condensed definition of class** :class:`~pyVHDLModel.Expression.PhysicalLiteral`:
 
-.. condensed-class:: pyVHDLModel.Expression.PhysicalLiteral
+.. class-diagram:: pyVHDLModel.Expression.PhysicalLiteral
 
 
 .. _VHDLMODEL/LiteralsAndExpressions/Expressions:

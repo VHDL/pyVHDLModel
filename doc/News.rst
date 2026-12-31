@@ -21,7 +21,8 @@ Version 0.49.0
 
    .. rubric:: Documentation
 
-   * The documentation is built with pyTooling.Sphinx 1.4 and its common style.
+   * The documentation is built with pyTooling.Sphinx 1.6 and its common style. The pages of the language model show the
+     classes as diagrams with their fields, properties and methods.
 
 
 .. _NEWS/v0.48.0:

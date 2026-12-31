@@ -34,7 +34,7 @@ Assert Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ConcurrentAssertStatement`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ConcurrentAssertStatement
+.. class-diagram:: pyVHDLModel.Concurrent.ConcurrentAssertStatement
 
 
 .. _VHDLMODEL/ConcurrentStatements/SignalAssignment:
@@ -48,7 +48,7 @@ Signal Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ConcurrentSignalAssignment`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ConcurrentSignalAssignment
+.. class-diagram:: pyVHDLModel.Concurrent.ConcurrentSignalAssignment
 
 .. _VHDLMODEL/ConcurrentStatements/SignalAssignment/SimpleSignalAssignment:
 
@@ -61,7 +61,7 @@ Simple Signal Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ConcurrentSimpleSignalAssignment`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ConcurrentSimpleSignalAssignment
+.. class-diagram:: pyVHDLModel.Concurrent.ConcurrentSimpleSignalAssignment
 
 
 .. _VHDLMODEL/ConcurrentStatements/SignalAssignment/SelectedSignalAssignment:
@@ -75,7 +75,7 @@ Selected Signal Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ConcurrentSelectedSignalAssignment`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ConcurrentSelectedSignalAssignment
+.. class-diagram:: pyVHDLModel.Concurrent.ConcurrentSelectedSignalAssignment
 
 
 .. _VHDLMODEL/ConcurrentStatements/SignalAssignment/ConditionalSignalAssignment:
@@ -89,7 +89,7 @@ Conditional Signal Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ConcurrentConditionalSignalAssignment`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ConcurrentConditionalSignalAssignment
+.. class-diagram:: pyVHDLModel.Concurrent.ConcurrentConditionalSignalAssignment
 
 
 .. _VHDLMODEL/ConcurrentStatements/ConcurrentBlockStatement:
@@ -103,7 +103,7 @@ Concurrent Block Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ConcurrentBlockStatement`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ConcurrentBlockStatement
+.. class-diagram:: pyVHDLModel.Concurrent.ConcurrentBlockStatement
 
 
 .. _VHDLMODEL/ConcurrentStatements/Instantiations:
@@ -127,7 +127,7 @@ Entity Instantiation
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.EntityInstantiation`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.EntityInstantiation
+.. class-diagram:: pyVHDLModel.Concurrent.EntityInstantiation
 
 
 .. _VHDLMODEL/ConcurrentStatements/Instantiations/ComponentInstantiation:
@@ -141,7 +141,7 @@ Component Instantiation
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ComponentInstantiation`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ComponentInstantiation
+.. class-diagram:: pyVHDLModel.Concurrent.ComponentInstantiation
 
 
 .. _VHDLMODEL/ConcurrentStatements/Instantiations/ConfigurationInstantiation:
@@ -155,7 +155,7 @@ Configuration Instantiation
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ConfigurationInstantiation`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ConfigurationInstantiation
+.. class-diagram:: pyVHDLModel.Concurrent.ConfigurationInstantiation
 
 
 .. _VHDLMODEL/ConcurrentStatements/GenerateStatements:
@@ -174,7 +174,7 @@ If Generate
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.IfGenerateStatement`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.IfGenerateStatement
+.. class-diagram:: pyVHDLModel.Concurrent.IfGenerateStatement
 
 
 .. _VHDLMODEL/ConcurrentStatements/GenerateStatements/CaseGenerate:
@@ -188,7 +188,7 @@ Case Generate
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.CaseGenerateStatement`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.CaseGenerateStatement
+.. class-diagram:: pyVHDLModel.Concurrent.CaseGenerateStatement
 
 
 .. _VHDLMODEL/ConcurrentStatements/GenerateStatements/ForGenerate:
@@ -202,7 +202,7 @@ For Generate
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ForGenerateStatement`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ForGenerateStatement
+.. class-diagram:: pyVHDLModel.Concurrent.ForGenerateStatement
 
 
 .. _VHDLMODEL/ConcurrentStatements/ProcedureCall:
@@ -216,7 +216,7 @@ Procedure Call
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ConcurrentProcedureCall`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ConcurrentProcedureCall
+.. class-diagram:: pyVHDLModel.Concurrent.ConcurrentProcedureCall
 
 
 .. _VHDLMODEL/ConcurrentStatements/Process:
@@ -230,4 +230,4 @@ Process
 
 **Condensed definition of class** :class:`~pyVHDLModel.Concurrent.ProcessStatement`:
 
-.. condensed-class:: pyVHDLModel.Concurrent.ProcessStatement
+.. class-diagram:: pyVHDLModel.Concurrent.ProcessStatement

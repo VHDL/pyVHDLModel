@@ -19,7 +19,7 @@ Ranges and slices have an ascending (``To``) or descending (``DownTo``) directio
 
 **Condensed definition of class** :class:`~pyVHDLModel.Base.Direction`:
 
-.. condensed-class:: pyVHDLModel.Base.Direction
+.. class-diagram:: pyVHDLModel.Base.Direction
 
 
 .. _VHDLMODEL/Enumerations/Mode:
@@ -37,7 +37,7 @@ an element of this mode: ``in`` and ``out`` swap, ``buffer`` becomes ``in``, ``i
 
 **Condensed definition of class** :class:`~pyVHDLModel.Base.Mode`:
 
-.. condensed-class:: pyVHDLModel.Base.Mode
+.. class-diagram:: pyVHDLModel.Base.Mode
 
 
 .. _VHDLMODEL/Enumerations/ForceMode:
@@ -51,7 +51,7 @@ from the target.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Base.ForceMode`:
 
-.. condensed-class:: pyVHDLModel.Base.ForceMode
+.. class-diagram:: pyVHDLModel.Base.ForceMode
 
 
 .. _VHDLMODEL/Enumerations/ObjectClass:
@@ -65,4 +65,4 @@ such a case, the object class is determined from the context.
 
 **Condensed definition of class** :class:`~pyVHDLModel.ObjectClass`:
 
-.. condensed-class:: pyVHDLModel.ObjectClass
+.. class-diagram:: pyVHDLModel.ObjectClass

@@ -49,7 +49,7 @@ Signal Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialSignalAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialSignalAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SequentialSignalAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/SimpleSignalAssignment:
@@ -63,7 +63,7 @@ Simple Signal Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialSimpleSignalAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialSimpleSignalAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SequentialSimpleSignalAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/ConditionalSignalAssignment:
@@ -77,7 +77,7 @@ Conditional Signal Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialConditionalSignalAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialConditionalSignalAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SequentialConditionalSignalAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/SelectedSignalAssignment:
@@ -91,7 +91,7 @@ Selected Signal Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialSelectedSignalAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialSelectedSignalAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SequentialSelectedSignalAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/SignalForceAssignment:
@@ -105,7 +105,7 @@ Signal Force Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SignalForceAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SignalForceAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SignalForceAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Assignments/SignalAssignment/SignalReleaseAssignment:
@@ -119,7 +119,7 @@ Signal Release Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SignalReleaseAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SignalReleaseAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SignalReleaseAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Assignments/VariableAssignment:
@@ -133,7 +133,7 @@ Variable Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialVariableAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialVariableAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SequentialVariableAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Assignments/VariableAssignment/ConditionalVariableAssignment:
@@ -147,7 +147,7 @@ Conditional Variable Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialConditionalVariableAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialConditionalVariableAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SequentialConditionalVariableAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Assignments/VariableAssignment/SelectedVariableAssignment:
@@ -161,7 +161,7 @@ Selected Variable Assignment
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialSelectedVariableAssignment`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialSelectedVariableAssignment
+.. class-diagram:: pyVHDLModel.Sequential.SequentialSelectedVariableAssignment
 
 
 .. _VHDLMODEL/SequentialStatements/Branching:
@@ -180,7 +180,7 @@ If Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.IfStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.IfStatement
+.. class-diagram:: pyVHDLModel.Sequential.IfStatement
 
 
 .. _VHDLMODEL/SequentialStatements/Branching/CaseStatement:
@@ -194,7 +194,7 @@ Case Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.CaseStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.CaseStatement
+.. class-diagram:: pyVHDLModel.Sequential.CaseStatement
 
 
 .. _VHDLMODEL/SequentialStatements/Loops:
@@ -213,7 +213,7 @@ Endless Loop
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.EndlessLoopStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.EndlessLoopStatement
+.. class-diagram:: pyVHDLModel.Sequential.EndlessLoopStatement
 
 
 .. _VHDLMODEL/SequentialStatements/Loops/ForLoop:
@@ -227,7 +227,7 @@ For Loop
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.ForLoopStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.ForLoopStatement
+.. class-diagram:: pyVHDLModel.Sequential.ForLoopStatement
 
 
 .. _VHDLMODEL/SequentialStatements/Loops/WhileLoop:
@@ -241,7 +241,7 @@ While Loop
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.WhileLoopStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.WhileLoopStatement
+.. class-diagram:: pyVHDLModel.Sequential.WhileLoopStatement
 
 
 .. _VHDLMODEL/SequentialStatements/Loops/NextStatement:
@@ -255,7 +255,7 @@ Next Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.NextStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.NextStatement
+.. class-diagram:: pyVHDLModel.Sequential.NextStatement
 
 
 .. _VHDLMODEL/SequentialStatements/Loops/ExitStatement:
@@ -269,7 +269,7 @@ Exit Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.ExitStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.ExitStatement
+.. class-diagram:: pyVHDLModel.Sequential.ExitStatement
 
 
 .. _VHDLMODEL/SequentialStatements/Reporting:
@@ -289,7 +289,7 @@ Report Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialReportStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialReportStatement
+.. class-diagram:: pyVHDLModel.Sequential.SequentialReportStatement
 
 
 .. _VHDLMODEL/SequentialStatements/Reporting/AssertStatement:
@@ -303,7 +303,7 @@ Assert Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialAssertStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialAssertStatement
+.. class-diagram:: pyVHDLModel.Sequential.SequentialAssertStatement
 
 
 .. _VHDLMODEL/SequentialStatements/ProcedureCall:
@@ -317,7 +317,7 @@ Procedure Call
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.SequentialProcedureCall`:
 
-.. condensed-class:: pyVHDLModel.Sequential.SequentialProcedureCall
+.. class-diagram:: pyVHDLModel.Sequential.SequentialProcedureCall
 
 
 .. _VHDLMODEL/SequentialStatements/WaitStatement:
@@ -331,7 +331,7 @@ Wait Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.WaitStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.WaitStatement
+.. class-diagram:: pyVHDLModel.Sequential.WaitStatement
 
 
 .. _VHDLMODEL/SequentialStatements/ReturnStatement:
@@ -345,7 +345,7 @@ Return Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.ReturnStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.ReturnStatement
+.. class-diagram:: pyVHDLModel.Sequential.ReturnStatement
 
 
 .. _VHDLMODEL/SequentialStatements/NullStatement:
@@ -359,4 +359,4 @@ Null Statement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Sequential.NullStatement`:
 
-.. condensed-class:: pyVHDLModel.Sequential.NullStatement
+.. class-diagram:: pyVHDLModel.Sequential.NullStatement

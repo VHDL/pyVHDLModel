@@ -52,19 +52,19 @@ implicitly declared operations of a type are declarations.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.Subprogram`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.Subprogram
+.. class-diagram:: pyVHDLModel.Subprogram.Subprogram
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.SubprogramWithoutBodyMixin`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.SubprogramWithoutBodyMixin
+.. class-diagram:: pyVHDLModel.Subprogram.SubprogramWithoutBodyMixin
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.SubprogramDeclarationMixin`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.SubprogramDeclarationMixin
+.. class-diagram:: pyVHDLModel.Subprogram.SubprogramDeclarationMixin
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.SubprogramBodyMixin`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.SubprogramBodyMixin
+.. class-diagram:: pyVHDLModel.Subprogram.SubprogramBodyMixin
 
 
 .. _VHDLMODEL/SubprogramDeclarations/Procedures:
@@ -89,15 +89,15 @@ Procedure
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.Procedure`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.Procedure
+.. class-diagram:: pyVHDLModel.Subprogram.Procedure
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.ProcedureDeclaration`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.ProcedureDeclaration
+.. class-diagram:: pyVHDLModel.Subprogram.ProcedureDeclaration
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.ProcedureBody`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.ProcedureBody
+.. class-diagram:: pyVHDLModel.Subprogram.ProcedureBody
 
 
 .. _VHDLMODEL/SubprogramDeclarations/Procedures/ProcedureInstantiation:
@@ -112,7 +112,7 @@ It has no declarative part and no statements.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Instantiation.ProcedureInstantiation`:
 
-.. condensed-class:: pyVHDLModel.Instantiation.ProcedureInstantiation
+.. class-diagram:: pyVHDLModel.Instantiation.ProcedureInstantiation
 
 
 
@@ -123,11 +123,11 @@ Procedure as Method
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.ProcedureMethod`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.ProcedureMethod
+.. class-diagram:: pyVHDLModel.Subprogram.ProcedureMethod
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.ProcedureMethodBody`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.ProcedureMethodBody
+.. class-diagram:: pyVHDLModel.Subprogram.ProcedureMethodBody
 
 
 .. _VHDLMODEL/SubprogramDeclarations/Procedures/GenericProcedure:
@@ -167,15 +167,15 @@ Function
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.Function`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.Function
+.. class-diagram:: pyVHDLModel.Subprogram.Function
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.FunctionDeclaration`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.FunctionDeclaration
+.. class-diagram:: pyVHDLModel.Subprogram.FunctionDeclaration
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.FunctionBody`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.FunctionBody
+.. class-diagram:: pyVHDLModel.Subprogram.FunctionBody
 
 
 .. _VHDLMODEL/SubprogramDeclarations/Functions/Operator:
@@ -185,15 +185,15 @@ Operator
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.Operator`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.Operator
+.. class-diagram:: pyVHDLModel.Subprogram.Operator
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.OperatorDeclaration`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.OperatorDeclaration
+.. class-diagram:: pyVHDLModel.Subprogram.OperatorDeclaration
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.OperatorBody`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.OperatorBody
+.. class-diagram:: pyVHDLModel.Subprogram.OperatorBody
 
 
 .. _VHDLMODEL/SubprogramDeclarations/Functions/FunctionInstantiation:
@@ -207,7 +207,7 @@ uninstantiated function like a procedure instantiation
 
 **Condensed definition of class** :class:`~pyVHDLModel.Instantiation.FunctionInstantiation`:
 
-.. condensed-class:: pyVHDLModel.Instantiation.FunctionInstantiation
+.. class-diagram:: pyVHDLModel.Instantiation.FunctionInstantiation
 
 
 
@@ -218,11 +218,11 @@ Function as Method
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.FunctionMethod`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.FunctionMethod
+.. class-diagram:: pyVHDLModel.Subprogram.FunctionMethod
 
 **Condensed definition of class** :class:`~pyVHDLModel.Subprogram.FunctionMethodBody`:
 
-.. condensed-class:: pyVHDLModel.Subprogram.FunctionMethodBody
+.. class-diagram:: pyVHDLModel.Subprogram.FunctionMethodBody
 
 
 .. _VHDLMODEL/SubprogramDeclarations/Functions/GenericFunction:
@@ -262,4 +262,4 @@ a new signature; a signature already used as key keeps its profile.
 (:ref:`ANALYZE/ObjectAnalysis/ResolveTypeMarks`). A signature with an unresolved type mark has no type profile, the
 result is ``False``.
 
-.. condensed-class:: pyVHDLModel.Subprogram.SubprogramSignature
+.. class-diagram:: pyVHDLModel.Subprogram.SubprogramSignature

@@ -1229,7 +1229,7 @@ doesn't run. They are called when their result is needed:
 :ref:`Attribute index <ANALYZE/Attributes>`
    Find attribute specifications, and the value of an attribute of a named entity.
 :ref:`Execution paths <ANALYZE/Paths>`
-   The execution paths of a process: their conditions, and the values they assign.
+   Enumerate the execution paths of a process: their conditions, and the values they assign.
 
 .. toctree::
    :hidden:

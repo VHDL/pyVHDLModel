@@ -34,14 +34,15 @@ Tests for the analyses called on demand: package :mod:`pyVHDLModel.Analysis`.
 This package also contains functions to construct the statements and expressions, which the tests of several modules
 use.
 """
-from pyVHDLModel.Base       import WaveformElement
-from pyVHDLModel.Expression import CharacterLiteral, EqualExpression
-from pyVHDLModel.Name       import SimpleName
-from pyVHDLModel.Sequential import Case, CaseStatement, ElseBranch, ElsifBranch, IfBranch, IfStatement, IndexedChoice, \
-                                   OthersCase, RangedChoice, SequentialSimpleSignalAssignment
-from pyVHDLModel.Symbol     import SimpleObjectOrFunctionCallSymbol
+from pyVHDLModel.Association import ParameterAssociationItem
+from pyVHDLModel.Base        import WaveformElement
+from pyVHDLModel.Expression  import CharacterLiteral, EqualExpression
+from pyVHDLModel.Name        import ParenthesisName, SimpleName
+from pyVHDLModel.Sequential  import Case, CaseStatement, ElseBranch, ElsifBranch, IfBranch, IfStatement, \
+                                    IndexedChoice, OthersCase, RangedChoice, SequentialSimpleSignalAssignment
+from pyVHDLModel.Symbol      import IndexedObjectOrFunctionCallSymbol, SimpleObjectOrFunctionCallSymbol
 
-from tests.unit             import _signalSymbol
+from tests.unit              import _signalSymbol
 
 
 def _name(identifier: str) -> SimpleObjectOrFunctionCallSymbol:
@@ -71,6 +72,13 @@ def _if(condition, statements, *elsifs, otherwise=None) -> IfStatement:
 		[ElsifBranch(elsifCondition, elsifStatements) for elsifCondition, elsifStatements in elsifs],
 		None if otherwise is None else ElseBranch(otherwise)
 	)
+
+
+def _clocked(*statements) -> IfStatement:
+	"""``if rising_edge(clk) then <statements> end if;``"""
+	name = ParenthesisName(SimpleName("rising_edge"), [ParameterAssociationItem(None, _name("clk"))])
+
+	return _if(IndexedObjectOrFunctionCallSymbol(name), statements)
 
 
 def _case(selector: str, *alternatives, isMatching: bool = False) -> CaseStatement:

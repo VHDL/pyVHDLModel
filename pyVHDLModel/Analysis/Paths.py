@@ -58,7 +58,7 @@ from pyVHDLModel.Expression      import AndExpression, EqualExpression, GreaterE
                                         SubExpression, UnequalExpression
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
 from pyVHDLModel.Name            import AttributeName, PredefinedAttribute, SimpleName
-from pyVHDLModel.Object          import SharedVariable
+from pyVHDLModel.Object          import SharedVariable, Signal, Variable
 from pyVHDLModel.Sequential      import CaseStatement, IfStatement, IndexedChoice, LoopStatement, NullStatement, \
                                         OthersCase, SequentialAssertStatement, SequentialConditionalSignalAssignment, \
                                         SequentialConditionalVariableAssignment, SequentialReportStatement, \
@@ -69,6 +69,9 @@ from pyVHDLModel.Subprogram      import Function
 from pyVHDLModel.Symbol          import AggregateSymbol, SimpleObjectOrFunctionCallSymbol, Symbol, VariableSymbol
 from pyVHDLModel.Visitor         import Visitor
 from pyVHDLModel.Warning         import PathLimitWarning, UninterpretedStatementWarning
+
+
+__all__ = ["ObjectKey", "AssignedValues"]
 
 
 @export
@@ -1300,3 +1303,194 @@ class ExecutionPaths(metaclass=ExtendedType, slots=True):
 					decisions.append(Decision(self._SubjectOf(operand), (value, ), isNegated, names))
 
 		return decisions
+
+
+ObjectKey = tuple[Union[Signal, Variable], str]
+"""
+Identity of a signal or variable: a 2-tuple consisting of:
+
+* The declaration, which may declare several names.
+* The normalized name.
+"""
+
+AssignedValues = list[tuple[Nullable[ExpressionUnion], SequentialStatement]]
+"""
+Values assigned to a signal or variable: a list of 2-tuples consisting of:
+
+* The assigned value, or ``None`` if it isn't known.
+* The assignment.
+"""
+
+
+@export
+class ProcessScan(metaclass=ExtendedType, slots=True):
+	"""
+	Represents a scan of a process: which signals and variables select alternatives of case statements, and which values
+	are assigned to which signals and variables.
+
+	A scan doesn't need the execution paths, so it's fast. It tells, whether enumerating the execution paths is
+	worthwhile.
+	"""
+
+	_process:             ProcessStatement                 #: The process.
+	_selectors:           dict[ObjectKey, CaseStatement]   #: First case statement by selector.
+	_otherCaseStatements: list[CaseStatement]              #: Matching case statements, and those with another selector.
+	_values:              dict[ObjectKey, AssignedValues]  #: Assigned values by signal or variable.
+	_paths:               Nullable[ExecutionPaths]         #: The execution paths, if enumerated.
+	_warnings:            list[BaseException]              #: Warnings, which aren't raised yet.
+
+	def __init__(self, process: ProcessStatement, resolver: NameResolver) -> None:
+		"""
+		Initializes a scan of a process.
+
+		:param process:  The process.
+		:param resolver: The resolver for names in the process.
+		"""
+		super().__init__()
+
+		self._process =             process
+		self._selectors =           selectors =           {}
+		self._otherCaseStatements = otherCaseStatements = []
+		self._values =              values =              {}
+		self._paths =               None
+		self._warnings =            []
+
+		for statement in iterateSequentialStatements(process._statements):
+			if isinstance(statement, CaseStatement):
+				if (selector := self.ObjectOf(statement._expression, resolver)) is None or statement._isMatching:
+					otherCaseStatements.append(statement)
+				elif selector not in selectors:
+					selectors[selector] = statement
+			elif isinstance(statement, AssignmentMixin):
+				assigned = [(value, statement) for value in self.AssignedValuesOf(statement)]
+				for symbol in iterateAssignedTargets(statement._target):
+					if (target := self.ObjectOf(symbol, resolver)) is not None:
+						if target in values:
+							values[target].extend(assigned)
+						else:
+							values[target] = list(assigned)
+
+	@readonly
+	def Process(self) -> ProcessStatement:
+		"""
+		Read-only property to access the process (:attr:`_process`).
+
+		:returns: The process.
+		"""
+		return self._process
+
+	@readonly
+	def Selectors(self) -> dict[ObjectKey, CaseStatement]:
+		"""
+		Read-only property to access the case statements selecting by a signal or variable (:attr:`_selectors`).
+
+		:returns: Dictionary of the first case statement of each selector, indexed by selector.
+		"""
+		return self._selectors
+
+	@readonly
+	def OtherCaseStatements(self) -> list[CaseStatement]:
+		"""
+		Read-only property to access the other case statements (:attr:`_otherCaseStatements`).
+
+		:returns: List of case statements, which are matching, or don't select by the simple name of a signal or variable.
+		"""
+		return self._otherCaseStatements
+
+	@readonly
+	def Values(self) -> dict[ObjectKey, AssignedValues]:
+		"""
+		Read-only property to access the assigned values (:attr:`_values`).
+
+		:returns: Dictionary of the assigned values, indexed by signal or variable.
+		"""
+		return self._values
+
+	def ObjectOf(self, expression: ExpressionUnion, resolver: NameResolver) -> Nullable[ObjectKey]:
+		"""
+		Return the signal or variable an expression names.
+
+		:param expression: The expression or target.
+		:param resolver:   The resolver for names in the process.
+		:returns:          The signal or variable, or ``None`` if the expression isn't a simple name of one.
+		"""
+		while isinstance(expression, SubExpression):
+			expression = expression._operand
+
+		if isinstance(expression, Symbol) and isinstance(expression._name, SimpleName):
+			if isinstance(declaration := resolver.FindDeclaration(expression, self._process), (Signal, Variable)):
+				return declaration, expression._name._normalizedIdentifier
+
+		return None
+
+	@staticmethod
+	def AssignedValuesOf(statement: SequentialStatement) -> list[Nullable[ExpressionUnion]]:
+		"""
+		Return the values a signal or variable assignment may assign.
+
+		:param statement: The assignment.
+		:returns:         List of the values, each ``None`` if it isn't known.
+		"""
+		if isinstance(statement._target, AggregateSymbol):
+			return [None]
+		elif isinstance(statement, SequentialSimpleSignalAssignment):
+			waveforms = (statement._waveform, )
+		elif isinstance(statement, SequentialConditionalSignalAssignment):
+			waveforms = [alternative._waveform for alternative in statement._conditionalWaveforms]
+		elif isinstance(statement, SequentialSelectedSignalAssignment):
+			waveforms = [alternative._waveform for alternative in statement._selectedWaveforms]
+		elif isinstance(statement, SequentialVariableAssignment):
+			return [statement._expression]
+		elif isinstance(statement, SequentialConditionalVariableAssignment):
+			return [alternative._expression for alternative in statement._conditionalExpressions]
+		elif isinstance(statement, SequentialSelectedVariableAssignment):
+			return [alternative._expression for alternative in statement._selectedExpressions]
+		else:
+			return [None]
+
+		return [waveform[0]._expression if len(waveform) == 1 else None for waveform in waveforms]
+
+	def EnumeratePaths(self, pathLimit: int, resolver: NameResolver) -> tuple[ExecutionPath, ...]:
+		"""
+		Enumerate the execution paths of the process once.
+
+		The warnings of the enumeration are kept until :meth:`RaiseWarnings`, because the caller might not need the process.
+		If the process has more paths than the limit, they are raised at once.
+
+		:param pathLimit:                      Maximum number of execution paths.
+		:param resolver:                       The resolver for names in the process.
+		:returns:                              A tuple containing the execution paths; empty, if the process has more paths
+		                                       than the limit.
+		:raises UnhandledCriticalWarningError: If the process has more paths than the limit, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.PathLimitWarning`.
+		"""
+		if self._paths is None:
+			with WarningCollector(self._warnings):
+				self._paths = ExecutionPaths(self._process, pathLimit, resolver)
+
+			if not self._paths.IsComplete:
+				self.RaiseWarnings()
+
+		return self._paths._paths
+
+	@readonly
+	def Paths(self) -> tuple[ExecutionPath, ...]:
+		"""
+		Read-only property to return the execution paths of the process.
+
+		:returns: A tuple containing the execution paths; empty, if they aren't enumerated (:meth:`EnumeratePaths`).
+		"""
+		return () if self._paths is None else self._paths._paths
+
+	def RaiseWarnings(self) -> None:
+		"""
+		Raise the warnings of the enumeration, if they weren't raised yet.
+
+		:raises UnhandledCriticalWarningError: If there is a warning, and no :class:`~pyTooling.Warning.WarningCollector`
+		                                       collects it.
+		"""
+		warnings =       self._warnings
+		self._warnings = []
+		for warning in warnings:
+			WarningCollector.Raise(warning)

@@ -11,6 +11,8 @@ The paths answer questions like these:
 
 * Under which conditions does a process assign this signal, and which value?
 * Which outputs have no value on some path, so they become a latch?
+* Which transitions has a state machine? |br|
+  |rarr| :ref:`ANALYZE/StateMachines`
 
 
 .. _ANALYZE/Paths/Example:

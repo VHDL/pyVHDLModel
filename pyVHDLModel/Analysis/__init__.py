@@ -39,6 +39,8 @@ This package contains analyses, which are called on demand for an analyzed desig
       |rarr| Look up names with and without a previous analysis.
    :mod:`~pyVHDLModel.Analysis.Paths`
       |rarr| Enumerate the execution paths of a process.
+   :mod:`~pyVHDLModel.Analysis.StateMachines`
+      |rarr| Extract state machines from processes.
    :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>`
       |rarr| The analysis linking the design units and resolving the names of a design.
 """

@@ -33,6 +33,8 @@ This module contains the data model of state machines extracted from VHDL.
 
 .. seealso::
 
+   :class:`~pyVHDLModel.Analysis.StateMachines.VHDLStateMachineExtractor`
+      |rarr| Extract state machines from the processes of an architecture.
    :mod:`pyTooling.StateMachine`
       |rarr| The data structure for state machines.
 """

@@ -39,25 +39,27 @@ message in english, each warning object contains one or multiple references to t
    :mod:`pyVHDLModel.Exception`
       |rarr| The errors raised by pyVHDLModel.
 """
-from __future__                  import annotations
+from __future__                   import annotations
 
-from typing                      import TYPE_CHECKING, ClassVar, Optional as Nullable
+from typing                       import TYPE_CHECKING, ClassVar, Optional as Nullable
 
-from pyTooling.Decorators        import export, readonly
-from pyTooling.Warning           import Warning, CriticalWarning
+from pyTooling.Decorators         import export, readonly
+from pyTooling.Warning            import Warning, CriticalWarning
 
-from pyVHDLModel.Symbol          import Symbol
+from pyVHDLModel.Symbol           import Symbol
 
 if TYPE_CHECKING:  # pragma: no cover
-	from pyVHDLModel               import Document, Library
-	from pyVHDLModel.Association   import GenericAssociationItem
-	from pyVHDLModel.Base          import ModelEntity
-	from pyVHDLModel.Concurrent    import ComponentInstantiation, ProcessStatement
-	from pyVHDLModel.DesignUnit    import Component as _Component, DesignUnit as _DesignUnit, PrimaryUnit as _PrimaryUnit
-	from pyVHDLModel.Instantiation import PackageInstantiation as _PackageInstantiation
-	from pyVHDLModel.Namespace     import Namespace as _Namespace, Import as _Import
-	from pyVHDLModel.Object        import DeferredConstant as _DeferredConstant
-	from pyVHDLModel.Sequential    import LoopControlStatement, SequentialStatement
+	from pyVHDLModel                import Document, Library
+	from pyVHDLModel.Analysis.Paths import PathAssignment
+	from pyVHDLModel.Association    import GenericAssociationItem
+	from pyVHDLModel.Base           import ModelEntity
+	from pyVHDLModel.Concurrent     import ComponentInstantiation, ProcessStatement
+	from pyVHDLModel.DesignUnit     import Architecture, Component as _Component, DesignUnit as _DesignUnit, \
+	                                        PrimaryUnit as _PrimaryUnit
+	from pyVHDLModel.Instantiation  import PackageInstantiation as _PackageInstantiation
+	from pyVHDLModel.Namespace      import Namespace as _Namespace, Import as _Import
+	from pyVHDLModel.Object         import DeferredConstant as _DeferredConstant
+	from pyVHDLModel.Sequential     import LoopControlStatement, SequentialStatement
 
 
 _Symbol = Symbol  # A field annotation of class Symbol, where the class has a property 'Symbol'.
@@ -133,6 +135,7 @@ class VHDLModelCriticalWarning(CriticalWarning):
 	   * :class:`Generic map warning <pyVHDLModel.Warning.GenericMapWarning>`
 	   * :class:`Path limit warning <pyVHDLModel.Warning.PathLimitWarning>`
 	   * :class:`Uninterpreted statement warning <pyVHDLModel.Warning.UninterpretedStatementWarning>`
+	   * :class:`State machine warning <pyVHDLModel.Warning.StateMachineWarning>`
 	"""
 
 
@@ -811,6 +814,117 @@ class UninterpretedStatementWarning(VHDLModelCriticalWarning):
 		:returns: The statement.
 		"""
 		return self._statement
+
+
+@export
+class StateMachineWarning(VHDLModelCriticalWarning):
+	"""
+	Base-class for the warnings raised by the extraction of state machines
+	(:class:`~pyVHDLModel.Analysis.StateMachines.VHDLStateMachineExtractor`).
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+
+	.. seealso::
+
+	   * :class:`Not a state value warning <pyVHDLModel.Warning.NotAStateValueWarning>`
+	   * :class:`Unsupported state machine warning <pyVHDLModel.Warning.UnsupportedStateMachineWarning>`
+	"""
+
+	_architecture: Architecture  #: The architecture containing the state machine.
+
+	def __init__(self, message: str, /, *, architecture: Architecture) -> None:
+		"""
+		Initializes the warning with the architecture.
+
+		:param message:      The warning's message.
+		:param architecture: The architecture containing the state machine.
+		"""
+		super().__init__(message)
+		self._architecture = architecture
+
+	@readonly
+	def Architecture(self) -> Architecture:
+		"""
+		Read-only property to access the architecture containing the state machine (:attr:`_architecture`).
+
+		:returns: The architecture.
+		"""
+		return self._architecture
+
+
+@export
+class NotAStateValueWarning(StateMachineWarning):
+	"""
+	Raised when a value, which isn't a state, is assigned to a state register or its next-state signal.
+
+	The state machine has no transition for this assignment.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_assignment: PathAssignment  #: The assignment.
+
+	def __init__(self, message: str, /, *, assignment: PathAssignment, architecture: Architecture) -> None:
+		"""
+		Initializes the warning with the assignment.
+
+		:param message:      The warning's message.
+		:param assignment:   The assignment.
+		:param architecture: The architecture containing the state machine.
+		"""
+		super().__init__(message, architecture=architecture)
+		self._assignment = assignment
+
+	@readonly
+	def Assignment(self) -> PathAssignment:
+		"""
+		Read-only property to access the assignment (:attr:`_assignment`).
+
+		:returns: The assignment on an execution path.
+		"""
+		return self._assignment
+
+
+@export
+class UnsupportedStateMachineWarning(StateMachineWarning):
+	"""
+	Raised when a state machine, or a part of it, isn't supported by the extraction.
+
+	The message says what is missing in the state machine.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_element: ModelEntity  #: The unsupported model element.
+
+	def __init__(self, message: str, /, *, element: ModelEntity, architecture: Architecture) -> None:
+		"""
+		Initializes the warning with the unsupported model element.
+
+		:param message:      The warning's message.
+		:param element:      The unsupported statement or declaration.
+		:param architecture: The architecture containing the state machine.
+		"""
+		super().__init__(message, architecture=architecture)
+		self._element = element
+
+	@readonly
+	def Element(self) -> ModelEntity:
+		"""
+		Read-only property to access the unsupported model element (:attr:`_element`).
+
+		:returns: The statement or declaration.
+		"""
+		return self._element
 
 
 @export

@@ -1231,7 +1231,7 @@ doesn't run. They are called when their result is needed:
 :ref:`Execution paths <ANALYZE/Paths>`
    Enumerate the execution paths of a process: their conditions, and the values they assign.
 :ref:`State machines <ANALYZE/StateMachines>`
-   Extract state machines from processes: states, transitions, clock and reset.
+   Extract state machines from processes: states, transitions, actions, clock and reset.
 
 .. toctree::
    :hidden:

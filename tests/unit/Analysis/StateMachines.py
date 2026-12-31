@@ -28,7 +28,7 @@
 # SPDX-License-Identifier: Apache-2.0                                                                                  #
 # ==================================================================================================================== #
 #
-"""Tests for the extraction of state machines: states, transitions, reset and warnings."""
+"""Tests for the extraction of state machines: states, transitions, reset, actions, markers and warnings."""
 from pathlib                                import Path
 
 from pyTooling.Testing                      import Testcase
@@ -39,17 +39,21 @@ from pyVHDLModel.Analysis.StateMachineModel import VHDLStateMachine, VHDLTransit
 from pyVHDLModel.Analysis.StateMachines     import VHDLStateMachineExtractor
 from pyVHDLModel.Base                       import Direction, Mode, SimpleRange, WaveformElement
 from pyVHDLModel.Concurrent                 import ConcurrentBlockStatement, ProcessStatement
+from pyVHDLModel.Declaration                import AttributeSpecification, EntityClass
 from pyVHDLModel.DesignUnit                 import Architecture, Entity, Package, UseClause
-from pyVHDLModel.Expression                 import AdditionExpression, AndExpression, EnumerationLiteral, IntegerLiteral
+from pyVHDLModel.Expression                 import AdditionExpression, AndExpression, EnumerationLiteral, \
+                                                   IntegerLiteral, StringLiteral
 from pyVHDLModel.Interface                  import PortSimpleSignalInterfaceItem
 from pyVHDLModel.Name                       import AllName, SelectedName, SimpleName
-from pyVHDLModel.Object                     import Signal
+from pyVHDLModel.Object                     import Constant, Signal
 from pyVHDLModel.Sequential                 import ForLoopStatement, RangedChoice, SequentialSimpleSignalAssignment, \
                                                    SequentialVariableAssignment, WaitStatement
-from pyVHDLModel.Symbol                     import AllPackageMembersReferenceSymbol
+from pyVHDLModel.Symbol                     import AllPackageMembersReferenceSymbol, SignalSymbol, \
+                                                   SimpleObjectOrFunctionCallSymbol
 from pyVHDLModel.Type                       import EnumeratedType
 from pyVHDLModel.Warning                    import NotAStateValueWarning, PathLimitWarning, \
-                                                   UninterpretedStatementWarning, UnsupportedStateMachineWarning
+                                                   StateMachineNotFoundWarning, UninterpretedStatementWarning, \
+                                                   UnsupportedStateMachineWarning
 
 from tests.unit                             import _entitySymbol, _signal, _signalSymbol, _subtypeSymbol, _variable, \
                                                    _variableSymbol
@@ -65,6 +69,16 @@ if __name__ == "__main__":  # pragma: no cover
 def _type(*literals: str) -> EnumeratedType:
 	"""``type T is (<literals>);``"""
 	return EnumeratedType("T", [EnumerationLiteral(literal) for literal in literals])
+
+
+def _marker(attribute: str, target: str, value) -> AttributeSpecification:
+	"""``attribute <attribute> of <target> : signal is <value>;``"""
+	return AttributeSpecification([SimpleName(target)], SimpleName(attribute), EntityClass.Signal, value)
+
+
+def _assignText(target: str, text: str) -> SequentialSimpleSignalAssignment:
+	"""``<target> <= "<text>";``"""
+	return SequentialSimpleSignalAssignment(_signalSymbol(target), [WaveformElement(StringLiteral(text))])
 
 
 class ExtractionTestcase(Testcase):
@@ -203,6 +217,40 @@ class States(ExtractionTestcase):
 		self.assertEqual("n", machine.NextStateSignal)
 		self.assertListEqual(["S0 -> S1: a = '1'", "S1 -> S0: None"], self._transitions(machine))
 
+	def test_Constants(self) -> None:
+		"""Constants are states in the order of their declaration, with their encodings. A literal has the same value."""
+		def constant(identifier: str, value: str) -> Constant:
+			"""``constant <identifier> : bit_vector := "<value>";``"""
+			return Constant((identifier, ), _subtypeSymbol("bit_vector"), StringLiteral(value))
+
+		machine, = self._extract(
+			[constant("C_OFF", "00"), constant("C_ON", "01"), Signal(("s", ), _subtypeSymbol("bit_vector"), _name("C_OFF"))],
+			[_clocked(_case("s",
+				(("C_ON", ), [_assignText("s", "00")]), (("C_OFF", ), [_if(_equal("a"), [_assign("s", "C_ON")])]), (None, [])
+			))]
+		)
+
+		self.assertListEqual(
+			[("C_OFF", "\"00\""), ("C_ON", "\"01\"")], [(state.ID, state.Value) for state in machine.States]
+		)
+		self.assertEqual("C_OFF", machine.InitialState.ID)
+		self.assertIsNone(machine.Reset)
+		self.assertListEqual(["C_OFF -> C_ON: a = '1'", "C_ON -> C_OFF: None"], self._transitions(machine))
+
+	def test_Integers(self) -> None:
+		"""Integers are states. A range of integers is expanded."""
+		def assign(value: int) -> SequentialSimpleSignalAssignment:
+			"""``s <= <value>;``"""
+			return SequentialSimpleSignalAssignment(_signalSymbol("s"), [WaveformElement(IntegerLiteral(value))])
+
+		choice =   RangedChoice(SimpleRange(IntegerLiteral(0), IntegerLiteral(1), Direction.To))
+		machine, = self._extract(
+			[_signal("s", "natural")], [_clocked(_case("s", ((choice, ), [assign(2)]), (None, [assign(0)])))]
+		)
+
+		self.assertFalse(machine.HasInitialState)
+		self.assertListEqual(["0 -> 2: None", "1 -> 2: None", "2 -> 0: None"], self._transitions(machine))
+
 	def test_InitialValue(self) -> None:
 		"""Without a reset, the default value is the initial state, else the first literal of the type."""
 		process = lambda: [_clocked(_case("s", (("S0", ), [_assign("s", "S1")]), (("S1", ), [_assign("s", "S0")])))]
@@ -336,6 +384,84 @@ class Conditions(ExtractionTestcase):
 		self.assertListEqual(["S0 -> S1: None", "S1 -> S2: None", "S2 -> S0: None"], self._transitions(machine))
 
 
+class Actions(ExtractionTestcase):
+	"""Moore and Mealy actions."""
+
+	def _actions(self, machine: VHDLStateMachine) -> dict[str, list[str]]:
+		"""The Moore actions of each state as text, without the states having none."""
+		return {
+			state.ID: [f"{action.Target} <= {action.Value}" for action in state.Actions]
+			for state in machine.States if state.ActionCount > 0
+		}
+
+	def test_OneProcess(self) -> None:
+		"""Outputs of a clocked process are registered. The default value before the case statement is no action."""
+		machine, = self._extract([_type("S0", "S1"), _signal("s", "T")], [_clocked(
+			_assign("y", "0"),
+			_case("s",
+				(("S0", ), [_assign("z", "a"), _if(_equal("a"), [_assign("y", "1"), _assign("s", "S1")])]),
+				(("S1", ), [_assign("s", "S0")])
+			)
+		)])
+
+		self.assertDictEqual({}, self._actions(machine))
+		self.assertListEqual([
+			"S0 -> S1: a = '1' / y <= '1' / z <= a",
+			"S0 -> S0: a /= '1' / z <= a",
+			"S1 -> S0: None"
+		], self._transitions(machine))
+		self.assertListEqual([], self._transitions(machine, implicit=True))
+		self.assertTupleEqual(("y", "z"), machine.Outputs)
+
+	def test_TwoProcesses(self) -> None:
+		"""``y`` has one value in ``S1``: a Moore action. ``z`` depends on ``a``: a Mealy action."""
+		machine, = self._extract(
+			[_type("S0", "S1"), Signal(("s", "n"), _subtypeSymbol("T"))],
+			[_clocked(_assign("s", "n"))],
+			[_assign("n", "s"), _assign("y", "0"), _assign("z", "0"), _case("s",
+				(("S0", ), [_assign("n", "S1")]),
+				(("S1", ), [_assign("y", "1"), _if(_equal("a"), [_assign("z", "1"), _assign("n", "S0")])])
+			)]
+		)
+
+		self.assertDictEqual({"S1": ["y <= '1'"]}, self._actions(machine))
+		self.assertListEqual(["S0 -> S1: None", "S1 -> S0: a = '1' / z <= '1'"], self._transitions(machine))
+		self.assertListEqual(["S1 -> S1: a /= '1'"], self._transitions(machine, implicit=True))
+		self.assertTupleEqual(("y", "z"), machine.Outputs)
+
+	def _threeProcesses(self, *outputStatements) -> tuple:
+		"""A state register, the next-state logic, and a process with the given statements for the outputs."""
+		return (
+			[_type("S0", "S1"), Signal(("s", "n"), _subtypeSymbol("T"))],
+			[_clocked(_assign("s", "n"))],
+			[_case("s", (("S0", ), [_assign("n", "S1")]), (("S1", ), [_assign("n", "S0")]))],
+			[*outputStatements]
+		)
+
+	def test_ThreeProcesses(self) -> None:
+		"""The outputs are assigned in a process of their own."""
+		machine, = self._extract(*self._threeProcesses(
+			_assign("y", "0"), _case("s", (("S0", ), [_assign("y", "1")]), (None, [_assign("z", "a")]))
+		))
+
+		self.assertDictEqual({"S0": ["y <= '1'"], "S1": ["z <= a"]}, self._actions(machine))
+		self.assertListEqual(["S0 -> S1: None", "S1 -> S0: None"], self._transitions(machine))
+
+	def test_ThreeProcesses_Mealy(self) -> None:
+		"""An output of a process of its own, which depends on an input, isn't an action of a transition."""
+		assignment = _assign("y", "1")
+
+		machines, warning = self._warnings(UnsupportedStateMachineWarning, *self._threeProcesses(
+			_case("s", (("S0", ), [_if(_equal("a"), [assignment])]), (None, []))
+		))
+
+		self.assertEqual(
+			"State register 's': output 'y' in process 'p2' depends on more than the state 'S0'.", str(warning)
+		)
+		self.assertIs(assignment, warning.Element)
+		self.assertDictEqual({}, self._actions(machines[0]))
+
+
 class Rejected(ExtractionTestcase):
 	"""Signals, which aren't state registers."""
 
@@ -376,6 +502,101 @@ class Rejected(ExtractionTestcase):
 		)]))
 
 
+class Markers(ExtractionTestcase):
+	"""
+	Marker attributes.
+
+	``mode`` steps through constants, which looks like a state machine, but is marked as none. The port ``phase`` is
+	marked as a state register.
+	"""
+
+	def _example(self) -> Document:
+		"""The document with both signals."""
+		def constant(identifier: str, value: str) -> Constant:
+			"""``constant <identifier> : bit_vector := "<value>";``"""
+			return Constant((identifier, ), _subtypeSymbol("bit_vector"), StringLiteral(value))
+
+		return self._document(
+			[
+				constant("SLOW", "0"), constant("FAST", "1"), _signal("mode", "bit_vector"),
+				_marker("FSM_Encoding", "mode", StringLiteral("none"))
+			],
+			[_clocked(_case("mode", (("SLOW", ), [_assign("mode", "FAST")]), (None, [_assign("mode", "SLOW")])))],
+			[_clocked(_case("phase", (("SLOW", ), [_assign("phase", "FAST")]), (None, [_assign("phase", "SLOW")])))],
+			entityItems=[_marker("fsm_state", "phase", _name("true")), _marker("keep", "phase", _name("true"))],
+			outputs=("phase", )
+		)
+
+	def _names(self, **kwargs) -> list[str]:
+		"""The names of the extracted state machines."""
+		return [machine.Name for machine in VHDLStateMachineExtractor(**kwargs).ExtractDocument(self._example())]
+
+	def test_Modes(self) -> None:
+		self.assertListEqual(["phase"], self._names())
+		self.assertListEqual(["phase"], self._names(heuristics=False))
+		self.assertListEqual(["mode"], self._names(markers={}))
+		self.assertListEqual([], self._names(markers={}, heuristics=False))
+		self.assertListEqual(["mode", "phase"], self._names(markers={"KEEP": lambda value: value == "true"}))
+
+	def test_Marker(self) -> None:
+		document = self._example()
+		machine, = VHDLStateMachineExtractor().ExtractDocument(document)
+
+		self.assertEqual("attribute fsm_state of phase : signal is true", str(machine.Marker))
+		self.assertIs(document.Entities["e"], machine.Marker.Region)
+		self.assertListEqual([
+			"attribute fsm_state of phase : signal is true",
+			"attribute keep of phase : signal is true"
+		], [str(value) for value in machine.Attributes])
+
+	def test_NoAttributes(self) -> None:
+		"""Without an attribute index, no marker is known."""
+		architecture = self._example().Architectures["e"]["rtl"]
+
+		self.assertListEqual(["mode"], [machine.Name for machine in VHDLStateMachineExtractor().Extract(architecture)])
+
+	def test_IfChain(self) -> None:
+		"""A marked state register may be selected by if statements, too."""
+		machine, = self._extract(
+			[_type("S0", "S1"), _signal("s", "T"), _marker("fsm_state", "s", _name("true"))],
+			[_clocked(_if(
+				_equal("s", "S0"), [_if(_equal("a"), [_assign("s", "S1")])], (_equal("s", "S1"), [_assign("s", "S0")])
+			))]
+		)
+
+		self.assertListEqual(["S0 -> S1: a = '1'", "S1 -> S0: None"], self._transitions(machine))
+
+	def test_NotFound(self) -> None:
+		"""A marked signal, which isn't used as a state register, is reported."""
+		marker = _marker("fsm_state", "s", _name("true"))
+
+		machines, warning = self._warnings(StateMachineNotFoundWarning, [_type("S0", "S1"), _signal("s", "T"), marker])
+
+		self.assertTupleEqual((), machines)
+		self.assertEqual(
+			"'s' is marked as a state register (fsm_state is true), but no state machine is found.", str(warning)
+		)
+		self.assertIs(marker, warning.Marker.Specification)
+		self.assertEqual("rtl", warning.Architecture.Identifier)
+
+	def test_NotAState(self) -> None:
+		"""Another value assigned to a marked signal is reported, not rejected."""
+		increment = SequentialSimpleSignalAssignment(_signalSymbol("s"), [
+			WaveformElement(AdditionExpression(_name("s"), IntegerLiteral(1)))
+		])
+		machines, warning = self._warnings(
+			NotAStateValueWarning,
+			[_signal("s", "natural"), _marker("fsm_state", "s", _name("true"))],
+			[_clocked(_case("s", (("S0", ), [_assign("s", "S1")]), (("S1", ), [increment])))]
+		)
+
+		self.assertEqual(
+			"State register 's': value 's + 1' assigned to 's' in process 'p0' isn't a state.", str(warning)
+		)
+		self.assertIs(increment, warning.Assignment.Statement)
+		self.assertListEqual(["S0 -> S1: None"], self._transitions(machines[0]))
+
+
 class Warnings(ExtractionTestcase):
 	"""What isn't supported is reported."""
 
@@ -386,7 +607,7 @@ class Warnings(ExtractionTestcase):
 		]
 
 	def test_Loop(self) -> None:
-		"""The enumeration of the execution paths reports the loop."""
+		"""The enumeration of the execution paths reports the loop. The output has no action."""
 		loop = ForLoopStatement("i", SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To), [_assign("y", "1")])
 
 		machines, warning = self._warnings(UninterpretedStatementWarning, *self._toggle(loop))
@@ -451,6 +672,36 @@ class Warnings(ExtractionTestcase):
 		self.assertIs(statement, warning.Element)
 		self.assertListEqual(["S0 -> S1: None"], self._transitions(machines[0]))
 
+	def test_MatchingCase(self) -> None:
+		"""``case? s is``"""
+		statement = _case("s", (("S0", ), [_assign("s", "S1")]), (None, [_assign("s", "S0")]), isMatching=True)
+
+		machines, warning = self._warnings(
+			UnsupportedStateMachineWarning, [_type("S0", "S1"), _signal("s", "T")], [_clocked(statement)]
+		)
+
+		self.assertTupleEqual((), machines)
+		self.assertEqual("State machine on 's' isn't extracted: a matching case statement isn't supported.", str(warning))
+		self.assertIs(statement, warning.Element)
+
+	def test_RecordElement(self) -> None:
+		"""``case r.s is when S0 => r.s <= S1;``"""
+		def element() -> SelectedName:
+			"""``r.s``"""
+			return SelectedName("s", SimpleName("r"))
+
+		statement = _case("r", (("S0", ), [
+			SequentialSimpleSignalAssignment(SignalSymbol(element()), [WaveformElement(_name("S1"))])
+		]), (None, []))
+		statement._expression = SimpleObjectOrFunctionCallSymbol(element())
+
+		machines, warning = self._warnings(
+			UnsupportedStateMachineWarning, [_type("S0", "S1"), _signal("r", "T_REC")], [_clocked(statement)]
+		)
+
+		self.assertTupleEqual((), machines)
+		self.assertEqual("State machine on 'r.s' isn't extracted: a record element isn't supported.", str(warning))
+
 	def test_NoCollector(self) -> None:
 		"""The warnings are critical."""
 		with self.assertRaises(UnhandledCriticalWarningError):
@@ -507,9 +758,15 @@ class Parameters(Testcase):
 			TypeError, "Parameter 'pathLimit' is not of type 'int'.", "Got type 'str'.", extractor, pathLimit="1"
 		)
 		self._assertRaises(ValueError, "Parameter 'pathLimit' is less than 1.", "Got value '0'.", extractor, pathLimit=0)
+		self._assertRaises(TypeError, "Parameter 'markers' is not a mapping.", "Got type 'str'.", extractor, markers="fsm")
+		self._assertRaises(ValueError, "Parameter 'heuristics' is None.", None, extractor, heuristics=None)
+		self._assertRaises(
+			TypeError, "Parameter 'heuristics' is not of type 'bool'.", "Got type 'int'.", extractor, heuristics=1
+		)
 
 	def test_Methods(self) -> None:
-		extractor = VHDLStateMachineExtractor()
+		extractor =    VHDLStateMachineExtractor()
+		architecture = Architecture("rtl", _entitySymbol("e"))
 
 		self._assertRaises(ValueError, "Parameter 'design' is None.", None, extractor.ExtractDesign, None)
 		self._assertRaises(
@@ -522,4 +779,8 @@ class Parameters(Testcase):
 		self._assertRaises(ValueError, "Parameter 'architecture' is None.", None, extractor.Extract, None)
 		self._assertRaises(
 			TypeError, "Parameter 'architecture' is not of type 'Architecture'.", "Got type 'str'.", extractor.Extract, "rtl"
+		)
+		self._assertRaises(
+			TypeError, "Parameter 'attributes' is not of type 'AttributeIndex'.", "Got type 'str'.",
+			extractor.Extract, architecture, "fsm_state"
 		)

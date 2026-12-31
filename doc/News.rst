@@ -29,8 +29,9 @@ Version 0.49.0
    * Execution paths: :class:`~pyVHDLModel.Analysis.Paths.ExecutionPaths` (new) executes a process symbolically. Each
      path has the conditions selecting it, and the last assignment to each target (:ref:`ANALYZE/Paths`).
    * State machines: :class:`~pyVHDLModel.Analysis.StateMachines.VHDLStateMachineExtractor` (new) extracts state
-     machines from processes as :mod:`pyTooling.StateMachine` objects: states, transitions with their conditions, the
-     clock and the reset (:ref:`ANALYZE/StateMachines`).
+     machines from processes as :mod:`pyTooling.StateMachine` objects: states, transitions with their conditions, Moore
+     and Mealy actions, the clock and the reset. Attributes like ``fsm_encoding`` mark state registers
+     (:ref:`ANALYZE/StateMachines`).
 
    .. rubric:: Documentation
 

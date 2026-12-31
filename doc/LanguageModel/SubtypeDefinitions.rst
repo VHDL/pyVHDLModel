@@ -27,4 +27,4 @@ else ``None``.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.Subtype`:
 
-.. condensed-class:: pyVHDLModel.Type.Subtype
+.. class-diagram:: pyVHDLModel.Type.Subtype

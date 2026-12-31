@@ -39,7 +39,7 @@ Enumeration
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.EnumeratedType`:
 
-.. condensed-class:: pyVHDLModel.Type.EnumeratedType
+.. class-diagram:: pyVHDLModel.Type.EnumeratedType
 
 
 .. _VHDLMODEL/TypeDeclarations/ScalarTypes/Integer:
@@ -53,7 +53,7 @@ Integer
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.IntegerType`:
 
-.. condensed-class:: pyVHDLModel.Type.IntegerType
+.. class-diagram:: pyVHDLModel.Type.IntegerType
 
 
 .. _VHDLMODEL/TypeDeclarations/ScalarTypes/Real:
@@ -67,7 +67,7 @@ Real
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.RealType`:
 
-.. condensed-class:: pyVHDLModel.Type.RealType
+.. class-diagram:: pyVHDLModel.Type.RealType
 
 
 .. _VHDLMODEL/TypeDeclarations/ScalarTypes/Physical:
@@ -81,7 +81,7 @@ Physical
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.PhysicalType`:
 
-.. condensed-class:: pyVHDLModel.Type.PhysicalType
+.. class-diagram:: pyVHDLModel.Type.PhysicalType
 
 
 .. _VHDLMODEL/TypeDeclarations/CompositeTypes:
@@ -100,7 +100,7 @@ Array
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.ArrayType`:
 
-.. condensed-class:: pyVHDLModel.Type.ArrayType
+.. class-diagram:: pyVHDLModel.Type.ArrayType
 
 
 .. _VHDLMODEL/TypeDeclarations/CompositeTypes/Record:
@@ -114,7 +114,7 @@ Record
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.RecordType`:
 
-.. condensed-class:: pyVHDLModel.Type.RecordType
+.. class-diagram:: pyVHDLModel.Type.RecordType
 
 
 .. _VHDLMODEL/TypeDeclarations/Protected:
@@ -128,12 +128,12 @@ Protected
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.ProtectedType`:
 
-.. condensed-class:: pyVHDLModel.Type.ProtectedType
+.. class-diagram:: pyVHDLModel.Type.ProtectedType
 
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.ProtectedTypeBody`:
 
-.. condensed-class:: pyVHDLModel.Type.ProtectedTypeBody
+.. class-diagram:: pyVHDLModel.Type.ProtectedTypeBody
 
 
 .. _VHDLMODEL/TypeDeclarations/Access:
@@ -147,7 +147,7 @@ Access
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.AccessType`:
 
-.. condensed-class:: pyVHDLModel.Type.AccessType
+.. class-diagram:: pyVHDLModel.Type.AccessType
 
 
 .. _VHDLMODEL/TypeDeclarations/File:
@@ -161,4 +161,4 @@ File
 
 **Condensed definition of class** :class:`~pyVHDLModel.Type.FileType`:
 
-.. condensed-class:: pyVHDLModel.Type.FileType
+.. class-diagram:: pyVHDLModel.Type.FileType

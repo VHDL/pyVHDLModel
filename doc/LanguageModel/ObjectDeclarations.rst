@@ -57,7 +57,7 @@ section.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.Constant`:
 
-.. condensed-class:: pyVHDLModel.Object.Constant
+.. class-diagram:: pyVHDLModel.Object.Constant
 
 
 .. _VHDLMODEL/ObjectDeclarations/Constants/DeferredConstant:
@@ -72,7 +72,7 @@ declaration (:attr:`~pyVHDLModel.Object.DeferredConstant.ConstantReference`, by
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.DeferredConstant`:
 
-.. condensed-class:: pyVHDLModel.Object.DeferredConstant
+.. class-diagram:: pyVHDLModel.Object.DeferredConstant
 
 
 .. _VHDLMODEL/ObjectDeclarations/Constants/GenericConstant:
@@ -120,7 +120,7 @@ expression.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.Variable`:
 
-.. condensed-class:: pyVHDLModel.Object.Variable
+.. class-diagram:: pyVHDLModel.Object.Variable
 
 
 .. _VHDLMODEL/ObjectDeclarations/Variables/VariableAsParameter:
@@ -146,7 +146,7 @@ concurrent region, e.g. an architecture or a package; VHDL requires a protected 
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.SharedVariable`:
 
-.. condensed-class:: pyVHDLModel.Object.SharedVariable
+.. class-diagram:: pyVHDLModel.Object.SharedVariable
 
 
 .. _VHDLMODEL/ObjectDeclarations/Signals:
@@ -174,7 +174,7 @@ assigned via a default expression.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.Signal`:
 
-.. condensed-class:: pyVHDLModel.Object.Signal
+.. class-diagram:: pyVHDLModel.Object.Signal
 
 
 .. _VHDLMODEL/ObjectDeclarations/Signals/SignalAsPort:
@@ -223,7 +223,7 @@ name (:attr:`~pyVHDLModel.Object.File.LogicalName`); both are ``None`` without f
 
 **Condensed definition of class** :class:`~pyVHDLModel.Object.File`:
 
-.. condensed-class:: pyVHDLModel.Object.File
+.. class-diagram:: pyVHDLModel.Object.File
 
 
 .. _VHDLMODEL/ObjectDeclarations/Files/FileAsParameter:

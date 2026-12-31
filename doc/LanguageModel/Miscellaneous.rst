@@ -43,7 +43,7 @@ that kind and name from all libraries as a :class:`tuple`. Each design unit refe
 
 **Condensed definition of class** :class:`~pyVHDLModel.Design`:
 
-.. condensed-class:: pyVHDLModel.Design
+.. class-diagram:: pyVHDLModel.Design
 
 
 .. _VHDLMODEL/ConceptsNotDefinedByVHDL/Library:
@@ -60,7 +60,7 @@ filtered by :class:`~pyVHDLModel.DesignUnitKind`.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Library`:
 
-.. condensed-class:: pyVHDLModel.Library
+.. class-diagram:: pyVHDLModel.Library
 
 
 .. _VHDLMODEL/ConceptsNotDefinedByVHDL/Document:
@@ -82,4 +82,4 @@ units. See the properties :attr:`~pyVHDLModel.DesignUnit.DesignUnit.LibraryRefer
 
 **Condensed definition of class** :class:`~pyVHDLModel.Document`:
 
-.. condensed-class:: pyVHDLModel.Document
+.. class-diagram:: pyVHDLModel.Document

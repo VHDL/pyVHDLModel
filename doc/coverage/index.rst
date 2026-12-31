@@ -3,20 +3,8 @@
 Code Coverage Report
 ####################
 
-.. grid:: 2
-
-   .. grid-item::
-      :columns: 8
-
-      .. report:code-coverage::
-         :reportid: src
-
-   .. grid-item::
-      :columns: 4
-
-      .. report:code-coverage-legend::
-         :reportid: src
-         :style: vertical-table
+.. report:code-coverage::
+   :reportid: src
 
 ----------
 

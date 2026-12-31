@@ -45,7 +45,7 @@ it; the analysis links the context's items like the context clause of a design u
 
 **Condensed definition of class** :class:`~pyVHDLModel.DesignUnit.Context`:
 
-.. condensed-class:: pyVHDLModel.DesignUnit.Context
+.. class-diagram:: pyVHDLModel.DesignUnit.Context
 
 
 .. _VHDLMODEL/DesignUnits/PrimaryUnits/Configuration:
@@ -73,7 +73,7 @@ indication (:class:`~pyVHDLModel.Configuration.BindingIndication`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.DesignUnit.Configuration`:
 
-.. condensed-class:: pyVHDLModel.DesignUnit.Configuration
+.. class-diagram:: pyVHDLModel.DesignUnit.Configuration
 
 
 .. _VHDLMODEL/DesignUnits/PrimaryUnits/Entity:
@@ -91,7 +91,7 @@ its architectures share one declarative region (:term:`declarative region`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.DesignUnit.Entity`:
 
-.. condensed-class:: pyVHDLModel.DesignUnit.Entity
+.. class-diagram:: pyVHDLModel.DesignUnit.Entity
 
 
 .. _VHDLMODEL/DesignUnits/PrimaryUnits/Package:
@@ -115,7 +115,7 @@ the namespace of the enclosing region (IEEE Std 1076-2008, 12.1). The predefined
 
 **Condensed definition of class** :class:`~pyVHDLModel.DesignUnit.Package`:
 
-.. condensed-class:: pyVHDLModel.DesignUnit.Package
+.. class-diagram:: pyVHDLModel.DesignUnit.Package
 
 
 .. _VHDLMODEL/DesignUnits/PrimaryUnits/PackageInstantiation:
@@ -133,7 +133,7 @@ map aspect. The analysis associates the actuals with the generics of the uninsta
 
 **Condensed definition of class** :class:`~pyVHDLModel.Instantiation.PackageInstantiation`:
 
-.. condensed-class:: pyVHDLModel.Instantiation.PackageInstantiation
+.. class-diagram:: pyVHDLModel.Instantiation.PackageInstantiation
 
 
 .. _VHDLMODEL/DesignUnits/SecondaryUnits:
@@ -154,7 +154,7 @@ links to the entity) and has declared items
 
 **Condensed definition of class** :class:`~pyVHDLModel.DesignUnit.Architecture`:
 
-.. condensed-class:: pyVHDLModel.DesignUnit.Architecture
+.. class-diagram:: pyVHDLModel.DesignUnit.Architecture
 
 
 .. _VHDLMODEL/DesignUnits/SecondaryUnits/PackageBody:
@@ -169,5 +169,5 @@ deferred constants.
 
 **Condensed definition of class** :class:`~pyVHDLModel.DesignUnit.PackageBody`:
 
-.. condensed-class:: pyVHDLModel.DesignUnit.PackageBody
+.. class-diagram:: pyVHDLModel.DesignUnit.PackageBody
 

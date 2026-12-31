@@ -46,7 +46,7 @@ mode, a subtype and an optional default expression. A generic without object cla
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericConstantInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.GenericConstantInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.GenericConstantInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericTypeInterfaceItem:
@@ -59,7 +59,7 @@ package instantiation, the name denotes the actual type (:ref:`ANALYZE/ObjectAna
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericTypeInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.GenericTypeInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.GenericTypeInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericProcedureInterfaceItem:
@@ -75,7 +75,7 @@ specification with parameters, but without body. Its interface subprogram defaul
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericProcedureInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.GenericProcedureInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.GenericProcedureInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericFunctionInterfaceItem:
@@ -89,7 +89,7 @@ procedure (:ref:`VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericProcedure
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericFunctionInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.GenericFunctionInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.GenericFunctionInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/GenericInterfaceItems/GenericPackageInterfaceItem:
@@ -105,7 +105,7 @@ is a box (``<>``, any actuals), ``default`` or a list of generic associations.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.GenericPackageInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.GenericPackageInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.GenericPackageInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/PortInterfaceItems:
@@ -133,7 +133,7 @@ A port with a mode (``port (clk : in bit; q : out bit_vector(7 downto 0) := (oth
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.PortSimpleSignalInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.PortSimpleSignalInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.PortSimpleSignalInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/PortInterfaceItems/PortViewSignalInterfaceItem:
@@ -167,11 +167,11 @@ The analysis resolves the mode view name (:ref:`ANALYZE/ObjectAnalysis/ResolveTy
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.PortRecordViewSignalInterfaceItem
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.PortArrayViewSignalInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems:
@@ -190,7 +190,7 @@ too (:ref:`VHDLMODEL/ObjectDeclarations/Constants/ConstantAsParameter`).
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterConstantInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.ParameterConstantInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.ParameterConstantInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterVariableInterfaceItem:
@@ -204,7 +204,7 @@ parameter too (:ref:`VHDLMODEL/ObjectDeclarations/Variables/VariableAsParameter`
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterVariableInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.ParameterVariableInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.ParameterVariableInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterSignalInterfaceItem:
@@ -227,7 +227,7 @@ default expression. VHDL requires the object class ``signal`` for it.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.ParameterSimpleSignalInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterViewSignalInterfaceItem:
@@ -244,11 +244,11 @@ is an abstract base-class of
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.ParameterRecordViewSignalInterfaceItem
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.ParameterArrayViewSignalInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/ParameterInterfaceItems/ParameterFileInterfaceItem:
@@ -261,7 +261,7 @@ neither a mode nor a default expression.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ParameterFileInterfaceItem`:
 
-.. condensed-class:: pyVHDLModel.Interface.ParameterFileInterfaceItem
+.. class-diagram:: pyVHDLModel.Interface.ParameterFileInterfaceItem
 
 
 .. _VHDLMODEL/InterfaceItems/ModeViews:
@@ -307,23 +307,23 @@ the parity of the depth: ``V'converse'converse`` equals ``V``, two converses of 
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ModeViewMixin`:
 
-.. condensed-class:: pyVHDLModel.Interface.ModeViewMixin
+.. class-diagram:: pyVHDLModel.Interface.ModeViewMixin
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ModeViewDeclaration`:
 
-.. condensed-class:: pyVHDLModel.Interface.ModeViewDeclaration
+.. class-diagram:: pyVHDLModel.Interface.ModeViewDeclaration
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ConverseModeView`:
 
-.. condensed-class:: pyVHDLModel.Interface.ConverseModeView
+.. class-diagram:: pyVHDLModel.Interface.ConverseModeView
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.CompositeModeViewElement`:
 
-.. condensed-class:: pyVHDLModel.Interface.CompositeModeViewElement
+.. class-diagram:: pyVHDLModel.Interface.CompositeModeViewElement
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.ModeViewIndicationMixin`:
 
-.. condensed-class:: pyVHDLModel.Interface.ModeViewIndicationMixin
+.. class-diagram:: pyVHDLModel.Interface.ModeViewIndicationMixin
 
 
 .. _VHDLMODEL/InterfaceItems/SingleDeclarations:
@@ -365,7 +365,7 @@ model's declarations, so the model keeps the declaration as written.
 
 **Condensed definition of class** :class:`~pyVHDLModel.Interface.SingleDeclarationMixin`:
 
-.. condensed-class:: pyVHDLModel.Interface.SingleDeclarationMixin
+.. class-diagram:: pyVHDLModel.Interface.SingleDeclarationMixin
 
 
 .. _VHDLMODEL/InterfaceItems/Splitting:

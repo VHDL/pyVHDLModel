@@ -19,6 +19,14 @@ Version 0.49.0
 
 .. topic:: :gh:`v0.49.0 - unreleased <VHDL/pyVHDLModel/releases/v0.49.0>`
 
+   .. rubric:: New Features
+
+   * Attribute index: :class:`~pyVHDLModel.Analysis.Attributes.AttributeIndex` (new) collects the attribute
+     specifications and attribute declarations of a design, a library or a document. It finds the value of an attribute
+     of a named entity (explicit, ``others``, ``all``) and all attribute specifications matching a query
+     (:ref:`ANALYZE/Attributes`). The new package :mod:`pyVHDLModel.Analysis` contains analyses, which are called on
+     demand.
+
    .. rubric:: Documentation
 
    * The documentation is built with pyTooling.Sphinx 1.4 and its common style.

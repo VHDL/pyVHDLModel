@@ -1216,3 +1216,20 @@ statement of a process or subprogram to the loop statement it controls (IEEE Std
   reported as :exc:`~pyVHDLModel.Warning.LoopControlWarning`.
 * The search ends at the process or subprogram containing the statement: a procedure declared in a process can't leave
   a loop of the process.
+
+
+.. _ANALYZE/OnDemand:
+
+On-Demand Analyses
+******************
+
+The package :mod:`pyVHDLModel.Analysis` contains analyses, which :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>`
+doesn't run. They are called when their result is needed:
+
+:ref:`Attribute index <ANALYZE/Attributes>`
+   Find attribute specifications, and the value of an attribute of a named entity.
+
+.. toctree::
+   :hidden:
+
+   Attributes

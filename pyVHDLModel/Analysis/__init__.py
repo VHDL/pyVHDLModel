@@ -37,6 +37,8 @@ This package contains analyses, which are called on demand for an analyzed desig
       |rarr| Find attribute specifications, and the value of an attribute of a named entity.
    :mod:`~pyVHDLModel.Analysis.Names`
       |rarr| Look up names with and without a previous analysis.
+   :mod:`~pyVHDLModel.Analysis.Paths`
+      |rarr| The execution paths of a process.
    :meth:`Design.Analyze <pyVHDLModel.Design.Analyze>`
       |rarr| The analysis linking the design units and resolving the names of a design.
 """

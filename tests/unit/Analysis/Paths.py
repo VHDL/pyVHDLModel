@@ -35,9 +35,9 @@ from random                     import Random
 from pyTooling.Testing          import Testcase
 from pyTooling.Warning          import UnhandledCriticalWarningError, WarningCollector
 
-from pyVHDLModel.Analysis.Names import StaticValue
+from pyVHDLModel.Analysis.Names import NameResolver, StaticValue
 from pyVHDLModel.Analysis.Paths import ChoiceCondition, Decision, ExecutionPath, ExecutionPaths, ExpressionCondition, \
-                                       PathAssignment, SimpleNameCollector, iterateSequentialStatements
+                                       PathAssignment, ProcessScan, SimpleNameCollector, iterateSequentialStatements
 from pyVHDLModel.Association    import ParameterAssociationItem
 from pyVHDLModel.Base           import Direction, RangeFromName, SimpleRange, WaveformElement
 from pyVHDLModel.Common         import ConditionalExpression, ConditionalWaveform, OthersSelectedExpression, \
@@ -48,7 +48,7 @@ from pyVHDLModel.Expression     import AndExpression, CharacterLiteral, Enumerat
                                        IntegerLiteral, InverseExpression, OrExpression, PhysicalIntegerLiteral, \
                                        SimpleAggregateElement, StringLiteral, SubExpression, UnequalExpression
 from pyVHDLModel.Name           import AttributeName, ParenthesisName, SelectedName, SimpleName
-from pyVHDLModel.Object         import SharedVariable
+from pyVHDLModel.Object         import SharedVariable, Signal
 from pyVHDLModel.Sequential     import ForLoopStatement, IfStatement, IndexedChoice, NullStatement, OthersCase, \
                                        RangedChoice, SequentialAssertStatement, SequentialConditionalSignalAssignment, \
                                        SequentialConditionalVariableAssignment, SequentialProcedureCall, \
@@ -743,6 +743,84 @@ class Exhaustive(Testcase):
 				self.assertDictEqual(assigned, {
 					target: assignment.Value for target, assignment in taken[0].Assignments.items()
 				})
+
+
+class Scans(Testcase):
+	"""What a process selects by and assigns, without enumerating its execution paths."""
+
+	def test_Scan(self) -> None:
+		signals = Signal(("s", "t"), _subtypeSymbol("bit"))
+		zero =    _assign("T", "0")
+
+		conditional = SequentialConditionalSignalAssignment(_signalSymbol("s"), [
+			ConditionalWaveform([WaveformElement(_value("1"))], _equal("a")),
+			ConditionalWaveform([WaveformElement(_value("0"))])
+		])
+
+		selected = SequentialSelectedSignalAssignment(_signalSymbol("t"), _name("s"), [
+			SelectedWaveform([IndexedChoice(_value("0"))], [WaveformElement(_value("1"))]),
+			OthersSelectedWaveform([WaveformElement(_name("x")), WaveformElement(_name("y"))])
+		])
+
+		first =    _case("S", (("0", ), [conditional]), (None, [_if(_equal("a"), [zero], otherwise=[selected])]))
+		matching = _case("t", (("0", ), []), isMatching=True)
+		unknown =  _case("u", (("0", ), []))
+		process =  ProcessStatement("proc", statements=[first, matching, _case("s", (("1", ), [])), unknown])
+		Architecture("rtl", _entitySymbol("e"), declaredItems=[signals], statements=[process])
+
+		scan = ProcessScan(process, NameResolver())
+
+		self.assertDictEqual({(signals, "s"): first}, scan.Selectors)
+		self.assertListEqual([matching, unknown], scan.OtherCaseStatements)
+		self.assertDictEqual({
+			(signals, "s"): [("'1'", conditional), ("'0'", conditional)],
+			(signals, "t"): [("'0'", zero), ("'1'", selected), (None, selected)]
+		}, {
+			key: [(None if value is None else str(value), statement) for value, statement in values]
+			for key, values in scan.Values.items()
+		})
+		self.assertTupleEqual((), scan.Paths)
+
+	def test_Aggregate(self) -> None:
+		"""``(s, t) <= x;``: the assigned values aren't known."""
+		signals =    Signal(("s", "t"), _subtypeSymbol("bit"))
+		target =     AggregateSymbol([SimpleAggregateElement(_signalSymbol(name)) for name in ("s", "t")])
+		assignment = SequentialSimpleSignalAssignment(target, [WaveformElement(_name("x"))])
+		process =    ProcessStatement(statements=[assignment])
+		Architecture("rtl", _entitySymbol("e"), declaredItems=[signals], statements=[process])
+
+		self.assertDictEqual({
+			(signals, "s"): [(None, assignment)],
+			(signals, "t"): [(None, assignment)]
+		}, ProcessScan(process, NameResolver()).Values)
+
+	def test_Paths(self) -> None:
+		"""The paths are enumerated once. The warnings are kept, until they are requested."""
+		loop =     ForLoopStatement("i", SimpleRange(IntegerLiteral(0), IntegerLiteral(3), Direction.To), [])
+		process =  ProcessStatement("proc", statements=[_if(_equal("a"), [loop])])
+		resolver = NameResolver()
+		scan =     ProcessScan(process, resolver)
+
+		with WarningCollector() as collector:
+			paths = scan.EnumeratePaths(100, resolver)
+			self.assertIs(paths, scan.EnumeratePaths(100, resolver))
+			self.assertListEqual([], collector.Warnings)
+			scan.RaiseWarnings()
+			scan.RaiseWarnings()
+
+		self.assertEqual(2, len(paths))
+		self.assertIs(paths, scan.Paths)
+		self.assertListEqual([loop], [warning.Statement for warning in collector.Warnings])
+
+	def test_PathLimit(self) -> None:
+		"""Too many paths are reported at once."""
+		resolver = NameResolver()
+
+		with WarningCollector() as collector:
+			scan = ProcessScan(ProcessStatement(statements=[_if(_equal("a"), [])]), resolver)
+			self.assertTupleEqual((), scan.EnumeratePaths(1, resolver))
+
+		self.assertListEqual([PathLimitWarning], [warning.__class__ for warning in collector.Warnings])
 
 
 class Parameters(Testcase):

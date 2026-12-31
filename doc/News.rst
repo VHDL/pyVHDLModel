@@ -26,6 +26,8 @@ Version 0.49.0
      of a named entity (explicit, ``others``, ``all``) and all attribute specifications matching a query
      (:ref:`ANALYZE/Attributes`). The new package :mod:`pyVHDLModel.Analysis` contains analyses, which are called on
      demand.
+   * Execution paths: :class:`~pyVHDLModel.Analysis.Paths.ExecutionPaths` (new) executes a process symbolically. Each
+     path has the conditions selecting it, and the last assignment to each target (:ref:`ANALYZE/Paths`).
 
    .. rubric:: Documentation
 

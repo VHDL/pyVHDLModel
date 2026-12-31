@@ -52,12 +52,12 @@ if TYPE_CHECKING:  # pragma: no cover
 	from pyVHDLModel               import Document, Library
 	from pyVHDLModel.Association   import GenericAssociationItem
 	from pyVHDLModel.Base          import ModelEntity
-	from pyVHDLModel.Concurrent    import ComponentInstantiation
+	from pyVHDLModel.Concurrent    import ComponentInstantiation, ProcessStatement
 	from pyVHDLModel.DesignUnit    import Component as _Component, DesignUnit as _DesignUnit, PrimaryUnit as _PrimaryUnit
 	from pyVHDLModel.Instantiation import PackageInstantiation as _PackageInstantiation
 	from pyVHDLModel.Namespace     import Namespace as _Namespace, Import as _Import
 	from pyVHDLModel.Object        import DeferredConstant as _DeferredConstant
-	from pyVHDLModel.Sequential    import LoopControlStatement
+	from pyVHDLModel.Sequential    import LoopControlStatement, SequentialStatement
 
 
 _Symbol = Symbol  # A field annotation of class Symbol, where the class has a property 'Symbol'.
@@ -131,6 +131,8 @@ class VHDLModelCriticalWarning(CriticalWarning):
 	   * :class:`Unresolved type mark warning <pyVHDLModel.Warning.UnresolvedTypeMarkWarning>`
 	   * :class:`Incomplete type warning <pyVHDLModel.Warning.IncompleteTypeWarning>`
 	   * :class:`Generic map warning <pyVHDLModel.Warning.GenericMapWarning>`
+	   * :class:`Path limit warning <pyVHDLModel.Warning.PathLimitWarning>`
+	   * :class:`Uninterpreted statement warning <pyVHDLModel.Warning.UninterpretedStatementWarning>`
 	"""
 
 
@@ -725,6 +727,90 @@ class DesignUnitOrderWarning(VHDLModelCriticalWarning):
 		:returns: A tuple containing the primary units, in the order of the document.
 		"""
 		return self._primaryUnits
+
+
+@export
+class PathLimitWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when a process has more execution paths than allowed (:class:`~pyVHDLModel.Analysis.Paths.ExecutionPaths`).
+
+	The process has no execution paths then, so an analysis based on them doesn't know this process.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_process:   ProcessStatement  #: The process.
+	_pathLimit: int               #: The maximum number of execution paths.
+
+	def __init__(self, message: str, /, *, process: ProcessStatement, pathLimit: int) -> None:
+		"""
+		Initializes the warning with the process and the path limit.
+
+		:param message:   The warning's message.
+		:param process:   The process.
+		:param pathLimit: The maximum number of execution paths.
+		"""
+		super().__init__(message)
+		self._process =   process
+		self._pathLimit = pathLimit
+
+	@readonly
+	def Process(self) -> ProcessStatement:
+		"""
+		Read-only property to access the process (:attr:`_process`).
+
+		:returns: The process.
+		"""
+		return self._process
+
+	@readonly
+	def PathLimit(self) -> int:
+		"""
+		Read-only property to access the maximum number of execution paths (:attr:`_pathLimit`).
+
+		:returns: The maximum number of execution paths.
+		"""
+		return self._pathLimit
+
+
+@export
+class UninterpretedStatementWarning(VHDLModelCriticalWarning):
+	"""
+	Raised when the enumeration of execution paths (:class:`~pyVHDLModel.Analysis.Paths.ExecutionPaths`) skips a
+	statement, which can't be interpreted.
+
+	The values, which a skipped assignment or an assignment in a skipped loop assigns, aren't known. Other effects of the
+	statement, e.g. the signals a procedure call assigns, are missing.
+
+	.. important::
+
+	   As a critical warning, it must be collected by a :class:`~pyTooling.Warning.WarningCollector` up the
+	   call-hierarchy, otherwise :exc:`~pyTooling.Warning.UnhandledCriticalWarningError` is raised.
+	"""
+
+	_statement: SequentialStatement  #: The skipped statement.
+
+	def __init__(self, message: str, /, *, statement: SequentialStatement) -> None:
+		"""
+		Initializes the warning with the skipped statement.
+
+		:param message:   The warning's message.
+		:param statement: The skipped statement.
+		"""
+		super().__init__(message)
+		self._statement = statement
+
+	@readonly
+	def Statement(self) -> SequentialStatement:
+		"""
+		Read-only property to access the skipped statement (:attr:`_statement`).
+
+		:returns: The statement.
+		"""
+		return self._statement
 
 
 @export

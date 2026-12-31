@@ -29,10 +29,10 @@
 # ==================================================================================================================== #
 #
 """
-This module contains the data model of the execution paths through a process.
+This module contains the enumeration of the execution paths through a process.
 
-Each combination of branches of the if and case statements in a process is an execution path. An :class:`ExecutionPath`
-has the conditions, which select the path, and the last value the path assigns to each target.
+A process is executed symbolically: each combination of branches of its if and case statements is an execution path. An
+:class:`ExecutionPath` has the conditions, which select the path, and the last value the path assigns to each target.
 
 .. hint::
 
@@ -40,22 +40,35 @@ has the conditions, which select the path, and the last value the path assigns t
 """
 from __future__                  import annotations
 
-from typing                      import Generator, Iterable, Mapping, Optional as Nullable
+from typing                      import Generator, Iterable, Mapping, Optional as Nullable, Union
 
+from pyTooling.Common            import getFullyQualifiedName
 from pyTooling.Decorators        import export, readonly
 from pyTooling.MetaClasses       import ExtendedType, abstractclass, abstractmethod
+from pyTooling.Warning           import WarningCollector
 
-from pyVHDLModel.Analysis.Names  import StaticValue
-from pyVHDLModel.Base            import BaseChoice, Direction, ExpressionUnion, SimpleRange
+from pyVHDLModel.Analysis.Names  import NameResolver, StaticValue
+from pyVHDLModel.Base            import BaseChoice, Direction, ExpressionUnion, SimpleRange, WaveformElement
+from pyVHDLModel.Common          import AssignmentMixin, OthersSelectedExpression, OthersSelectedWaveform
+from pyVHDLModel.Concurrent      import ProcessStatement
+from pyVHDLModel.Exception       import VHDLModelException
 from pyVHDLModel.Expression      import AndExpression, EqualExpression, GreaterEqualExpression, GreaterThanExpression, \
                                         InverseExpression, LessEqualExpression, LessThanExpression, \
                                         MatchingEqualExpression, MatchingUnequalExpression, OrExpression, \
                                         SubExpression, UnequalExpression
 from pyVHDLModel.Formatting.VHDL import VHDLWriter
 from pyVHDLModel.Name            import AttributeName, PredefinedAttribute, SimpleName
-from pyVHDLModel.Sequential      import CaseStatement, IfStatement, IndexedChoice, LoopStatement, SequentialStatement
+from pyVHDLModel.Object          import SharedVariable
+from pyVHDLModel.Sequential      import CaseStatement, IfStatement, IndexedChoice, LoopStatement, NullStatement, \
+                                        OthersCase, SequentialAssertStatement, SequentialConditionalSignalAssignment, \
+                                        SequentialConditionalVariableAssignment, SequentialReportStatement, \
+                                        SequentialSelectedSignalAssignment, SequentialSelectedVariableAssignment, \
+                                        SequentialSimpleSignalAssignment, SequentialStatement, \
+                                        SequentialVariableAssignment, WaitStatement
+from pyVHDLModel.Subprogram      import Function
 from pyVHDLModel.Symbol          import AggregateSymbol, SimpleObjectOrFunctionCallSymbol, Symbol, VariableSymbol
 from pyVHDLModel.Visitor         import Visitor
+from pyVHDLModel.Warning         import PathLimitWarning, UninterpretedStatementWarning
 
 
 @export
@@ -649,3 +662,641 @@ class ExecutionPath(metaclass=ExtendedType, slots=True):
 		assignments = ", ".join(str(assignment) for assignment in self._assignments.values())
 
 		return f"{conditions} => {assignments}"
+
+
+_Body = Union[Iterable[SequentialStatement], ExpressionUnion, None]
+"""
+Body of a branch or alternative: the statements of an if or case statement, or the value of a conditional or selected
+assignment (``None`` if it isn't known).
+"""
+
+
+class _PathLimitExceeded(VHDLModelException):
+	"""Raised inside of :class:`ExecutionPaths` to stop the enumeration."""
+
+
+@export
+class ExecutionPaths(metaclass=ExtendedType, slots=True):
+	"""
+	Represents all execution paths through a process, from its first statement to its last one.
+
+	.. rubric:: Algorithm
+
+	The statements are executed symbolically for a growing list of paths:
+
+	* An if statement continues each path once per branch, and once without a branch, if it has no else branch. A path
+	  taking a branch gets the branch's condition, and the negated conditions of the branches before it.
+	* A case statement continues each path once per alternative.
+	* A signal or variable assignment sets the assigned value of its target. An assignment to the whole object replaces
+	  the values assigned to its parts before. A conditional or selected assignment continues each path like an if or case
+	  statement.
+	* A wait statement with a condition adds its condition.
+
+	A path, whose conditions contradict each other, is dropped: e.g. two case statements on the same signal can't take
+	different alternatives in one execution of the process. Conditions are compared, as long as no variable they read is
+	assigned between them.
+
+	A statement, which can't be interpreted, is skipped and reported: a procedure call, a loop, a force or release
+	assignment. The values of targets assigned in a loop aren't known.
+	"""
+
+	_process:    ProcessStatement           #: The process.
+	_pathLimit:  int                        #: Maximum number of execution paths.
+	_paths:      tuple[ExecutionPath, ...]  #: The execution paths.
+	_isComplete: bool                       #: ``False``, if the process has more paths than the limit.
+	_resolver:   NameResolver               #: Resolves names in conditions and choices.
+	_waitCount:  int                        #: Number of wait statements interpreted.
+
+	def __init__(
+		self,
+		process:   ProcessStatement,
+		pathLimit: int = 20000,
+		resolver:  Nullable[NameResolver] = None
+	) -> None:
+		"""
+		Initializes the execution paths of a process by executing it symbolically.
+
+		:param process:                        The process.
+		:param pathLimit:                      Optional, maximum number of execution paths. Default: ``20000``.
+		:param resolver:                       Optional, resolver for names in conditions and choices, shared by several
+		                                       processes. Default: ``None``, a new resolver.
+		:raises ValueError:                    If parameter 'process' is None.
+		:raises TypeError:                     If parameter 'process' is not of type
+		                                       :class:`~pyVHDLModel.Concurrent.ProcessStatement`.
+		:raises ValueError:                    If parameter 'pathLimit' is None.
+		:raises TypeError:                     If parameter 'pathLimit' is not of type :class:`int`.
+		:raises ValueError:                    If parameter 'pathLimit' is less than 1.
+		:raises TypeError:                     If parameter 'resolver' is not of type
+		                                       :class:`~pyVHDLModel.Analysis.Names.NameResolver`.
+		:raises UnhandledCriticalWarningError: If the process has more paths than the limit, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.PathLimitWarning`.
+		:raises UnhandledCriticalWarningError: If a statement can't be interpreted, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.UninterpretedStatementWarning`.
+		"""
+		super().__init__()
+
+		if process is None:
+			raise ValueError("Parameter 'process' is None.")
+		elif not isinstance(process, ProcessStatement):
+			ex = TypeError("Parameter 'process' is not of type 'ProcessStatement'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(process)}'.")
+			raise ex
+
+		if pathLimit is None:
+			raise ValueError("Parameter 'pathLimit' is None.")
+		elif not isinstance(pathLimit, int) or isinstance(pathLimit, bool):
+			ex = TypeError("Parameter 'pathLimit' is not of type 'int'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(pathLimit)}'.")
+			raise ex
+		elif pathLimit < 1:
+			ex = ValueError("Parameter 'pathLimit' is less than 1.")
+			ex.add_note(f"Got value '{pathLimit}'.")
+			raise ex
+
+		if resolver is None:
+			resolver = NameResolver()
+		elif not isinstance(resolver, NameResolver):
+			ex = TypeError("Parameter 'resolver' is not of type 'NameResolver'.")
+			ex.add_note(f"Got type '{getFullyQualifiedName(resolver)}'.")
+			raise ex
+
+		self._process =    process
+		self._pathLimit =  pathLimit
+		self._paths =      ()
+		self._isComplete = False
+		self._resolver =   resolver
+		self._waitCount =  0
+
+		try:
+			self._paths = tuple(self._ExecuteStatements(process._statements, [ExecutionPath((), {}, ())], ()))
+		except _PathLimitExceeded:
+			warning = PathLimitWarning(
+				f"Process '{self._ProcessName}' has more than {pathLimit} execution paths.",
+				process=process,
+				pathLimit=pathLimit
+			)
+			warning.add_note("Raise the path limit, or split the process.")
+			WarningCollector.Raise(warning)
+		else:
+			self._isComplete = True
+
+	@readonly
+	def Process(self) -> ProcessStatement:
+		"""
+		Read-only property to access the process (:attr:`_process`).
+
+		:returns: The process.
+		"""
+		return self._process
+
+	@readonly
+	def PathLimit(self) -> int:
+		"""
+		Read-only property to access the maximum number of execution paths (:attr:`_pathLimit`).
+
+		:returns: The maximum number of execution paths.
+		"""
+		return self._pathLimit
+
+	@readonly
+	def Paths(self) -> tuple[ExecutionPath, ...]:
+		"""
+		Read-only property to access the execution paths (:attr:`_paths`).
+
+		:returns: A tuple containing the execution paths, in source order of the branches; empty, if the process has more
+		          paths than the limit.
+		"""
+		return self._paths
+
+	@readonly
+	def PathCount(self) -> int:
+		"""
+		Read-only property to return the number of execution paths.
+
+		:returns: The number of execution paths.
+		"""
+		return len(self._paths)
+
+	@readonly
+	def IsComplete(self) -> bool:
+		"""
+		Check if all execution paths were enumerated (:attr:`_isComplete`).
+
+		:returns: ``False``, if the process has more paths than the limit.
+		"""
+		return self._isComplete
+
+	@readonly
+	def _ProcessName(self) -> str:
+		"""
+		Read-only property to return the label of the process for messages.
+
+		:returns: The label, or ``?`` if the process has none.
+		"""
+		return "?" if self._process._label is None else self._process._label
+
+	def _ExecuteStatements(
+		self,
+		statements: Iterable[SequentialStatement],
+		paths:      list[ExecutionPath],
+		enclosing:  tuple[PathCondition, ...]
+	) -> list[ExecutionPath]:
+		"""
+		Execute sequential statements symbolically.
+
+		More paths than the limit stop the enumeration by an exception, which :meth:`__init__` handles.
+
+		:param statements: The statements.
+		:param paths:      The paths reaching the first statement.
+		:param enclosing:  The conditions enclosing the statements.
+		:returns:          The paths after the last statement.
+		"""
+		for statement in statements:
+			if len(paths) == 0:
+				break
+			elif isinstance(statement, IfStatement):
+				branches = [
+					(branch._condition, branch._statements)
+					for branch in (statement._ifBranch, *statement._elsifBranches)
+				]
+				if statement._elseBranch is not None:
+					branches.append((None, statement._elseBranch._statements))
+
+				paths = self._ExecuteBranches(statement, branches, paths, enclosing)
+			elif isinstance(statement, CaseStatement):
+				alternatives = [
+					(None if isinstance(case, OthersCase) else case._choices, case._statements)
+					for case in statement._cases
+				]
+				paths = self._ExecuteAlternatives(
+					statement, statement._expression, statement._isMatching, alternatives, paths, enclosing
+				)
+			elif isinstance(statement, AssignmentMixin):
+				paths = self._ExecuteAssignment(statement, paths, enclosing)
+			elif isinstance(statement, WaitStatement):
+				paths, enclosing = self._ExecuteWait(statement, paths, enclosing)
+			elif not isinstance(statement, (NullStatement, SequentialReportStatement, SequentialAssertStatement)):
+				self._SkipStatement(statement, paths, enclosing)
+
+			if len(paths) > self._pathLimit:
+				raise _PathLimitExceeded(f"More than {self._pathLimit} execution paths.")
+
+		return paths
+
+	def _ExecuteBranches(
+		self,
+		statement: SequentialStatement,
+		branches:  Iterable[tuple[Nullable[ExpressionUnion], _Body]],
+		paths:     list[ExecutionPath],
+		enclosing: tuple[PathCondition, ...]
+	) -> list[ExecutionPath]:
+		"""
+		Execute the branches of an if statement or of a conditional assignment.
+
+		:param statement: The statement.
+		:param branches:  The branches, each as a 2-tuple of its condition (``None`` for ``else``), and its statements or
+		                  the value it assigns.
+		:param paths:     The paths reaching the statement.
+		:param enclosing: The conditions enclosing the statement.
+		:returns:         The paths after the statement.
+		"""
+		result = []
+		for expression, body in branches:
+			if expression is None:
+				result.extend(self._ExecuteBody(statement, body, paths, enclosing))
+				paths = []
+				break
+
+			names =     self._NamesOf(expression)
+			decisions = self._DecisionsOf(expression, False, names)
+			condition = ExpressionCondition(statement, expression, False, decisions, enclosing)
+			decisions = self._DecisionsOf(expression, True, names)
+			negation =  ExpressionCondition(statement, expression, True, decisions, enclosing)
+			result.extend(self._ExecuteBody(
+				statement, body, self._TakeCondition(paths, condition), (*enclosing, condition)
+			))
+			paths =     self._TakeCondition(paths, negation)
+			enclosing = (*enclosing, negation)
+
+		result.extend(paths)
+		return result
+
+	def _ExecuteAlternatives(
+		self,
+		statement:    SequentialStatement,
+		expression:   ExpressionUnion,
+		isMatching:   bool,
+		alternatives: Iterable[tuple[Nullable[Iterable[BaseChoice]], _Body]],
+		paths:        list[ExecutionPath],
+		enclosing:    tuple[PathCondition, ...]
+	) -> list[ExecutionPath]:
+		"""
+		Execute the alternatives of a case statement or of a selected assignment.
+
+		:param statement:    The statement.
+		:param expression:   The selecting expression.
+		:param isMatching:   ``True`` for a matching case statement or a matching selected assignment.
+		:param alternatives: The alternatives, each as a 2-tuple of its choices (``None`` for ``others``), and its
+		                     statements or the value it assigns.
+		:param paths:        The paths reaching the statement.
+		:param enclosing:    The conditions enclosing the statement.
+		:returns:            The paths after the statement.
+		"""
+		result =        []
+		subject =       self._SubjectOf(expression)
+		names =         self._NamesOf(expression)
+		listedChoices = []
+		listedValues =  []
+		for choices, body in alternatives:
+			if isNegated := choices is None:
+				choices = listedChoices
+				values =  listedValues
+			else:
+				values = []
+				for choice in choices:
+					if (choiceValues := self._resolver.ValuesOf(choice, self._process)) is None:
+						values = None
+						break
+
+					values.extend(choiceValues)
+
+				listedChoices.extend(choices)
+				if values is not None:
+					listedValues.extend(values)
+
+			if len(choices) == 0:
+				# 'others' is the only alternative.
+				result.extend(self._ExecuteBody(statement, body, paths, enclosing))
+				continue
+
+			decisions = ()
+			if values is not None and not isMatching and names is not None:
+				decisions = (Decision(subject, tuple(values), isNegated, names), )
+
+			condition = ChoiceCondition(statement, expression, choices, isNegated, isMatching, decisions, enclosing)
+			result.extend(self._ExecuteBody(
+				statement, body, self._TakeCondition(paths, condition), (*enclosing, condition)
+			))
+
+		return result
+
+	def _ExecuteBody(
+		self,
+		statement: SequentialStatement,
+		body:      _Body,
+		paths:     list[ExecutionPath],
+		enclosing: tuple[PathCondition, ...]
+	) -> list[ExecutionPath]:
+		"""
+		Execute the statements of a branch or alternative, or assign the value of a conditional or selected assignment.
+
+		:param statement: The statement containing the branch or alternative.
+		:param body:      The statements, or the assigned value.
+		:param paths:     The paths taking the branch or alternative.
+		:param enclosing: The conditions enclosing the body.
+		:returns:         The paths after the body.
+		"""
+		if isinstance(statement, AssignmentMixin):
+			return self._Assign(statement, body, paths, enclosing)
+
+		return self._ExecuteStatements(body, paths, enclosing)
+
+	def _ExecuteAssignment(
+		self,
+		statement: SequentialStatement,
+		paths:     list[ExecutionPath],
+		enclosing: tuple[PathCondition, ...]
+	) -> list[ExecutionPath]:
+		"""
+		Execute a signal or variable assignment.
+
+		:param statement: The assignment.
+		:param paths:     The paths reaching the assignment.
+		:param enclosing: The conditions enclosing the assignment.
+		:returns:         The paths after the assignment.
+		"""
+		if isinstance(statement, SequentialSimpleSignalAssignment):
+			return self._Assign(statement, self._ValueOf(statement, statement._waveform), paths, enclosing)
+		elif isinstance(statement, SequentialVariableAssignment):
+			return self._Assign(statement, statement._expression, paths, enclosing)
+		elif isinstance(statement, SequentialConditionalSignalAssignment):
+			branches = [
+				(waveform._condition, self._ValueOf(statement, waveform._waveform))
+				for waveform in statement._conditionalWaveforms
+			]
+			return self._ExecuteBranches(statement, branches, paths, enclosing)
+		elif isinstance(statement, SequentialConditionalVariableAssignment):
+			branches = [
+				(alternative._condition, alternative._expression) for alternative in statement._conditionalExpressions
+			]
+			return self._ExecuteBranches(statement, branches, paths, enclosing)
+		elif isinstance(statement, SequentialSelectedSignalAssignment):
+			alternatives = [
+				(
+					None if isinstance(waveform, OthersSelectedWaveform) else waveform._choices,
+					self._ValueOf(statement, waveform._waveform)
+				)
+				for waveform in statement._selectedWaveforms
+			]
+		elif isinstance(statement, SequentialSelectedVariableAssignment):
+			alternatives = [
+				(
+					None if isinstance(alternative, OthersSelectedExpression) else alternative._choices,
+					alternative._expression
+				)
+				for alternative in statement._selectedExpressions
+			]
+		else:
+			self._SkipStatement(statement, paths, enclosing)
+			return paths
+
+		return self._ExecuteAlternatives(
+			statement, statement._expression, statement._isMatching, alternatives, paths, enclosing
+		)
+
+	def _ExecuteWait(
+		self,
+		statement: WaitStatement,
+		paths:     list[ExecutionPath],
+		enclosing: tuple[PathCondition, ...]
+	) -> tuple[list[ExecutionPath], tuple[PathCondition, ...]]:
+		"""
+		Execute a wait statement.
+
+		A wait statement without condition and timeout has no effect at the end of the process: the process waits for its
+		signals, as with a sensitivity list.
+
+		:param statement: The wait statement.
+		:param paths:     The paths reaching the wait statement.
+		:param enclosing: The conditions enclosing the wait statement.
+		:returns:         A 2-tuple consisting of:
+
+		                  * The paths after the wait statement.
+		                  * The conditions enclosing the statements after the wait statement.
+		"""
+		if statement._condition is None and statement._timeout is None and statement is self._process._statements[-1]:
+			return paths, enclosing
+
+		self._waitCount += 1
+		if statement._condition is None or statement._timeout is not None or self._waitCount > 1:
+			self._SkipStatement(statement, paths, enclosing)
+			return paths, enclosing
+
+		# Signals change, while the process waits.
+		for path in paths:
+			path._decisions = ()
+
+		expression = statement._condition
+		decisions =  self._DecisionsOf(expression, False, self._NamesOf(expression))
+		condition =  ExpressionCondition(statement, expression, False, decisions, enclosing)
+
+		return self._TakeCondition(paths, condition), (*enclosing, condition)
+
+	def _SkipStatement(
+		self,
+		statement: SequentialStatement,
+		paths:     list[ExecutionPath],
+		enclosing: tuple[PathCondition, ...]
+	) -> None:
+		"""
+		Skip a statement, which can't be interpreted, and report it.
+
+		The targets assigned by the statement, or by the statements in a loop, have unknown values afterwards.
+
+		:param statement:                      The statement.
+		:param paths:                          The paths reaching the statement.
+		:param enclosing:                      The conditions enclosing the statement.
+		:raises UnhandledCriticalWarningError: If no :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.UninterpretedStatementWarning`.
+		"""
+		WarningCollector.Raise(UninterpretedStatementWarning(
+			f"{statement.__class__.__name__} in process '{self._ProcessName}' isn't interpreted.",
+			statement=statement
+		))
+
+		for path in paths:
+			path._decisions = ()
+
+		for nested in iterateSequentialStatements((statement, )):
+			if isinstance(nested, AssignmentMixin):
+				self._Assign(nested, None, paths, enclosing)
+
+	def _Assign(
+		self,
+		statement: SequentialStatement,
+		value:     Nullable[ExpressionUnion],
+		paths:     list[ExecutionPath],
+		enclosing: tuple[PathCondition, ...]
+	) -> list[ExecutionPath]:
+		"""
+		Assign a value to the target of a statement on each path.
+
+		The values of the targets in an aggregate aren't known.
+
+		:param statement:                      The assignment.
+		:param value:                          The assigned value, or ``None`` if it isn't known.
+		:param paths:                          The paths. They are changed.
+		:param enclosing:                      The conditions enclosing the assignment.
+		:returns:                              The paths.
+		:raises UnhandledCriticalWarningError: If the target is an aggregate, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.UninterpretedStatementWarning`.
+		"""
+		target = statement._target
+		if isinstance(target, AggregateSymbol):
+			if value is not None:
+				WarningCollector.Raise(UninterpretedStatementWarning(
+					f"Aggregate target in process '{self._ProcessName}' isn't interpreted.",
+					statement=statement
+				))
+
+			assignments = [
+				PathAssignment(statement, part, None, enclosing) for part in iterateAssignedTargets(target)
+			]
+		else:
+			assignments = [PathAssignment(statement, target, value, enclosing)]
+
+		for assignment in assignments:
+			name =       assignment._target._name
+			key =        self._SubjectOf(assignment._target)
+			root =       name._root._normalizedIdentifier
+			isVariable = isinstance(assignment._target, VariableSymbol)
+			for path in paths:
+				if isinstance(name, SimpleName):
+					parts = [
+						other for other, previous in path._assignments.items()
+						if other != key and previous._target._name._root._normalizedIdentifier == root
+					]
+					for part in parts:
+						del path._assignments[part]
+
+				path._assignments[key] = assignment
+				if isVariable:
+					path._decisions = tuple(decision for decision in path._decisions if root not in decision._names)
+
+		return paths
+
+	def _TakeCondition(self, paths: Iterable[ExecutionPath], condition: PathCondition) -> list[ExecutionPath]:
+		"""
+		Continue paths with a condition. A path, whose decisions contradict the condition, is dropped.
+
+		:param paths:     The paths. They aren't changed.
+		:param condition: The condition.
+		:returns:         List of new paths.
+		"""
+		return [
+			ExecutionPath(
+				(*path._conditions, condition),
+				path._assignments,
+				(*path._decisions, *condition._decisions)
+			)
+			for path in paths
+			if not any(
+				decision.Contradicts(earlier) for decision in condition._decisions for earlier in path._decisions
+			)
+		]
+
+	def _ValueOf(self, statement: SequentialStatement, waveform: list[WaveformElement]) -> Nullable[ExpressionUnion]:
+		"""
+		Return the value a waveform assigns. The delay is ignored.
+
+		:param statement:                      The signal assignment.
+		:param waveform:                       The waveform.
+		:returns:                              The value, or ``None`` if the waveform has several elements.
+		:raises UnhandledCriticalWarningError: If the waveform has several elements, and no
+		                                       :class:`~pyTooling.Warning.WarningCollector` collects the
+		                                       :exc:`~pyVHDLModel.Warning.UninterpretedStatementWarning`.
+		"""
+		if len(waveform) == 1:
+			return waveform[0]._expression
+
+		WarningCollector.Raise(UninterpretedStatementWarning(
+			f"Waveform of {len(waveform)} elements in process '{self._ProcessName}' isn't interpreted.",
+			statement=statement
+		))
+		return None
+
+	def _SubjectOf(self, expression: ExpressionUnion) -> str:
+		"""
+		Return the key, under which the values of an expression are compared and assigned.
+
+		:param expression: The expression or target.
+		:returns:          The normalized identifier of a simple name, otherwise the VHDL text in lower case.
+		"""
+		while isinstance(expression, SubExpression):
+			expression = expression._operand
+
+		if isinstance(expression, Symbol) and isinstance(expression._name, SimpleName):
+			return expression._name._normalizedIdentifier
+
+		return self._resolver.Format(expression).lower()
+
+	def _NamesOf(self, expression: ExpressionUnion) -> Nullable[tuple[str, ...]]:
+		"""
+		Return the simple names in an expression.
+
+		:param expression: The expression.
+		:returns:          A tuple containing the normalized names, or ``None`` if two evaluations may have different
+		                   values: the expression calls an impure function or reads a shared variable.
+		"""
+		collector = SimpleNameCollector()
+		expression.Visit(collector)
+		names = collector.Identifiers
+		for name in names:
+			declaration = self._resolver.FindName(name, self._process)
+			if isinstance(declaration, SharedVariable) or (isinstance(declaration, Function) and not declaration._isPure):
+				return None
+
+		return names
+
+	def _DecisionsOf(
+		self,
+		expression: ExpressionUnion,
+		isNegated:  bool,
+		names:      Nullable[tuple[str, ...]]
+	) -> list[Decision]:
+		"""
+		Return what a Boolean expression says about the values of its operands.
+
+		``a = '1' and b = '0'`` decides the values of ``a`` and ``b``, if it's true, and nothing about a single value, if
+		it's false.
+
+		:param expression: The Boolean expression.
+		:param isNegated:  ``True``, if the expression is false.
+		:param names:      The simple names in the expression, or ``None`` if two evaluations may have different values.
+		:returns:          List of decisions.
+		"""
+		if names is None:
+			return []
+
+		while isinstance(expression, (SubExpression, InverseExpression)):
+			if isinstance(expression, InverseExpression):
+				isNegated = not isNegated
+
+			expression = expression._operand
+
+		decisions = [Decision(f"?? {self._SubjectOf(expression)}", (StaticValue("true", True), ), isNegated, names)]
+		if isinstance(expression, (AndExpression, OrExpression)):
+			if isinstance(expression, OrExpression) is isNegated:
+				decisions.extend(self._DecisionsOf(expression._leftOperand, isNegated, names))
+				decisions.extend(self._DecisionsOf(expression._rightOperand, isNegated, names))
+		elif isinstance(expression, (EqualExpression, UnequalExpression)):
+			if isinstance(expression, UnequalExpression):
+				isNegated = not isNegated
+
+			left =  expression._leftOperand
+			right = expression._rightOperand
+			for operand, other in (
+				(left,  right),
+				(right, left)
+			):
+				while isinstance(operand, SubExpression):
+					operand = operand._operand
+
+				if isinstance(operand, Symbol):
+					value = self._resolver.ValueOf(other, self._process)
+					decisions.append(Decision(self._SubjectOf(operand), (value, ), isNegated, names))
+
+		return decisions
